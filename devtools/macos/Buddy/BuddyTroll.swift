@@ -384,6 +384,13 @@ for (n, side) in [Float(-1), 1].enumerated() { bend(n, Self.mix(paws[n].simdPosi
     private static func watch(_ u: Double) -> Double { let a = min(1, max(0, (u - 0.45) / 0.13)); return held(u) * (1 - 2 * a * a * (3 - 2 * a)) }
     /// What an act does to the face.
     static func manner(_ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ beat: Double) -> (FaceParams, [CGVector]) {
+        if mood == .annoyed, beat > 0 {
+            // It narrows its eyes, which go from green to red and flare; at the strike they are wide.
+            var p = p; let k = Bolt.rage(beat), fire = Bolt.aim(beat) * min(1, max(0, (beat - Bolt.after) / 0.12))
+            p.ire = min(1, beat / 0.9) + 0.9 * k + 0.6 * fire; p.lid += 0.16 * k - 0.12 * fire; p.browTilt -= 0.14 * k
+            p.mouthOpen = 1 + 5 * fire; p.mouthWidth += 3 * fire
+            return (p, gaze)
+        }
         guard mood == .bored || mood == .curious, let (which, u) = Beat.act(beat) else { return (p, gaze) }
         let h = held(u); var p = p
         func to(_ x: Double, _ y: Double) -> [CGVector] { gaze.map { CGVector(dx: $0.dx * (1 - h) + x * h, dy: $0.dy * (1 - h) + y * h) } }
@@ -407,11 +414,25 @@ for (n, side) in [Float(-1), 1].enumerated() { bend(n, Self.mix(paws[n].simdPosi
         return (side < 0 ? 0 : 1, hand, turn, hand + turn.act(V(side * 3.4, -18, 1)))
     }
     /// On the canvas, for the lightning that starts there (BuddyBolt).
-    static func fingertip(_ g: CGVector) -> CGPoint {
-        let t = aim(g).tip, a = Float(-0.14 + 0.1 * g.dx / BuddyArt.reach.width)
+    static func fingertip(_ g: CGVector, palm: Bool = false) -> CGPoint {
+        let to = aim(g), t = palm ? to.hand + to.turn.act(V(0, -5, 1)) : to.tip, a = Float(-0.14 + 0.1 * g.dx / BuddyArt.reach.width)
         return CGPoint(x: 100 + CGFloat(t.x * cos(a) + t.z * sin(a)), y: 100 - CGFloat(t.y))
     }
+    /// Works itself up: hunched, fists out at its sides, chest full, and it shakes, harder and harder.
+    private func seethe(_ beat: Double) {
+        let k = Bolt.rage(beat), f = Float(k), c = CGFloat(k), shake = CGFloat(sin(beat * 52) * k * k)
+        for (i, side) in [Float(-1), 1].enumerated() {
+            bend(i, Self.mix(paws[i].simdPosition, V(side * 47, -25, 17) + V(0, Float(shake) * 1.2, 0), f), elbow: Self.mix(V(side * 0.5, -0.1, -0.85), V(side, 0.2, -0.4), f))
+            plates[i].position.y += 4.5 * c + shake; plates[i].eulerAngles.z += CGFloat(side) * 0.2 * c
+            fingers[i].eulerAngles.x = fingers[i].eulerAngles.x * (1 - c) - 1.35 * c; ears[i].eulerAngles.z -= CGFloat(side) * 0.22 * c
+            strands[i].eulerAngles.z += 0.16 * shake * CGFloat(side)
+        }
+        torso.scale = SCNVector3(1 + 0.05 * c, 1, 1 + 0.08 * c); head.scale = SCNVector3(1 / (1 + 0.05 * c), 1, 1 / (1 + 0.08 * c))
+        head.eulerAngles.x += 0.17 * c; head.eulerAngles.z += 0.018 * shake; figure.eulerAngles.z = 0.02 * shake
+        tail.eulerAngles.y = 0.5 * c * sin(CGFloat(beat) * 11)
+    }
     private func point(_ beat: Double) {
+        seethe(beat)
         let k = Float(Bolt.aim(beat)), a = Self.aim(gaze), i = a.arm, side: Float = i == 0 ? -1 : 1
         bend(i, Self.mix(paws[i].simdPosition, a.hand, k), elbow: Self.mix(V(side * 0.5, -0.1, -0.85), V(side * 0.3, -1, -0.2), k))
         paws[i].simdOrientation = simd_slerp(paws[i].simdOrientation, a.turn, k)

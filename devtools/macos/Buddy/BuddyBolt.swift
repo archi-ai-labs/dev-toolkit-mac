@@ -2,12 +2,16 @@ import AppKit
 
 /// Red lightning from the finger of an angry character to the pointer. A drawing only: nothing is clicked, moved or blocked.
 enum Bolt {
-    /// Seconds from the anger to the strike (the eyes turn red first), and how long it lasts.
-    static let after = 0.35, length = 1.05
+    /// Seconds after the anger began: it lifts its arm, light gathers in its hand, it strikes; and how long the strike lasts.
+    static let lifts = 0.95, charge = 1.25, after = 1.8, length = 1.2
+    /// How far it has worked itself up (0...1): slowly, and it lets go as the arm goes up.
+    static func rage(_ t: Double) -> Double {
+        let a = min(1, max(0, t / 0.9)); return a * a * (3 - 2 * a) * (1 - aim(t))
+    }
     /// How far the arm is up and pointing, `t` seconds after the anger began (0...1), and when it is all over.
     static let over = after + length + 0.3
     static func aim(_ t: Double) -> Double {
-        let a = min(1, max(0, min(t / 0.3, (over - t) / 0.35)))
+        let a = min(1, max(0, min((t - lifts) / 0.3, (over - t) / 0.35)))
         return a * a * a * (a * (6 * a - 15) + 10)
     }
     /// What it shouts.
@@ -30,6 +34,29 @@ enum Bolt {
         }
         return p
     }
+    /// A bolt with a body, thinner towards its end: `wide` at the start and at the end.
+    static func ribbon(_ p: [CGPoint], _ wide: (CGFloat, CGFloat), into path: CGMutablePath) {
+        guard p.count > 1 else { return }
+        var left: [CGPoint] = [], right: [CGPoint] = []
+        for i in p.indices {
+            let a = p[max(0, i - 1)], b = p[min(p.count - 1, i + 1)], d = max(0.001, hypot(b.x - a.x, b.y - a.y))
+            let w = (wide.0 + (wide.1 - wide.0) * CGFloat(i) / CGFloat(p.count - 1)) / 2 * (i == 0 ? 0.3 : 1), n = CGPoint(x: -(b.y - a.y) / d * w, y: (b.x - a.x) / d * w)
+            left.append(CGPoint(x: p[i].x + n.x, y: p[i].y + n.y)); right.append(CGPoint(x: p[i].x - n.x, y: p[i].y - n.y))
+        }
+        path.addLines(between: left + right.reversed()); path.closeSubpath()
+    }
+    /// The side bolts: each leaves the main one, forward and aside. Few, short and thin, so the main one stands out.
+    static func forks(of main: [CGPoint], seed: UInt64) -> [[CGPoint]] {
+        guard let a = main.first, let b = main.last else { return [] }
+        let far = hypot(b.x - a.x, b.y - a.y), way = atan2(b.y - a.y, b.x - a.x)
+        var all: [[CGPoint]] = []
+        for (k, at) in [7, 15, 23].enumerated() where at < main.count {
+            let n = seed &* 7 &+ UInt64(k), side: CGFloat = (k + Int(seed % 2)) % 2 == 0 ? 1 : -1, long = min(110, far * (0.08 + 0.02 * CGFloat(n % 4))), turn = way + side * (0.42 + 0.09 * CGFloat(n % 4))
+            let tip = CGPoint(x: main[at].x + cos(turn) * long, y: main[at].y + sin(turn) * long)
+            all.append(line(from: main[at], to: tip, seed: n &* 53, spread: 0.2))
+        }
+        return all
+    }
     /// How bright it is `t` seconds into the strike: up at once, two swells, then it fades. It does not flicker.
     static func light(_ t: Double) -> Double {
         guard t > 0, t < length else { return 0 }
@@ -45,22 +72,29 @@ enum Bolt {
 /// One strike, in a window of its own over the screen, which lets every click through. It closes itself.
 final class BoltStrike {
     let panel = BuddyPanel()
-    private let screen: CGRect, finger: () -> CGPoint, pointer: () -> CGPoint, began: Double
+    private let screen: CGRect, hand: () -> CGPoint, finger: () -> CGPoint, pointer: () -> CGPoint, began: Double
     private var timer: Timer?
-    private let layers: [CAShapeLayer]
-    private static let looks: [(Int, CGFloat, CGFloat)] = [(0xFF1E2D, 0.22, 26), (0xF00F1E, 1, 11), (0xFF9A8C, 1, 3), (0xF5101F, 1, 2.6)]   // the glow, the bolt, its core, and the sparks
+    private let layers: [CAShapeLayer], blooms: [CAGradientLayer], body: CGRect, zoom: CGFloat, lead: Double, scale: CGFloat
+    /// From the outside in: two glows, the red bolt, its hot inside and a white core. Colour, how solid, how wide.
+    private static let looks: [(Int, CGFloat, CGFloat)] = [(0xFF1424, 0.13, 4.2), (0xFF1E2D, 0.3, 2.3), (0xF50A1A, 1, 1), (0xFF6450, 1, 0.58), (0xFFFFFF, 1, 0.27)]
+    private var called = false
     private(set) var done = false
 
-    init(over window: NSWindow, screen: CGRect, now: Double, zoom: CGFloat = 1, finger: @escaping () -> CGPoint, pointer: @escaping () -> CGPoint) {
-        self.screen = screen; self.finger = finger; self.pointer = pointer; began = now
-        layers = Self.looks.map { hex, alpha, width in
-            let l = CAShapeLayer(); l.fillColor = nil; l.strokeColor = BuddyPen.rgb(hex, alpha); l.lineWidth = width * max(0.6, min(1, zoom)); l.lineJoin = .miter; l.lineCap = .round
-            l.contentsScale = window.backingScaleFactor; return l
+    /// `lead`: seconds in which light gathers in the hand before it strikes.
+    init(over window: NSWindow, screen: CGRect, now: Double, zoom: CGFloat = 1, lead: Double = 0, hand: (() -> CGPoint)? = nil, finger: @escaping () -> CGPoint, pointer: @escaping () -> CGPoint) {
+        self.screen = screen; self.finger = finger; self.hand = hand ?? finger; self.pointer = pointer; self.lead = lead; began = now
+        self.zoom = max(0.6, min(1, zoom)); body = window.frame.offsetBy(dx: -screen.minX, dy: -screen.minY); scale = window.backingScaleFactor
+        layers = Self.looks.map { hex, alpha, _ in
+            let l = CAShapeLayer(); l.strokeColor = nil; l.fillColor = BuddyPen.rgb(hex, alpha); l.contentsScale = window.backingScaleFactor; return l
+        }
+        // The light at the finger and where it hits.
+        blooms = (0..<2).map { _ in
+            let g = CAGradientLayer(); g.type = .radial; g.startPoint = CGPoint(x: 0.5, y: 0.5); g.endPoint = CGPoint(x: 1, y: 1); g.locations = [0, 0.14, 0.4, 1]
+            g.colors = [BuddyPen.rgb(0xFFFFFF), BuddyPen.rgb(0xFFC2B0, 0.95), BuddyPen.rgb(0xFF2030, 0.45), BuddyPen.rgb(0xFF2030, 0)]; g.opacity = 0; return g
         }
         let view = NSView(frame: CGRect(origin: .zero, size: screen.size)); view.wantsLayer = true
         panel.contentView = view; panel.ignoresMouseEvents = true; panel.setAccessibilityElement(false); panel.setFrame(screen, display: false)
-        layers.forEach { view.layer?.addSublayer($0) }
-        call(over: window.frame, zoom, window.backingScaleFactor, in: view)
+        for l in Array(layers.prefix(2)) as [CALayer] + blooms + Array(layers.dropFirst(2)) { view.layer?.addSublayer(l) }
         draw(now)
         panel.order(.above, relativeTo: window.windowNumber)
         let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.draw(ProcessInfo.processInfo.systemUptime) }
@@ -69,21 +103,33 @@ final class BoltStrike {
     deinit { timer?.invalidate(); panel.orderOut(nil) }
 
     func draw(_ now: Double) {
-        let t = now - began, to = pointer(), from = finger()
+        let t = now - began - lead, to = pointer(), from = finger()
         guard t < Bolt.length, Bolt.hits(from: from, to: to, screen: screen) else { return close() }
+        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
         let here = { (p: CGPoint) in CGPoint(x: p.x - self.screen.minX, y: p.y - self.screen.minY) }
-        let shape = UInt64(max(0, t) * Bolt.shapes) + 1, main = CGMutablePath(), sparks = CGMutablePath(), end = here(to)
-        // One thick bolt.
-        main.addLines(between: Bolt.line(from: here(from), to: end, seed: shape &* 31))
-        // Sparks where it hits, round the tip of the pointer.
-        for k in 0..<6 {
-            let a = CGFloat(k) / 6 * 2 * .pi + CGFloat(shape) * 0.7, r = 14 + CGFloat((Int(shape) * 7 + k * 5) % 11)
-            sparks.move(to: CGPoint(x: end.x + cos(a) * 9, y: end.y + sin(a) * 9)); sparks.addLine(to: CGPoint(x: end.x + cos(a) * r, y: end.y + sin(a) * r))
+        let shape = UInt64(max(0, now - began) * Bolt.shapes) + 1
+        if t < 0 { return gather(1 + t / max(lead, 0.01), in: here(hand()), to: here(from)) }
+        if !called { called = true; call(over: body, zoom, scale, in: panel.contentView!) }
+        // One thick bolt, widest at once, with side bolts that end in the air.
+        let main = Bolt.line(from: here(from), to: here(to), seed: shape &* 31), forks = Bolt.forks(of: main, seed: shape), burst = 1 + 0.6 * CGFloat(exp(-t * 9))
+        for (l, look) in zip(layers, Self.looks) {
+            let path = CGMutablePath(), w = look.2 * zoom * burst
+            Bolt.ribbon(main, (15 * w, 9 * w), into: path)
+            for f in forks { Bolt.ribbon(f, (3.6 * w, 0.4 * w), into: path) }
+            l.path = path; l.opacity = Float(Bolt.light(max(t, 0.001)))
         }
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        for (i, l) in layers.enumerated() { l.path = i == 3 ? sparks : main; l.opacity = Float(Bolt.light(max(t, 0.001))) }
-        CATransaction.commit()
+        for (g, (p, size)) in zip(blooms, [(here(from), CGFloat(74)), (here(to), 130)]) {
+            let s = size * zoom * burst * (1 + 0.08 * CGFloat(sin(t * 23)))
+            g.frame = CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s); g.opacity = Float(Bolt.light(max(t, 0.001)))
+        }
     }
+    /// Before the strike: light gathers in its hand, and only there. It grows, throbs faster and faster, and runs to the fingertip at the end.
+    private func gather(_ k: Double, in hand: CGPoint, to finger: CGPoint) {
+        let go = CGFloat(max(0, (k - 0.8) / 0.2)), at = CGPoint(x: hand.x + (finger.x - hand.x) * go, y: hand.y + (finger.y - hand.y) * go)
+        let s = (18 + 72 * CGFloat(k * k)) * zoom * (1 + 0.1 * CGFloat(sin(k * k * 30)))
+        blooms[0].frame = CGRect(x: at.x - s / 2, y: at.y - s / 2, width: s, height: s); blooms[0].opacity = Float(min(1, k * 4))
+    }
+
     /// The shout over its head: red with a white edge. It jumps out and fades with the lightning.
     private func call(over f: CGRect, _ zoom: CGFloat, _ scale: CGFloat, in view: NSView) {
         let size = max(17, 30 * zoom), base = NSFont.systemFont(ofSize: size, weight: .black), font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
@@ -96,7 +142,7 @@ final class BoltStrike {
             let l = CATextLayer(); l.string = t; l.alignmentMode = .center; l.contentsScale = scale; l.frame = box.offsetBy(dx: 0, dy: -size * 0.15); word.addSublayer(l)
         }
         // Over its head, and inside the screen.
-        word.position = CGPoint(x: min(screen.width - box.width / 2 - 4, max(box.width / 2 + 4, f.midX - screen.minX)), y: min(screen.height - box.height / 2 - 4, f.maxY - screen.minY + box.height * 0.2))
+        word.position = CGPoint(x: min(screen.width - box.width / 2 - 4, max(box.width / 2 + 4, f.midX)), y: min(screen.height - box.height / 2 - 4, f.maxY + box.height * 0.2))
         word.transform = CATransform3DMakeRotation(0.09, 0, 0, 1)
         view.layer?.addSublayer(word)
         let jump = CAKeyframeAnimation(keyPath: "transform.scale"); jump.values = [0.3, 1.25, 0.95, 1]; jump.keyTimes = [0, 0.45, 0.75, 1]; jump.duration = 0.28

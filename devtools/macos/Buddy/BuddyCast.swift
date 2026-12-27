@@ -876,7 +876,7 @@ enum BuddyCharacter: String, CaseIterable {
             bigEye(pen, p, look[0], blink)
             fangs(pen, p)
         case .troll:
-            for i in 0...1 { ember(pen, eyes[i], i == 0 ? -1 : 1, p, look[i], blink, angry: mood == .annoyed) }
+            for i in 0...1 { ember(pen, eyes[i], i == 0 ? -1 : 1, p, look[i], blink, ire: mood == .annoyed ? p.ire : 0) }
             if p.mouthOpen < 2.2 {
                 // Pressed lips: one thin line, down at the ends unless it is pleased.
                 let m = mouthAt, w = max(5, CGFloat(p.mouthWidth) * 0.46), c = CGFloat(p.mouthCurve) * 0.7
@@ -945,7 +945,7 @@ enum BuddyCharacter: String, CaseIterable {
     }
 
     /// The troll's: no pupil, a green light that is brightest where it looks. Its brows are solid.
-    private func ember(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat, _ p: FaceParams, _ g: CGVector, _ blink: Double, angry: Bool) {
+    private func ember(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat, _ p: FaceParams, _ g: CGVector, _ blink: Double, ire: Double) {
         if Buddy3D.model(self) == nil {
             // Flat: the brows are drawn, and stern.
             let y = c.y - 13 - CGFloat(p.browRaise) * 0.6, in_ = laughing(p) ? -1 : 4 + CGFloat(p.lidTilt) * 5
@@ -964,9 +964,11 @@ enum BuddyCharacter: String, CaseIterable {
             let cut = CGMutablePath(); cut.addLines(between: [at(x - 30, edge - 30 * tilt), at(x + 30, edge + 30 * tilt), at(x + 30, y + 40), at(x - 30, y + 40)])
             pen.c.addPath(cut); pen.c.clip()
         }
-        pen.glow(x, y, 15, BuddyPen.rgb(angry ? 0xFF4038 : 0x9DFF6E, angry ? 0.75 : 0.5))
-        pen.fill(e, BuddyPen.rgb(angry ? 0xF0202A : 0x6BEA3A))
-        pen.inside(e) { pen.glow(x + g.dx * 0.6, y + g.dy * 0.6, 9.5, BuddyPen.rgb(angry ? 0xFFC9A8 : 0xD6FF9E)) }
+        let red = CGFloat(min(1, ire))
+        func tone(_ calm: Int, _ cross: Int) -> CGColor { let a = BuddyPen.rgb(calm).components!, b = BuddyPen.rgb(cross).components!; return CGColor(srgbRed: a[0] + (b[0] - a[0]) * red, green: a[1] + (b[1] - a[1]) * red, blue: a[2] + (b[2] - a[2]) * red, alpha: 1) }
+        pen.glow(x, y, 15 + 9 * CGFloat(max(0, ire - 1)), tone(0x9DFF6E, 0xFF4038).copy(alpha: 0.5 + 0.3 * red)!)
+        pen.fill(e, tone(0x6BEA3A, 0xF0202A))
+        pen.inside(e) { pen.glow(x + g.dx * 0.6, y + g.dy * 0.6, 9.5, tone(0xD6FF9E, 0xFFC9A8)) }
         pen.c.addPath(e); pen.c.setStrokeColor(pen.t(0x32437F, 0.9)); pen.c.setLineWidth(1.1); pen.c.strokePath()
         pen.c.restoreGState()
     }

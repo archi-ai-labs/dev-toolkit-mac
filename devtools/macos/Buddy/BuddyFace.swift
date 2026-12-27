@@ -63,6 +63,8 @@ struct FaceParams: Equatable {
     /// 1 = a glass of water at the mouth in the right hand. `sip`, 0...1, is how far it is tipped; set by `alive`.
     var glass: Double = 0
     var sip: Double = 0
+    /// How red the eyes of an angry troll are: 0 still green, 1 red, more while it works itself up.
+    var ire: Double = 1
     /// How far the face is turned away: 1 shows only the back of the head. Sulking.
     var away: Double = 0
     /// 1 = spirals for eyes (dizzy); `roll`, radians, is how far they have turned. Set by `alive`.

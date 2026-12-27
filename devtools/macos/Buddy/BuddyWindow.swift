@@ -543,19 +543,20 @@ final class BuddyView: NSView {
         grip = CGVector(dx: max(-24 * zoom, min(24 * zoom, p.x - origin.x - middle.x)), dy: max(38 * zoom, p.y - origin.y - middle.y))
     }
 
-    /// You made it cross. The troll points at the pointer, its eyes red, and strikes (BuddyBolt); not in quiet mode, while you
+    /// You made it cross. The troll works itself up, then points at the pointer and strikes (BuddyBolt); not in quiet mode, while you
     /// focus, or with Reduce motion on.
     func anger(for seconds: Double) {
-        react(.annoyed, for: seconds)
-        guard look.character == .troll, !quiet, !focused, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        angryAt = ProcessInfo.processInfo.systemUptime; strikeAt = angryAt! + Bolt.after
+        let strikes = look.character == .troll && !quiet && !focused && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        react(.annoyed, for: strikes ? Bolt.over + 0.2 : seconds)
+        guard strikes else { return }
+        angryAt = ProcessInfo.processInfo.systemUptime; strikeAt = angryAt! + Bolt.charge
     }
     private(set) var strikeAt: Double?, angryAt: Double?
     private(set) var strike: BoltStrike?
-    /// The tip of its finger on the screen.
-    private func fingerOnScreen() -> CGPoint {
+    /// The tip of its finger on the screen, or the middle of that hand.
+    private func fingerOnScreen(palm: Bool = false) -> CGPoint {
         guard let window else { return .zero }
-        let o = window.frame.origin, p = BuddyArt.place(SolidTroll.fingertip(face.gaze.first ?? .zero))
+        let o = window.frame.origin, p = BuddyArt.place(SolidTroll.fingertip(face.gaze.first ?? .zero, palm: palm))
         return CGPoint(x: o.x + p.x * zoom + tuck, y: o.y + p.y * zoom)
     }
     private func strike(_ now: Double) {
@@ -564,7 +565,7 @@ final class BuddyView: NSView {
         guard let at = strikeAt, now >= at else { return }
         strikeAt = nil
         guard drawn == .annoyed, !held, let window, let screen = window.screen, Bolt.hits(from: fingerOnScreen(), to: pointer(), screen: screen.frame) else { return }
-        strike = BoltStrike(over: window, screen: screen.frame, now: now, zoom: zoom, finger: { [weak self] in self?.fingerOnScreen() ?? .zero }, pointer: { [weak self] in self?.pointer() ?? .zero })
+        strike = BoltStrike(over: window, screen: screen.frame, now: now, zoom: zoom, lead: Bolt.after - Bolt.charge, hand: { [weak self] in self?.fingerOnScreen(palm: true) ?? .zero }, finger: { [weak self] in self?.fingerOnScreen() ?? .zero }, pointer: { [weak self] in self?.pointer() ?? .zero })
     }
 
     /// Shows a mood for a moment, then goes back to what it was doing.

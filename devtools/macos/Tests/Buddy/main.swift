@@ -98,9 +98,11 @@ do {   // The troll: its face, its own small movements while it stands about, an
     check(far(fire, quietNow) > 4000 && image(.bored) == quietNow, "troll: ngọn lửa bùng trên tay, rồi tắt hẳn")
     check(who.face(.carried).mouthCurve < 0 && who.face(.carried).browTilt < 0 && BuddyCharacter.cat3d.face(.carried) == FaceParams.of(.carried), "troll: bị nhấc lên thì cau có, không cười; các bạn khác như cũ")
     // Pointing: the finger is where the lightning starts, on the side of the pointer.
-    let tips = [CGVector(dx: -7, dy: 0), CGVector(dx: 7, dy: 0), CGVector(dx: 0.5, dy: 6), CGVector(dx: 3, dy: -5)].map(SolidTroll.fingertip)
+    let tips = [CGVector(dx: -7, dy: 0), CGVector(dx: 7, dy: 0), CGVector(dx: 0.5, dy: 6), CGVector(dx: 3, dy: -5)].map { SolidTroll.fingertip($0) }
     check(tips[0].x < 50 && tips[1].x > 150 && tips[2].y < 70 && tips[3].y > 130 && tips.allSatisfy { CGRect(x: 0, y: 0, width: 200, height: 200).contains($0) }, "troll: chỉ tay đúng phía con trỏ, không ra ngoài khung \(tips)")
-    check(image(.annoyed, 0.7, CGVector(dx: 7, dy: 0)) != image(.annoyed, 0, CGVector(dx: 7, dy: 0)) && Bolt.aim(0) == 0 && Bolt.aim(Bolt.after) == 1 && Bolt.aim(Bolt.over) == 0, "troll: cáu thì giơ tay chỉ, rồi hạ xuống")
+    check(image(.annoyed, 0.7, CGVector(dx: 7, dy: 0)) != image(.annoyed, 0, CGVector(dx: 7, dy: 0)) && image(.annoyed, Bolt.after, CGVector(dx: 7, dy: 0)) != image(.annoyed, 1, CGVector(dx: 7, dy: 0)) && Bolt.aim(0) == 0 && Bolt.aim(Bolt.lifts) == 0 && Bolt.rage(0.92) == 1 && Bolt.aim(Bolt.charge) == 1 && Bolt.rage(Bolt.after) == 0 && Bolt.aim(Bolt.after) == 1 && Bolt.aim(Bolt.over) == 0, "troll: cáu thì giơ tay chỉ, rồi hạ xuống")
+    let main = Bolt.line(from: .zero, to: CGPoint(x: 600, y: 0), seed: 3), forks = Bolt.forks(of: main, seed: 3)
+    check((2...4).contains(forks.count) && forks.allSatisfy { f in f.count > 1 && f.last!.x > 0 && hypot(f.last!.x - f[0].x, f.last!.y - f[0].y) < 120 }, "tia sét: vài tia phụ, ngắn hơn hẳn tia chính")
     let s = IdleBounce.steadyKeys
     check(s.allSatisfy { $0.up == 0 && $0.squash >= 0 && $0.squash < 0.02 } && s.first?.squash == s.last?.squash && s.last?.t == IdleBounce.steadyPeriod, "troll: chỉ thở, không nhún")
     Buddy3D.off = true
