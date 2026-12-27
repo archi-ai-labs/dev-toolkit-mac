@@ -424,7 +424,7 @@ class Buddy3D {
     }
 
     /// Bends the arm at the elbow so that the paw is at `hand`.
-    private func bend(_ i: Int, _ hand: V, elbow pole: V, up: Float = 0) {
+    func bend(_ i: Int, _ hand: V, elbow pole: V, up: Float = 0) {
         let side: Float = i == 0 ? -1 : 1, s = shoulder(side, up), d = simd_length(hand - s), way = (hand - s) / max(d, 0.01)
         let half = max(form.arm, d * 1.03) / 2, out = simd_normalize(pole - way * simd_dot(pole, way))
         let e = s + way * (d / 2) + out * sqrt(max(0, half * half - d * d / 4))

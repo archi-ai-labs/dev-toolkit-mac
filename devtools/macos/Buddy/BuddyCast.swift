@@ -108,6 +108,8 @@ enum BuddyCharacter: String, CaseIterable {
         case (.ghost, .bored): p.mouthWidth = 9; p.mouthOpen = 2.6; p.mouthCurve = 0
         case (.octopus, .bored): p.lid = 0.46; p.browSkew = 5; p.mouthWidth = 18; p.mouthCurve = 3.5
         case (.octopus, .thinking): p.lid = 0.34
+        case (.troll, .carried):   // no fun at all: it scowls and struggles
+            p.lid = 0.34; p.lidTilt = -0.24; p.pupil = 0.9; p.browRaise = -4; p.browTilt = -0.36; p.mouthWidth = 19; p.mouthOpen = 1.4; p.mouthCurve = -5.5
         case (.troll, .bored): p.mouthWidth = 17; p.mouthCurve = -3.4; p.lidTilt = 0.16
         default: break
         }
@@ -161,6 +163,7 @@ enum BuddyCharacter: String, CaseIterable {
     /// Body and face in one: a solid character turns its head, so the two cannot be drawn apart. Without a graphics
     /// processor it falls back to the flat drawing.
     func drawWhole(_ pen: BuddyPen, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double, _ beat: Double = 0) {
+        let (p, gaze) = self == .troll ? SolidTroll.manner(mood, p, gaze, beat) : (p, gaze)
         if solid, let model = Buddy3D.model(self), model.draw(pen, self, mood, p, gaze, blink, beat) {
             if p.rest > 0.4 { snore(pen, CGFloat(p.rest)) }
             return
