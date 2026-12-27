@@ -51,8 +51,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ready ones for Docker, logs, services, network and more. A click types one and you press Return; the ones that change
   something are marked. One terminal gets the whole width; the list on the left comes by itself when a tab has two or more
   screens, to go from one to another and to add one. `⌘\` hides it.
-  ☆ Commands or `⌘J` slides the commands out of the right edge, over the terminal, which keeps its width; the drawer leaves when you take one, press
-  Esc or click the terminal. The library shows its subjects as tiles, and each command on two small lines: its name, and what it will type.
+  The button at the top right, or `⌘J`, opens a panel beside the terminal, and it stays as you left it (in a narrow window it lies over
+  the terminal and leaves when you are done). It has two pages. **Commands**: your folders, and under them the library's subjects;
+  each command on two small lines, its name and what it will type. **History**: what you ran, by day, for this server or all, with
+  search; a click types a command again, and it can be copied or saved as a command. It is read off the screen when you press
+  Return, never from the keys, so a password that is not shown is never there; commands that look like they hold a password, a
+  token or a key are left out. It stays on this Mac, 1,000 commands and 90 days at most, and can be cleared or switched off.
   Keys for what is done often: `⇧⌘T` opens a closed tab again, `⇧⌘D` picks what to add
   beside a screen, `⇧⌘S` opens the files of its server, and `⌘/` shows all of them on one page.
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
@@ -79,7 +83,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Terminal: the shortcuts are in sight.** A Shortcuts button is always at the bottom right of the window, a Terminal menu in the
   menu bar lists every action with its key while the terminal is in front, and the key stands beside the action in lists and
   button tips. All of them, and the window itself, read one list.
-- **Terminal: folders of commands fold**, in the drawer and in the Station, and so do the Station's sections (groups, recent,
+- **Terminal: a new look**: tabs along the whole top, servers, groups and keys as cards, each screen a card of its own, and a dark
+  and a light set of colours that follow the Mac until you choose one (they take the place of Nord and Paper).
+- **Terminal: folders of commands fold**, on the panel and in the Station, and so do the Station's sections (groups, recent,
   servers). A folded one says how many are in it, it stays folded after a restart, and a search still finds what is inside.
 - **A notification opens what it is about, and the Terminal stays where it was.** With a Terminal window open, a click on any
   notification brought that window forward. Now a health alert opens Health at that alert, a waiting Claude session opens the

@@ -97,7 +97,7 @@ enum TermKeys {
         case .moveRight: L("Move the screen right", "Dời màn sang phải")
         case .big: L("One over the whole tab", "Phóng to một màn")
         case .together: L("Type in all", "Gõ mọi màn")
-        case .commands: L("Show or hide Commands", "Mở hoặc ẩn bảng Lệnh")
+        case .commands: L("Commands and history", "Lệnh và lịch sử")
         case .log: L("View log", "Xem log")
         case .files: L("Files of this server", "File của server này")
         case .find: L("Find", "Tìm")

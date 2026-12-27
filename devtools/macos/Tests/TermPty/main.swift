@@ -113,5 +113,27 @@ for _ in 0..<8 where open.contains(where: { $0.1.ended == nil }) {
 for (a, s) in open { check(until(5) { s.ended != nil } && s.all.contains("after") && !s.with { $0.isAlternate }, "\(a.command) gives the screen back: \(s.all.suffix(200))"); s.close() }
 try? FileManager.default.removeItem(atPath: sample)
 
+// The history with the shells of macOS as they really draw their line.
+for (name, launch) in [("bash", "exec bash --norc --noprofile -i"), ("zsh", "exec zsh -f -i")] {
+    let s = run("HISTFILE=; export HISTFILE; export PS1='me@web-1:~$ '; \(launch)", cols: 60, rows: 20)
+    var ran: [String] = []
+    s.onRan = { ran.append($0) }; s.records = true
+    func shown(_ t: String) -> Bool { until(5) { s.all.contains(t) } }
+    func prompt() { check(until(5) { s.with { c in c.x == 12 } }, "\(name) asks: \(s.all.suffix(200))") }
+    func type(_ t: String) { for k in t { s.send(String(k)); _ = until(0.004) { false } } }
+    prompt(); type("echo one\r"); check(until { ran == ["echo one"] }, "\(name): \(ran)")
+    prompt(); type("echo two-\("long word ".dropLast(1))-that-goes-on-over-the-edge-of-the-screen-and-on\r"); check(until { ran.count == 2 } && ran.last!.hasSuffix("and-on"), "\(name), wrapped: \(ran)")
+    prompt(); s.send("\u{1b}[A"); _ = until(0.2) { false }; s.send("\u{1b}[A"); _ = until(0.2) { false }; s.send("\r"); check(until { ran.count == 3 } && ran.last == "echo one", "\(name), up-arrow: \(ran)")
+    prompt(); s.send("\u{12}"); _ = until(0.2) { false }; type("two"); _ = until(0.3) { false }; s.send("\r"); check(until { ran.count == 4 } && ran.last!.hasPrefix("echo two-"), "\(name), Ctrl-R: \(ran)")
+    prompt(); type("sleep 7"); s.send("\u{3}"); _ = until(0.3) { false }
+    prompt(); type("read -s x; echo got\r"); check(until { ran.count == 5 }, "\(name), read: \(ran)"); _ = until(0.3) { false }
+    type("hunter2\r"); check(shown("got"), "\(name) read it"); _ = until(0.2) { false }
+    prompt(); type(" echo quiet\r"); _ = until(0.3) { false }
+    prompt(); s.paste("echo p1\necho p2\n"); _ = until(0.5) { false }; if s.with({ $0.x }) != 12 { s.send("\r") }; _ = until(0.4) { false }
+    check(!ran.contains { $0.contains("hunter2") || $0.contains("quiet") || $0.contains("sleep") } && !ran.isEmpty, "\(name), nothing it should not have: \(ran)")
+    type("exit\r"); check(until(5) { s.ended != nil }, "\(name) ends"); s.close()
+    check(ran.last == "exit" && ran.dropLast().last != "exit", "\(name), once each: \(ran)")
+}
+
 print(failures == 0 ? "OK — \(checks) terminal process checks passed" : "\(failures)/\(checks) terminal process checks FAILED")
 exit(failures == 0 ? 0 : 1)

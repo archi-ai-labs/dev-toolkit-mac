@@ -92,7 +92,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
         func fold(_ s: String, _ icon: String, _ name: String, _ n: Int) -> Bool {
             let key = "station/" + name, open = TermFolds.saved().isOpen(key, searching: !words.isEmpty)
             guard words.isEmpty else { head(s, icon); return true }
-            let h = TermFoldHead(s, icon: icon, key: key, count: n, open: open, look) { [weak self] in
+            let h = TermFoldHead(s, key: key, says: "\(n)", open: open, look) { [weak self] in
                 guard let self else { return }
                 var f = TermFolds.saved(); f.turn(key); f.save()
                 TermFoldHead.fold(in: self.list) { self.fill(); self.layoutSubtreeIfNeeded() }
@@ -141,7 +141,11 @@ final class TermStart: NSView, NSTextFieldDelegate {
             return
         case .commands, .library: return deck.find(words)
         }
-        if fits(L("This Mac", "Máy này")) || fits("local") { place(.local) }
+        let mac = fits(L("This Mac", "Máy này")) || fits("local")
+        let found = places.filter { fits($0.server ?? "") }, latest = recent.compactMap { id in found.first { $0.id == id } }.prefix(5)
+        let near = (mac ? [.local] : []) + latest
+        // This Mac first, so Return alone opens it.
+        if !near.isEmpty, latest.isEmpty || fold(L("Recent", "Gần đây"), "clock", "recent", near.count) { near.forEach(place) }
         let known = Set(places.map(\.id) + ["local"])
         let some = groups.filter { fits($0.name) }
         if !some.isEmpty {
@@ -150,8 +154,6 @@ final class TermStart: NSView, NSTextFieldDelegate {
                 row(.group(g, n), g.name, L(n == 1 ? "1 screen" : "\(n) screens", "\(n) màn"), "square.grid.2x2", tools: [("trash", L("Remove this group", "Xoá nhóm này"), { [weak self] in self?.onRemoveGroup(g) })])
             } }
         }
-        let found = places.filter { fits($0.server ?? "") }, latest = recent.compactMap { id in found.first { $0.id == id } }.prefix(5)
-        if !latest.isEmpty, fold(L("Recent", "Gần đây"), "clock", "recent", latest.count) { latest.forEach(place) }
         let rest = found.filter { k in !latest.contains(k) }
         if !rest.isEmpty, fold(latest.isEmpty ? L("Servers", "Server") : L("Other servers", "Server khác"), "server.rack", "servers", rest.count) { rest.forEach(place) }
     }
@@ -166,7 +168,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
         hint.stringValue = switch shelf {
         case .servers where joining != nil: L("Goes into the tab “\(joining!)”", "Sẽ vào tab “\(joining!)”")
         case .servers, .keys: L("⌘-click to pick several and open them side by side", "Giữ ⌘ và bấm để chọn nhiều, mở cạnh nhau")
-        case .commands, .library: L("In a terminal: ☆ Commands, or \(TermKeys.label(.commands))", "Trong terminal: bấm ☆ Lệnh, hoặc \(TermKeys.label(.commands))")
+        case .commands, .library: L("In a terminal: the panel at the top right, or \(TermKeys.label(.commands))", "Trong terminal: bấm nút góc trên bên phải, hoặc \(TermKeys.label(.commands))")
         }
         count.stringValue = L("\(n) picked", "Đã chọn \(n)")
         go.title = n == 1 ? L("Open", "Mở") : L("Open \(n) side by side", "Mở \(n) màn cạnh nhau")
@@ -200,9 +202,13 @@ final class TermStart: NSView, NSTextFieldDelegate {
         }
         let all = rows
         func to(_ i: Int) { guard !all.isEmpty else { return }; at = (i + all.count) % all.count; mark(); layoutSubtreeIfNeeded(); all[at].scrollToVisible(all[at].bounds.insetBy(dx: 0, dy: -8)) }
+        func step(_ dx: Int, _ dy: Int) { if let i = TermTiling.next(from: at, dx: dx, dy: dy, in: all.map(\.frame)) { to(i) } else if dx != 0 { to(at + dx) } }
         switch s {
-        case #selector(NSResponder.moveDown(_:)): to(at + 1)
-        case #selector(NSResponder.moveUp(_:)): to(at - 1)
+        case #selector(NSResponder.moveDown(_:)): step(0, 1)
+        case #selector(NSResponder.moveUp(_:)): step(0, -1)
+        // Along the row, as long as there are no words to move in.
+        case #selector(NSResponder.moveRight(_:)) where field.stringValue.isEmpty: step(1, 0)
+        case #selector(NSResponder.moveLeft(_:)) where field.stringValue.isEmpty: step(-1, 0)
         case #selector(NSResponder.cancelOperation(_:)): if picked.isEmpty { field.stringValue = ""; fill() } else { picked = []; mark() }
         case #selector(NSResponder.insertNewline(_:)):
             if !picked.isEmpty { openPicked() } else if all.indices.contains(at), let g = all[at].goal { open(g) }
@@ -218,18 +224,28 @@ final class TermStart: NSView, NSTextFieldDelegate {
 
     override func layout() {
         super.layout()
-        let w = min(isDeck ? 760 : 560, bounds.width - 40), x = ((bounds.width - w) / 2).rounded(), top = max(18, min(56, bounds.height * 0.08)).rounded()
+        let w = min(980, bounds.width - 40), x = ((bounds.width - w) / 2).rounded(), top: CGFloat = 20
         let a = add.isHidden ? 0 : add.intrinsicContentSize.width + 8
-        box.frame = NSRect(x: x, y: top, width: w - a, height: 34)
-        add.frame = NSRect(x: x + w - a + 8, y: top, width: max(0, a - 8), height: 34)
+        box.frame = NSRect(x: x, y: top, width: w - a, height: 36)
+        add.frame = NSRect(x: x + w - a + 8, y: top, width: max(0, a - 8), height: 36)
         let low: CGFloat = 52
         scroll.frame = NSRect(x: x - 8, y: top + 46, width: w + 16, height: max(0, bounds.height - top - 46 - low))
         deck.frame = NSRect(x: x, y: top + 48, width: w, height: max(0, bounds.height - top - 48 - low))
-        var y: CGFloat = 0
+        // Cards, as many beside each other as there is room for.
+        let gap: CGFloat = 10, n = max(1, Int((w + gap) / (230 + gap))), each = ((w - gap * CGFloat(n - 1)) / CGFloat(n)).rounded(.down)
+        var y: CGFloat = 0, col = 0
         for l in lines {
-            if let h = l.head as? TermFoldHead { h.frame = NSRect(x: 8, y: y + 8, width: w, height: TermFoldHead.height); y += 40 } else if let h = l.head { h.frame = NSRect(origin: NSPoint(x: 14, y: y + 16), size: h.fittingSize); y += 40 }
-            if let r = l.row { r.frame = NSRect(x: 8, y: y, width: w, height: 38); y += 40 }
+            if let h = l.head {
+                if col > 0 { y += TermStartRow.height + gap; col = 0 }
+                if y > 0 { y += 6 }
+                if h is TermFoldHead { h.frame = NSRect(x: 8, y: y, width: w, height: TermFoldHead.height); y += TermFoldHead.height + 4 } else { h.frame = NSRect(origin: NSPoint(x: 16, y: y + 8), size: h.fittingSize); y += 36 }
+            }
+            if let r = l.row {
+                r.frame = NSRect(x: 8 + CGFloat(col) * (each + gap), y: y, width: each, height: TermStartRow.height)
+                col += 1; if col == n { col = 0; y += TermStartRow.height + gap }
+            }
         }
+        if col > 0 { y += TermStartRow.height + gap }
         list.frame = NSRect(x: 0, y: 0, width: w + 16, height: y + 4)
         none.frame = NSRect(x: x + 8, y: top + 56, width: w, height: 18)
         hint.frame = NSRect(x: x + 8, y: bounds.height - 34, width: w, height: 18)
@@ -240,9 +256,9 @@ final class TermStart: NSView, NSTextFieldDelegate {
     }
 }
 
-/// A wide line of that page. What else can be done with it is on buttons that come with the pointer.
+/// A card of that page: what it is, and a word more under it. What else can be done with it is on buttons that come with the pointer.
 final class TermStartRow: NSView {
-    var goal: TermStart.Goal?
+    var goal: TermStart.Goal? { didSet { needsDisplay = true } }
     var onPress: (NSEvent.ModifierFlags) -> Void = { _ in }, onDrag: ((NSEvent) -> Void)?
     var lit = false { didSet { if lit != oldValue { needsDisplay = true; showTools() } } }
     var on = false { didSet { if on != oldValue { needsDisplay = true }; setAccessibilitySelected(on) } }
@@ -273,25 +289,24 @@ final class TermStartRow: NSView {
     override func accessibilityPerformPress() -> Bool { onPress([]); return true }
     override func mouseDown(with e: NSEvent) { if window?.isDrag(e) == true { onDrag?(e) } else { TermMotion.tap(self); onPress(e.modifierFlags) } }
     private func showTools() { for b in tools { b.isHidden = !(hovering || lit) } }
-    override func layout() { super.layout(); for (i, b) in tools.enumerated() { b.frame = NSRect(x: bounds.width - 36 - CGFloat(i) * 30, y: 6, width: 28, height: 26) } }
+    override func layout() { super.layout(); for (i, b) in tools.enumerated() { b.frame = NSRect(x: bounds.width - 36 - CGFloat(i) * 30, y: 15, width: 28, height: 26) } }
 
     override func draw(_ dirtyRect: NSRect) {
-        let r = min(look.small, 9), p = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r)
-        if on || lit || hovering { look.shade(on ? 0.14 : lit ? 0.1 : 0.06).setFill(); p.fill() }
-        if on { look.ink.setStroke(); p.lineWidth = 1; p.stroke() }
-        let tile = NSRect(x: 8, y: 6, width: 26, height: 26)
-        look.shade(on ? 0.24 : 0.12).setFill(); NSBezierPath(roundedRect: tile, xRadius: min(look.small, 7), yRadius: min(look.small, 7)).fill()
-        if let i = look.icon(on ? "checkmark" : icon, 12, look.ink, on ? .bold : .medium) { i.draw(in: NSRect(x: tile.midX - i.size.width / 2, y: tile.midY - i.size.height / 2, width: i.size.width, height: i.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil) }
+        let r = min(look.small + 3, 11), p = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r)
+        look.shade(on ? 0.14 : lit || hovering ? 0.09 : 0.045).setFill(); p.fill()
+        (on ? look.accent : look.shade(lit ? 0.32 : 0.13)).setStroke(); p.lineWidth = on ? 2 : 1; p.stroke()
+        let hue: FormLook.Hue = switch goal { case .place(let k): k == .local ? .plain : .server; case .group: .group; case .key: .key; case nil: .plain }
+        let tile = NSRect(x: 11, y: 11, width: 34, height: 34)
+        (on ? look.accent : look.tile(hue)).setFill(); NSBezierPath(roundedRect: tile, xRadius: min(look.small, 9), yRadius: min(look.small, 9)).fill()
+        look.put(on ? "checkmark" : icon, 14, on ? look.onAccent : look.hue(hue), in: tile)
         func text(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ c: NSColor) -> NSAttributedString {
             let st = NSMutableParagraphStyle(); st.lineBreakMode = .byTruncatingMiddle
             return NSAttributedString(string: s, attributes: [.font: look.font(size, weight), .foregroundColor: c, .paragraphStyle: st])
         }
-        var right = bounds.width - (hovering || lit ? 12 + CGFloat(tools.count) * 30 : 12)
-        if !detail.isEmpty {
-            let d = text(detail, 12, .regular, look.quiet), s = d.size(), w = min(s.width + 1, bounds.width * 0.42)
-            d.draw(in: NSRect(x: right - w, y: ((bounds.height - s.height) / 2).rounded(), width: w, height: s.height)); right -= w + 12
-        }
+        let room = max(0, bounds.width - 56 - (hovering || lit ? 10 + CGFloat(tools.count) * 30 : 12))
         let t = text(title, 13.5, .medium, look.ink), h = t.size().height
-        t.draw(in: NSRect(x: 44, y: ((bounds.height - h) / 2).rounded(), width: max(0, right - 44), height: h))
+        t.draw(in: NSRect(x: 56, y: detail.isEmpty ? ((bounds.height - h) / 2).rounded() : 11, width: room, height: h))
+        if !detail.isEmpty { text(detail, 12, .regular, look.quiet).draw(in: NSRect(x: 56, y: 30, width: room, height: 16)) }
     }
+    static let height: CGFloat = 56
 }
