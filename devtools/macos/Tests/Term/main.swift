@@ -339,7 +339,7 @@ do {
     check(again.groups == [g] && again.recent.count == 8 && again.recent.first == "config:a" && Set(again.recent).count == 8, "kept: \(again.groups) \(again.recent)")
     check(again.commands.first?.group == "Disk", "a command's group")
     let mixed = [("b", "x", "G2"), ("", "y", "G10"), ("a", "z", ""), ("", "w", "G2")].map { TermCommand(name: $0.0, text: $0.1, group: $0.2) }
-    check(TermCommand.inOrder(mixed).map(\.text) == ["z", "w", "x", "y"], "commands in the order they are listed, for their keys")
+    check(TermCommand.inOrder(mixed).map(\.text) == ["z", "w", "x", "y"], "commands in the order they are listed")
     c.group = String(repeating: "x", count: 41); check(c.problem == .group, "a long group name"); c.group = "a\nb"; check(c.problem == .group, "one line")
     try? again.remove(group: g.id); check(TermStore(folder: home).groups.isEmpty, "a group removed")
     check(!TermGroup(name: "", places: ["local"]).isFine && !TermGroup(name: "x").isFine && !TermGroup(name: "x", places: Array(repeating: "local", count: 17)).isFine, "a group that will not do")
@@ -394,10 +394,10 @@ do {
     Lang.override = nil
     check(Set(TermAct.allCases.map(TermKeys.label)).count == TermAct.allCases.count, "no key twice")
     check(TermKeys.label(.big) == "⇧⌘↩" && TermKeys.label(.moveLeft) == "⌥⇧⌘←" && TermKeys.label(.full) == "⌃⌘F" && TermKeys.label(.nextTab) == "⌃⇥", "signs in the usual order")
-    check(shown.contains { $0.keys == ["⌥⌘←→↑↓"] } && shown.contains { $0.keys == ["⌘G", "⇧⌘G"] } && shown.contains { $0.keys == ["⌥⌘1–9"] }, "arrows on one sign, others apart")
+    check(shown.contains { $0.keys == ["⌥⌘←→↑↓"] } && shown.contains { $0.keys == ["⌘G", "⇧⌘G"] } && shown.contains { $0.keys == ["⌘1–9"] }, "arrows on one sign, others apart")
     check(TermKeys.stroke([.command, .shift], "T", 17) == .act(.reopen) && TermKeys.stroke([.command, .shift], "|", 42) == .act(.commands) && TermKeys.stroke([.command, .shift], "+", 24) == .act(.larger) && TermKeys.stroke(.command, "=", 24) == .act(.larger) && TermKeys.stroke([.command, .shift], "}", 30) == .act(.nextTab), "letters as Shift gives them, and the second ways")
     check(TermKeys.stroke([.command, .option, .numericPad, .function], "\u{F702}", 123) == .act(.left), "arrows as macOS sends them")
-    check(TermKeys.stroke(.command, "3", 20) == .tab(3) && TermKeys.stroke([.command, .option], "9", 25) == .command(9) && TermKeys.stroke(.command, "0", 29) == .act(.usual), "numbers")
+    check(TermKeys.stroke(.command, "3", 20) == .tab(3) && TermKeys.stroke([.command, .option], "9", 25) == nil && TermKeys.stroke(.command, "0", 29) == .act(.usual), "numbers")
     for (m, c, k) in [(NSEvent.ModifierFlags.control, "c", UInt16(8)), (.control, "d", 2), (.control, "r", 15), ([], "\t", 48), (.option, "f", 3), (.command, "c", 8), (.command, "v", 9), (.command, "a", 0), ([], "\u{F700}", 126)] { check(TermKeys.stroke(m, c, k) == nil, "left alone: \(c)") }
 }
 

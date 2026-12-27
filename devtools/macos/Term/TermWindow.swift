@@ -639,7 +639,6 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         guard e.type == .keyDown, attachedSheet == nil, let s = TermKeys.stroke(e.modifierFlags, e.charactersIgnoringModifiers ?? "", e.keyCode) else { return false }
         switch s {
         case .tab(let n): pick(n == 9 ? tabs.count - 1 : n - 1)
-        case .command(let n): if !e.isARepeat { use(at: n - 1) }
         case .act(let a): if !e.isARepeat || Self.repeats.contains(a) { run(a) }
         }
         return true
@@ -865,12 +864,6 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         type(c.text + (c.runs ? "\r" : ""), into: list)
         root.drawer = false
         focusScreen()
-    }
-    /// One of the person's own, by its place in their list.
-    private func use(at i: Int) {
-        let list = TermCommand.inOrder(store.commands)
-        guard space?.body == .screens, list.indices.contains(i) else { return NSSound.beep() }
-        use(list[i])
     }
     private func showKeys() { if attachedSheet == nil { present(TermKeysSheet(look)) } }
     func tell(_ words: String) {
