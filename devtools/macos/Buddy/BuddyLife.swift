@@ -116,7 +116,7 @@ import Vision
         due?.invalidate(); due = nil
         let items = book.due(now)
         if !items.isEmpty {
-            save(); onChange()
+            save(); BuddyToday.shared.said(items.map(\.item)); onChange()
             for (r, late) in items {
                 company?.post(.reminder, title: ReminderBook.title(r, late: late),
                               detail: r.what.isEmpty ? L("The time you set has come.", "Đã tới giờ bạn hẹn.") : r.what)

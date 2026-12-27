@@ -220,8 +220,18 @@ struct SlashList: View {
     @ObservedObject var chat: BuddyChat
     var body: some View {
         let list = ChatCommand.matching(chat.draft)
+        // Only "/": the questions kept at hand too. Under a conversation they are here instead of over the box.
+        let kept = chat.draft == "/" && !chat.lines.isEmpty && chat.run == nil && chat.ready && !chat.busy ? BuddySettings.presets : []
         if !list.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
+            // The whole list is taller than the window: it scrolls, and the box under it stays.
+            ScrollView { VStack(alignment: .leading, spacing: 0) {
+                if !kept.isEmpty {
+                    ForEach(kept, id: \.self) { q in
+                        Button { chat.draft = q; chat.send() } label: { Text(q).font(.system(size: 13)).lineLimit(1).padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).contentShape(Rectangle()) }
+                            .buttonStyle(Hover())
+                    }
+                    Tone.line.frame(height: 1).padding(.horizontal, 10).padding(.vertical, 4)
+                }
                 ForEach(list, id: \.self) { c in
                     Button { chat.draft = "/" + c.rawValue; chat.send() } label: {
                         HStack(spacing: 10) {
@@ -233,8 +243,8 @@ struct SlashList: View {
                     }
                     .buttonStyle(Hover())
                 }
-            }
-            .padding(4)
+            }.padding(4) }
+            .frame(height: min(330, CGFloat(list.count + kept.count) * 32 + (kept.isEmpty ? 8 : 17)))
             .background(Tone.solid, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Tone.line))
             .padding(.horizontal, 16)

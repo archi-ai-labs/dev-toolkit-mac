@@ -187,6 +187,34 @@ do {
         check(area.contains(s) && area.contains(w.frame) && area.contains(c), "không cái nào ra khỏi màn hình \(b)")
         check(!s.intersects(w.frame) && !s.intersects(c), "dải, bong bóng, chat không đè nhau \(b)")
     }
+    do {   // The card of today: beside the chat, clear of the buddy, never off the screen.
+        let s = CGSize(width: 220, height: 290)
+        for b in [corner, middle, top, near] {
+            let c = CGRect(origin: BesidePlace.chat(chat, buddy: b, strip: nil, area: area), size: chat)
+            guard let at = BesidePlace.today(s, chat: c, buddy: b, area: area) else { check(false, "thẻ hôm nay có chỗ đứng"); continue }
+            let r = CGRect(origin: at, size: s)
+            check(area.contains(r) && !r.intersects(c) && r.maxY == c.maxY, "thẻ hôm nay đứng cạnh khung chat, ngang mép trên")
+            check((c.midX < b.midX) == (r.midX < c.midX) || r.minX > b.minX, "thẻ hôm nay ở phía xa nhân vật khi đủ chỗ")
+        }
+        check(BesidePlace.today(s, chat: CGRect(x: 10, y: 20, width: 420, height: 600), buddy: .zero, area: CGRect(x: 0, y: 0, width: 640, height: 700)) == nil, "không đủ chỗ thì không hiện")
+    }
+    do {   // What is left today: habits and reminders in the order of the day.
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 12))!
+        func rem(_ id: String, _ h: Double) -> BuddyReminder { BuddyReminder(id: id, at: cal.startOfDay(for: now).timeIntervalSince1970 + h * 3600, what: id) }
+        func row(_ id: String, _ at: Int?, _ state: String = "pending") -> HabitPlan.Row { .init(id: id, text: id, at: at, state: state) }
+        let plan = HabitPlan(rows: [row("a", 420, "done"), row("b", 480), row("x", 500, "skipped"), row("c", 1260), row("night", 30), row("none", nil)])
+        var kept = TodayList.Kept(fired: [rem("said", 9), rem("old", -5)], gone: [])
+        func list(_ r: [BuddyReminder]) -> TodayList { TodayList(plan: plan, reminders: r, kept: kept, now: now, cal: cal) }
+        let l = list([rem("late", 15), rem("tomorrow", 30)])
+        check(l.left.map(\.text) == ["b", "said", "late", "c", "night", "none"], "hôm nay theo thứ tự giờ: \(l.left.map(\.text))")
+        check(l.done.map(\.text) == ["a"] && l.left[1].late && !l.left[2].late, "việc xong rời danh sách, lời hẹn đã báo thì ghi quá giờ")
+        kept.tick(kept.fired[0]); kept.tick(rem("late", 15))
+        let m = list([])
+        check(m.left.map(\.text) == ["b", "c", "night", "none"] && m.done.map(\.text) == ["a", "said", "late"] && !m.done.contains(where: \.late), "đánh dấu lời hẹn thì nó sang phần đã xong")
+        check(kept.untick(rem("late", 15), now: now) && !kept.untick(rem("said", 9), now: now) && kept.fired.map(\.id).contains("said") && kept.gone.isEmpty, "bỏ đánh dấu thì lời hẹn trở lại")
+        check(TodayList(plan: nil, reminders: [], kept: .init(), now: now, cal: cal).isEmpty, "không có gì thì không có thẻ")
+    }
     check(BesidePlace.strip(small, buddy: middle, area: area).maxY < middle.minY && BesidePlace.strip(small, buddy: corner, area: area).minY > corner.maxY, "dưới chân, sát đáy thì trên đầu")
     check(BesidePlace.bubble(bubble, buddy: middle, strip: nil, area: area).tail != nil && BesidePlace.bubble(bubble, buddy: top, strip: nil, area: area).tail == nil, "sát mép trên thì đứng cạnh, không đuôi")
     let tall = CGSize(width: 240, height: 90), near = CGRect(x: 600, y: 50, width: 164, height: 168)

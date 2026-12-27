@@ -11,6 +11,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **What is left today, on a small card beside the chat:** habits and the reminders you set, in the order of the day. Press one
+  and it leaves the list; **Done** at the bottom brings it back. The list button in the chat's header hides the card, and then
+  shows how many are left. The weather sits in the card's corner.
 - **AI agents on this Mac can work with Dev Buddy**, over the MCP server that was already on port 4400: read and change goals,
   habits, what you follow and the character library; read this Mac's health, open ports, AI usage and the news. Each change
   shows at once, with the name the agent gives itself and an Undo. An agent needs the key in the app's support folder. The
@@ -51,6 +54,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **A roomier chat:** the day's list and the lines of weather and news no longer sit over the conversation (news and what you
+  follow are in the **Brief** tab), the header is one line, and the box is one line until you write more. The questions at hand
+  show in an empty chat, or when you type `/`. An empty chat no longer loses its tabs and its box when the list is long.
 - Health › Limits: each group in the list has an icon and a title that stands out, with its items indented under it.
 - Health › Limits opens with four main measures instead of fourteen. The rest are under one button; any that is past its
   limit, changed, switched off or has a suggestion shows by itself.
