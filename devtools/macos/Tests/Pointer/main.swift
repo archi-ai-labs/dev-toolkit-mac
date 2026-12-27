@@ -1,0 +1,274 @@
+import CoreGraphics
+import Foundation
+import simd
+
+// The pointers after the buddy's characters: what is kept, changed and given back, with a pretend system, and the art itself.
+// Never touches the real pointer.
+
+var passed = 0, failed = 0
+func check(_ ok: Bool, _ what: String, line: UInt = #line) {
+    if ok { passed += 1 } else { failed += 1; print("  WRONG [line \(line)] \(what)") }
+}
+func trouble(_ work: () throws -> Void) -> PointerKeeper.Trouble? { do { try work(); return nil } catch { return error as? PointerKeeper.Trouble } }
+
+final class PretendServer: PointerServer {
+    var store: [String: PointerImage] = [:], ignores: Set<String> = [], writes = 0, refreshes = 0
+    func read(_ name: String) -> PointerImage? { store[name] }
+    func write(_ name: String, _ image: PointerImage) -> Int32 { writes += 1; if image.frames > 24 { return 1000 }   // as macOS 27 does
+         if !ignores.contains(name) { store[name] = image }; return 0 }
+    func remove(_ name: String) -> Int32 { store[name] = nil; return 0 }
+    func refresh() { refreshes += 1 }
+}
+func plain(_ size: CGSize, _ grey: CGFloat) -> PointerImage {
+    let images = [1, 2].map { (s: Int) -> CGImage in
+        let c = CGContext(data: nil, width: Int(size.width) * s, height: Int(size.height) * s, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.setFillColor(CGColor(srgbRed: grey, green: grey, blue: grey, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 40, height: 40)); return c.makeImage()!
+    }
+    return PointerImage(size: size, hot: CGPoint(x: 5, y: 5), images: images)
+}
+let arrow = PointerRole.arrow.name, hand = PointerRole.hand.name
+let apple = plain(CGSize(width: 28, height: 40), 0), appleHand = plain(CGSize(width: 32, height: 32), 1)
+func look() -> [PointerRole: PointerImage] { PointerArt.set().filter { $0.key == .arrow || $0.key == .hand } }
+let root = FileManager.default.temporaryDirectory.appendingPathComponent("pointer-tests-\(UUID().uuidString)")
+var folders = 0
+func fresh() -> (PretendServer, URL) {
+    folders += 1
+    let s = PretendServer(); s.store = [arrow: apple, hand: appleHand]
+    return (s, root.appendingPathComponent("\(folders)"))
+}
+
+// MARK: Change and give back
+
+do {
+    let (s, dir) = fresh(), k = try PointerKeeper(server: s, folder: dir)
+    check(trouble { try k.apply(look()) } == .elsewhere && s.writes == 0, "nothing changes without the claim")
+    check(k.claim() && k.state() == .off, "off to begin with")
+    try k.apply(look())
+    check(k.state() == .on && s.store[arrow]!.matches(PointerArt.pointer(.arrow)), "the cat is on")
+    check(k.entries.allSatisfy { $0.original != nil }, "both originals are on disk")
+    try k.apply(look())
+    check(k.entries[0].original!.matches(apple), "a second look does not become the original")
+    check(try k.restore().count == 2 && s.store[arrow]!.matches(apple, tolerance: 0) && s.store[hand]!.matches(appleHand, tolerance: 0), "both given back, pixel for pixel")
+    let drawn = s.refreshes
+    check(try drawn == 3 && k.restore().isEmpty && k.state() == .off && s.refreshes == drawn, "drawn anew after every change; giving back twice is harmless")
+}
+
+// MARK: After a crash
+
+do {
+    let (s, dir) = fresh()
+    var k: PointerKeeper? = try PointerKeeper(server: s, folder: dir)
+    check(k!.claim(), "claimed"); try k!.apply(look())
+    let other = try PointerKeeper(server: s, folder: dir)
+    check(!other.claim() && trouble { try other.restore() } == .elsewhere, "a second copy may not touch it while the first lives")
+    k = nil   // died without giving back
+    check(other.claim(), "the claim is free once its holder is gone")
+    check(try other.restore().count == 2 && s.store[arrow]!.matches(apple, tolerance: 0), "the next one gives the originals back")
+}
+do {
+    let (s, dir) = fresh(), k = try PointerKeeper(server: s, folder: dir)
+    _ = k.claim(); try k.apply(look())
+    try Data("broken".utf8).write(to: dir.appendingPathComponent("changed.plist"))
+    check(try k.restore().count == 2 && s.store[arrow]!.matches(apple, tolerance: 0), "a broken list: our art is known by its size, the first originals are used")
+    try k.apply(look()); try FileManager.default.removeItem(at: dir.appendingPathComponent("changed.plist"))
+    try k.apply(look())
+    check(k.entries[0].original!.matches(apple), "a lost list: our own art is not taken for the original")
+    try FileManager.default.removeItem(at: dir); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    check(trouble { try k.apply(look()) } == .noOriginal(arrow), "everything lost: refuses rather than keeping our art as the original")
+}
+
+do {   // the spinning ball of macOS 27.3.1 has 30 frames, and only 24 are taken back
+    let (s, dir) = fresh(), k = try PointerKeeper(server: s, folder: dir)
+    _ = k.claim(); s.store[hand]!.frames = 30
+    check(trouble { try k.apply(look()) } == .noWayBack(hand) && s.store[arrow]!.matches(apple) && s.store[hand]!.frames == 30, "what could not be given back is never changed")
+}
+
+// MARK: A system that says no, and others who change the pointer
+
+do {
+    let (s, dir) = fresh(), k = try PointerKeeper(server: s, folder: dir)
+    _ = k.claim(); s.ignores = [hand]
+    check(trouble { try k.apply(look()) } == .refused("\(hand) (0)"), "success without effect is found out")
+    check(s.store[arrow]!.matches(apple) && k.state() == .off, "and what was changed goes back")
+    s.ignores = []; try k.apply(look()); s.ignores = [arrow]
+    check(trouble { try k.restore() } == .notGivenBack(arrow) && k.entries.count == 1, "one that will not go back is said, and kept for the next try")
+    s.ignores = []
+    check(try k.restore() == [.arrow] && s.store[arrow]!.matches(apple), "the next try works")
+}
+do {
+    let (s, dir) = fresh(), k = try PointerKeeper(server: s, folder: dir)
+    _ = k.claim(); try k.apply(look())
+    let red = plain(CGSize(width: 28, height: 40), 0.5); s.store[arrow] = red   // such as a new colour in System Settings
+    check(k.state() == .changedElsewhere, "a pointer from somebody else is noticed")
+    check(try k.restore() == [.hand] && s.store[arrow]!.matches(red), "and left alone")
+    s.store[hand] = nil; try k.apply(look()); s.store[arrow] = red
+    check(try k.restore() == [.hand] && s.store[hand] == nil, "a hand that was not loaded is taken away again")
+    try k.apply(look()); s.store[arrow] = red; s.store[hand] = nil
+    check(k.state() == .off, "loaded anew by macOS: may be put on again")
+}
+
+// MARK: The art
+
+for role in PointerRole.allCases {
+    let p = PointerArt.pointer(role), size = PointerArt.canvas(role), n = PointerArt.frames(role)
+    check(p.pictures.map(\.width) == PointerArt.scales(role).map { Int(size.width * $0) } && p.pictures.allSatisfy { $0.height * Int(size.width) == $0.width * Int(size.height) * n }, "\(role): every resolution, frames below each other")
+    let whole = PointerArt.picture(role, scale: 10)!, w = whole.width, h = whole.height / n, plain = PointerImage.Picture(whole)!.plain!
+    var top = Int.max, left = Int.max, right = 0, bottom = 0
+    for y in 0..<h { for x in 0..<w where plain[(y * w + x) * 4 + 3] > 200 { top = min(top, y); left = min(left, x); right = max(right, x); bottom = max(bottom, y) } }
+    check(right < w - 8 && bottom < h - 8 && left > 8 && top > 8, "\(role): nothing is cut off")
+    check(abs(CGFloat(left + right + 1) / 20 - p.hot.x) < 0.1 && abs(CGFloat(top + bottom + 1) / 20 - p.hot.y) < 0.1, "\(role): the hot spot is the middle of the dot")
+    check(![CGSize(width: 28, height: 40), CGSize(width: 32, height: 32), CGSize(width: 24, height: 24)].contains(size), "\(role): never the size of a system pointer")
+}
+let turning = PointerArt.pointer(.busy)
+let again = try PropertyListDecoder().decode(PointerImage.self, from: PropertyListEncoder().encode(turning))
+check(turning.frames == 24 && again.matches(turning, tolerance: 0), "written and read again it is the same")
+
+// MARK: The animal
+
+func run(_ c: inout Creature, _ seconds: Float, _ input: (Float) -> Creature.Input) { var t: Float = 0; while t < seconds { t += 1 / 60; c.step(1 / 60, input(t)) } }
+do {
+    var c = Creature(at: .zero)
+    let spot = SIMD2<Float>(300, 300)
+    run(&c, 1.5) { _ in .init(at: spot) }
+    let rest = simd_distance(c.body, spot)
+    check(rest > 20 && rest < 60 && c.doing == .rest && c.pace == 20, "stands beside the pointer, not on it (\(rest)); only the tail moves")
+    let seat = c.body
+    run(&c, 1) { t in .init(at: spot + SIMD2(sin(t * 9) * 4, 0)) }; check(simd_distance(c.body, seat) < 1.5, "stays while the hand moves a little")
+
+    // It looks where it goes, all the way round, and never jumps.
+    func going(_ way: SIMD2<Float>) -> Creature { var c = Creature(at: .zero); run(&c, 0.8) { t in .init(at: way * t) }; return c }
+    func looks(_ way: SIMD2<Float>) -> SIMD2<Float> { let h = going(way).head; return SIMD2(cos(h), sin(h)) }
+    check(looks(SIMD2(400, 0)).x > 0.9 && looks(SIMD2(-400, 0)).x < -0.9 && looks(SIMD2(0, 400)).y > 0.9 && looks(SIMD2(0, -400)).y < -0.9, "looks to the right, the left, the viewer and away")
+    check(going(SIMD2(0, -400)).shape().spots.isEmpty && going(SIMD2(0, 400)).shape().spots.count == 2, "no eyes from behind, two from the front")
+    for x in [Float(-60), 0, 60] {
+        var c = Creature(at: .zero); run(&c, 1) { t in .init(at: SIMD2(x, -300) * min(t * 2, 1)) }
+        run(&c, 1.2) { _ in .init(at: SIMD2(x, -300)) }; check(c.doing == .rest && c.shape().spots.count >= 1 && sin(c.head) > 0.2 && c.pace == 20, "shows its face again after it went away (\(x))")
+    }
+    check(going(SIMD2(1200, 0)).length > 1.3 && going(SIMD2(100, 0)).length < 1.1, "gets long in a hurry")
+    var where_ = "", worst: Float = 0, turned: Float = 0, edge: Float = 1e3
+    for path in [{ t in t < 1 ? SIMD2(t * 700, 0) : SIMD2(700 - (t - 1) * 700, 0) }, { t in SIMD2(cos(t * 5) * 200, sin(t * 5) * 160) }, { t in SIMD2(sin(t * 11) * 600, cos(t * 8) * 400) }] as [(Float) -> SIMD2<Float>] {
+        for pressed in [false, true] {
+            var c = Creature(at: path(0)), before = c.shape(), look = c.head
+            for i in 1...240 {
+                c.step(1 / 120, .init(at: path(Float(i) / 120), pressed: pressed, scrolled: i > 90 && i < 130 ? (i < 110 ? -20 : 20) : 0, louder: i == 150))
+                let now = c.shape()
+                for (n, (a, b)) in zip(before.bones, now.bones).enumerated() { if simd_length(a.a - b.a) > worst { worst = simd_length(a.a - b.a); where_ = "bone \(n), picture \(i), pressed \(pressed)" }; for j in [b.a, b.b] { edge = min(edge, j.x - j.w, j.y - j.w, Float(Creature.side) - j.x - j.w, Float(Creature.side) - j.y - j.w) } }
+                turned = max(turned, abs(c.head - look)); look = c.head; before = now
+            }
+        }
+    }
+    check(worst < 9 && turned < 0.16, "no part jumps between two pictures (\(worst) points at \(where_), \(turned) rad)")
+    check(edge > 3, "stays inside its square, edge and all (\(edge))")
+    run(&c, 1) { t in .init(at: SIMD2(300 + t * 6000, 300)) }; check(simd_distance(c.body, SIMD2(6300, 300)) < Creature.reach + 110, "keeps up with a very fast hand")
+
+    run(&c, 2) { _ in .init(at: .zero) }
+    let clicks = c.clicks
+    c.step(1 / 60, .init(at: .zero, pressed: true)); c.step(1 / 60, .init(at: .zero)); check(c.clicks == clicks + 1 && c.doing == .pat, "feels even a short click")
+    run(&c, 0.5) { _ in .init(at: .zero) }; check(c.doing == .rest, "and is done with it soon")
+    run(&c, 0.5) { t in .init(at: SIMD2(t * 200, 0), pressed: true) }; check(c.doing == .carry && c.clicks == clicks + 2 && simd_distance(c.body, SIMD2(100, 0)) < 50, "holds what is dragged")
+    run(&c, 1) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .rest, "and lets go of it")
+let before = c.body
+    run(&c, 0.6) { _ in .init(at: SIMD2(100, 0), scrolled: -12) }
+    check(c.doing == .roll && c.pace == 120 && c.body.y > before.y + 15, "rolls down beside the pointer while the hand scrolls down")
+    run(&c, 2.2) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .rest && c.pace == 20 && simd_distance(c.body, before) < 12, "stands up again and comes back (\(c.doing), \(c.pace), \(simd_distance(c.body, before)))")
+    run(&c, 0.6) { _ in .init(at: SIMD2(100, 0), scrolled: 12) }; check(c.body.y < before.y - 15, "and up when it scrolls up")
+    run(&c, 1.6) { _ in .init(at: SIMD2(100, 0)) }
+    c.step(1 / 60, .init(at: SIMD2(100, 0), louder: true)); run(&c, 0.4) { _ in .init(at: SIMD2(100, 0)) }
+    check(c.doing == .call && c.call > 0.9 && c.shape().spots.count == 3, "says meow when the volume changes, with its mouth open")
+    run(&c, 1.3) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .rest && c.call == 0, "only for a moment")
+    run(&c, 1) { _ in .init(at: SIMD2(100, 0), waiting: true) }; check(c.doing == .wait && c.idle == 0, "waits while the Mac is busy")
+    run(&c, 2) { _ in .init(at: SIMD2(100, 0), text: true) }; check(c.strength > 0.2 && c.strength < 0.4, "faint over text")
+    run(&c, 2.5) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .sit, "sits down")
+    run(&c, 10) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .sleep && c.pace == 20 && !c.gone, "falls asleep")
+    run(&c, 14) { _ in .init(at: SIMD2(100, 0)) }; check(c.gone && c.strength == 0 && c.pace == 0, "is gone after a long rest, and nothing is drawn")
+    run(&c, 0.5) { t in .init(at: SIMD2(100 + t * 100, 0)) }; check(!c.gone && c.strength == 1, "and back at the first move")
+}
+
+// Its own calls: when stroked, when the hand comes back, and once in a long while.
+do {
+    var c = Creature(at: .zero)
+    run(&c, 1.2) { t in .init(at: SIMD2(sin(t * 28) * 45, 0)) }; run(&c, 2.2) { _ in .init(at: .zero) }
+    check(c.calls == 2 && c.call == 0, "calls twice when the hand strokes it (\(c.calls))")
+    for (name, path) in [("a straight way", { t in SIMD2(t * 900, 0) }), ("circles", { t in SIMD2(cos(t * 4) * 200, sin(t * 4) * 200) }), ("small work", { t in SIMD2(sin(t * 5) * 60, 0) })] as [(String, (Float) -> SIMD2<Float>)] {
+        var c = Creature(at: path(0)); run(&c, 6) { t in .init(at: path(t)) }; check(c.calls == 0, "silent on \(name)")
+    }
+    c = Creature(at: .zero); run(&c, 1.2) { t in .init(at: SIMD2(sin(t * 28) * 45, 0), pressed: true) }; check(c.calls == 0, "silent while something is dragged")
+    c = Creature(at: .zero); run(&c, 40) { _ in .init(at: .zero) }; run(&c, 1) { t in .init(at: SIMD2(t * 90, 0)) }; check(c.calls == 0, "silent after a short rest")
+    run(&c, 130) { _ in .init(at: SIMD2(90, 0)) }; run(&c, 1) { t in .init(at: SIMD2(90 + t * 90, 0)) }; check(c.calls == 1, "greets after a long one (\(c.calls))")
+    run(&c, 1210) { t in .init(at: SIMD2(180 + sin(t) * 80, 0)) }; check(c.calls == 3, "once in ten minutes of work (\(c.calls))")
+    c = Creature(at: .zero); run(&c, 1) { t in .init(at: .zero, louder: t < 0.02) }; check(c.calls == 0 && c.call > 0, "a change of the volume shows the bubble but makes no sound")
+}
+
+// Makes room for what is under the pointer.
+do {
+    var c = Creature(at: SIMD2(-200, 0)); c.yields = true
+    run(&c, 0.5) { t in .init(at: SIMD2(-200 + t * 400, 0)) }; check(c.strength == 1, "there while the hand moves")
+    let near = simd_distance(c.body, .zero)
+    run(&c, 1.2) { _ in .init(at: .zero) }; let far = simd_distance(c.body, .zero)
+    check(far > 58 && c.strength < 0.3, "aside and faint once it stops (\(near) to \(far), \(c.strength))")
+    run(&c, 1) { _ in .init(at: .zero) }; check(c.pace == 20 && c.strength < 0.3, "and then at rest there (\(c.pace))")
+    run(&c, 1) { t in .init(at: SIMD2(t * 70, 0)) }; check(c.strength < 0.3, "stays aside on the way to the next button")
+    run(&c, 0.6) { t in .init(at: SIMD2(70 + t * 900, 0)) }; check(c.strength > 0.95, "back when the hand goes on")
+    run(&c, 0.6) { t in .init(at: SIMD2(610 + t * 200, 0), link: true) }; check(c.strength < 0.35, "at once on a link")
+    c.yields = false; run(&c, 1.5) { _ in .init(at: SIMD2(730, 0)) }; check(c.strength == 1 && simd_distance(c.body, SIMD2(730, 0)) < 60, "stays close and clear when that is off")
+}
+
+// Asleep its belly goes up and down, its feet stay where they are, and it can be seen again.
+do {
+    for kind in Creature.Kind.allCases {
+        var c = Creature(at: .zero, kind: kind); c.yields = true; run(&c, 13) { _ in .init(at: .zero) }
+        var low: Float = 1e3, high: Float = -1e3, foot: [Float] = [], step: Float = 0, was: Float?
+        for _ in 0..<80 {
+            c.step(1 / 20, .init(at: .zero)); let s = c.shape()
+            let y = kind == .cat ? s.bones[0].a.y - s.bones[0].a.w : s.pieces.first { $0.place.w == 11 }!.place.y - s.pieces.first { $0.place.w == 11 }!.place.z
+            low = min(low, y); high = max(high, y); if let was { step = max(step, abs(y - was)) }; was = y
+            foot.append(kind == .cat ? s.bones[4].b.y : s.pieces.first { $0.place.w == 3 }!.place.y)
+        }
+        check(c.doing == .sleep && high - low > 1.5 && high - low < 6 && step < 0.6, "the \(kind) breathes in its sleep (\(high - low), \(step) at a time)")
+        check(foot.max()! - foot.min()! < 0.05 && c.pace == 20 && c.strength > 0.7, "feet still, few pictures, to be seen (\(c.pace), \(c.strength))")
+    }
+}
+
+// Dizzy when the hand goes round and round, and only then.
+do {
+    for (kind, way) in [(Creature.Kind.cat, 1), (.robot, -1)] as [(Creature.Kind, Float)] {
+        var c = Creature(at: SIMD2(70, 0), kind: kind)
+        run(&c, 1) { t in .init(at: SIMD2(cos(t * 10) * 70, way * sin(t * 10) * 70)) }; check(c.doing != .dizzy, "one round and a half is nothing")
+        var seen = false, worst: Float = 0, last: Float = 0
+        run(&c, 1.6) { t in .init(at: SIMD2(cos(10 + t * 10) * 70, way * sin(10 + t * 10) * 70)) }; seen = c.doing == .dizzy && c.pace == 120
+        for _ in 0..<240 { c.step(1 / 120, .init(at: .zero)); let x = c.shape().top.x; if last != 0 { worst = max(worst, abs(x - last)) }; last = x }
+        check(seen && worst < 5, "dizzy after some rounds (\(kind), \(worst))")
+        run(&c, 4) { t in .init(at: SIMD2(t * 20, 0)) }; check(c.dizzy == 0 && c.doing != .dizzy, "and well again")
+    }
+    for (name, path) in [("to and fro", { t in SIMD2(sin(t * 28) * 45, 0) }), ("a figure of eight", { t in SIMD2(sin(t * 5) * 150, sin(t * 10) * 70) }), ("a slow curve", { t in SIMD2(cos(t * 0.8) * 300, sin(t * 0.8) * 300) })] as [(String, (Float) -> SIMD2<Float>)] {
+        var c = Creature(at: path(0)), ever = false; var t: Float = 0
+        while t < 12 { t += 1 / 60; c.step(1 / 60, .init(at: path(t))); ever = ever || c.doing == .dizzy }; check(!ever, "not dizzy from \(name)")
+    }
+}
+
+// The robot moves as the cat does; only its body is another.
+do {
+    var worst: Float = 0, part: Float = 0, edge: Float = 1e3, most = 0
+    for path in [{ t in t < 1 ? SIMD2(t * 700, 0) : SIMD2(700 - (t - 1) * 700, 0) }, { t in SIMD2(cos(t * 5) * 200, sin(t * 5) * 160) }, { t in SIMD2(sin(t * 11) * 600, cos(t * 8) * 400) }] as [(Float) -> SIMD2<Float>] {
+        for pressed in [false, true] {
+            var c = Creature(at: path(0), kind: .robot), before = c.shape()
+            for i in 1...240 {
+                c.step(1 / 120, .init(at: path(Float(i) / 120), pressed: pressed, scrolled: i > 90 && i < 130 ? -20 : 0, louder: i == 170))
+                let now = c.shape(); most = max(most, now.pieces.count)
+                for q in now.pieces where q.more.w > 0 {
+                    let r = q.place.z; edge = min(edge, q.place.x - r, q.place.y - r, Float(Creature.side) - q.place.x - r, Float(Creature.side) - q.place.y - r)
+                    if let was = before.pieces.first(where: { $0.place.w == q.place.w }) { let d = simd_distance(SIMD2(q.place.x, q.place.y), SIMD2(was.place.x, was.place.y)); if d > worst { worst = d; part = q.place.w } }
+                }
+                before = now
+            }
+        }
+    }
+    check(worst < 9, "no part of the robot jumps between two pictures (\(worst) points, part \(part))")
+    check(edge > 3 && most < 48, "it stays inside its square (\(edge)), \(most) pieces at most")
+    func pieces(_ way: SIMD2<Float>) -> Int { var c = Creature(at: .zero, kind: .robot); run(&c, 0.8) { t in .init(at: way * t) }; return c.shape().pieces.count }
+    check(pieces(SIMD2(0, 400)) > pieces(SIMD2(0, -400)) + 5, "a face in front, none on its back")
+}
+
+try? FileManager.default.removeItem(at: root)
+print("Pointer: \(passed) passed, \(failed) wrong")
+exit(failed == 0 ? 0 : 1)

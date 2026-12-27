@@ -146,6 +146,10 @@ suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target
 # What agents may do (Agent/): the list, habits, follows, characters, undo and the socket; temp folders, no network.
 suite "$tmp/run-agent-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/HabitCore.swift "$here"/Habits/HabitStore.swift "$here"/Clip/SavedCharacter.swift "$here"/Agent/AgentSocket.swift "$here"/Agent/AgentCore.swift "$here"/Agent/AgentLog.swift "$here"/Agent/AgentHabits.swift "$here"/Agent/AgentMac.swift "$here"/Agent/AgentFollows.swift "$here"/Agent/AgentCharacters.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthRules.swift "$here/Tests/Agent/main.swift" -framework JavaScriptCore
 
+# The cat or robot beside the pointer (Pointer/): what is kept, changed and given back, with a pretend system, and how it moves.
+pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArt}.swift)
+suite "$tmp/run-pointer-tests" -- -target $app_target "${pointer_core[@]}" "$here/Tests/Pointer/main.swift"
+
 # The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved and the log commands, whole and cut at random places.
 term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift "$here"/Term/TermSpace.swift "$here"/Term/TermLibrary.swift)
 sftp_core=("${term_core[@]}" "$here"/Term/TermSftp.swift "$here"/Term/TermFiles.swift)
@@ -166,9 +170,12 @@ enum NowConfig {
 }
 SWIFT
 swiftc -O -j8 -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
-  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$here"/Agent/*.swift "$here"/AgentHost/*.swift "$here"/Term/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
+  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$here"/Agent/*.swift "$here"/AgentHost/*.swift "$here"/Term/*.swift "$here"/Pointer/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
   -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
+
+# Gives the original pointers back when the app is gone, however it went (Pointer/Guard/main.swift).
+swiftc -O -target $app_target -o "$tmp/PointerGuard" "${pointer_core[@]}" "$here/Pointer/Guard/main.swift"
 
 # 2. Widget extension. Compiled in two steps so the compiler emits the constant values that
 #    appintentsmetadataprocessor needs; without Metadata.appintents the widget buttons do nothing.
@@ -195,6 +202,8 @@ rm -rf "$app"
 if [[ -z "$package" ]]; then rm -rf "$out/Dev Tools.app"; fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS" "$appex/Contents/Resources"
 mv "$tmp/DevTools" "$app/Contents/MacOS/DevTools"
+mv "$tmp/PointerGuard" "$app/Contents/MacOS/PointerGuard"
+cp "$here/Pointer/Creature.metal" "$app/Contents/Resources/Creature.metal"   # compiled when it runs (Pointer/CreaturePainter.swift)
 cp "$here/../index.html" "$app/Contents/Resources/index.html"
 cp "$here/Habits/habit-core.js" "$app/Contents/Resources/habit-core.js"   # the habit rules, run by Habits/HabitCore.swift
 cp "$here/Buddy/DayView.metal" "$app/Contents/Resources/DayView.metal"   # the view on the card of today, compiled when it runs (Buddy/BuddyDayPainter.swift)
@@ -296,6 +305,7 @@ if [[ -n "$package" && -z "$sign_hash" ]]; then echo "No signing certificate. Ru
 sign=${sign_hash:--}
 codesign --force -s "$sign" --entitlements "$here/DevToolsWidget.entitlements" "$appex"
 [[ -x "$app/Contents/Resources/now/bin/now-server" ]] && codesign --force -s "$sign" "$app/Contents/Resources/now/bin/now-server"
+codesign --force -s "$sign" "$app/Contents/MacOS/PointerGuard"
 codesign --force -s "$sign" "$app"
 rm -rf "$tmp"
 

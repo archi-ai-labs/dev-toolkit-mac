@@ -221,7 +221,7 @@ enum AppControl {
                 if let p = serverProblem { about["problem"] = p }
                 done(about.merging(["accessibility": accessibility, "notifications": notifications, "login": login, "missing": missing,
                       "notifyWaiting": waiting, "notifyHealth": notifyHealth, "server": !probeMissing && serverOn, "port": AppSettings.gatewayPort,
-                      "cast": SavedCharacter.page, "castAgents": MainActor.assumeIsolated { AgentApp.changes(.characters) }, "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && Permissions.granted(.screen),
+                      "cast": SavedCharacter.page, "castAgents": MainActor.assumeIsolated { AgentApp.changes(.characters) }, "pet": MainActor.assumeIsolated { PointerPet.shared.page }, "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && Permissions.granted(.screen),
                       "healthReadings": FileManager.default.fileExists(atPath: HealthCLI.agentURL.path),
                       "perms": Permissions.page(), "lockedKeys": Permissions.lockedKeys.count]) { $1 })
         }
@@ -239,7 +239,7 @@ enum AppControl {
 
 /// Page → app for Settings › General: `{read}`, `{grant: PermKind | "keys"}` (Tools/Permissions.swift), `{login: Bool}`,
 /// `{notify: "waiting" | "health", on: Bool}`, `{server: Bool}`, `{quit: true}`, `{off: true}`,
-/// `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddySize: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{buddyTheme: id}`, `{buddyKnowsMac | buddyChanges | buddyKeepChat: Bool}`, `{buddyInstructions: String}`, `{buddyPresets: [String]}`, `{buddyPresetsReset: true}`, `{buddyForget | buddyRemember: String}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
+/// `{pet: Bool}`, `{petKind: id}`, `{petSounds | petYields: Bool}`, `{petHear: true}` (PointerPet.swift), `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddySize: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{buddyTheme: id}`, `{buddyKnowsMac | buddyChanges | buddyKeepChat: Bool}`, `{buddyInstructions: String}`, `{buddyPresets: [String]}`, `{buddyPresetsReset: true}`, `{buddyForget | buddyRemember: String}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
 /// `{part: "panel" | "health", on: Bool}` (Settings › Usage) answer with the memory of each part instead. `{use: true}` and
 /// `{tiles: true, faces?: look, weather?: true}` answer the Overview's own tiles (OwnTiles.swift), `{menubar: true, dark: Bool, set? | icon? | look?, part?: id, style?: id}` answers Personal › Menu bar. Every other reply is the fresh snapshot, plus `error` when something failed.
 final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
@@ -326,6 +326,8 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         if SavedCharacter.take(body) { return reply() }
         if let id = body["agentUndo"] as? String { AgentApp.undo(id); return reply() }
+        if let on = body["pet"] as? Bool { if !AppControl.isTestCopy { MainActor.assumeIsolated { PointerPet.shared.set(on: on) } }; return reply() }
+        if MainActor.assumeIsolated({ PointerPet.shared.take(body) }) { return reply() }
         if let on = body["buddy"] as? Bool { onBuddy(on); return reply() }
         if let on = body["buddyAgent"] as? Bool { onBuddyAgent(on); return reply() }
         if let on = body["buddyInfo"] as? Bool { onBuddyInfo(on); return reply() }

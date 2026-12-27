@@ -590,6 +590,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         Tunnel.shared.onOpen = { [weak self] in self?.sharedLinkOpened($0) }
         Tunnel.shared.ownPort = { AppSettings.gatewayPort }
         if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
+        if !AppControl.isTestCopy {   // off unless switched on there too
+            PointerPet.shared.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
+            PointerPet.shared.begin()
+        }
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
         Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
         Release.startChecking()
@@ -610,7 +614,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         s.resume(); termSource = s
     }
 
-    func applicationWillTerminate(_ n: Notification) { TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush(); AgentApp.stop() }
+    func applicationWillTerminate(_ n: Notification) { PointerPet.shared.stop(); TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush(); AgentApp.stop() }
 
     // MARK: Language
 
