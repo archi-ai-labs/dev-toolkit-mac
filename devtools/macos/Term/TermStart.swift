@@ -165,8 +165,8 @@ final class TermStart: NSView, NSTextFieldDelegate {
         foot.isHidden = n == 0; hint.isHidden = n > 0 || (shelf == .servers ? places.isEmpty : shelf == .keys)
         hint.stringValue = switch shelf {
         case .servers where joining != nil: L("Goes into the tab “\(joining!)”", "Sẽ vào tab “\(joining!)”")
-        case .servers, .keys: L("⌘-click to pick several and open them side by side   ·   all shortcuts: ⌘/", "Giữ ⌘ và bấm để chọn nhiều, mở cạnh nhau   ·   mọi phím tắt: ⌘/")
-        case .commands, .library: L("In a terminal: ☆ Commands, or ⌘J   ·   all shortcuts: ⌘/", "Trong terminal: bấm ☆ Lệnh, hoặc ⌘J   ·   mọi phím tắt: ⌘/")
+        case .servers, .keys: L("⌘-click to pick several and open them side by side", "Giữ ⌘ và bấm để chọn nhiều, mở cạnh nhau")
+        case .commands, .library: L("In a terminal: ☆ Commands, or \(TermKeys.label(.commands))", "Trong terminal: bấm ☆ Lệnh, hoặc \(TermKeys.label(.commands))")
         }
         count.stringValue = L("\(n) picked", "Đã chọn \(n)")
         go.title = n == 1 ? L("Open", "Mở") : L("Open \(n) side by side", "Mở \(n) màn cạnh nhau")

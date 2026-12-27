@@ -23,9 +23,9 @@ final class TermPane: NSView {
         layer?.masksToBounds = true
         name.lineBreakMode = .byTruncatingMiddle
         icon.setAccessibilityElement(false)
-        big = tool("arrow.up.left.and.arrow.down.right", L("Over the whole tab, and back", "Phóng to cả tab, bấm lại để thu nhỏ"), "⇧⌘↩") { [weak self] in self?.onBig() }
+        big = tool("arrow.up.left.and.arrow.down.right", L("Over the whole tab, and back", "Phóng to cả tab, bấm lại để thu nhỏ"), TermKeys.label(.big)) { [weak self] in self?.onBig() }
         more = tool("ellipsis", L("More", "Thêm lựa chọn"), "") { [weak self] in self?.openMore() }
-        shut = tool("xmark", L("Close this screen", "Đóng màn này"), "⌘W") { [weak self] in self?.onClose() }
+        shut = tool("xmark", L("Close this screen", "Đóng màn này"), TermKeys.label(.close)) { [weak self] in self?.onClose() }
         end = TermEndBar(look)
         end.onAgain = { [weak self] in self?.onAgain() }
         end.onClose = { [weak self] in self?.onClose() }
@@ -55,9 +55,9 @@ final class TermPane: NSView {
         return b
     }
     private func openMore() {
-        TermMenu.open([TermChoiceItem(title: state.big ? L("Back to all screens", "Thu nhỏ lại") : L("Over the whole tab", "Phóng to"), icon: "arrow.up.left.and.arrow.down.right") { [weak self] in self?.onBig() },
+        TermMenu.open([TermChoiceItem(title: state.big ? L("Back to all screens", "Thu nhỏ lại") : L("Over the whole tab", "Phóng to"), keys: TermKeys.label(.big), icon: "arrow.up.left.and.arrow.down.right") { [weak self] in self?.onBig() },
                        TermChoiceItem(title: L("Into a tab of its own", "Tách thành tab riêng"), icon: "rectangle.portrait.and.arrow.right") { [weak self] in self?.onApart() },
-                       TermChoiceItem(title: L("Close", "Đóng"), icon: "xmark", apart: true) { [weak self] in self?.onClose() }], under: more, look)
+                       TermChoiceItem(title: L("Close", "Đóng"), keys: TermKeys.label(.close), icon: "xmark", apart: true) { [weak self] in self?.onClose() }], under: more, look)
     }
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }

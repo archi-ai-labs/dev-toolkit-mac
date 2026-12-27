@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 // Tests for the terminal's core (Term/): what bytes do to the screen, the lines above it, limits, and the log commands.
 // No process, no window. Random input is seeded, so a failure comes back.
@@ -379,6 +379,26 @@ do {
     check(TermRecipe.groups("DOCKER").first?.name == "Docker" && !TermRecipe.groups("o dia").isEmpty && TermRecipe.groups("zzz").isEmpty, "found by name, letters without marks too")
     Lang.override = nil
     check(TermCommand(text: " docker logs -f  ").tidied.text == "docker logs -f " && TermCommand(text: "   ").tidied.text.isEmpty, "one space at the end stays")
+}
+
+// The keys: one list for the window, the page, the menu and the tips.
+do {
+    let shown = TermKeys.all.flatMap(\.lines), listed = shown.flatMap { $0.acts + $0.more }
+    check(listed.count == TermAct.allCases.count && Set(listed) == Set(TermAct.allCases), "each once in the list: \(Set(TermAct.allCases).subtracting(listed))")
+    for a in TermAct.allCases {
+        let k = TermKeys.key(a)
+        check(TermKeys.stroke(k.mods, k.char, k.code ?? 200) == .act(a), "\(a): what is shown does it")
+        check(k.mods.contains(.command) || (k.mods.contains(.control) && k.char == "\t"), "\(a): the shell keeps its keys")
+        for l in [Lang.en, .vi] { Lang.override = l; check(!TermKeys.name(a).isEmpty && TermKeys.name(a).count <= 28, "\(a): a short name") }
+    }
+    Lang.override = nil
+    check(Set(TermAct.allCases.map(TermKeys.label)).count == TermAct.allCases.count, "no key twice")
+    check(TermKeys.label(.big) == "⇧⌘↩" && TermKeys.label(.moveLeft) == "⌥⇧⌘←" && TermKeys.label(.full) == "⌃⌘F" && TermKeys.label(.nextTab) == "⌃⇥", "signs in the usual order")
+    check(shown.contains { $0.keys == ["⌥⌘←→↑↓"] } && shown.contains { $0.keys == ["⌘G", "⇧⌘G"] } && shown.contains { $0.keys == ["⌥⌘1–9"] }, "arrows on one sign, others apart")
+    check(TermKeys.stroke([.command, .shift], "T", 17) == .act(.reopen) && TermKeys.stroke([.command, .shift], "|", 42) == .act(.commands) && TermKeys.stroke([.command, .shift], "+", 24) == .act(.larger) && TermKeys.stroke(.command, "=", 24) == .act(.larger) && TermKeys.stroke([.command, .shift], "}", 30) == .act(.nextTab), "letters as Shift gives them, and the second ways")
+    check(TermKeys.stroke([.command, .option, .numericPad, .function], "\u{F702}", 123) == .act(.left), "arrows as macOS sends them")
+    check(TermKeys.stroke(.command, "3", 20) == .tab(3) && TermKeys.stroke([.command, .option], "9", 25) == .command(9) && TermKeys.stroke(.command, "0", 29) == .act(.usual), "numbers")
+    for (m, c, k) in [(NSEvent.ModifierFlags.control, "c", UInt16(8)), (.control, "d", 2), (.control, "r", 15), ([], "\t", 48), (.option, "f", 3), (.command, "c", 8), (.command, "v", 9), (.command, "a", 0), ([], "\u{F700}", 126)] { check(TermKeys.stroke(m, c, k) == nil, "left alone: \(c)") }
 }
 
 // Groups fold, stay so, and what is searched for is never hidden in one.

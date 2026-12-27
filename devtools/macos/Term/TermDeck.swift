@@ -214,7 +214,7 @@ final class TermDeck: NSView {
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
 
-    func show(_ commands: [TermCommand]) { let list = TermCommand.inOrder(commands), now = TermFolds.saved(); if list != saved || now != folds { folds = now; saved = list; keys = Dictionary(uniqueKeysWithValues: saved.prefix(9).enumerated().map { ($1.id, "⌥⌘\($0 + 1)") }); fill() } }
+    func show(_ commands: [TermCommand]) { let list = TermCommand.inOrder(commands), now = TermFolds.saved(); if list != saved || now != folds { folds = now; saved = list; keys = Dictionary(uniqueKeysWithValues: saved.prefix(9).enumerated().map { ($1.id, TermKeys.command($0 + 1)) }); fill() } }
     func find(_ s: String) { let w = s.trimmingCharacters(in: .whitespaces); if w != words { words = w; fill(); scroll.contentView.scroll(to: .zero) } }
     func turn(library on: Bool) { if on != library || group != nil { go(on, nil, forward: on) } }
     /// Out of a subject. False when there is nowhere to go back to.

@@ -2,8 +2,8 @@ import AppKit
 
 /// One line of a list that opens under a button.
 struct TermChoiceItem {
-    var title: String, detail = "", icon: String, on = false
-    /// A thin line above it.
+    var title: String, detail = "", keys = "", icon: String, on = false
+    /// `keys`: the shortcut that does the same. `apart`: a thin line above it.
     var apart = false
     var run: () -> Void
 }
@@ -120,7 +120,7 @@ final class TermMenu: NSWindow {
             super.init(frame: .zero)
             addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
             setAccessibilityElement(true); setAccessibilityRole(.menuItem)
-            setAccessibilityLabel([item.title, item.detail].filter { !$0.isEmpty }.joined(separator: ", "))
+            setAccessibilityLabel([item.title, item.detail, item.keys].filter { !$0.isEmpty }.joined(separator: ", "))
             setAccessibilitySelected(item.on)
             toolTip = item.detail.isEmpty ? nil : item.detail + "/" + item.title
         }
@@ -136,7 +136,9 @@ final class TermMenu: NSWindow {
             let p = NSMutableParagraphStyle(); p.lineBreakMode = .byTruncatingMiddle
             return NSAttributedString(string: s, attributes: [.font: look.font(size, weight), .foregroundColor: colour, .paragraphStyle: p])
         }
-        var wanted: CGFloat { (text(item.title, 13, .semibold, look.ink).size().width + (item.detail.isEmpty ? 0 : text(item.detail, 12, .regular, look.quiet).size().width + 16) + 36 + 34).rounded(.up) }
+        /// What stands on the right: the shortcut, or more about it.
+        private var side: String { item.keys.isEmpty ? item.detail : item.keys }
+        var wanted: CGFloat { (text(item.title, 13, .semibold, look.ink).size().width + (side.isEmpty ? 0 : text(side, 12, .regular, look.quiet).size().width + 16) + 36 + 34).rounded(.up) }
         override func draw(_ dirtyRect: NSRect) {
             let r = min(look.small, 8)
             if lit { look.ink.withAlphaComponent(look.dark ? 0.12 : 0.08).setFill(); NSBezierPath(roundedRect: bounds, xRadius: r, yRadius: r).fill() }
@@ -147,8 +149,8 @@ final class TermMenu: NSWindow {
             put(item.icon, 8, item.on || lit ? look.ink : look.quiet)
             if item.on { put("checkmark", bounds.width - 27, look.ink, .semibold) }
             var right = bounds.width - 34
-            if !item.detail.isEmpty {
-                let d = text(item.detail, 12, .regular, look.quiet), s = d.size(), w = min(s.width + 1, bounds.width * 0.45)
+            if !side.isEmpty {
+                let d = text(side, 12, .regular, look.quiet), s = d.size(), w = min(s.width + 1, bounds.width * 0.45)
                 d.draw(in: NSRect(x: right - w, y: ((bounds.height - s.height) / 2).rounded(), width: w, height: s.height))
                 right -= w + 10
             }
