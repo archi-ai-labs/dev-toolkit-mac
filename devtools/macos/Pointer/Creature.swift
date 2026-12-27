@@ -232,14 +232,14 @@ struct Creature {
             p = q; z = qz; r = rr
         }
 
-        // The head, wide and round, with two tall ears that lie back a little in a hurry.
+        // The head, wide and round, with two short, broad ears that lie back a little in a hurry.
         func onHead(_ f: Float, _ s: Float) -> SIMD2<Float> { headAt + headFrame.f * f + headFrame.s * s }
         let hz = skull.z
         add(onHead(-0.5, -2.6), hz, 10.5, onHead(-0.5, 2.6), hz, 10.5, soft: 0.5, head: 1)
         add(onHead(3.6, -1.4), hz - 2.8, 7.6, onHead(3.6, 1.4), hz - 2.8, 7.6, soft: 3, head: 1)
         let twitch: Float = time.truncatingRemainder(dividingBy: 5.3) < 0.2 ? sin(time * 34) * 0.9 : 0
         for s: Float in [-1, 1] {
-            add(onHead(-1.4, s * 5.8), hz + 5.4, 5.6, onHead(-1.8 - 3 * hurry, s * 9.8 + twitch * (s > 0 ? 1 : 0)), hz + 18 - 2.5 * hurry - 2 * lie - 7.5 * roll, 2.5, soft: 2.2, head: 1)
+            add(onHead(-1.2, s * 5.6), hz + 5.2, 6.2, onHead(-1.8 - 3 * hurry, s * 10.2 + twitch * (s > 0 ? 1 : 0)), hz + 14.6 - 2 * hurry - 1.5 * lie - 4.5 * roll, 1.7, soft: 1.2, head: 1)
         }
         let blink: Float = time.truncatingRemainder(dividingBy: 4.1) < 0.13 ? 1 : 0, glad = max(call, pat) * (1 - roll)
         for s: Float in [-1, 1] {
@@ -252,7 +252,7 @@ struct Creature {
             let at = turned(Self.seen(headAt + headFrame.f * 11.3, hz - 6)), facing = 0.86 * headFrame.f.y + 0.3
             if facing > 0.05 { out.spots.append(Spot(place: SIMD4(at.x, at.y, 3.3 * call, min(facing, 1)), way: SIMD4(headFrame.f.x, 0.45 * headFrame.f.y, 1, 0), look: .zero)) }
         }
-        let crown = Self.seen(headAt, hz + 21); out.top = SIMD2(crown.x, crown.y)
+        let crown = Self.seen(headAt, hz + 17); out.top = SIMD2(crown.x, crown.y)
         return out
     }
 }

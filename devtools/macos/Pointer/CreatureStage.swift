@@ -103,7 +103,7 @@ import QuartzCore
         last = now; turns += 1
         lookAtPointer(now)
         let at = place(on: screen)
-        let hand = pretendHand?() ?? (NSEvent.pressedMouseButtons != 0, scrolled)
+        let hand = pretendHand?() ?? (pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled)
         c.step(Float(dt), .init(at: at, pressed: hand.pressed, scrolled: hand.scrolled, louder: louder, waiting: waiting || now < pretend, text: text))
         scrolled = 0; louder = false
         creature = c
