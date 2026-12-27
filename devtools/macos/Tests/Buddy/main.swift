@@ -79,6 +79,26 @@ do {   // The solid cat: seen from the front it has a face, from behind it does 
     check(stage(true) != stage(false), "mèo 3D: tay cho cảnh ngày lễ mượn vẫn hiện")
     check(Beat.smooth(.happy, 9) == Beat.wave && Beat.smooth(.bored, 9) == 0, "mèo 3D: vẫy xong thì đứng yên, khỏi vẽ lại")
 }
+do {   // The troll: its face, its own small movements while it stands about, and a flat drawing where there is no graphics processor.
+    let who = BuddyCharacter.troll, look = BuddyLook(character: who)
+    func image(_ mood: Mood, _ beat: Double = 0, _ gaze: CGVector = .zero) -> Data { BuddyArt.portrait(look, mood, gaze: gaze, beat: beat)!.dataProvider!.data! as Data }
+    func green(_ mood: Mood, _ gaze: CGVector = .zero) -> [Int] {   // the columns with the light of its eyes
+        let i = BuddyArt.portrait(look, mood, gaze: gaze)!, d = i.dataProvider!.data! as Data
+        return (0..<i.width).filter { x in (0..<i.height).contains { y in let o = y * i.bytesPerRow + x * 4; return d[o + 3] > 250 && Int(d[o + 1]) - max(Int(d[o]), Int(d[o + 2])) > 70 } }
+    }
+    check(Buddy3D.model(who) != nil && !green(.bored).isEmpty && green(.sulking).isEmpty && green(.sleepy).isEmpty, "troll: mắt sáng khi thức, quay lưng hay ngủ thì không")
+    check((green(.bored, CGVector(dx: 7.5, dy: 0)).first ?? 0) - (green(.bored, CGVector(dx: -7.5, dy: 0)).first ?? 0) > 8, "troll: đầu quay theo con trỏ")
+    let start = Beat.idleEvery - Beat.idleFor
+    check((0..<4).allSatisfy { k in let t = Double(k) * Beat.idleEvery + start + 0.9, b = who.beat(.bored, t); return Beat.act(b)?.0 == k && image(.bored, b) != image(.bored) }, "troll: bốn cử động riêng, lần lượt")
+    check(stride(from: 0, to: start, by: 0.1).allSatisfy { who.beat(.bored, $0) == 0 && who.beat(.curious, $0 + 3 * Beat.idleEvery) == 0 }, "troll: giữa hai cử động thì đứng yên hẳn")
+    check((0..<400).allSatisfy { who.beat(.bored, Double($0) / 7, quiet: true) == 0 && BuddyCharacter.cat3d.beat(.bored, Double($0) / 7) == 0 }, "troll: chế độ yên tĩnh thì không cử động, mèo 3D vẫn như cũ")
+    func far(_ a: Data, _ b: Data) -> Int { zip(a, b).filter { abs(Int($0) - Int($1)) > 24 }.count }
+    check((0..<4).allSatisfy { k in far(image(.bored, who.beat(.bored, Double(k) * Beat.idleEvery + start + 0.034)), image(.bored)) < 60 }, "troll: cử động bắt đầu êm, không giật")
+    Buddy3D.off = true
+    let flat = Mood.allCases.map { image($0) }
+    check(Set(flat).count == flat.count && flat[0] != { Buddy3D.off = false; return image(Mood.allCases[0]) }(), "troll: máy không có GPU thì vẽ phẳng, đủ tâm trạng")
+    Buddy3D.off = false
+}
 check(BuddyPen.turned(0x123456, by: 0) == 0x123456 && BuddyPen.turned(0xFFFFFF, by: 90) == 0xFFFFFF, "xoay màu giữ nguyên màu gốc và màu trắng")
 var blinker = Blinker(now: 0, random: { $0.lowerBound == 0 ? 1 : 3 }), shut = 0.0, at3 = 0.0
 for i in 0..<600 { let b = blinker.amount(now: Double(i) / 100); shut = max(shut, b); if i == 299 { at3 = shut } }
@@ -1349,7 +1369,7 @@ do {
     check(Walking.along(0.1) < 0.1 && Walking.along(0.9) > 0.9, "chậm lúc đầu và lúc cuối")
     check(Walking.bob(1, legs: true) == 0 && Walking.bob(0, legs: true) > 0 && Walking.bob(0, legs: false) > Walking.bob(0, legs: true), "nhún giữa hai bước, không chân thì nhảy cao hơn")
     check(Walking.lean(toRight: true, 0) < 0 && Walking.lean(toRight: false, 0) > 0, "nghiêng về phía đang đi")
-    check(BuddyCharacter.allCases.count == 13 && BuddyCharacter.allCases.filter(\.legs).count == 7, "mười ba nhân vật, bảy có chân")
+    check(BuddyCharacter.allCases.count == 14 && BuddyCharacter.allCases.filter(\.legs).count == 8, "mười bốn nhân vật, tám có chân")
     check(["round", "mushroom", "mug"].allSatisfy { BuddyCharacter(rawValue: $0) == nil }, "nhân vật đã bỏ thì không đọc lại được, dùng hình mặc định")
     // Pull-ups, then water.
     check(Workout.mood(at: 0) == .pullUp && Workout.mood(at: Workout.hang + 3 * Workout.rep + 0.1) == .drinking && Workout.mood(at: Workout.length + 0.1) == nil, "hít xà rồi uống nước rồi thôi")

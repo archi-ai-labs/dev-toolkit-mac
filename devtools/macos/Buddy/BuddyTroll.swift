@@ -10,11 +10,12 @@ final class SolidTroll: Buddy3D {
 
     private let back = SCNMaterial(), hide = SCNMaterial(), brow = SCNMaterial(), lobe = SCNMaterial(), whisker = SCNMaterial(), hand = SCNMaterial()
     private let hoof = SCNMaterial(), claw = SCNMaterial(), hollow = SCNMaterial(), bronze = SCNMaterial(), gold = SCNMaterial(), leather = SCNMaterial(), cloth = SCNMaterial()
-    private let plates = [SCNNode(), SCNNode()], strands = [SCNNode(), SCNNode()], brows = [SCNNode(), SCNNode()], tail = SCNNode(), apron = SCNNode()
+    private let plates = [SCNNode(), SCNNode()], strands = [SCNNode(), SCNNode()], brows = [SCNNode(), SCNNode()], tail = SCNNode(), apron = SCNNode(), specs = SCNNode()
+    private let ears = [SCNNode(), SCNNode()], fingers = [SCNNode(), SCNNode()]
 
     init?() {
         super.init(Form(neck: V(0, 4, 0), hips: V(0, -34, 0), mask: CGRect(x: 62, y: 22, width: 76, height: 82), shoulder: V(30, -6, 1), arm: 36, sleeve: (17, 16, 13),
-                        page: V(40, -34, 36), temple: V(33, 42, 27), ear: V(41, 34, 12), book: V(0, -34, 41), cup: V(21, 12, 50), hang: -34))
+                        page: V(40, -34, 36), temple: V(33, 42, 27), ear: V(41, 34, 12), book: V(0, -34, 41), cup: V(21, 12, 50), hang: -71, slack: 2, idle: V(11.1, -32.1, 7)))
     }
 
     // MARK: Shapes
@@ -90,9 +91,10 @@ final class SolidTroll: Buddy3D {
 
     private static func skull(_ a: Float, _ b: Float) -> V {
         func soft(_ x: Float, _ e: Float) -> Float { (x < 0 ? -1 : 1) * pow(abs(x), e) }
-        // Nearly a block: straight sides, a broad jaw that narrows a little.
-        let y = soft(cos(a), 0.86), ring = pow(max(0, sin(a)), 0.5), jaw = 1 - 0.05 * max(0, -y)
-        return V(34.5 * ring * soft(cos(b), 0.74) * jaw, 34.5 * y, 31 * ring * soft(sin(b), 0.84) * jaw) + middle
+        // Nearly a block down to the cheeks; below them the jaw narrows to a round chin that stands out over the chest.
+        let low = max(0, -cos(a)), y = soft(cos(a), 0.86), ring = pow(max(0, sin(a)), 0.5 + 0.1 * low), jaw = 1 - 0.27 * pow(low, 1.7)
+        let chin = 9 * low * low
+        return V(34.5 * ring * soft(cos(b), 0.74 + 0.16 * low) * jaw, 34.5 * y - 2.5 * low * low, 31 * ring * soft(sin(b), 0.84) * (1 - 0.12 * low) + chin) + middle
     }
 
     override func build() {
@@ -106,32 +108,49 @@ final class SolidTroll: Buddy3D {
         cloth.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x54382F)); cloth.isDoubleSided = true
         hollow.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x2E1C12)); hoof.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x5B4F55)); claw.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x2C2A3C))
         headParts(); body(); armour(); below()
+        // Over a hundred small shapes: those that move as one and look alike become one, or each is a call to the GPU.
+        let joints = plates + strands + brows + ears + fingers + paws + legs + [tail, apron, specs, head, torso], apart = Set(joints + skull + trunk)
+        for j in joints {
+            // All on one level first: flattenedClone forgets where a part of a part was.
+            let whole = SCNNode()
+            for n in j.childNodes where !apart.contains(n) { gather(n, SCNMatrix4Identity, into: whole); n.removeFromParentNode() }
+            guard !whole.childNodes.isEmpty else { continue }
+            let one = whole.flattenedClone(); one.castsShadow = !brows.contains(j); j.addChildNode(one)
+        }
+    }
+
+    private func gather(_ n: SCNNode, _ above: SCNMatrix4, into whole: SCNNode) {
+        let place = SCNMatrix4Mult(n.transform, above)
+        if let g = n.geometry { let c = SCNNode(geometry: g); c.transform = place; whole.addChildNode(c) }
+        n.childNodes.forEach { gather($0, place, into: whole) }
     }
 
     private func headParts() {
         skull.append(Self.surface(36, 36, face, canvas: form.mask, centre: { _ in Self.middle }) { u, v in Self.skull(u * .pi, v * .pi) })
         skull.append(Self.surface(24, 24, back, canvas: form.mask, centre: { _ in Self.middle }) { u, v in Self.skull(u * .pi, .pi + v * .pi) })
         skull.forEach(head.addChildNode)
+        head.addChildNode(Self.ball(V(0, 6, 8), V(19, 10.5, 12.5), whisker, 24))   // the throat, in the shadow of the jaw: it sets the chin off from the chest
         // The crest: a roof of flat planes, and a folded blade over the forehead with two ribs on each side.
         let roof = Self.sheet([(-33, 46), (-36, 64), (-27, 77), (0, 91), (27, 77), (36, 64), (33, 46)], 48, 8, hide); roof.position.z = -3; head.addChildNode(roof)
         let b = V(0, 43, 33), k = V(0, 67, 38), t = V(0, 85, 22), t2 = V(0, 85, 8)
         func l(_ s: Float) -> V { V(s * 17.5, 69, 25) }; func l2(_ s: Float) -> V { V(s * 17.5, 69, 8) }
         head.addChildNode(Self.facets([-1, 1].flatMap { (s: Float) in [[b, l(s), k], [k, l(s), t], [l(s), t, t2, l2(s)], [b, l(s), l2(s)]] }, hand, inside: V(0, 62, 10)))
-        for s: Float in [-1, 1] {
+        for (i, s) in [Float(-1), 1].enumerated() {
             for (p, w) in [([V(s * 9, 45, 28), V(s * 14, 55, 29), V(s * 23, 68, 21)], Float(5.4)), ([V(s * 16, 46, 26), V(s * 23, 54, 26), V(s * 31, 63, 15)], 4.8)] {
                 head.addChildNode(Self.cord(Self.curve(p, 14), hide, around: 12) { u in w * pow(max(0.02, sin((0.12 + 0.8 * u) * .pi)), 0.5) })
             }
+            let ear = ears[i], root = V(s * 31, 33, -2); ear.simdPosition = root; ear.simdPivot = simd_float4x4(translation: root); head.addChildNode(ear)
             let line = Self.curve([V(s * 29, 32, -2), V(s * 38, 37, -4), V(s * 46, 45, -8), V(s * 53, 57, -12)], 20)
-            head.addChildNode(Self.cord(line, hide, around: 18, flat: 0.5, pointed: true) { u in 11.5 * pow(max(0, 1 - pow(u, 1.5)), 1.1) * min(1, 0.75 + u * 1.5) })
+            ear.addChildNode(Self.cord(line, hide, around: 18, flat: 0.5, pointed: true) { u in 11.5 * pow(max(0, 1 - pow(u, 1.5)), 1.1) * min(1, 0.75 + u * 1.5) })
             let inner = Self.curve([V(s * 32, 33, 2.4), V(s * 38.5, 37, 0.8), V(s * 45, 43.5, -3), V(s * 48.5, 49, -6)], 16)
-            head.addChildNode(Self.cord(inner, lobe, around: 14, flat: 0.42, pointed: true) { u in 7 * pow(max(0, 1 - pow(u, 1.5)), 1.1) * min(1, 0.6 + u * 2) })
+            ear.addChildNode(Self.cord(inner, lobe, around: 14, flat: 0.42, pointed: true) { u in 7 * pow(max(0, 1 - pow(u, 1.5)), 1.1) * min(1, 0.6 + u * 2) })
         }
         for (i, s) in [Float(-1), 1].enumerated() {
             let n = brows[i]; n.simdPosition = V(s * 16, 45, 31); head.addChildNode(n)
             n.addChildNode(Self.cord(Self.curve([V(-s * 12.5, -5, 3), V(-s * 6, -1.6, 3.6), V(s * 4, 1.6, 1.6), V(s * 14, 0, -5)], 18), brow, around: 14, flat: 0.8) { u in 0.8 + 3.9 * pow(max(0, sin((0.14 + 0.82 * u) * .pi)), 0.6) })
             n.childNodes.forEach { $0.castsShadow = false }   // the eyes glow: nothing darkens them
             // The strands at the chin.
-            let m = strands[i]; m.simdPosition = V(s * 18, 10, 24); head.addChildNode(m)
+            let m = strands[i]; m.simdPosition = V(s * 20.5, 9, 22); head.addChildNode(m)
             let line = Self.curve([V(0, 3, -4), V(s * 0.6, -4, 4), V(-s * 0.6, -13, 6), V(-s * 0.2, -20, 6.5), V(s * 4.4, -26.5, 5.5)], 30)
             m.addChildNode(Self.cord(line, whisker, around: 14, pointed: true) { u in (3.3 + 0.8 * sin(u * 5.2 - 0.6)) * pow(max(0, 1 - pow(u, 2.8)), 0.8) * sqrt(min(1, u * 6)) + 0.2 })
             m.addChildNode(Self.cord(Array(line[10...13]), gold, around: 16) { _ in 4.1 })
@@ -140,6 +159,13 @@ final class SolidTroll: Buddy3D {
         // The nose: a straight bridge, a broad tip.
         head.addChildNode(Self.cord(Self.curve([V(0, 43, 29), V(0, 36, 31), V(0, 28, 33.5)], 10), hide, around: 12) { u in 3 + 1.5 * u })
         head.addChildNode(Self.ball(V(0, 27, 34), V(4.8, 3.5, 4.4), hide, 12))
+        // Reading glasses, low on the nose.
+        for s: Float in [-1, 1] {
+            specs.addChildNode(Self.cord((0...30).map { let a = Float($0) / 30 * 2 * .pi; return V(s * 15.5 + cos(a) * 10.5, 31 + sin(a) * 9.5, 35.5 - abs(s * 15.5 + cos(a) * 10.5) * 0.12) }, claw, around: 8) { _ in 1.15 })
+            specs.addChildNode(Self.cord([V(s * 25.6, 32, 32.4), V(s * 34.6, 34, 20), V(s * 35, 35, 4)], claw, around: 6) { _ in 0.9 })
+        }
+        specs.addChildNode(Self.cord(Self.curve([V(-5.2, 32, 35), V(0, 34.5, 39), V(5.2, 32, 35)], 8), claw, around: 8) { _ in 1.1 })
+        head.addChildNode(specs)
         for s: Float in [-1, 1] { head.addChildNode(Self.ball(V(s * 4.3, 26.6, 32), V(2.9, 2.6, 3.2), hide, 10)) }
     }
 
@@ -155,10 +181,11 @@ final class SolidTroll: Buddy3D {
             // An open hand: a palm, three fingers and a thumb with dark nails, and a leather cuff with bronze lips.
             let p = paws[i]
             p.addChildNode(Self.ball(V(0, -1, 0), V(7, 7, 4.4), hand, 14))
+            let f = fingers[i], knuckles = V(0, -5.5, 0); f.simdPosition = knuckles; f.simdPivot = simd_float4x4(translation: knuckles); p.addChildNode(f)
             for (x, y, a) in [(Float(-5), Float(-6), Float(-0.42)), (-0.6, -7.6, -0.04), (3.9, -6.6, 0.34)] as [(Float, Float, Float)] {
                 let foot = V(s * x, y, 0.4), way = V(s * sin(a), -cos(a), 0), tip = foot + way * 7.5 + V(0, 0, 1.6)
-                p.addChildNode(Self.tube([foot, foot + way * 3, foot + way * 5.4 + V(0, 0, 0.4), tip], (6, 5.6, 4.8), hand, 10))
-                p.addChildNode(Self.ball(tip + way * 2.2 + V(0, 0, 0.3), V(1.7, 2.1, 1.5), claw, 8))
+                f.addChildNode(Self.tube([foot, foot + way * 3, foot + way * 5.4 + V(0, 0, 0.4), tip], (6, 5.6, 4.8), hand, 10))
+                f.addChildNode(Self.ball(tip + way * 2.2 + V(0, 0, 0.3), V(1.7, 2.1, 1.5), claw, 8))
             }
             let foot = V(s * 5.2, 0.5, 1), tip = foot + V(s * 6.4, -3.4, 2.6)
             p.addChildNode(Self.tube([foot, foot + V(s * 2.6, -0.4, 1), foot + V(s * 4.6, -1.6, 2), tip], (6.6, 6, 5), hand, 10)); p.addChildNode(Self.ball(tip + V(s * 1.6, -1.4, 0.5), V(1.8, 1.8, 1.5), claw, 8))
@@ -171,7 +198,7 @@ final class SolidTroll: Buddy3D {
     private func armour() {
         for (i, s) in [Float(-1), 1].enumerated() {
             // The shoulder: a tall collar beside the cheek, a dome, a ram's curl and three spikes.
-            let n = plates[i], f = CGFloat(s); n.simdPosition = V(s * 35, 0, 3); n.simdScale = V(1.18, 1.14, 1.1); torso.addChildNode(n)
+            let n = plates[i], f = CGFloat(s); n.simdPosition = V(s * 32, -1, 3); n.simdScale = V(0.88, 0.86, 0.92); torso.addChildNode(n)
             n.addChildNode(Self.surface(14, 28, bronze, centre: { _ in V(s * 5, -6, 0) }) { u, v in let a = u * .pi * 0.56, b = v * 2 * .pi; return V(s * 5 + 15.5 * sin(a) * cos(b), 13 * cos(a) - 2, 14 * sin(a) * sin(b)) })
             let collar = framed([(-9, -9), (-11.5, 3), (-8, 15), (-2, 19), (7, 13), (11, 1), (5, -11)].map { ($0.0 * f, $0.1) }, rim: 0.82); collar.position = SCNVector3(f * 1.5, 1.5, 9); collar.eulerAngles = SCNVector3(-0.12, f * 0.3, 0); n.addChildNode(collar)
             let line = (0...48).map { j -> V in let t = Float(j) / 48, a = 0.62 * Float.pi - t * 3.4 * .pi, r = 10 * pow(1 - t * 0.84, 0.9); return V(s * (6.5 + cos(a) * r), 0.5 + sin(a) * r, 13.5 + 3 * t) }
@@ -202,18 +229,23 @@ final class SolidTroll: Buddy3D {
     /// Legs, knees, hooves and the tail.
     private func below() {
         for (i, s) in [Float(-1), 1].enumerated() {
-            let n = legs[i], x = s * 18.5; hip(i, V(s * 12, -42, 0))
-            n.addChildNode(Self.tube([V(s * 12, -40, 0), V(x, -50, 2), V(x, -60, 2), V(x, -76, 0)], (23, 20, 15), hide, 20))
-            n.addChildNode(Self.turned(V(x, 0, 0.5), [V(-66, 8.8, 8.8), V(-71, 9, 9.2), V(-76, 10.4, 10.8), V(-80, 11.6, 12.2)], leather))
-            for (y, r, w) in [(Float(-66), Float(8.9), Float(1.1)), (-75, 10.2, 1.1), (-80, 11.6, 1.4)] { n.addChildNode(Self.ring(V(x, y, 0.5), r, r + 0.4, w, bronze)) }
+            // Like a horse's hind leg: the knee forward, the hock back, then down to the hoof; turned out, so that it shows from the front.
+            hip(i, V(s * 12, -42, 0))
+            let n = SCNNode(); n.simdPosition = V(s * 18, 0, 0); n.eulerAngles.y = CGFloat(s) * 0.55; legs[i].addChildNode(n)
+            let line = Self.curve([V(-s * 4, -37, -3.5), V(-s * 1, -48, 0), V(0, -57.5, 5), V(0, -64.5, 0), V(0, -71, -7), V(0, -78, -4), V(0, -84, 2)], 36)
+            n.addChildNode(Self.cord(line, hide, around: 20) { u in u < 0.33 ? 11.4 - 3.2 * u : 6 + 4.35 * pow(max(0, 1 - (u - 0.33) / 0.34), 1.1) })
+            // The greave, along the cannon bone.
+            let greave = SCNNode(); greave.simdPosition = V(0, -77, -3); greave.eulerAngles.x = -0.36; n.addChildNode(greave)
+            greave.addChildNode(Self.turned(V(0, 0, 0), [V(6.5, 7.8, 7.8), V(2, 7.8, 8.2), V(-3, 9.4, 9.8), V(-6, 10.8, 11.4)], leather))
+            for (y, r, w) in [(Float(6.5), Float(7.8), Float(1.1)), (-1, 8.8, 1.1), (-6, 10.8, 1.4)] { greave.addChildNode(Self.ring(V(0, y, 0), r, r + 0.4, w, bronze)) }
             // A cloven hoof.
             for t: Float in [-1, 1] {
-                n.addChildNode(Self.surface(12, 18, hoof, centre: { _ in V(x + t * 5, -86, 3) }) { u, v in
-                    let a = v * 2 * .pi, r = u < 0.78 ? 0.62 + 0.38 * (u / 0.78) : (1 - u) / 0.22, y = u < 0.78 ? -79 - 12 * u / 0.78 : -91
-                    return V(x + t * 5 + cos(a) * 5.3 * r - t * 0.8 * max(0, sin(a)), y, 3 + sin(a) * (sin(a) > 0 ? 14 : 9) * r) })
+                n.addChildNode(Self.surface(12, 18, hoof, centre: { _ in V(t * 5, -87, 4) }) { u, v in
+                    let a = v * 2 * .pi, r = u < 0.78 ? 0.62 + 0.38 * (u / 0.78) : (1 - u) / 0.22, y = u < 0.78 ? -81 - 10 * u / 0.78 : -91
+                    return V(t * 5 + cos(a) * 5.3 * r - t * 0.8 * max(0, sin(a)), y, 4 + sin(a) * (sin(a) > 0 ? 14 : 9) * r) })
             }
-            let plate = framed([(-8.4, 3), (-5, 8), (0, 9.4), (5, 8), (8.4, 3), (6.4, -5), (0, -9), (-6.4, -5)], rim: 0.8); plate.position = SCNVector3(CGFloat(x), -56.5, 11); plate.eulerAngles.y = CGFloat(s) * 0.2; n.addChildNode(plate)
-            let k = bone(1.12, cross: true); k.position = SCNVector3(CGFloat(x) + CGFloat(s) * 0.4, -56, 13.6); k.eulerAngles.y = CGFloat(s) * 0.2; n.addChildNode(k)
+            let plate = framed([(-8.4, 3), (-5, 8), (0, 9.4), (5, 8), (8.4, 3), (6.4, -5), (0, -9), (-6.4, -5)], rim: 0.8); plate.position = SCNVector3(0, -58, 15); plate.eulerAngles = SCNVector3(0.12, -CGFloat(s) * 0.3, 0); n.addChildNode(plate)
+            let k = bone(1.12, cross: true); k.position = SCNVector3(0, -57.5, 17.6); k.eulerAngles.y = -CGFloat(s) * 0.3; n.addChildNode(k)
         }
         tail.simdPosition = V(-8, -42, -10); torso.addChildNode(tail)
         let line = Self.curve([V(2, 2, 0), V(-20, -8, -6), V(-37, -17, -6), V(-46, -29, -3), V(-41, -40, 0), V(-32, -44, 2)], 40)
@@ -245,6 +277,10 @@ final class SolidTroll: Buddy3D {
         }
         pen.c.saveGState(); pen.c.translateBy(x: 100, y: 91); pen.c.scaleBy(x: 2, y: 0.6); pen.glow(0, 0, 7, pen.t(Self.dark, 0.4)); pen.c.restoreGState()   // under the lip
     }
+    /// 1 with the arm hanging at its side, 0 when the hand is up or holds something in front.
+    private static func hanging(_ hand: V) -> Float { min(1, max(0, (-hand.y - 12) / 10)) * min(1, max(0, (22 - hand.z) / 8)) }
+    /// At its side the palm turns to the body.
+    override func wrist(_ i: Int, _ hand: V) -> (turn: Float, droop: Float) { let k = Self.hanging(hand); return ((i == 0 ? 1 : -1) * 1.15 * k, 0.4 * k) }
     override func emblem(_ p: BuddyPen) { p.fill("M20 10Q31 14 29 22Q28 29 20 34Q12 29 11 22Q9 14 20 10Z", BuddyPen.rgb(0xF7D27A)); p.fill(BuddyPen.oval(20, 21, 4, 4), BuddyPen.rgb(0x2B4AA3)) }
 
     override func dye(_ turn: CGFloat) {
@@ -269,7 +305,44 @@ final class SolidTroll: Buddy3D {
             brows[i].position.y = 45 + CGFloat(p.browRaise + (i == 0 ? 0 : p.browSkew)) * 0.4 + 2.5 * glad
             brows[i].eulerAngles.z = s * (0.1 - CGFloat(p.browTilt) * 0.6 - 0.42 * glad)
             let up = CGFloat(min(1, max(0, p.arms + Double(s) * p.flail) + p.bar))
-            plates[i].eulerAngles.z = -s * 0.1 + s * 0.42 * up
+            plates[i].eulerAngles.z = -s * 0.1 + s * 0.42 * up; plates[i].position.y = -1
+            // The fingers close on what they hold.
+            let easy = 0.3 * Double(Self.hanging(paws[i].simdPosition - form.shoulder * V(Float(s), 1, 1)))   // and a little when they hang
+            fingers[i].eulerAngles.x = -1.5 * CGFloat(min(1, max(easy, p.bar, p.book * 0.8, i == 1 ? p.glass * 0.7 : 0)))
+            ears[i].eulerAngles.z = s * CGFloat(-0.22 * p.rest + (mood == .worried || mood == .lonely ? -0.25 : 0))
+            strands[i].eulerAngles = SCNVector3(-head.eulerAngles.x * 0.8 - 0.35 * CGFloat(min(1, p.book)), 0, -head.eulerAngles.z)   // they hang down, whichever way the head leans
+        }
+        specs.isHidden = p.book < 0.02; specs.opacity = CGFloat(min(1, p.book))
+        tail.eulerAngles = SCNVector3Zero; torso.eulerAngles.y = 0
+        move(mood, p, beat)
+    }
+
+    /// What hangs or sticks out moves a little by itself: with the act, and now and then while it stands about (Beat.idle).
+    private func move(_ mood: Mood, _ p: FaceParams, _ beat: Double) {
+        let t = CGFloat(beat)
+        func strand(_ x: CGFloat, _ z: CGFloat) { for n in strands { n.eulerAngles.x += x; n.eulerAngles.z += z } }
+        switch mood {
+        case .walking: strand(0.12 * abs(CGFloat(p.stride)), 0.1 * CGFloat(p.stride)); tail.eulerAngles.y = 0.3 * CGFloat(p.stride)
+        case .carried, .dozing, .dizzy: tail.eulerAngles.y = 0.25 * CGFloat(p.kick); strand(0, 0.12 * CGFloat(p.kick))
+        case .happy, .giggling, .talking:
+            let k = mood == .happy ? sin(min(1, t / CGFloat(Beat.wave)) * .pi) : 1
+            tail.eulerAngles.y = 0.32 * k * sin(t * (mood == .talking ? 2.2 : 7)); strand(0, (mood == .giggling ? 0.1 : 0.05) * k * sin(t * 6))
+        case .bored, .curious:
+            guard let (which, u) = Beat.act(beat) else { return }
+            let k = CGFloat(u), swell = pow(sin(k * .pi), 2), wave = sin(k * 4 * .pi) * swell
+            switch which {
+            case 0:   // a slow nod, and the strands swing after it
+                head.eulerAngles.x += 0.16 * swell; strand(-0.13 * swell + 0.2 * wave, 0)
+            case 1:   // settles its shoulder plates, one shrug
+                for (i, s) in [CGFloat(-1), 1].enumerated() { plates[i].position.y += 3.6 * swell; plates[i].eulerAngles.z += s * 0.13 * swell }
+                strand(0.08 * wave, 0)
+            case 2:   // the tail sweeps to one side and back
+                tail.eulerAngles = SCNVector3(0, 0.5 * wave, -0.1 * swell)
+            default:   // an ear twitches, twice
+                ears[1].eulerAngles.z -= 0.3 * abs(sin(k * 4 * .pi)) * swell; strand(0, 0.07 * wave)
+            }
+        default: break
         }
     }
 }
+private extension simd_float4x4 { init(translation t: SIMD3<Float>) { self = matrix_identity_float4x4; columns.3 = SIMD4(t, 1) } }

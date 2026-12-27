@@ -193,6 +193,19 @@ enum Beat {
         default: at(mood, t)
         }
     }
+    /// A solid character with a manner of its own (the troll) moves a little now and then while it stands about: one act of
+    /// `idleFor` seconds in every `idleEvery`, each time the next of four. In between it is as still as the others.
+    static let idleEvery = 15.0, idleFor = 2.4
+    static func idle(_ t: Double) -> Double {
+        let into = t.truncatingRemainder(dividingBy: idleEvery) - (idleEvery - idleFor)
+        return into > 0 ? ((t - into) * 1000 + (into * 30).rounded(.down) / 30 * 1000).rounded() / 1000 : 0
+    }
+    /// Which act that is, and how far along (0...1).
+    static func act(_ beat: Double) -> (Int, Double)? {
+        guard beat > 0 else { return nil }
+        let turn = (beat / idleEvery).rounded(.down), into = beat - turn * idleEvery - (idleEvery - idleFor)
+        return (Int(turn) % 4, min(1, max(0, into / idleFor)))
+    }
     /// How far the mouth is open while speaking: syllables of different sizes, with a short breath now and then.
     static func mouth(_ beat: Double) -> Double {
         guard beat.truncatingRemainder(dividingBy: 2.3) < 2 else { return 1 }

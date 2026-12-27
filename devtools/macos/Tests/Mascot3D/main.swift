@@ -1,6 +1,6 @@
 // One small window, the size and kind of the buddy's, showing the same robot in one of four ways. Built twice by run.sh:
 // with -D LIVE it can draw the 3D model with SceneKit, without it the program never loads SceneKit.
-//   bench CASE STATE SECONDS DIR   CASE: empty, flat (today's 2D code), cat and cat3d (the app's own two cats), frames and shared (3D drawn earlier, played as
+//   bench CASE STATE SECONDS DIR   CASE: empty, flat (today's 2D code), cat, cat3d and troll (the app's own), frames and shared (3D drawn earlier, played as
 //                                  pictures kept in two ways), live (3D)
 //                                  STATE: still, breathing (only the Core Animation breath of today), moving (30 fps on top)
 //   bench bake DIR                 (LIVE) draws the 3D loop into DIR/frame-NN.png
@@ -115,6 +115,7 @@ case "empty": actor = Empty()
 case "flat": actor = Flat(scale: screen.backingScaleFactor)
 case "cat": actor = Flat(scale: screen.backingScaleFactor, .cat)
 case "cat3d": actor = Flat(scale: screen.backingScaleFactor, .cat3d)
+case "troll": actor = Flat(scale: screen.backingScaleFactor, .troll)
 case "frames": actor = Frames(dir: args[4], shared: false)
 case "shared": actor = Frames(dir: args[4], shared: true)
 #if LIVE

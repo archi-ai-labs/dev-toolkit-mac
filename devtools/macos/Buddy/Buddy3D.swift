@@ -11,9 +11,12 @@ import simd
 /// from a subclass: SolidCat (BuddyCat3D.swift), SolidTroll (BuddyTroll.swift).
 class Buddy3D {
     private static var kept: [BuddyCharacter: (model: Buddy3D, used: Double)] = [:]
+    /// As on a Mac without a graphics processor, for the tests.
+    static var off = false
     /// nil without a graphics processor, and for a flat character. Let go after a minute without a new picture (another
     /// character, or asleep).
     static func model(_ who: BuddyCharacter) -> Buddy3D? {
+        if off { return nil }
         let now = ProcessInfo.processInfo.systemUptime
         if let k = kept[who] { kept[who] = (k.model, now); return k.model }
         let made: Buddy3D? = switch who { case .cat3d: SolidCat(); case .troll: SolidTroll(); default: nil }
@@ -39,6 +42,10 @@ class Buddy3D {
         var page: V, temple: V, ear: V, book: V, cup: V
         /// How far down an idle arm points, in degrees.
         var hang: Float = -60
+        /// How much shorter than its length the arm hangs: the bend of the elbow.
+        var slack: Float = 9
+        /// Its hand from there, when a holiday scene borrows the arm.
+        var idle = V(17.5, -30.3, 7)
     }
     let form: Form
     private let device: MTLDevice, queue: MTLCommandQueue, renderer: SCNRenderer
@@ -81,6 +88,8 @@ class Buddy3D {
     func dye(_ turn: CGFloat) {}
     /// The front of the head, without the face.
     func coat(_ pen: BuddyPen) {}
+    /// How far a hand turns about its own arm where it is (from the shoulder), and how much it droops (0...1).
+    func wrist(_ i: Int, _ hand: V) -> (turn: Float, droop: Float) { (0, 0) }
     /// The picture on its book, on a cover of 40 × 44.
     func emblem(_ pen: BuddyPen) {}
 
@@ -270,7 +279,7 @@ class Buddy3D {
         return picture(pen) { _ in
             unseen.forEach { $0.isHidden = true }; covers.forEach { $0.colorBufferWriteMask = [] }; solid.forEach { $0.renderingOrder = -1 }
             arms[i].isHidden = false; paws[i].isHidden = false   // the body was drawn without it
-            let rest = shoulder(one, 0) + V(one * 17.5, -30.3, 7)
+            let rest = shoulder(one, 0) + form.idle * V(one, 1, 1)
             bend(i, Self.mix(rest, Self.on(target, 34), k), elbow: simd_normalize(Self.mix(V(one * 0.5, -0.1, -0.85), V(one * 0.55, -0.85, 0.1), k)), up: k)
             return true
         }
@@ -394,7 +403,7 @@ class Buddy3D {
         if mood == .giggling, beat > 0 { k += 0.09 * sin(t * 19 + side) }
         if mood == .eating { k = 0.35; sweep = 1.0 }   // both hands before its mouth
         k = min(1, max(0, k))
-        let s = shoulder(side, k), angle = (form.hang + (38 - form.hang) * k + 13 * wave) * .pi / 180, far = form.arm - 9 + 13 * k
+        let s = shoulder(side, k), angle = (form.hang + (38 - form.hang) * k + 13 * wave) * .pi / 180, far = form.arm - form.slack + (4 + form.slack) * k
         var h = V(side * cos(angle) * far, sin(angle) * far, 7 + 15 * k), pole = simd_normalize(Self.mix(V(side * 0.5, -0.1, -0.85), V(side * 0.55, -0.85, 0.1), k))
         // Forward and back: with each step, against the leg on the same side; kicking about while it is carried.
         let swing = sweep - walk * side * Float(p.stride) * 0.75 + held * side * Float(p.kick) * 0.35, c = cos(swing), n = sin(swing)
@@ -425,8 +434,12 @@ class Buddy3D {
         // A curve through shoulder, elbow and wrist, with the bend close to the elbow.
         let knee = (e - (s + hand) * 0.125) / 0.75
         arms[i].geometry = Self.limb([s, Self.mix(knee, s, 0.12), Self.mix(knee, hand, 0.12), hand], form.sleeve, sleeve, 22)
-        let y = -simd_normalize(hand - e), ahead = V(0, 0.35, 1), z = simd_normalize(ahead - y * simd_dot(ahead, y)), x = simd_cross(y, z)
+        let w = wrist(i, hand - s)
+        var y = -simd_normalize(hand - e)
+        if w.droop > 0 { y = simd_normalize(Self.mix(y, V(0, 1, 0), w.droop)) }
+        let ahead = V(0, 0.35, 1), z = simd_normalize(ahead - y * simd_dot(ahead, y)), x = simd_cross(y, z)
         paws[i].simdPosition = hand; paws[i].simdOrientation = simd_quatf(simd_float3x3(x, y, z))
+        if w.turn != 0 { paws[i].simdOrientation *= simd_quatf(angle: w.turn, axis: V(0, 1, 0)) }
     }
 
     /// The middle of the glass: beside the mouth, and up to it with each sip.
