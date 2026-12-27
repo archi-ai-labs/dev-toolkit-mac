@@ -429,6 +429,10 @@ do {
     check(t("tunnel-open", Notice.link) == .ports, "a shared link: Ports")
     check(t("update-9.9.9", Notice.update) == .about && t("update-9.9.9", Notice.update, nil, Notice.updateNow) == .update && t("update-9.9.9", Notice.update, nil, Notice.updateLater) == nil, "an update: About, its button installs, Later does nothing")
     check(t("something") == .home && t("something", "", nil, "close") == nil, "another kind: the panel; another button: nothing")
+    check(Notice.link(session: "local_0a1b-2c")?.absoluteString == "claude://code/local_0a1b-2c", "the link goes straight to the session")
+    check(["", "local_", "host:app", "local_a/../new?q=x", "local_a b", "local_é", "local_" + String(repeating: "a", count: 200)].allSatisfy { Notice.link(session: $0) == nil }, "no link for anything that is not a plain id")
+    check(["update-9": Notice.update, "tunnel-open": Notice.link, Notice.health + "swap": "", Notice.waiting + "1": "", "x": ""].map { Notice.kind(id: $0.key, category: $0.value) }.sorted() == ["health", "link", "other", "update", "waiting"], "the kind that is logged")
+    check(Notice.Target.session("local_ab").name == "session" && Notice.Target.session("host:cursor").name == "app" && Notice.Target.health("proc.ram:Some App").name == "health", "the log has no id and no app name")
     check(Notice.isDock(at: 100, heard: nil) && Notice.isDock(at: 100, heard: 60) && !Notice.isDock(at: 100, heard: 100.1) && !Notice.isDock(at: 100, heard: 99.9), "the Dock, or the notification just before or after")
 }
 

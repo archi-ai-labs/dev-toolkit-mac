@@ -803,24 +803,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let q = r.notification.request
         noticeAt = ProcessInfo.processInfo.systemUptime
         let action = r.actionIdentifier == UNNotificationDefaultActionIdentifier ? nil : r.actionIdentifier
-        if let t = Notice.target(id: q.identifier, category: q.content.categoryIdentifier, session: q.content.userInfo[Notice.session] as? String, action: action) { open(t) }
+        let kind = Notice.kind(id: q.identifier, category: q.content.categoryIdentifier)
+        // Sent before NOW knew which session of Claude Desktop it is: it may know by now.
+        let session = q.content.userInfo[Notice.session] as? String ?? nowBadge.waitingList.first { Notice.waiting + $0.id == q.identifier }?.open
+        guard let t = Notice.target(id: q.identifier, category: q.content.categoryIdentifier, session: session, action: action) else {
+            return UsageLog.shared.log("notice.click", ["kind": kind, "opened": "none"])
+        }
+        open(t, kind: kind)
     }
     /// When the last click on a notification came in.
     private var noticeAt: TimeInterval?
-    private func open(_ t: Notice.Target) {
+    /// The one place that opens what a notification, or a word of the buddy, is about. `kind`: for the usage log.
+    func open(_ t: Notice.Target, kind: String, via: String = "notification") {
         // The click has made Dev Buddy the app in front, and its terminal with it: that goes back to where it was.
         let behind = TermWindow.stepBack()
+        var opened = t.name
         switch t {
         case .health(let key):
             if let args = jsLiteral([key]) { runInPage("openHealthAlert(\(args)[0])") }
-            show(via: "notification")
-        case .session(let id): openClaudeSession(id)
-        case .sessions: switchTab("nowsess"); show(via: "notification")
-        case .ports: switchTab("ports"); show(via: "notification")
+            show(via: via)
+        case .session(let id): if !openClaudeSession(id) { opened = "sessions"; switchTab("nowsess"); show(via: via) }
+        case .sessions: switchTab("nowsess"); show(via: via)
+        case .ports: switchTab("ports"); show(via: via)
         case .about: openAbout(via: "update")
         case .update: updateFromMenu()
-        case .home: show(via: "notification", home: true)
+        case .home: show(via: via, home: true)
         }
+        UsageLog.shared.log("notice.click", ["kind": kind, "opened": opened])
         if behind { openedOverTerminal = false }
     }
 

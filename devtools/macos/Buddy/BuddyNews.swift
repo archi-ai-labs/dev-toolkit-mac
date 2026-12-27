@@ -32,7 +32,7 @@ struct BuddyFacts {
 
 struct BuddyNotice: Equatable {
     /// Where its button leads. `here`: the button does something on the spot (BuddyCompany holds what); `none`: no button.
-    enum Place: Equatable { case session(String), sessions, ai, health, system, ports, here, none }
+    enum Place: Equatable { case session(String), sessions, ai, health(String), system, ports, here, none }
     /// nil for what is not one of the reminder topics: a finished command, a reminder you set, a port, the clipboard.
     var topic: NewsTopic?, title: String, detail: String
     var button: String, place: Place
@@ -93,7 +93,7 @@ struct BuddyNews {
             pick = ("quota", BuddyNotice(topic: .quota, title: L("Claude quota runs out in \(Self.time(left))", "Hạn mức Claude còn đủ \(Self.time(left))"),
                                          detail: L("That is before the week starts over, at your current pace.", "Với nhịp dùng hiện tại, hạn mức cạn trước khi sang tuần mới."), button: L("See quota", "Xem hạn mức"), place: .ai))
         } else if wants.contains(.health), let t = f.troubles.first(where: { fresh("health." + $0.key) }) {
-            pick = ("health." + t.key, BuddyNotice(topic: .health, title: t.title, detail: t.advice, button: L("Open Health", "Mở Sức khoẻ"), place: .health))
+            pick = ("health." + t.key, BuddyNotice(topic: .health, title: t.title, detail: t.advice, button: L("Open Health", "Mở Sức khoẻ"), place: .health(t.key)))
         } else if wants.contains(.rest), let r = f.rest, fresh("rest." + r.level) {
             pick = ("rest." + r.level, BuddyNotice(topic: .rest, title: L("Time for a break", "Nghỉ một chút nhé"), detail: r.say, button: L("Open AI tab", "Mở tab AI"), place: .ai))
         }
