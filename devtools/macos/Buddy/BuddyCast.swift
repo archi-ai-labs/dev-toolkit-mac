@@ -60,7 +60,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: (CGPoint(x: 148, y: 76), 1.2, 26)
         case .axolotl: (CGPoint(x: 112, y: 46), 1.15, 10)
         case .cat, .cat3d: (CGPoint(x: 100, y: 44), 1.05, 6)
-        case .troll: (CGPoint(x: 100, y: 50), 1.05, 6)
+        case .troll: (CGPoint(x: 100, y: 44), 1.05, 6)
         case .cactus: (CGPoint(x: 90, y: 30), 1.1, -8)
         case .terminal: (CGPoint(x: 134, y: 38), 1.15, 12)
         case .laptop: (CGPoint(x: 134, y: 38), 1.15, 12)
@@ -825,7 +825,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .cactus: (32, 94, 8, 0.7, 0xFF7F9A)
         case .terminal: (40, 116, 8, 0.35, 0xFF8FA8)
         case .laptop: (40, 96, 8, 0.3, 0xFF8FA8)
-        case .troll: (34, SolidTroll.plan.mouthY - 9, 7.5, 0, 0xFF7F8E)
+        case .troll: (42, SolidTroll.plan.eyeY + 18, 9, 1, 0xFF9DB6)
         case .fluff, .screen: nil
         }
         if let b = blush {
@@ -838,8 +838,13 @@ enum BuddyCharacter: String, CaseIterable {
             bigEye(pen, p, look[0], blink)
             fangs(pen, p)
         case .troll:
-            for i in 0...1 { fierce(pen, eyes[i], i == 0 ? -1 : 1, p, look[i], blink) }
-            mouth(pen, mouthAt, p, 1.35 * SolidTroll.plan.eye)
+            for i in 0...1 { dewy(pen, eyes[i], i == 0 ? -1 : 1, p, look[i], blink) }
+            if p.mouthOpen < 2.2, p.mouthCurve > 0, mood != .happy {
+                // One soft smile, a little wider than the teeth at its ends.
+                let m = mouthAt, w = max(9.5, CGFloat(p.mouthWidth) * 0.6), deep = 5 + CGFloat(p.mouthCurve) * 0.8
+                pen.line(at(100 - w, m.y - 2), at(100, m.y + deep), at(100 + w, m.y - 2), 3.4, ink, ends: 0.55)
+            } else { mouth(pen, mouthAt, p, 1) }
+            tusks(pen, p)
         case .planet, .octopus:
             let (lid, s, m): (Int, CGSize, CGPoint) = switch self {
             case .planet: (0xF98A78, CGSize(width: 12.5, height: 14), at(101, 113))
@@ -902,33 +907,42 @@ enum BuddyCharacter: String, CaseIterable {
         pen.c.restoreGState()
     }
 
-    /// The troll's: an almond that glows, under a lid cut at a slant. Its brows are solid (BuddyTroll).
-    private func fierce(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat, _ p: FaceParams, _ g: CGVector, _ blink: Double) {
-        let z = SolidTroll.plan.eye, s = CGSize(width: 11.5 * z, height: 9.5 * z)
-        // The socket: a soft shade that lets the eye glow.
-        pen.glow(c.x, c.y, 21, pen.t(0x0C4650, 0.62))
-        if p.whirl > 0.5 { pen.fill(BuddyPen.oval(c.x, c.y, s.width, s.height * 1.1), BuddyPen.rgb(0xF3FFC9)); return spiral(pen, c, s.height, side, p.roll) }
-        if laughing(p), blink < 0.5 { return arc(pen, at(c.x, c.y + 1), s.width, up: true, 5) }
+    /// The little troll's: big, round and wet, dark with a green glow at the bottom.
+    private func dewy(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat, _ p: FaceParams, _ g: CGVector, _ blink: Double) {
+        let s = CGSize(width: 13, height: 15)
+        brow(pen, at(c.x + side * 1, c.y - s.height - 6), side, 7.5, p)
+        if p.whirl > 0.5 { return spiral(pen, c, 14, side, p.roll) }
+        if laughing(p), blink < 0.5 { return arc(pen, at(c.x, c.y + 3), 12.5, up: true, 5.4) }
         let shut = closed(p, blink)
-        if shut > 0.7 { return arc(pen, at(c.x, c.y + 2), s.width, up: false, 4.6) }
-        // Its own lids sit a little lower and slant inwards; fear and surprise open them round.
-        let wide = CGFloat(max(0, min(1, (0.12 - shut) * 6))), slant = (0.3 * (1 - wide) - CGFloat(p.lidTilt) * 1.3) * side
-        let eye = CGMutablePath(), w = s.width, h = s.height * (1 + 0.12 * wide)
-        eye.move(to: at(c.x - w, c.y + 1)); eye.addCurve(to: at(c.x + w, c.y + 1), control1: at(c.x - w * 0.62, c.y - h * 1.32), control2: at(c.x + w * 0.62, c.y - h * 1.32))
-        eye.addCurve(to: at(c.x - w, c.y + 1), control1: at(c.x + w * 0.62, c.y + h * 1.22), control2: at(c.x - w * 0.62, c.y + h * 1.22)); eye.closeSubpath()
-        let top = c.y - h * (0.86 + 0.1 * wide) + 2 * h * CGFloat(max(0, shut)) * 0.78
-        let iris = 7.4 * z * CGFloat(0.55 + 0.45 * p.pupil), x = c.x + g.dx * 0.6, y = c.y + g.dy * 0.5 + 0.6
-        pen.c.setStrokeColor(ink); pen.c.setLineWidth(3); pen.c.setLineJoin(.round)
-        pen.inside(eye) {
-            pen.fade(eye, BuddyPen.rgb(0xFFFFE6), BuddyPen.rgb(0xDDF59A), lean: 0)
-            pen.fade(BuddyPen.oval(x, y, iris, iris * 1.05), BuddyPen.rgb(0x138A3E), BuddyPen.rgb(0x7BEB4F), lean: 0)
-            pen.fill(BuddyPen.oval(x, y, iris * 0.46, iris * 0.62), ink)
-            pen.fill(BuddyPen.oval(x - iris * 0.36, y - iris * 0.4, iris * 0.3, iris * 0.3), BuddyPen.rgb(0xFFFFFF)); pen.fill(BuddyPen.oval(x + iris * 0.4, y + iris * 0.42, iris * 0.14, iris * 0.14), BuddyPen.rgb(0xFFFFFF, 0.9))
-            let lid = CGMutablePath(); lid.addLines(between: [at(c.x - 20, top - 20 * slant * -1 - 40), at(c.x + 20, top + 20 * slant * -1 - 40), at(c.x + 20, top - 20 * slant), at(c.x - 20, top + 20 * slant)]); lid.closeSubpath()
-            pen.fill(lid, pen.t(0x2B8F90))
-            pen.c.addPath(lid); pen.c.strokePath()
+        if shut > 0.68 { return arc(pen, at(c.x, c.y + 4), 12, up: false, 5) }
+        let k = CGFloat(0.4 + 0.6 * p.pupil), w = s.width * k, h = s.height * k * CGFloat(min(1, 1.14 - shut)), x = c.x + g.dx * 0.6, y = c.y + g.dy * 0.6
+        let eye = BuddyPen.oval(x, y, w, h)
+        pen.c.saveGState()
+        if abs(p.lidTilt) > 0.05 {
+            // The lid cuts the top at a slant: cross or worried.
+            let drop = CGFloat(abs(p.lidTilt)) * 1.7, tilt = CGFloat(p.lidTilt) * side * 1.5, edge = y - h * (1 - drop)
+            let cut = CGMutablePath(); cut.addLines(between: [at(x - 40, edge - 40 * tilt), at(x + 40, edge + 40 * tilt), at(x + 40, y + 50), at(x - 40, y + 50)])
+            pen.c.addPath(cut); pen.c.clip()
         }
-        pen.c.addPath(eye); pen.c.setLineWidth(2.2); pen.c.strokePath()
+        pen.fill(eye, ink)
+        pen.inside(eye) {
+            pen.glow(x, y + h * 0.95, w * 1.25, BuddyPen.rgb(0x4FE08A, 0.95))
+            pen.fill(BuddyPen.oval(x, y - h * 0.08, w * 0.6, h * 0.6), ink)
+        }
+        pen.fill(BuddyPen.oval(x - w * 0.3, y - h * 0.42, w * 0.36, min(h, w * 1.2) * 0.34), BuddyPen.rgb(0xFFFFFF))
+        pen.fill(BuddyPen.oval(x + w * 0.4, y + h * 0.3, w * 0.17, w * 0.17), BuddyPen.rgb(0xFFFFFF, 0.9))
+        pen.c.restoreGState()
+    }
+    /// Two small teeth that stand up from the lower lip.
+    private func tusks(_ pen: BuddyPen, _ p: FaceParams) {
+        let c = mouthAt, open = CGFloat(max(0, p.mouthOpen - 2.2)), x0 = max(5.5, CGFloat(p.mouthWidth) * 0.4)
+        let y = c.y + (open > 0 ? open * (p.mouthCurve > 2 ? 0.8 : 1.0) : 0.5) + 1
+        for side: CGFloat in [-1, 1] {
+            let x = c.x + side * x0, t = CGMutablePath()
+            t.move(to: at(x - 2.4, y + 1)); t.addQuadCurve(to: at(x + side * 0.6, y - 5.4), control: at(x - 2.2, y - 3.4)); t.addQuadCurve(to: at(x + 2.4, y + 1), control: at(x + 2.4, y - 3.4))
+            t.addQuadCurve(to: at(x - 2.4, y + 1), control: at(x, y + 2.6)); t.closeSubpath()
+            pen.fill(t, BuddyPen.rgb(0xFFFDF4)); pen.c.addPath(t); pen.c.setStrokeColor(pen.t(0x2A5B78, 0.35)); pen.c.setLineWidth(0.9); pen.c.strokePath()
+        }
     }
 
     /// A white eye under a lid in the body's colour.
