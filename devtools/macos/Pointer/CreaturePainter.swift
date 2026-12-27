@@ -6,7 +6,7 @@ final class CreaturePainter {
     private struct Scene { var side: Float, bones: UInt32, spots: UInt32, pixel: Float }
     static let format = MTLPixelFormat.bgra8Unorm
     let device: MTLDevice
-    private let queue: MTLCommandQueue, pipe: MTLRenderPipelineState
+    private let queue: MTLCommandQueue, pipe: MTLRenderPipelineState, flat: MTLRenderPipelineState
 
     /// `source`: the text of Creature.metal, compiled when it runs.
     init?(source: String) {
@@ -15,14 +15,24 @@ final class CreaturePainter {
         d.vertexFunction = library.makeFunction(name: "creatureCorner"); d.fragmentFunction = library.makeFunction(name: "creatureColour")
         d.colorAttachments[0].pixelFormat = Self.format
         guard let pipe = try? device.makeRenderPipelineState(descriptor: d) else { return nil }
-        self.device = device; self.queue = queue; self.pipe = pipe
+        d.fragmentFunction = library.makeFunction(name: "pieceColour")
+        guard let flat = try? device.makeRenderPipelineState(descriptor: d) else { return nil }
+        self.flat = flat; self.device = device; self.queue = queue; self.pipe = pipe
     }
 
     private func encode(_ c: Creature.Shape, _ texture: MTLTexture) -> MTLCommandBuffer? {
-        var scene = Scene(side: Float(Creature.side), bones: UInt32(c.bones.count), spots: UInt32(c.spots.count), pixel: Float(Creature.side) / Float(texture.width))
+        var scene = Scene(side: Float(Creature.side), bones: UInt32(c.pieces.isEmpty ? c.bones.count : c.pieces.count), spots: UInt32(c.spots.count), pixel: Float(Creature.side) / Float(texture.width))
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = texture; pass.colorAttachments[0].loadAction = .dontCare; pass.colorAttachments[0].storeAction = .store
         guard let work = queue.makeCommandBuffer(), let e = work.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        if !c.pieces.isEmpty {
+            guard let all = device.makeBuffer(bytes: c.pieces, length: MemoryLayout<Creature.Piece>.stride * c.pieces.count, options: .storageModeShared) else { e.endEncoding(); return nil }
+            e.setRenderPipelineState(flat)
+            e.setVertexBytes(&scene, length: MemoryLayout<Scene>.stride, index: 0); e.setFragmentBytes(&scene, length: MemoryLayout<Scene>.stride, index: 0)
+            e.setFragmentBuffer(all, offset: 0, index: 1)
+            e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3); e.endEncoding()
+            return work
+        }
         let spots = c.spots.isEmpty ? [Creature.Spot(place: .zero, way: .zero, look: .zero)] : c.spots
         e.setRenderPipelineState(pipe)
         e.setVertexBytes(&scene, length: MemoryLayout<Scene>.stride, index: 0); e.setFragmentBytes(&scene, length: MemoryLayout<Scene>.stride, index: 0)

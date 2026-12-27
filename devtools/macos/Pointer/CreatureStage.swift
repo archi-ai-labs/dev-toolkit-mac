@@ -1,11 +1,13 @@
 import AppKit
 import QuartzCore
 
-/// Lets the cat live on the screen: a clear window that no click can hit, over everything, on the screen with the pointer.
+/// Lets the cat or the robot live on the screen: a clear window that no click can hit, over everything, on the screen with the pointer.
 /// Looks at the pointer, never moves it. Mouse events need no permission. Draws with the screen as long as the cat moves, a few
 /// times a second while only its tail does, and nothing at all once the pointer has rested for a while.
 @MainActor final class CreatureStage: NSObject {
     private let server: SystemPointers, painter: CreaturePainter
+    /// Who walks beside the pointer; can change while it is on.
+    var kind = Creature.Kind.cat { didSet { if kind != oldValue, window != nil { open() } } }
     private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
     private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), link: CADisplayLink?, monitors: [Any] = []
     private var scrolled: Float = 0, louder = false
@@ -60,7 +62,7 @@ import QuartzCore
         w.setAccessibilityElement(false)
         let view = NSView(frame: CGRect(origin: .zero, size: screen.frame.size)); view.wantsLayer = true; w.contentView = view
         let scale = screen.backingScaleFactor
-        mark = CreatureArt.mark(scale: scale); calls = [CreatureArt.bubble(loud: false, scale: scale), CreatureArt.bubble(loud: true, scale: scale)]
+        mark = CreatureArt.mark(scale: scale); calls = [CreatureArt.bubble(kind, loud: false, scale: scale), CreatureArt.bubble(kind, loud: true, scale: scale)]
         animal = CAMetalLayer(); animal.device = painter.device; animal.pixelFormat = CreaturePainter.format; animal.isOpaque = false; animal.framebufferOnly = true
         animal.presentsWithTransaction = true; animal.contentsScale = scale; animal.colorspace = CGColorSpace(name: CGColorSpace.sRGB); animal.opacity = 0
         animal.bounds = CGRect(x: 0, y: 0, width: Creature.side, height: Creature.side); animal.drawableSize = CGSize(width: (Creature.side * scale).rounded(), height: (Creature.side * scale).rounded())
@@ -72,7 +74,7 @@ import QuartzCore
         w.setFrame(screen.frame, display: false); w.orderFrontRegardless()
         let link = view.displayLink(target: self, selector: #selector(turn))
         link.add(to: .main, forMode: .common)
-        window = w; self.link = link; creature = Creature(at: place(on: screen)); last = 0
+        window = w; self.link = link; creature = Creature(at: place(on: screen), kind: kind); last = 0
     }
 
     // MARK: Time

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// "Dev Buddy Pointer Trial": tries a pointer with a cat beside it before anything goes into Dev Buddy.
+// "Dev Buddy Pointer Trial": tries a pointer with a cat or a robot beside it before anything goes into Dev Buddy.
 // Off when it opens. Its own bundle id, folder and version; Dev Buddy is never touched.
 //   --check DIR [SECONDS]   for measuring only: puts the cat on for half a second or SECONDS, saves pictures
 //                                    of the window to DIR, gives back and quits
@@ -14,6 +14,9 @@ import SwiftUI
     @Published private(set) var usable = false
     let painter = (Bundle.main.url(forResource: "Creature", withExtension: "metal")).flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap(CreaturePainter.init)
     private var stage: CreatureStage?
+    @Published var kind = Creature.Kind(rawValue: UserDefaults.standard.string(forKey: "kind") ?? "") ?? .cat {
+        didSet { UserDefaults.standard.set(kind.rawValue, forKey: "kind"); stage?.kind = kind; if on { say("Đang bật \(kind.name). Chuột vẫn được giữ như trước.", .good) } }
+    }
 
     private var keeper: PointerKeeper?, watch: PointerWatch?
     static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Dev Buddy Pointer Trial")
@@ -25,7 +28,7 @@ import SwiftUI
         guard let keeper = try? PointerKeeper(server: server, folder: Self.folder) else { say("Không tạo được thư mục để giữ hình chuột gốc. Không đổi gì cả.", .bad); return }
         guard keeper.claim() else { say("Một bản khác đang mở, hãy dùng cửa sổ của bản đó.", .bad); return }
         self.keeper = keeper
-        if let painter { stage = CreatureStage(server: server, painter: painter) }
+        if let painter { stage = CreatureStage(server: server, painter: painter); stage?.kind = kind }
         do { if try !keeper.restore().isEmpty { say("Lần trước app dừng đột ngột. Đã trả lại chuột gốc.", .good) } } catch { say(words(error), .bad) }
         let watch = PointerWatch(program: Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/PointerGuard"), folder: Self.folder)
         watch.lost = { [weak self] in self?.giveBack(because: "Phần canh trả chuột không chạy được nên đã trả lại chuột gốc.") }
@@ -49,7 +52,7 @@ import SwiftUI
             try keeper.apply(PointerArt.set())
             on = true
             stage?.show()
-            say("Đang bật mèo. macOS đã nhận đủ \(PointerRole.allCases.count) con trỏ, đọc lại đúng." + (stage == nil ? " Máy không vẽ được mèo." : ""), .good)
+            say("Đang bật \(kind.name). macOS đã nhận đủ \(PointerRole.allCases.count) con trỏ, đọc lại đúng." + (stage == nil ? " Máy không vẽ được \(kind.name)." : ""), .good)
         } catch { on = false; stage?.hide(); say(words(error), .bad) }
     }
     func tryWaiting() { stage?.pretendWaiting(5); for i in 0..<20 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.25) { [weak self] in if self?.on == true { SystemPointers()?.show(4) } } } }
@@ -95,6 +98,8 @@ import SwiftUI
     }
 }
 
+extension Creature.Kind { var name: String { switch self { case .cat: "mèo"; case .robot: "robot" } } }
+
 // MARK: Window
 
 struct TryArea: View {
@@ -123,7 +128,7 @@ struct TrialView: View {
     private var portraits: [CGImage] {
         guard let painter = trial.painter else { return [] }
         return [(SIMD2<Float>(60, 0), 1), (SIMD2(5, 60), 1), (SIMD2(-60, 0), 4), (SIMD2(-60, 0), 1)].compactMap { at, seconds in
-            var c = Creature(at: .zero)
+            var c = Creature(at: .zero, kind: trial.kind)
             for _ in 0..<Int(120.0 * Double(seconds)) { c.step(1 / 120, .init(at: at)) }
             return painter.picture(c.shape(), scale: 3)?.cropping(to: CGRect(x: 144, y: 100, width: 240, height: 280))
         }
@@ -140,8 +145,9 @@ struct TrialView: View {
                 ForEach(Array(portraits.enumerated()), id: \.offset) { _, i in Image(decorative: i, scale: 3).frame(maxWidth: .infinity, maxHeight: 96, alignment: .center) }
             }
             .padding(.vertical, 8).background(Color(red: 0.95, green: 0.82, blue: 0.66), in: .rect(cornerRadius: 12))
+            Picker("Nhân vật", selection: $trial.kind) { ForEach(Creature.Kind.allCases, id: \.self) { Text($0.name.capitalized).tag($0) } }.pickerStyle(.segmented).controlSize(.large)
             HStack {
-                Toggle("Mèo đi theo chuột", isOn: Binding(get: { trial.on }, set: { $0 ? trial.put() : trial.giveBack() })).toggleStyle(.switch).disabled(!trial.usable)
+                Toggle("Đi theo chuột", isOn: Binding(get: { trial.on }, set: { $0 ? trial.put() : trial.giveBack() })).toggleStyle(.switch).disabled(!trial.usable)
                 Spacer()
                 Button("Thử lúc chờ") { trial.tryWaiting() }.controlSize(.large).disabled(!trial.on).help("Giả làm máy đang bận trong 5 giây")
                 Button("Trả lại chuột gốc") { trial.giveBack() }.keyboardShortcut(.cancelAction).controlSize(.large).disabled(!trial.usable)
@@ -151,7 +157,7 @@ struct TrialView: View {
                 .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
             Divider()
             TryArea()
-            Text("Thử bấm, kéo một vật, cuộn, chỉnh âm lượng, rê thật nhanh. Để yên 9 giây mèo ngủ, 25 giây thì ẩn. Trên ô chữ mèo mờ đi.\nĐóng cửa sổ là chuột về như cũ. Nếu có gì lạ, đăng xuất rồi đăng nhập lại là máy tự về gốc.\nBản thử \(Bundle.main.infoDictionary?["TrialVersion"] as? String ?? "?")")
+            Text("Thử bấm, kéo một vật, cuộn, chỉnh âm lượng, rê thật nhanh. Để yên 9 giây thì ngủ, 25 giây thì ẩn. Trên ô chữ thì mờ đi.\nĐóng cửa sổ là chuột về như cũ. Nếu có gì lạ, đăng xuất rồi đăng nhập lại là máy tự về gốc.\nBản thử \(Bundle.main.infoDictionary?["TrialVersion"] as? String ?? "?")")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(20).frame(width: 520)

@@ -62,3 +62,39 @@ fragment float4 creatureColour(Corner in [[stage_in]], constant Scene &s [[buffe
     float3 shown = mix(float3(0.05) * rim, colour, sticker);
     return float4(shown, max(a, sticker));
 }
+
+// The robot (CreatureRobot.swift): flat pieces, one painted over the other, each with a thin dark line; the same white edge round all.
+struct Piece { float4 corners[8]; float4 more, colour, place; };
+
+static float2 corner(constant Piece &q, int i) { float4 c = q.corners[i / 2]; return i % 2 ? c.zw : c.xy; }
+
+fragment float4 pieceColour(Corner in [[stage_in]], constant Scene &s [[buffer(0)]], constant Piece *pieces [[buffer(1)]]) {
+    float2 p = in.p;
+    float whole = 1e3, soft = s.pixel;
+    float3 colour = float3(1), ink = float3(0.25, 0.15, 0.11);
+    for (uint i = 0; i < s.bones; i++) {
+        constant Piece &q = pieces[i];
+        if (length(p - q.place.xy) > q.place.z + 6) continue;
+        int n = int(q.more.x);
+        float d;
+        if (n < 3) {
+            float2 a = corner(q, 0), ab = corner(q, 1) - a, ap = p - a;
+            float t = saturate(dot(ap, ab) / max(dot(ab, ab), 1e-4));
+            d = length(ap - ab * t) - mix(q.more.y, q.more.z, t);
+        } else {
+            float near = 1e6, side = 1;
+            for (int k = 0, j = n - 1; k < n; j = k, k++) {
+                float2 a = corner(q, k), b = corner(q, j), e = b - a, w = p - a, v = w - e * saturate(dot(w, e) / max(dot(e, e), 1e-6));
+                near = min(near, dot(v, v));
+                bool3 c = bool3(p.y >= a.y, p.y < b.y, e.x * w.y > e.y * w.x);
+                if (all(c) || all(!c)) side = -side;
+            }
+            d = side * sqrt(near) - q.more.y;
+        }
+        float line = q.more.w;
+        if (line > 0) { colour = mix(colour, ink, saturate(0.5 - (d - line) / soft)); whole = min(whole, d - line); }
+        colour = mix(colour, q.colour.rgb, saturate(0.5 - d / soft) * q.colour.a);
+    }
+    float sticker = saturate(0.5 - (whole - 2) / soft), rim = 0.30 * saturate(1 - (whole - 2) / 1.3) * step(0.0, whole);
+    return float4(mix(float3(0.05) * rim, colour, sticker), max(sticker, rim));
+}

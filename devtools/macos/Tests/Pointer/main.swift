@@ -184,6 +184,29 @@ let before = c.body
     run(&c, 0.5) { t in .init(at: SIMD2(100 + t * 100, 0)) }; check(!c.gone && c.strength == 1, "and back at the first move")
 }
 
+// The robot moves as the cat does; only its body is another.
+do {
+    var worst: Float = 0, part: Float = 0, edge: Float = 1e3, most = 0
+    for path in [{ t in t < 1 ? SIMD2(t * 700, 0) : SIMD2(700 - (t - 1) * 700, 0) }, { t in SIMD2(cos(t * 5) * 200, sin(t * 5) * 160) }, { t in SIMD2(sin(t * 11) * 600, cos(t * 8) * 400) }] as [(Float) -> SIMD2<Float>] {
+        for pressed in [false, true] {
+            var c = Creature(at: path(0), kind: .robot), before = c.shape()
+            for i in 1...240 {
+                c.step(1 / 120, .init(at: path(Float(i) / 120), pressed: pressed, scrolled: i > 90 && i < 130 ? -20 : 0, louder: i == 170))
+                let now = c.shape(); most = max(most, now.pieces.count)
+                for q in now.pieces where q.more.w > 0 {
+                    let r = q.place.z; edge = min(edge, q.place.x - r, q.place.y - r, Float(Creature.side) - q.place.x - r, Float(Creature.side) - q.place.y - r)
+                    if let was = before.pieces.first(where: { $0.place.w == q.place.w }) { let d = simd_distance(SIMD2(q.place.x, q.place.y), SIMD2(was.place.x, was.place.y)); if d > worst { worst = d; part = q.place.w } }
+                }
+                before = now
+            }
+        }
+    }
+    check(worst < 9, "no part of the robot jumps between two pictures (\(worst) points, part \(part))")
+    check(edge > 3 && most < 48, "it stays inside its square (\(edge)), \(most) pieces at most")
+    func pieces(_ way: SIMD2<Float>) -> Int { var c = Creature(at: .zero, kind: .robot); run(&c, 0.8) { t in .init(at: way * t) }; return c.shape().pieces.count }
+    check(pieces(SIMD2(0, 400)) > pieces(SIMD2(0, -400)) + 5, "a face in front, none on its back")
+}
+
 try? FileManager.default.removeItem(at: root)
 print("Pointer: \(passed) passed, \(failed) wrong")
 exit(failed == 0 ? 0 : 1)

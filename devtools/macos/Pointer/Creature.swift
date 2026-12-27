@@ -17,6 +17,8 @@ struct Creature {
     /// Something flat on the head: an eye or the mouth.
     struct Spot { var place: SIMD4<Float>, way: SIMD4<Float>, look: SIMD4<Float> }  // x, y, radius, how much is seen; its lean, kind; glad, shut, turning, angle
 
+    enum Kind: String, CaseIterable { case cat, robot }
+    var kind = Kind.cat
     enum Doing { case rest, sit, sleep, go, pat, carry, roll, call, wait }
 
     /// The spot on the ground between its feet.
@@ -32,15 +34,15 @@ struct Creature {
     /// 0...1 while it says meow, with a swell in the middle.
     private(set) var call: Float = 0
 
-    private var lengthSpeed: Float = 0, time: Float = 0, phase: Float = 0, step: Float = 0, going = false, was: Input
-    private var sit: Float = 0, lie: Float = 0, pat: Float = 0, carry: Float = 0, roll: Float = 0, wait: Float = 0
-    private var patting: Float = 0, rolling: Float = 0, calling: Float = 0, pressedAt = SIMD2<Float>.zero, carries = false
-    private var tail: [Float]                       // the way each piece points, every one after the one before
-    private var blown: [Float]                       // how far each piece is blown back, every one after the one before
+    private(set) var lengthSpeed: Float = 0, time: Float = 0, phase: Float = 0, step: Float = 0, going = false, was: Input
+    private(set) var sit: Float = 0, lie: Float = 0, pat: Float = 0, carry: Float = 0, roll: Float = 0, wait: Float = 0
+    private(set) var patting: Float = 0, rolling: Float = 0, calling: Float = 0, pressedAt = SIMD2<Float>.zero, carries = false
+    private(set) var tail: [Float]                       // the way each piece points, every one after the one before
+    private(set) var blown: [Float]                       // how far each piece is blown back, every one after the one before
     /// A ball that rolls while the hand scrolls: which way (1 down the page), how fast, how far round, and from where beside the pointer.
-    private var rollWay: Float = 1, rollSpeed: Float = 0, spin: Float = 0, spinRate: Float = 0, shift: Float = 0, home = SIMD2<Float>.zero, side: Float = -1
-    private var hand = SIMD2<Float>.zero             // the pointer on the ground, as the paws follow it
-    private var turnRate: Float = 0, glance: Float = 0.4   // how much farther than the body the head turns to the viewer
+    private(set) var rollWay: Float = 1, rollSpeed: Float = 0, spin: Float = 0, spinRate: Float = 0, shift: Float = 0, home = SIMD2<Float>.zero, side: Float = -1
+    private(set) var hand = SIMD2<Float>.zero             // the pointer on the ground, as the paws follow it
+    private(set) var turnRate: Float = 0, glance: Float = 0.4   // how much farther than the body the head turns to the viewer
 
     static let sitAfter: Float = 2.5, sleepAfter: Float = 9, goneAfter: Float = 25
     static let ball: Float = 15.5
@@ -49,7 +51,8 @@ struct Creature {
     static let side: CGFloat = 176                  // the square it is drawn in; the ground spot is at `foot`
     static let foot = SIMD2<Float>(88, 108)
 
-    init(at: SIMD2<Float>) {
+    init(at: SIMD2<Float>, kind: Kind = .cat) {
+        self.kind = kind
         body = at + SIMD2(30, -2); was = Input(at: at)
         head = 2.6; chest = 2.6; hips = 2.6; tail = Array(repeating: 2.6, count: 9); blown = Array(repeating: 0, count: 9)
     }
@@ -154,14 +157,17 @@ struct Creature {
 
     private typealias Joint = SIMD3<Float>   // f, s, z
     private func mix(_ a: Joint, _ b: Joint, _ t: Float) -> Joint { a + (b - a) * t }
-    private func lerp(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }
-    private struct Frame { var f: SIMD2<Float>, s: SIMD2<Float>; init(_ yaw: Float) { f = SIMD2(cos(yaw), sin(yaw)); s = SIMD2(-sin(yaw), cos(yaw)) } }
+    func lerp(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }
+    struct Frame { var f: SIMD2<Float>, s: SIMD2<Float>; init(_ yaw: Float) { f = SIMD2(cos(yaw), sin(yaw)); s = SIMD2(-sin(yaw), cos(yaw)) } }
     /// From the ground (X, D) and a height to the picture: x, y, nearness.
-    private static func seen(_ g: SIMD2<Float>, _ z: Float) -> SIMD3<Float> { SIMD3(foot.x + g.x, foot.y + 0.6 * g.y - z, 0.8 * g.y + 0.6 * z) }
+    static func seen(_ g: SIMD2<Float>, _ z: Float) -> SIMD3<Float> { SIMD3(foot.x + g.x, foot.y + 0.6 * g.y - z, 0.8 * g.y + 0.6 * z) }
 
-    struct Shape { var bones: [Bone] = [], spots: [Spot] = [], top = SIMD2<Float>.zero }
+    /// A cat has bones and spots, a robot pieces.
+    struct Shape { var bones: [Bone] = [], spots: [Spot] = [], pieces: [Piece] = [], top = SIMD2<Float>.zero }
 
-    func shape() -> Shape {
+    func shape() -> Shape { kind == .cat ? catShape() : robotShape() }
+
+    private func catShape() -> Shape {
         var out = Shape()
         let hipsFrame = Frame(hips), chestFrame = Frame(chest), face = head + glance * cos(head), headFrame = Frame(face)
         func ground(_ frame: Frame, _ j: Joint) -> SIMD2<Float> { frame.f * j.x + frame.s * j.y }
