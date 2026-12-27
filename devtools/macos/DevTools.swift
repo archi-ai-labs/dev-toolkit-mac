@@ -299,7 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var nowUcc = WKUserContentController()
 
     /// Off by default: a macOS notification when a Claude session finishes its turn and waits for you.
-    /// Switched in Settings › Notifications, and on the Phiên page (`now://notify?on=1|0`).
+    /// Switched in Personal › Notifications, and on the Phiên page (`now://notify?on=1|0`).
     var notifyWaiting: Bool { NoticeKind.waiting.on() }
     /// Sessions that were already waiting when the app started (or when the switch went on) do not ring.
     var waitRing = WaitRing()
@@ -1732,8 +1732,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard Release.update != nil else { return }
         Release.install { [weak self] in Release.onChange(); self?.openAbout(via: "update") }
     }
-    /// Settings › Notifications.
-    func openNotices(via: String) { runInPage("setSec = 'notice'; goTab('set')"); show(via: via) }
+    /// Personal › Notifications.
+    func openNotices(via: String) { runInPage("noticeSide = 'set'; goTab('notice')"); show(via: via) }
     /// Settings › General: permissions, Open at Login, Quit.
     func openGeneral(via: String) {
         runInPage("setSec = 'app'; goTab('set')")

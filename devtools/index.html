@@ -249,8 +249,8 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
   --img-info:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='3' fill='%23949DA9'/%3E%3C/svg%3E");
 }}
 
-#sys,#ports,#health,#clipset,#set,#aiport{padding:16px 20px 32px}
-body[data-tab=sys] #sys,body[data-tab=ports] #ports,body[data-tab=health] #health,body[data-tab=clipset] #clipset,body[data-tab=set] #set,body[data-tab=aiport] #aiport{display:block}
+#sys,#ports,#health,#clipset,#set,#aiport,#notice{padding:16px 20px 32px}
+body[data-tab=sys] #sys,body[data-tab=ports] #ports,body[data-tab=health] #health,body[data-tab=clipset] #clipset,body[data-tab=set] #set,body[data-tab=aiport] #aiport,body[data-tab=notice] #notice{display:block}
 /* ---------- Clip (clipboard stack, history from the app, RAM only) ----------
    Two panes that fit the 600 px panel: a compact list (only it scrolls) and the chosen clip in full. */
 body[data-tab=clip] #clip{display:flex}
@@ -960,10 +960,10 @@ button.dev-ans:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;bo
 .dev-ans .k{display:inline-flex;align-items:center;gap:5px;color:var(--mute);font-size:12px}
 .dev-ans .k .i{width:13px;height:13px}.dev-ans .k.go .i{transform:rotate(-90deg)}
 /* Dev and its tools have one header line: the name and the tabs. No big number, no pattern: the box is the page. */
-html body :is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero{display:flex;align-items:center;gap:16px;height:auto;min-height:52px;padding:8px 20px;box-sizing:border-box}
-:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero :is(.hero-top,.hero-big,.hero-sub,[data-hl]){display:none}
-:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero h1{flex:none;gap:6px;font-size:0}
-:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero h1 b{font-size:15px}
+html body :is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt,#notice)>.hero{display:flex;align-items:center;gap:16px;height:auto;min-height:52px;padding:8px 20px;box-sizing:border-box}
+:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt,#notice)>.hero :is(.hero-top,.hero-big,.hero-sub,[data-hl]){display:none}
+:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt,#notice)>.hero h1{flex:none;gap:6px;font-size:0}
+:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt,#notice)>.hero h1 b{font-size:15px}
 .hero :is(.subtabs,.jtabs){min-width:0}
 /* a card alone on its tab is already named by the tab */
 :is(#ts,#json,#enc,#chain,#gen,#cmd,#yt) .tool.solo>h2{display:none}
@@ -1016,7 +1016,7 @@ html body :is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero{display:flex;align
 #h-set h1 b{display:none}
 #h-set h1 [data-hl]{font-size:15px;font-weight:650;color:var(--ink)}
 #set:not([data-sec=perm],[data-sec=usage]) .hero-big{display:none}
-#sys>.hero.pg,#ports>.hero.pg,#health>.hero.pg,#clipset>.hero.pg,#set>.hero.pg,#aiport>.hero.pg{margin:-16px -20px 16px}
+#sys>.hero.pg,#ports>.hero.pg,#health>.hero.pg,#clipset>.hero.pg,#set>.hero.pg,#aiport>.hero.pg,#notice>.hero.pg{margin:-16px -20px 16px}
 .ai-d{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
 .ai-scene-box{position:relative;height:max(380px,calc(100vh - var(--hero-h) - 32px));border:1px solid var(--rule);border-radius:var(--r-card);background:radial-gradient(120% 90% at 40% 30%,color-mix(in srgb,var(--surface) 70%,var(--bg)),var(--bg));overflow:hidden}
 .ai-scene{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -1678,7 +1678,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .kbtn[aria-current=page]{background:var(--rail-on);color:#fff}
 .kbtn:hover{background:var(--rail-hover);color:#fff}
 #set .set-block{display:none}
-#set[data-sec=app] #set-app,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem,#set[data-sec=voice] #set-voice,#set[data-sec=notice] #set-notice,#set[data-sec=told] #set-told{display:block}
+#set[data-sec=app] #set-app,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem,#set[data-sec=voice] #set-voice{display:block}
 /* Settings › Usage: insight → numbers → daily chart → breakdowns → tables (analytics-order). Numbers only, no text the user selected. */
 .us-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
 .us-head h2{margin:0 auto 0 0}
@@ -1707,7 +1707,8 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .us-tbl .n{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}
 .us-empty{padding:18px 4px;color:var(--mute)}
 .us-note{margin:8px 0 0;font-size:12px;color:var(--mute)}
-/* Settings › Notifications, and their history. */
+/* Personal › Notifications: what was sent, and the switches. */
+#notice[data-side=told] #set-notice,#notice[data-side=set] #set-told{display:none}
 #set-notice .krow2[hidden],#set-notice .kfx[hidden]{display:none}
 #set-notice .krow2>.i{flex:none;width:16px;height:16px;color:var(--mute)}
 #set-notice .krow2 h2{margin:0}
@@ -2210,14 +2211,13 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <a href="#today" data-tab="habittoday" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Today<span class="cnt" id="todayNav"></span></a>
   <a href="#habits" data-tab="habits" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Habits</a>
   <a href="#week" data-tab="habitweek" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>This week</a>
+  <a href="#notices" data-tab="notice" data-g="me" id="navNotice" hidden><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>Notifications</a>
   <a href="#menubar" data-tab="menubar" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-menubar"/></svg>Menu bar</a>
   <a href="#characters" data-tab="cast" data-g="clip" id="navCast" hidden><svg class="i" aria-hidden="true"><use href="#i-me"/></svg>Character library</a>
   <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
   <span class="subnav-sep" data-g="set" hidden>App</span>
   <a href="#settings" data-tab="set" data-g="set" data-sec="app" id="navApp" hidden><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg>General</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="perm" id="navPerm" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Permissions<span class="cnt" id="permNav"></span></a>
-  <a href="#settings" data-tab="set" data-g="set" data-sec="notice" id="navNotice" hidden><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>Notifications</a>
-  <a href="#settings" data-tab="set" data-g="set" data-sec="told" id="navTold" hidden><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Notification log</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="lang" hidden><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Language</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="theme" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Theme</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
@@ -2519,6 +2519,28 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 </main>
 
 <!-- ================= PERSONAL › HABITS (Habits/, drawn by the app's own view over this) ================= -->
+<main id="notice" class="view page" data-side="told" aria-labelledby="noticeH">
+  <section class="hero pg" id="h-notice"><h1 id="noticeH"><b>Notifications</b></h1><div class="subtabs own" id="noticeTabs" role="tablist" aria-label="Notifications"><span class="ind" aria-hidden="true"></span>
+    <button type="button" role="tab" id="ntTabTold" data-side="told" aria-controls="set-told"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Past</button>
+    <button type="button" role="tab" id="ntTabSet" data-side="set" aria-controls="set-notice"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>On and off</button></div></section>
+  <section class="set-block" id="set-notice" role="tabpanel" aria-labelledby="ntTabSet">
+    <div class="kblk">
+      <div class="krow2"><h2 class="kt" id="setNoticeH"><label for="ntAll">All notifications</label></h2><button class="tgl" type="button" role="switch" aria-checked="true" id="ntAll"></button></div>
+      <div class="krow2 nt-ask" id="ntAsk" hidden><span class="kfx"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg><span>macOS does not let Dev Buddy show notifications yet</span></span><button type="button" class="btn sm" id="ntAskGo">Open Permissions</button></div>
+    </div>
+    <div class="kblk" id="ntKinds" role="group" aria-labelledby="ntKindsH">
+      <h2 id="ntKindsH">Notify me when</h2>
+      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><label class="kt" for="ntWaiting"><span class="tipped" tabindex="0" data-tip="Each session at most once in 15 minutes.&#10;All sessions together at most once in 5 minutes.&#10;One that is still waiting is told after that.">A Claude session waits for me</span></label><span class="kfx" id="ntWaitingFx" hidden>needs the NOW server</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntWaiting"></button></div>
+      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg><label class="kt" for="ntHealth">Mac Health finds a problem</label><span class="kfx" id="ntHealthFx" hidden>automatic readings are off</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntHealth"></button></div>
+      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg><label class="kt" for="ntLink">The link to a shared port is open</label><button class="tgl" type="button" role="switch" aria-checked="false" id="ntLink"></button></div>
+      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><label class="kt" for="ntUpdate">A new Dev Buddy is out</label><button class="tgl" type="button" role="switch" aria-checked="false" id="ntUpdate"></button></div>
+    </div>
+  </section>
+  <section class="set-block" id="set-told" role="tabpanel" aria-labelledby="ntTabTold">
+    <div class="told-bar"><div class="seg" id="toldKind" role="group" aria-label="Kind" data-no-tr></div><span class="told-do"><button type="button" class="btn sm" id="toldClear">Clear all…</button></span></div>
+    <div id="toldList" data-no-tr></div>
+  </section>
+</main>
 <main id="habits" class="view">
   <div class="now-state" id="habitState" role="status" hidden><p id="habitMsg">Habits are not available in this copy of Dev Buddy.</p></div>
 </main>
@@ -2786,24 +2808,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <div class="krow2"><span class="kt">Open again after quitting</span><span class="kfx"><kbd data-no-tr>⌘</kbd><kbd data-no-tr>Space</kbd><span>then type</span><b data-no-tr>Dev Buddy</b></span></div>
       <div class="krow2"><span class="kt"><span class="tipped" tabindex="0" data-tip="Quit closes the menu bar app.&#10;The NOW server and Mac Health readings keep running.&#10;Turn off completely stops those too.">Quit</span></span><button type="button" class="btn sm" id="appQuit">Quit Dev Buddy</button><button type="button" class="btn sm" id="appOff">Turn off completely…</button></div>
     </div>
-  </section>
-  <section class="set-block" id="set-notice" aria-labelledby="setNoticeH">
-    <div class="kblk">
-      <div class="krow2"><h2 class="kt" id="setNoticeH"><label for="ntAll">All notifications</label></h2><button class="tgl" type="button" role="switch" aria-checked="true" id="ntAll"></button></div>
-      <div class="krow2 nt-ask" id="ntAsk" hidden><span class="kfx"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg><span>macOS does not let Dev Buddy show notifications yet</span></span><button type="button" class="btn sm" id="ntAskGo">Open Permissions</button></div>
-    </div>
-    <div class="kblk" id="ntKinds" role="group" aria-labelledby="ntKindsH">
-      <h2 id="ntKindsH">Notify me when</h2>
-      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><label class="kt" for="ntWaiting"><span class="tipped" tabindex="0" data-tip="Each session at most once in 15 minutes.&#10;All sessions together at most once in 5 minutes.&#10;One that is still waiting is told after that.">A Claude session waits for me</span></label><span class="kfx" id="ntWaitingFx" hidden>needs the NOW server</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntWaiting"></button></div>
-      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg><label class="kt" for="ntHealth">Mac Health finds a problem</label><span class="kfx" id="ntHealthFx" hidden>automatic readings are off</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntHealth"></button></div>
-      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg><label class="kt" for="ntLink">The link to a shared port is open</label><button class="tgl" type="button" role="switch" aria-checked="false" id="ntLink"></button></div>
-      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><label class="kt" for="ntUpdate">A new Dev Buddy is out</label><button class="tgl" type="button" role="switch" aria-checked="false" id="ntUpdate"></button></div>
-    </div>
-    <div class="kblk"><button type="button" class="lab-go" id="ntPast"><span class="kt">Notification log</span><span class="kfx"></span><span class="lab-ch" aria-hidden="true">›</span></button></div>
-  </section>
-  <section class="set-block" id="set-told" aria-label="Notification log">
-    <div class="told-bar"><div class="seg" id="toldKind" role="group" aria-label="Kind" data-no-tr></div><span class="told-do"><button type="button" class="btn sm" id="toldSet">On and off</button><button type="button" class="btn sm" id="toldClear">Clear all…</button></span></div>
-    <div id="toldList" data-no-tr></div>
+    <div class="kblk"><button type="button" class="lab-go" id="appNotices"><span class="kt">Notifications</span><span class="kfx">Personal</span><span class="lab-ch" aria-hidden="true">›</span></button></div>
   </section>
   <section class="set-block" id="set-work" aria-labelledby="setWorkH">
     <div class="kblk">
@@ -3421,13 +3426,13 @@ const VI_STATIC = {
   "needed for the kinds switched on below": "cần cho các loại đang bật bên dưới",
   "Notify me when": "Báo cho tôi khi",
   "All notifications": "Tất cả thông báo",
-  "Notification log": "Lịch sử thông báo",
+  "Past": "Lịch sử",
   "macOS does not let Dev Buddy show notifications yet": "macOS chưa cho Dev Buddy hiện thông báo",
   "Open Permissions": "Mở trang Quyền",
   "The link to a shared port is open": "Link cổng đang chia sẻ đã mở được",
   "A new Dev Buddy is out": "Có bản Dev Buddy mới",
   "Each session at most once in 15 minutes.\nAll sessions together at most once in 5 minutes.\nOne that is still waiting is told after that.": "Mỗi phiên báo tối đa 15 phút một lần.\nMọi phiên gộp lại tối đa 5 phút một lần.\nPhiên nào vẫn đang chờ thì hết khoảng đó sẽ được báo.",
-  "On and off": "Bật và tắt",
+  "On and off": "Bật tắt",
   "Clear all…": "Xoá tất cả…",
   "A Claude session waits for me": "Phiên Claude chờ tôi",
   "needs the NOW server": "cần bật server NOW",
@@ -4233,6 +4238,7 @@ function setTab(t) {
   if (t !== 'home') cnClose();
   if (t === 'habittoday' || t === 'habitweek') ntLoad();
   if (t === 'menubar') mbLoad();
+  if (t === 'notice') { noticePaint(); toldLoad(); appLoad() }
   if (grp === 'sys') portsLoad();
   if (t === 'health') healthLoad();
   if (t === 'sys' || t === 'health') appsShow()
@@ -6067,6 +6073,7 @@ function nowPanelShown(on) {
   on && document.body.dataset.tab === 'habits' ? habitWake() : habitSleep();
   if (on && document.body.dataset.tab === 'home') homeLoad();
   else if (on && document.body.dataset.tab === 'menubar') mbLoad();
+  else if (on && document.body.dataset.tab === 'notice') toldLoad();
   else if (on && TAB_GRP[document.body.dataset.tab] === 'me') ntLoad();
   tickArm();
   // on open, refresh what the rail badges count even for sections not on screen
@@ -7586,12 +7593,12 @@ $('#ytSum').onclick = async () => {
 };
 $('#ytSumCopy').onclick = () => copy($('#ytSumText').textContent, L('summary', 'bản tóm tắt'));
 $('#ytSumSave').onclick = () => ytSave(`# ${YT?.title || ''}\n\n${$('#ytSumText').textContent}\n`, 'md');
-const HASH_TAB = { '#dev': 'dev', '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#characters': 'cast', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#corner': 'home', '#home': 'home', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#menubar': 'menubar', '#settings': 'set' };
-const TAB_GRP = { dev: 'dev', ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', cast: 'clip', clipset: 'clip', home: 'me', habittoday: 'me', habits: 'me', habitweek: 'me', menubar: 'me', set: 'set' };
+const HASH_TAB = { '#dev': 'dev', '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#characters': 'cast', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#corner': 'home', '#home': 'home', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#notices': 'notice', '#menubar': 'menubar', '#settings': 'set' };
+const TAB_GRP = { dev: 'dev', ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', cast: 'clip', clipset: 'clip', home: 'me', habittoday: 'me', habits: 'me', habitweek: 'me', notice: 'me', menubar: 'me', set: 'set' };
 /* '#corner' was a page of its own for a day; its links land on the Overview. TAB_HASH keeps the last name of a tab. */
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
- L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], me: [L('Personal', 'Cá nhân'), L('Personal: overview, today, habits and menu bar', 'Cá nhân: tổng quan, hôm nay, thói quen và thanh menu')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
+ L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], me: [L('Personal', 'Cá nhân'), L('Personal: overview, today, habits, notifications and menu bar', 'Cá nhân: tổng quan, hôm nay, thói quen, thông báo và thanh menu')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
 const appCtl = () => window.webkit?.messageHandlers?.app;
 let setSec = appCtl() ? 'app' : 'lang';   // General needs the app: permissions, login item, quit
 // Every section opens on its first page: nothing remembers where the user was.
@@ -7611,6 +7618,7 @@ $('#subnav').addEventListener('click', e => {
   if (a.dataset.ext === 'terminal') { openTerminal(); return }
   if (a.dataset.ext === 'activity') { window.webkit?.messageHandlers?.sys?.postMessage('activityMonitor'); return }
   if (a.dataset.sec) { setSec = a.dataset.sec; goTab('set'); return }
+  if (a.dataset.tab === 'notice') noticeSide = 'told';
   goTab(a.dataset.tab);
 });
 $('#devBtn').onclick = () => goTab('dev');
@@ -10087,7 +10095,7 @@ const palGo = (title, sub, icon, fn, words) => ({ title, sub, icon, key: L('Open
    a few words people use for what is on them. */
 const VI_EN = Object.fromEntries(Object.entries(VI_STATIC).map(([en, vi]) => [vi, en]));
 const PAL_ALSO = { sys: 'cpu gpu ram memory bộ nhớ nhiệt độ temperature mạng network wifi máy chậm slow', ports: 'port ports cổng localhost tunnel', health: 'battery pin ssd swap disk ổ cứng', clip: 'clipboard lịch sử chép copy',
-  vault: 'password secret mật khẩu', ts: 'timestamp date ngày giờ', nowsess: 'claude session phiên', menubar: 'menubar icon biểu tượng', keys: 'hotkey keyboard bàn phím', theme: 'dark light tối sáng', work: 'remote từ xa', now: 'quota claude' };
+  vault: 'password secret mật khẩu', ts: 'timestamp date ngày giờ', nowsess: 'claude session phiên', menubar: 'menubar icon biểu tượng', notice: 'notification history log alerts lịch sử thông báo bật tắt', keys: 'hotkey keyboard bàn phím', theme: 'dark light tối sáng', work: 'remote từ xa', now: 'quota claude' };
 const PAL_GRP = { dev: 'Dev developer tools công cụ', ai: 'AI', sys: 'Mac Máy', clip: 'Clip Kho clipboard', me: 'Personal Cá nhân', set: 'Settings Cài đặt' };
 const palBoth = t => [t, VI_STATIC[t], VI_EN[t]].filter(Boolean).join(' ');
 /* −1: the one word people use for the page (PAL_ALSO) · 0: every word starts a word of the name · 1: of anything said about it · 2: is somewhere inside · none: no match. */
@@ -10583,13 +10591,12 @@ async function appServer(on) {
 }
 window.appLoad = appLoad;
 function appPaint() {
+  if (document.body.dataset.tab === 'notice') return noticePaint();
   if (document.body.dataset.tab !== 'set') return;
   gatePaint();
   if (setSec === 'about') return aboutPaint();
   if (setSec === 'lab') return labPaint();
   if (setSec === 'perm') return permPaint();
-  if (setSec === 'notice') return noticePaint();
-  if (setSec === 'told') return toldLoad();
   if (setSec !== 'app') return;
   const s = appState, title = L('Settings', 'Cài đặt'), label = L('General', 'Chung');
   if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
@@ -10601,16 +10608,22 @@ function appPaint() {
   $('#appServer').setAttribute('aria-disabled', String(serverBusy));
   $('#appServerFx').textContent = serverBusy ? (s.server ? L('turning off…', 'đang tắt…') : L('turning on…', 'đang bật…')) : L(`port ${s.port}`, `cổng ${s.port}`);
 }
-/* Settings › Notifications: the switches (NoticeKind in Tools/Notice.swift) and what was sent (Tools/NoticeLog.swift). */
+/* Personal › Notifications: the switches (NoticeKind in Tools/Notice.swift) and what was sent (Tools/NoticeLog.swift). */
 const NOTICES = {
   waiting: ['i-ai', L('Claude', 'Claude'), '#ntWaiting'], health: ['i-pulse', L('Mac Health', 'Sức khoẻ'), '#ntHealth'],
   link: ['i-link', L('Shared link', 'Link chia sẻ'), '#ntLink'], update: ['i-refresh', L('New version', 'Bản mới'), '#ntUpdate'],
 };
+let noticeSide = 'told';   // 'told': the past ones, 'set': the switches. The app sets it before goTab('notice')
+function noticeTab(side, focus) { noticeSide = side; noticePaint(); if (side === 'told') toldLoad(); if (focus) $(`#noticeTabs [data-side=${side}]`).focus() }
+$('#noticeTabs').onclick = e => { const b = e.target.closest('[data-side]'); if (b) noticeTab(b.dataset.side) };
+$('#noticeTabs').onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); noticeTab(noticeSide === 'told' ? 'set' : 'told', true) } };
 function noticePaint() {
-  const s = appState, title = L('Settings', 'Cài đặt'), label = L('Notifications', 'Thông báo');
-  if (!s?.notices) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
+  const s = appState;
+  $('#notice').dataset.side = noticeSide;
+  $('#noticeTabs').querySelectorAll('[data-side]').forEach(b => { const on = b.dataset.side === noticeSide; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1 });
+  placeInd({ bar: $('#noticeTabs'), ind: $('#noticeTabs .ind') });
+  if (!s?.notices) return;
   const kinds = Object.entries(NOTICES), all = s.notices.all, n = kinds.filter(([k]) => s.notices[k]).length;
-  heroSet('set', all && n ? { title, label, big: `${n}/${kinds.length}`, unit: L('kinds on', 'loại đang bật'), subs: [] } : { title, label, big: L('All off', 'Đang tắt hết'), word: true, subs: [] });
   $('#ntAll').setAttribute('aria-checked', String(all));
   for (const [k, [, , id]] of kinds) {
     $(id).setAttribute('aria-checked', String(!!s.notices[k]));
@@ -10624,9 +10637,8 @@ for (const [k, [, , id]] of Object.entries(NOTICES)) $(id).onclick = () => {
   if (!appState?.notices?.all) return toast(L('Switch on All notifications first', 'Bật Tất cả thông báo trước đã'));
   appSend({ notify: k, on: !appState.notices[k] });
 };
+$('#appNotices').onclick = () => { noticeSide = 'set'; goTab('notice') };
 $('#ntAskGo').onclick = () => { setSec = 'perm'; goTab('set') };
-$('#ntPast').onclick = () => { setSec = 'told'; goTab('set') };
-$('#toldSet').onclick = () => { setSec = 'notice'; goTab('set') };
 const TOLD_STEP = 50;
 let toldRows = null, toldPick = '', toldMost = TOLD_STEP;
 async function toldAsk(body) {
@@ -10639,11 +10651,10 @@ const toldDay = t => {
   return days === 0 ? L('Today', 'Hôm nay') : days === 1 ? L('Yesterday', 'Hôm qua') : d.toLocaleDateString(LOC, { weekday: 'long', day: '2-digit', month: '2-digit' });
 };
 function toldPaint() {
-  if (setSec !== 'told' || document.body.dataset.tab !== 'set') return;
-  const title = L('Settings', 'Cài đặt'), label = L('Notification log', 'Lịch sử thông báo'), box = $('#toldList');
-  if (!toldRows) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
-  const total = toldRows.reduce((n, r) => n + r.count, 0);
-  heroSet('set', total ? { title, label, big: total.toLocaleString(LOC), unit: L(plural(total, 'notification') + ' in 30 days', 'thông báo trong 30 ngày'), subs: [] } : { title, label, big: L('None yet', 'Chưa có'), word: true, subs: [] });
+  if (document.body.dataset.tab !== 'notice') return;
+  const box = $('#toldList');
+  if (!toldRows) return;
+  const total = toldRows.length;
   $('#set-told .told-bar').hidden = !total;
   if (!total) {
     box.innerHTML = `<div class="told-none"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><b>${L('No notifications yet', 'Chưa có thông báo nào')}</b><span>${L('They are kept here for 30 days, on this Mac only.', 'Thông báo được giữ ở đây 30 ngày, chỉ trên máy này.')}</span><button type="button" class="btn sm" data-told="set">${L('Choose what to be told about', 'Chọn loại muốn nhận')}</button></div>`;
@@ -10670,7 +10681,7 @@ function toldPaint() {
 $('#toldKind').onclick = e => { const b = e.target.closest('button'); if (b) { toldPick = b.dataset.v; toldMost = TOLD_STEP; toldPaint() } };
 $('#toldList').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.told === 'set') return $('#toldSet').onclick();
+  if (b.dataset.told === 'set') return noticeTab('set', true);
   if (b.dataset.told === 'all') { toldPick = ''; toldPaint(); return $('#toldKind button').focus() }
   if (b.dataset.told === 'more') { const n = toldMost; toldMost += TOLD_STEP; toldPaint(); return document.querySelectorAll('.told-r')[n]?.focus() }
   const r = toldRows[b.dataset.i]; if (r) appCtl()?.postMessage({ noticeOpen: r.id, at: r.at });
@@ -11289,7 +11300,6 @@ function heroSettings() {
   }
   else if (sec === 'perm') { appPaint(); appLoad() }   // read again: a switch may have changed in System Settings
   else if (sec === 'app' || sec === 'about' || sec === 'lab') appPaint();
-  else if (sec === 'notice' || sec === 'told') { appPaint(); if (sec === 'notice') appLoad() }
   else if (sec === 'work') { workPaint(); workLoad() }
   else if (sec === 'voice') { vcHero(); vcLoad() }
   else heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Language', 'Ngôn ngữ'), big: LANG === 'vi' ? 'Tiếng Việt' : 'English', word: true, subs: [] });
@@ -12121,7 +12131,7 @@ setInterval(() => { if (nowPanel && document.body.dataset.tab === 'menubar') mbL
 { const t = tabFromHash() || (habitBridge() ? 'home' : 'dev'); const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) || (g === 'me' && !habitBridge()) ? 'dev' : t) }
 $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) { $('#navVault').remove(); $('#navCast').remove() }
-if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navNotice').remove(); $('#navTold').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }
+if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navNotice').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }
 if (!workCtl()) $('#navWork').remove();
 if (!appCtl()) document.querySelector('.subnav [data-tab=menubar]').remove();
 </script>

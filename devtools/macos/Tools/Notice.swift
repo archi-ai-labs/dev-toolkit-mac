@@ -16,7 +16,7 @@ enum Notice {
         /// The Health page, at the alert with that key.
         case health(String)
         case session(String), sessions, ports, about, update
-        /// That kind is switched off, and Settings › Notifications shows it.
+        /// That kind is switched off, and Personal › Notifications shows it.
         case mute(NoticeKind)
         /// Of a kind not known here: the panel as it opens by itself.
         case home
@@ -72,7 +72,7 @@ enum Notice {
     static func isDock(at opened: TimeInterval, heard: TimeInterval?) -> Bool { heard.map { abs($0 - opened) > 1 } ?? true }
 }
 
-/// The kinds of notification, each with its own switch in Settings › Notifications. Off means that none is sent, by the app or by
+/// The kinds of notification, each with its own switch in Personal › Notifications. Off means that none is sent, by the app or by
 /// the readings that launchd runs: both read the same defaults.
 enum NoticeKind: String, CaseIterable {
     case waiting, health, link, update

@@ -57,12 +57,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   beside a screen, `⇧⌘S` opens the files of its server, and `⌘/` shows all of them on one page.
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
   and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
-- **Notifications by kind** (Settings › Notifications): one switch for all of them, and one each for a waiting Claude session,
-  Mac Health, a shared link and a new version. What you had chosen is kept; the two switches that were in General moved here.
-  A notification has a button that turns its kind off.
-- **Notification log** (Settings › Notification log): what Dev Buddy told you in the last 30 days, by day, with a filter by kind.
-  The same session again on the same day is one row with a count, and a click opens what the notification opens. It is a file
-  on this Mac that only you can read; **Clear all** empties it.
+- **Notifications have a page** (Personal › Notifications). **Past** lists what Dev Buddy told you in the last 30 days, by day,
+  with a filter by kind; the same session again on the same day is one row with a count, and a click opens what the
+  notification opens. It is a file on this Mac that only you can read, and **Clear all** empties it. **On and off** has one
+  switch for all and one each for a waiting Claude session, Mac Health, a shared link and a new version. What you had chosen
+  is kept, and a notification has a button that turns its kind off.
 
 ### Changed
 

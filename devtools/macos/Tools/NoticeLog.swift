@@ -1,6 +1,6 @@
 import Foundation
 
-/// The notifications that were sent, for Settings › Notification log. One JSON line each in `notices.jsonl` in the support
+/// The notifications that were sent, for Personal › Notifications. One JSON line each in `notices.jsonl` in the support
 /// folder, readable only by the user: it holds titles, which never leave this Mac. Kept for 30 days, and never more than `most`.
 /// The menu bar app and a reading run by launchd may both write, so each change holds a lock on the file.
 struct NoticeLog {

@@ -58,7 +58,7 @@ enum HealthCLI {
         let active = HealthRules.alerts(history, t)
         let sent = store.state("alertsSent", as: [String: Double].self) ?? [:]
         let (send, state) = HealthRules.toNotify(active, sent: sent, now: s.ts, repeatHours: t.repeatHours)
-        // Switched off in Settings › Notifications: not noted as sent either, so switching it on reports what is still wrong.
+        // Switched off in Personal › Notifications: not noted as sent either, so switching it on reports what is still wrong.
         guard send.isEmpty || NoticeKind.health.on() else { return 0 }
         store.setState("alertsSent", state)
         if !send.isEmpty { notify(send) }
