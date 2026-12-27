@@ -42,20 +42,20 @@ final class TermTile: NSButton {
 
 /// One command: what it is for, and under it the command as it is typed, with a mark where a name is still to come.
 final class TermCard: NSButton {
-    private let look: FormLook, code: String, asks: String, mark: String?, key: String?, run: () -> Void
+    private let look: FormLook, code: String, asks: String, mark: String?, run: () -> Void
     private var tools: [FormButton] = []
     private var hovering = false { didSet { needsDisplay = true; showTools() } }
     /// Without a name the command is all there is to show.
     private var isBare: Bool { title == code }
-    static let height: CGFloat = 72, bareHeight: CGFloat = 48
+    static let height: CGFloat = 42, bareHeight: CGFloat = 30
 
-    /// `mark`: a small sign after the name. `key`: the shortcut, where the tools come when pointed at.
-    init(_ name: String, code: String, asks: String, mark: String?, key: String? = nil, says: String, tools: [(icon: String, name: String, run: () -> Void)], _ look: FormLook, run: @escaping () -> Void) {
-        self.look = look; self.code = code; self.asks = asks; self.mark = mark; self.key = key; self.run = run
+    /// `mark`: a small sign after the name.
+    init(_ name: String, code: String, asks: String, mark: String?, says: String, tools: [(icon: String, name: String, run: () -> Void)], _ look: FormLook, run: @escaping () -> Void) {
+        self.look = look; self.code = code; self.asks = asks; self.mark = mark; self.run = run
         super.init(frame: .zero)
         title = name; isBordered = false; focusRingType = .none; wantsLayer = true
         target = self; action = #selector(pressed)
-        toolTip = code + (asks.isEmpty ? "" : "‹\(asks)›") + "\n" + says + (key.map { "  " + $0 } ?? "")
+        toolTip = code + (asks.isEmpty ? "" : "‹\(asks)›") + "\n" + says
         setAccessibilityLabel([name, code + asks, says].joined(separator: ", "))
         setAccessibilityCustomActions(tools.map { t in NSAccessibilityCustomAction(name: t.name) { t.run(); return true } })
         self.tools = tools.map { t in
@@ -85,31 +85,28 @@ final class TermCard: NSButton {
     }
     /// After the keyboard has moved on.
     private func showToolsSoon() { DispatchQueue.main.async { [weak self] in self?.showTools() } }
-    override func layout() { super.layout(); for (i, b) in tools.enumerated() { b.frame = NSRect(x: bounds.width - 36 - CGFloat(i) * 28, y: isBare ? 12 : 6, width: 28, height: 24) } }
+    override func layout() { super.layout(); for (i, b) in tools.enumerated() { b.frame = NSRect(x: bounds.width - 36 - CGFloat(i) * 28, y: ((bounds.height - 24) / 2).rounded(), width: 28, height: 24) } }
 
+    /// The name with the command under it, on no ground of its own until it is pointed at: a list, not a wall of boxes.
     override func draw(_ dirtyRect: NSRect) {
-        look.card(bounds, lit: hovering || isHighlighted, focused: window?.firstResponder === self)
-        let shown = tools.first.map { !$0.isHidden } ?? false
-        let short = key.map { look.words($0, 11, .medium, look.quiet) }, side = shown ? CGFloat(tools.count) * 28 : short.map { $0.size().width + 12 } ?? 0
-        let strip = NSRect(x: 10, y: isBare ? 10 : 34, width: bounds.width - 20 - (isBare ? side : 0), height: 28), r = min(look.small, 6)
-        let name = look.words(isBare ? "" : title, 13, .medium, look.ink), room = bounds.width - 24 - side - (mark == nil ? 0 : 20)
-        let wide = min(name.size().width + 1, max(0, room))
-        name.draw(in: NSRect(x: 12, y: 10, width: wide, height: 18))
-        if let mark, !isBare { look.put(mark, 11, look.quiet, in: NSRect(x: 12 + wide + 5, y: 10, width: 14, height: 17)) }
-        if !shown, let short { short.draw(at: NSPoint(x: bounds.width - 13 - short.size().width, y: ((isBare ? 24 : 19) - short.size().height / 2).rounded())) }
-        look.well.setFill()
-        NSBezierPath(roundedRect: strip, xRadius: r, yRadius: r).fill()
-        func mono(_ s: String) -> NSAttributedString {
-            let st = NSMutableParagraphStyle(); st.lineBreakMode = .byTruncatingTail
-            return NSAttributedString(string: s, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular), .foregroundColor: look.ink, .paragraphStyle: st])
+        let r = min(look.small, 7), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r), focused = window?.firstResponder === self
+        if hovering || isHighlighted { look.shade(isHighlighted ? 0.13 : 0.08).setFill(); box.fill() }
+        if focused { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
+        let side = tools.first.map { !$0.isHidden } ?? false ? CGFloat(tools.count) * 28 : 0, room = bounds.width - 22 - side
+        if !isBare {
+            let name = look.words(title, 13, .medium, look.ink), wide = min(name.size().width + 1, max(0, room - (mark == nil ? 0 : 20)))
+            name.draw(in: NSRect(x: 11, y: 4, width: wide, height: 18))
+            if let mark { look.put(mark, 10, look.quiet, in: NSRect(x: 11 + wide + 5, y: 4, width: 14, height: 17)) }
         }
-        let ask = look.words(asks, 11, .medium, look.ink), pill = asks.isEmpty ? 0 : min(ask.size().width + 14, strip.width * 0.5)
-        let c = mono(code.trimmingCharacters(in: .whitespaces)), s = c.size(), long = min(s.width + 1, strip.width - 18 - (pill > 0 ? pill + 7 : 0))
-        c.draw(in: NSRect(x: strip.minX + 9, y: (strip.midY - s.height / 2).rounded(), width: long, height: s.height))
+        let st = NSMutableParagraphStyle(); st.lineBreakMode = .byTruncatingTail
+        let mid: CGFloat = isBare ? bounds.midY : 30
+        let c = NSAttributedString(string: code.trimmingCharacters(in: .whitespaces), attributes: [.font: NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular), .foregroundColor: isBare ? look.ink : look.quiet, .paragraphStyle: st]), s = c.size()
+        let ask = look.words(asks, 10.5, .medium, look.quiet), pill = asks.isEmpty ? 0 : min(ask.size().width + 12, room * 0.5), long = min(s.width + 1, room - (pill > 0 ? pill + 6 : 0))
+        c.draw(in: NSRect(x: 11, y: (mid - s.height / 2).rounded(), width: long, height: s.height))
         guard pill > 0 else { return }
-        let p = NSRect(x: strip.minX + 9 + long + 7, y: strip.minY + 5, width: pill, height: 18), edge = NSBezierPath(roundedRect: p.insetBy(dx: 0.5, dy: 0.5), xRadius: min(look.small, 5), yRadius: min(look.small, 5))
+        let p = NSRect(x: 11 + long + 6, y: mid - 7.5, width: pill, height: 15), edge = NSBezierPath(roundedRect: p.insetBy(dx: 0.5, dy: 0.5), xRadius: min(look.small, 4), yRadius: min(look.small, 4))
         edge.setLineDash([3, 2], count: 2, phase: 0); look.edge.setStroke(); edge.stroke()
-        ask.draw(in: NSRect(x: p.minX + 7, y: (p.midY - ask.size().height / 2).rounded(), width: p.width - 12, height: ask.size().height))
+        ask.draw(in: NSRect(x: p.minX + 6, y: (p.midY - ask.size().height / 2).rounded(), width: p.width - 10, height: ask.size().height))
     }
 }
 
@@ -194,11 +191,11 @@ final class TermFoldHead: NSButton {
 final class TermDeck: NSView {
     var onCommand: (TermCommand) -> Void = { _ in }, onRecipe: (TermRecipe) -> Void = { _ in }
     var onKeep: (TermRecipe) -> Void = { _ in }, onEdit: (TermCommand) -> Void = { _ in }, onRemove: (TermCommand) -> Void = { _ in }
-    private enum Block { case head(NSView), tiles([NSView]), cards([NSView], CGFloat) }
+    private enum Block { case head(NSView), tiles([NSView]), cards([NSView], CGFloat, CGFloat) }
     private let look: FormLook, says: (mine: String, ready: String), scroll = NSScrollView(), list = TermList(), none = NSTextField(wrappingLabelWithString: "")
     private var blocks: [Block] = [], cards: [TermCard] = []
     private(set) var library = false, group: String?, words = ""
-    private var saved: [TermCommand] = [], folds = TermFolds(), keys: [String: String] = [:]
+    private var saved: [TermCommand] = [], folds = TermFolds()
 
     /// `says`: what a click does, with a command of the person's own and with a ready one.
     init(_ look: FormLook, says: (mine: String, ready: String)) {
@@ -214,7 +211,7 @@ final class TermDeck: NSView {
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
 
-    func show(_ commands: [TermCommand]) { let list = TermCommand.inOrder(commands), now = TermFolds.saved(); if list != saved || now != folds { folds = now; saved = list; keys = Dictionary(uniqueKeysWithValues: saved.prefix(9).enumerated().map { ($1.id, TermKeys.command($0 + 1)) }); fill() } }
+    func show(_ commands: [TermCommand]) { let list = TermCommand.inOrder(commands), now = TermFolds.saved(); if list != saved || now != folds { folds = now; saved = list; fill() } }
     func find(_ s: String) { let w = s.trimmingCharacters(in: .whitespaces); if w != words { words = w; fill(); scroll.contentView.scroll(to: .zero) } }
     func turn(library on: Bool) { if on != library || group != nil { go(on, nil, forward: on) } }
     /// Out of a subject. False when there is nowhere to go back to.
@@ -246,8 +243,8 @@ final class TermDeck: NSView {
                     blocks.append(.head(h)); list.addSubview(h)
                     if !open { continue }
                 }
-                put(mine.filter { $0.group == g && $0.name.isEmpty }.map(card), TermCard.bareHeight)
-                put(mine.filter { $0.group == g && !$0.name.isEmpty }.map(card))
+                put(mine.filter { $0.group == g && $0.name.isEmpty }.map(card), TermCard.bareHeight, inset: g.isEmpty || searching ? 0 : 12)
+                put(mine.filter { $0.group == g && !$0.name.isEmpty }.map(card), inset: g.isEmpty || searching ? 0 : 12)
             }
         }
         if searching {
@@ -280,9 +277,9 @@ final class TermDeck: NSView {
         h.frame.size = h.fittingSize
         blocks.append(.head(h)); list.addSubview(h)
     }
-    private func put(_ some: [TermCard], _ height: CGFloat = TermCard.height) { guard !some.isEmpty else { return }; blocks.append(.cards(some, height)); cards += some; some.forEach(list.addSubview) }
+    private func put(_ some: [TermCard], _ height: CGFloat = TermCard.height, inset: CGFloat = 0) { guard !some.isEmpty else { return }; blocks.append(.cards(some, height, inset)); cards += some; some.forEach(list.addSubview) }
     private func card(_ c: TermCommand) -> TermCard {
-        let card = TermCard(c.title, code: c.text, asks: c.text.hasSuffix(" ") ? "…" : "", mark: c.runs ? "play.fill" : nil, key: keys[c.id], says: c.runs ? L("Runs at once", "Chạy ngay") : says.mine,
+        let card = TermCard(c.title, code: c.text, asks: c.text.hasSuffix(" ") ? "…" : "", mark: c.runs ? "play.fill" : nil, says: c.runs ? L("Runs at once", "Chạy ngay") : says.mine,
                  tools: [("trash", L("Remove…", "Xoá…"), { [weak self] in self?.onRemove(c) }), ("pencil", L("Edit…", "Sửa…"), { [weak self] in self?.onEdit(c) })], look) { [weak self] in self?.onCommand(c) }
         card.identifier = .init("card " + c.id)
         return card
@@ -300,17 +297,18 @@ final class TermDeck: NSView {
         none.frame = NSRect(x: 4, y: 10, width: bounds.width - 8, height: 60)
         let w = bounds.width, gap: CGFloat = 8
         var y: CGFloat = 0
-        func grid(_ v: [NSView], least: CGFloat, height: CGFloat) {
-            let n = max(1, Int((w + gap) / (least + gap))), each = ((w - gap * CGFloat(n - 1)) / CGFloat(n)).rounded(.down)
-            for (i, x) in v.enumerated() { x.frame = NSRect(x: CGFloat(i % n) * (each + gap), y: y + CGFloat(i / n) * (height + gap), width: each, height: height) }
-            y += CGFloat((v.count + n - 1) / n) * (height + gap)
+        /// `inset`: what is in a folder stands a little in from its heading. `down`: between two lines.
+        func grid(_ v: [NSView], least: CGFloat, height: CGFloat, inset: CGFloat = 0, down: CGFloat) {
+            let w = w - inset, n = max(1, Int((w + gap) / (least + gap))), each = ((w - gap * CGFloat(n - 1)) / CGFloat(n)).rounded(.down)
+            for (i, x) in v.enumerated() { x.frame = NSRect(x: inset + CGFloat(i % n) * (each + gap), y: y + CGFloat(i / n) * (height + down), width: each, height: height) }
+            y += CGFloat((v.count + n - 1) / n) * (height + down)
         }
         for b in blocks {
             switch b {
-            case .head(let v as TermFoldHead): y += y == 0 ? 0 : 4; v.frame = NSRect(x: 0, y: y, width: w, height: TermFoldHead.height); y += TermFoldHead.height + 6
+            case .head(let v as TermFoldHead): y += y == 0 ? 0 : 4; v.frame = NSRect(x: 0, y: y, width: w, height: TermFoldHead.height); y += TermFoldHead.height + 2
             case .head(let v): y += y == 0 ? 0 : 8; v.setFrameOrigin(NSPoint(x: v is FormButton ? 0 : 4, y: y)); y += max(24, v.frame.height) + 4
-            case .tiles(let v): grid(v, least: 136, height: TermTile.height)
-            case .cards(let v, let h): grid(v, least: 270, height: h)
+            case .tiles(let v): grid(v, least: 136, height: TermTile.height, down: gap)
+            case .cards(let v, let h, let x): grid(v, least: 270, height: h, inset: x, down: 2)
             }
         }
         list.frame = NSRect(x: 0, y: 0, width: w, height: y + 8)

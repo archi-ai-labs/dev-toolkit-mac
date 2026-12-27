@@ -24,7 +24,7 @@ enum TermKeys {
         var sign: String { ["\t": "⇥", "\r": "↩", "\u{F700}": "↑", "\u{F701}": "↓", "\u{F702}": "←", "\u{F703}": "→", "-": "−"][char] ?? char.uppercased() }
         var label: String { signs + sign }
     }
-    enum Stroke: Equatable { case act(TermAct), tab(Int), command(Int) }
+    enum Stroke: Equatable { case act(TermAct), tab(Int) }
 
     static func key(_ a: TermAct) -> Key {
         func c(_ s: String) -> Key { Key(mods: .command, char: s) }
@@ -71,15 +71,13 @@ enum TermKeys {
         (.commands, Key(mods: [.command, .shift], char: "\\", also: ["|"])), (.larger, Key(mods: [.command, .shift], char: "+", also: ["="])),
     ]
     static func label(_ a: TermAct) -> String { key(a).label }
-    /// The person's own command by its number, from 1.
-    static func command(_ n: Int) -> String { "⌥⌘\(n)" }
 
     /// What a key does here. nil: it is not ours, and goes on to the terminal.
     static func stroke(_ mods: NSEvent.ModifierFlags, _ char: String, _ code: UInt16) -> Stroke? {
         let m = mods.intersection([.command, .shift, .control, .option]), c = char.lowercased()
         if let a = TermAct.allCases.first(where: { key($0).fits(m, c, code) }) ?? second.first(where: { $0.1.fits(m, c, code) })?.0 { return .act(a) }
-        guard let n = Int(c), (1...9).contains(n) else { return nil }
-        return m == .command ? .tab(n) : m == [.command, .option] ? .command(n) : nil
+        guard m == .command, let n = Int(c), (1...9).contains(n) else { return nil }
+        return .tab(n)
     }
 
     static func name(_ a: TermAct) -> String {
@@ -136,7 +134,7 @@ enum TermKeys {
                 l(.split), l(.splitChoose), l(.left, .right, .up, .down, says: L("Go to another screen", "Sang màn khác")),
                 l(.moveLeft, .moveRight, says: L("Move the screen", "Đổi chỗ màn")), l(.big), l(.together)]),
             Part(name: L("Commands and servers", "Lệnh và server"), icon: "star", lines: [
-                l(.commands), n("⌥⌘", L("My command by number", "Lệnh của tôi theo số")), l(.log), l(.files, more: [.again])]),
+                l(.commands), l(.log), l(.files, more: [.again])]),
             Part(name: L("In a screen", "Trong màn"), icon: "text.alignleft", lines: [
                 l(.find), l(.next, .previous, says: L("Next, previous", "Kết quả sau, trước")), l(.clear),
                 l(.larger, .smaller, says: L("Larger, smaller", "Chữ to, nhỏ")), l(.usual)]),
