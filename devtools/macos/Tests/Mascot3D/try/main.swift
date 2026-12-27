@@ -22,12 +22,12 @@ final class Try: NSObject {
         func add(_ title: String, on: Bool = false, _ go: @escaping () -> Void) {
             let i = NSMenuItem(title: title, action: #selector(run(_:)), keyEquivalent: ""); i.target = self; i.representedObject = go; i.state = on ? .on : .off; m.addItem(i)
         }
-        for c in [BuddyCharacter.cat3d, .troll, .cat] { add(c.name, on: view.look.character == c) { [unowned self] in view.look = BuddyLook(character: c, tint: view.look.tint) } }
+        for c in [BuddyCharacter.cat3d, .archi, .cat] { add(c.name, on: view.look.character == c) { [unowned self] in view.look = BuddyLook(character: c, tint: view.look.tint) } }
         m.addItem(.separator())
         for t in BuddyArt.tints { add(L("Color \(t + 1)", "Màu \(t + 1)"), on: view.look.tint == t) { [unowned self] in view.look = BuddyLook(character: view.look.character, tint: t) } }
         m.addItem(.separator())
         for (i, n) in Self.named.enumerated() { add(n.1, on: view.mood == n.0) { [unowned self] in next = i; view.mood = n.0 } }
-        add(L("Make it angry (the troll strikes the pointer)", "Chọc giận (troll bắn tia sét vào chuột)")) { [unowned self] in view.mood = nil; view.anger(for: 2.2) }
+        add(L("Make it angry (Archi strikes the pointer)", "Chọc giận (Archi bắn tia sét vào chuột)")) { [unowned self] in view.mood = nil; view.anger(for: 2.2) }
         add(L("Pull-ups and a drink", "Hít xà rồi uống nước")) { [unowned self] in view.mood = nil; view.workout() }
         m.addItem(.separator())
         add(L("Close", "Đóng")) { NSApp.terminate(nil) }

@@ -231,7 +231,7 @@ do {
 
 // Dizzy when the hand goes round and round, and only then.
 do {
-    for (kind, way) in [(Creature.Kind.cat, 1), (.robot, -1), (.troll, 1)] as [(Creature.Kind, Float)] {
+    for (kind, way) in [(Creature.Kind.cat, 1), (.robot, -1), (.archi, 1)] as [(Creature.Kind, Float)] {
         var c = Creature(at: SIMD2(70, 0), kind: kind)
         run(&c, 1) { t in .init(at: SIMD2(cos(t * 10) * 70, way * sin(t * 10) * 70)) }; check(c.doing != .dizzy, "one round and a half is nothing")
         var seen = false, worst: Float = 0, last: Float = 0
@@ -246,8 +246,8 @@ do {
     }
 }
 
-// The robot and the troll have bodies of their own; no part of them jumps.
-for kind in [Creature.Kind.robot, .troll] {
+// The robot and Archi have bodies of their own; no part of them jumps.
+for kind in [Creature.Kind.robot, .archi] {
     var worst: Float = 0, part: Float = 0, edge: Float = 1e3, most = 0
     for path in [{ t in t < 1 ? SIMD2(t * 700, 0) : SIMD2(700 - (t - 1) * 700, 0) }, { t in SIMD2(cos(t * 5) * 200, sin(t * 5) * 160) }, { t in SIMD2(sin(t * 11) * 600, cos(t * 8) * 400) }] as [(Float) -> SIMD2<Float>] {
         for pressed in [false, true] {
@@ -264,23 +264,27 @@ for kind in [Creature.Kind.robot, .troll] {
         }
     }
     check(worst < 9, "no part of the \(kind) jumps between two pictures (\(worst) points, part \(part))")
-    check(edge > 3 && most < (kind == .robot ? 48 : 120), "it stays inside its square (\(edge)), \(most) pieces at most")
+    check(edge > 3 && most < (kind == .robot ? 48 : 150), "it stays inside its square (\(edge)), \(most) pieces at most")
     func pieces(_ way: SIMD2<Float>) -> Int { var c = Creature(at: .zero, kind: kind); run(&c, 0.8) { t in .init(at: way * t) }; return c.shape().pieces.count }
     check(pieces(SIMD2(0, 400)) > pieces(SIMD2(0, -400)) + 5, "a face in front, none on its back")
 }
 
-// The troll has manners of its own.
+// Archi has manners of its own.
 do {
-    var c = Creature(at: .zero, kind: .troll)
+    var c = Creature(at: .zero, kind: .archi)
     func part(_ n: Float) -> Creature.Piece? { c.shape().pieces.first { $0.place.w == n } }
     func has(_ n: Float) -> Bool { part(n) != nil }
     run(&c, 1.5) { _ in .init(at: .zero) }; let standing = part(32)!.place.y
     run(&c, 1.8) { _ in .init(at: .zero) }; check(c.doing == .sit && abs(part(32)!.place.y - standing) < 5 && !has(41), "it stands guard where the cat sits down")
     run(&c, 2.6) { _ in .init(at: .zero) }; check(has(41), "then plays with a flame")
-    run(&c, 6) { _ in .init(at: .zero) }; check(c.doing == .sleep && !has(41) && abs(part(32)!.place.y - standing) < 9, "and sleeps on its feet")
-    run(&c, 0.15) { t in .init(at: .zero, pressed: t < 0.05) }; check(has(43), "a red bolt for a click"); run(&c, 1) { _ in .init(at: .zero) }; check(!has(43), "for a moment")
-    run(&c, 0.5) { _ in .init(at: .zero, scrolled: -14) }; check(has(44) && part(32)!.place.z < 14, "hauls a chain while the hand scrolls, and is no ball")
-    run(&c, 2.5) { _ in .init(at: .zero) }; check(!has(44) && c.doing != .roll, "and lets go of it")
+    run(&c, 6) { _ in .init(at: .zero) }; check(c.doing == .sleep && !has(41) && has(45), "and sleeps on a throne")
+    run(&c, 1) { t in .init(at: SIMD2(0, t * 90)) }; check(!has(45), "which is gone when it wakes")
+    run(&c, 0.15) { t in .init(at: SIMD2(0, 90), pressed: t < 0.05) }; check(has(43), "a red bolt for a click"); run(&c, 1) { _ in .init(at: .zero) }; check(!has(43), "for a moment")
+    run(&c, 0.5) { _ in .init(at: .zero, scrolled: -14) }; check(has(44) && has(46) && part(32)!.place.z < 14, "hauls a chain while the hand scrolls, in a sweat, and is no ball")
+    run(&c, 5) { t in .init(at: SIMD2(sin(t) * 3, 0)) }; check(!has(44) && !has(46) && c.doing != .roll, "and lets go of it, and dries")
+    c = Creature(at: SIMD2(70, 0), kind: .archi); var roared: Float?, struck: Float?, t: Float = 0
+    while t < 7 { t += 1 / 60; let a = min(t, 2.4) * 10; c.step(1 / 60, .init(at: SIMD2(cos(a) * 70, sin(a) * 70))); if roared == nil, c.calls == 1 { roared = t }; if struck == nil, c.strikes == 1 { struck = t } }
+    check(roared != nil && struck != nil && struck! - roared! > 1.2 && c.strikes == 1 && c.calls == 1, "made furious it roars first, then strikes once (\(roared ?? 0), \(struck ?? 0))")
 }
 
 try? FileManager.default.removeItem(at: root)

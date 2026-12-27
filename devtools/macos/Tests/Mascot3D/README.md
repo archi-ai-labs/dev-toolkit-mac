@@ -52,7 +52,7 @@ solid one (own GPU time 1.1..1.5%). Only breathing, one run: 12 and 24 MB, both 
 version took 37 MB and 18..20%; now the limbs share their corners, the coat is painted once, and the meshes and the shadow map
 are smaller. Most of the memory left is SceneKit and Metal themselves. After a minute without a new picture the model is let go.
 
-The second solid character, `BuddyCharacter.troll` (`Buddy/BuddyTroll.swift`), beside Cat 3D at 30 pictures a second, three runs:
+The second solid character, `BuddyCharacter.archi` (`Buddy/BuddyArchi.swift`), beside Cat 3D at 30 pictures a second, three runs:
 37 and 31 MB, and about the same CPU (6..15% and 5..16% of a core) and GPU (1.3..1.9% and 1.2..1.6%). Standing still it costs nothing
 either. Its hundred-odd small shapes are merged per joint first; without that it took about 5 points of a core more.
-`./run.sh try DIR troll` opens it on its own.
+`./run.sh try DIR archi` opens it on its own.

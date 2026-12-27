@@ -12,13 +12,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - **Pointer companion** (Settings › Experimental, off at first): the arrow becomes a small dot everywhere on the Mac, and a
-  black cat, a robot or the Troll Warrior runs after it. It taps where you click, holds what you drag, rolls up while you
+  black cat, a robot or Archi runs after it. It taps where you click, holds what you drag, rolls up while you
   scroll, gets dizzy when you go round and round, and falls asleep when you leave it. It steps aside and fades when the
   pointer slows down, so buttons stay readable, and its voice has a switch. The original pointers are kept on disk first and
   come back when you switch it off, quit, or the app dies; if anything ever looks wrong, logging out and in resets them. With
-  Reduce motion on, only the dot shows. The troll has manners of its own: it stands guard with crossed arms, plays with a
-  green flame, sleeps on its feet, strikes with a small red bolt where you click, hauls a chain while you scroll, and loses
-  its temper when you go round and round.
+  Reduce motion on, only the dot shows. Archi has manners of its own: it stands guard with crossed arms, plays with a
+  green flame, sleeps on a throne, strikes with a small red bolt where you click, sweats at a heavy chain while you scroll,
+  and when you go round and round it roars and strikes the pointer with lightning.
 - **What is left today, on a small card beside the chat:** habits and the reminders you set, in the order of the day. Press one
   and it leaves the list; **Done** at the bottom brings it back. The list button in the chat's header hides the card, and then
   shows how many are left. The card opens on a lifelike lake under snowy mountains, a 3D view made by code in the
@@ -35,7 +35,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   shows its back when it sulks, and it has every mood and color of the flat cat, which stays as it was. Its arms bend at the
   elbow: it waves, swings them as it walks, and holds its book and its glass. It takes about 18 MB more memory while it moves.
   The characters are chosen on two tabs, 2D and 3D, and the button below them always stays in the window.
-- **Troll Warrior**, a second solid character on the 3D tab: blue, stern and stocky, with a crest, glowing green eyes, two
+- **Archi**, a second solid character on the 3D tab: blue, stern and stocky, with a crest, glowing green eyes, two
   feelers at the chin, a ringed tail, the hind legs of a horse and leather armour edged with bronze. It never bounces: it
   breathes, and now and then plays with a green flame in its palm, takes a heavy breath, keeps watch over both shoulders,
   stamps a hoof or puts its fists on its hips. Picked up, it scowls and struggles. Shaken, thrown or poked until it is angry,

@@ -2,9 +2,9 @@ import AppKit
 import SceneKit
 import simd
 
-/// The troll warrior: stern and stocky on two hooves, a large head with a crest of flat planes, glowing eyes, two strands at the
+/// Archi: stern and stocky on two hooves, a large head with a crest of flat planes, glowing eyes, two strands at the
 /// chin, a ringed tail, and leather armour edged with bronze (see Buddy3D.swift).
-final class SolidTroll: Buddy3D {
+final class SolidArchi: Buddy3D {
     private static let light = 0x7F99DC, skin = 0x6780C6, dark = 0x3D4F90
     private static let middle = V(0, 35, 0), strand = CGRect(x: 88, y: 95, width: 24, height: 34)
 

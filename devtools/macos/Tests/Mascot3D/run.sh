@@ -3,7 +3,7 @@
 # the bottom left of the screen, under its own bundle ids.
 #   run.sh build DIR           compile into DIR and draw the 3D loop into pictures
 #   run.sh round DIR FILE 1    half of the cases once, in a new random order, about a minute; then the same with 2 for the rest
-#   run.sh try DIR [troll]     the app's solid characters on their own, to play with; right-click to choose and to close
+#   run.sh try DIR [archi]     the app's solid characters on their own, to play with; right-click to choose and to close
 #   run.sh table FILE          middle value (lowest to highest) of every case, noisy runs left out
 set -euo pipefail
 here=${0:A:h}; mac=${here:h:h}
@@ -11,7 +11,7 @@ case "${1:-}" in
 build)
   out=${2:?}; mkdir -p "$out/data" "$out/m"; cp "$here/meter.swift" "$out/m/main.swift"
   [[ -f "$out/data/robot.mesh" ]] || gunzip -c "$here/robot.mesh.gz" > "$out/data/robot.mesh"
-  src=("$mac"/Lang.swift "$mac"/Tools/SupportFolder.swift "$mac"/Buddy/Buddy{Face,Antics,Emote,Pen,Cast,Art,Knacks,3D,Cat3D,Troll}.swift "$here/main.swift")
+  src=("$mac"/Lang.swift "$mac"/Tools/SupportFolder.swift "$mac"/Buddy/Buddy{Face,Antics,Emote,Pen,Cast,Art,Knacks,3D,Cat3D,Archi}.swift "$here/main.swift")
   for kind in flat live; do
     app="$out/$kind.app/Contents"; mkdir -p "$app/MacOS"
     print -r -- "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>local.devtools.mascot-trial.$kind</string><key>CFBundleExecutable</key><string>bench</string><key>LSUIElement</key><true/></dict></plist>" > "$app/Info.plist"

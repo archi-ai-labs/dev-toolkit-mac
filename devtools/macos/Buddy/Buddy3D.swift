@@ -8,7 +8,7 @@ import simd
 /// head, so every mood works. A picture is made only when something changed; standing still it costs nothing.
 ///
 /// Here is what all of them share: the scene, the lights, the lens, the picture, the arms, the book and the glass. Who it is comes
-/// from a subclass: SolidCat (BuddyCat3D.swift), SolidTroll (BuddyTroll.swift).
+/// from a subclass: SolidCat (BuddyCat3D.swift), SolidArchi (BuddyArchi.swift).
 class Buddy3D {
     private static var kept: [BuddyCharacter: (model: Buddy3D, used: Double)] = [:]
     /// As on a Mac without a graphics processor, for the tests.
@@ -19,7 +19,7 @@ class Buddy3D {
         if off { return nil }
         let now = ProcessInfo.processInfo.systemUptime
         if let k = kept[who] { kept[who] = (k.model, now); return k.model }
-        let made: Buddy3D? = switch who { case .cat3d: SolidCat(); case .troll: SolidTroll(); default: nil }
+        let made: Buddy3D? = switch who { case .cat3d: SolidCat(); case .archi: SolidArchi(); default: nil }
         if let made { kept[who] = (made, now); rest(who, after: 60) }
         return made
     }

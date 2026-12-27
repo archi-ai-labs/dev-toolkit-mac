@@ -79,35 +79,35 @@ do {   // The solid cat: seen from the front it has a face, from behind it does 
     check(stage(true) != stage(false), "mèo 3D: tay cho cảnh ngày lễ mượn vẫn hiện")
     check(Beat.smooth(.happy, 9) == Beat.wave && Beat.smooth(.bored, 9) == 0, "mèo 3D: vẫy xong thì đứng yên, khỏi vẽ lại")
 }
-do {   // The troll: its face, its own small movements while it stands about, and a flat drawing where there is no graphics processor.
-    let who = BuddyCharacter.troll, look = BuddyLook(character: who)
+do {   // Archi: its face, its own small movements while it stands about, and a flat drawing where there is no graphics processor.
+    let who = BuddyCharacter.archi, look = BuddyLook(character: who)
     func image(_ mood: Mood, _ beat: Double = 0, _ gaze: CGVector = .zero) -> Data { BuddyArt.portrait(look, mood, gaze: gaze, beat: beat)!.dataProvider!.data! as Data }
     func green(_ mood: Mood, _ gaze: CGVector = .zero) -> [Int] {   // the columns with the light of its eyes
         let i = BuddyArt.portrait(look, mood, gaze: gaze)!, d = i.dataProvider!.data! as Data
         return (0..<i.width).filter { x in (0..<i.height).contains { y in let o = y * i.bytesPerRow + x * 4; return d[o + 3] > 250 && Int(d[o + 1]) - max(Int(d[o]), Int(d[o + 2])) > 70 } }
     }
-    check(Buddy3D.model(who) != nil && !green(.bored).isEmpty && green(.sulking).isEmpty && green(.sleepy).isEmpty, "troll: mắt sáng khi thức, quay lưng hay ngủ thì không")
-    check((green(.bored, CGVector(dx: 7.5, dy: 0)).first ?? 0) - (green(.bored, CGVector(dx: -7.5, dy: 0)).first ?? 0) > 8, "troll: đầu quay theo con trỏ")
+    check(Buddy3D.model(who) != nil && !green(.bored).isEmpty && green(.sulking).isEmpty && green(.sleepy).isEmpty, "Archi: mắt sáng khi thức, quay lưng hay ngủ thì không")
+    check((green(.bored, CGVector(dx: 7.5, dy: 0)).first ?? 0) - (green(.bored, CGVector(dx: -7.5, dy: 0)).first ?? 0) > 8, "Archi: đầu quay theo con trỏ")
     let start = Beat.idleEvery - Beat.idleFor
-    check((0..<Beat.idleActs).allSatisfy { k in let t = Double(k) * Beat.idleEvery + start + 0.9, b = who.beat(.bored, t); return Beat.act(b)?.0 == k && image(.bored, b) != image(.bored) }, "troll: năm cử động riêng, lần lượt")
-    check(stride(from: 0, to: start, by: 0.1).allSatisfy { who.beat(.bored, $0) == 0 && who.beat(.curious, $0 + 3 * Beat.idleEvery) == 0 }, "troll: giữa hai cử động thì đứng yên hẳn")
-    check((0..<400).allSatisfy { who.beat(.bored, Double($0) / 7, quiet: true) == 0 && BuddyCharacter.cat3d.beat(.bored, Double($0) / 7) == 0 }, "troll: chế độ yên tĩnh thì không cử động, mèo 3D vẫn như cũ")
+    check((0..<Beat.idleActs).allSatisfy { k in let t = Double(k) * Beat.idleEvery + start + 0.9, b = who.beat(.bored, t); return Beat.act(b)?.0 == k && image(.bored, b) != image(.bored) }, "Archi: năm cử động riêng, lần lượt")
+    check(stride(from: 0, to: start, by: 0.1).allSatisfy { who.beat(.bored, $0) == 0 && who.beat(.curious, $0 + 3 * Beat.idleEvery) == 0 }, "Archi: giữa hai cử động thì đứng yên hẳn")
+    check((0..<400).allSatisfy { who.beat(.bored, Double($0) / 7, quiet: true) == 0 && BuddyCharacter.cat3d.beat(.bored, Double($0) / 7) == 0 }, "Archi: chế độ yên tĩnh thì không cử động, mèo 3D vẫn như cũ")
     func far(_ a: Data, _ b: Data) -> Int { zip(a, b).filter { abs(Int($0) - Int($1)) > 24 }.count }
-    check((0..<Beat.idleActs).allSatisfy { k in far(image(.bored, who.beat(.bored, Double(k) * Beat.idleEvery + start + 0.034)), image(.bored)) < 60 }, "troll: cử động bắt đầu êm, không giật")
+    check((0..<Beat.idleActs).allSatisfy { k in far(image(.bored, who.beat(.bored, Double(k) * Beat.idleEvery + start + 0.034)), image(.bored)) < 60 }, "Archi: cử động bắt đầu êm, không giật")
     let fire = image(.bored, who.beat(.bored, start + 2)), quietNow = image(.bored)
-    check(far(fire, quietNow) > 4000 && image(.bored) == quietNow, "troll: ngọn lửa bùng trên tay, rồi tắt hẳn")
-    check(who.face(.carried).mouthCurve < 0 && who.face(.carried).browTilt < 0 && BuddyCharacter.cat3d.face(.carried) == FaceParams.of(.carried), "troll: bị nhấc lên thì cau có, không cười; các bạn khác như cũ")
+    check(far(fire, quietNow) > 4000 && image(.bored) == quietNow, "Archi: ngọn lửa bùng trên tay, rồi tắt hẳn")
+    check(who.face(.carried).mouthCurve < 0 && who.face(.carried).browTilt < 0 && BuddyCharacter.cat3d.face(.carried) == FaceParams.of(.carried), "Archi: bị nhấc lên thì cau có, không cười; các bạn khác như cũ")
     // Pointing: the finger is where the lightning starts, on the side of the pointer.
-    let tips = [CGVector(dx: -7, dy: 0), CGVector(dx: 7, dy: 0), CGVector(dx: 0.5, dy: 6), CGVector(dx: 3, dy: -5)].map { SolidTroll.fingertip($0) }
-    check(tips[0].x < 50 && tips[1].x > 150 && tips[2].y < 70 && tips[3].y > 130 && tips.allSatisfy { CGRect(x: 0, y: 0, width: 200, height: 200).contains($0) }, "troll: chỉ tay đúng phía con trỏ, không ra ngoài khung \(tips)")
-    check(image(.annoyed, 0.7, CGVector(dx: 7, dy: 0)) != image(.annoyed, 0, CGVector(dx: 7, dy: 0)) && image(.annoyed, Bolt.after, CGVector(dx: 7, dy: 0)) != image(.annoyed, 1, CGVector(dx: 7, dy: 0)) && Bolt.aim(0) == 0 && Bolt.aim(Bolt.lifts) == 0 && Bolt.rage(0.92) == 1 && Bolt.aim(Bolt.charge) == 1 && Bolt.rage(Bolt.after) == 0 && Bolt.aim(Bolt.after) == 1 && Bolt.aim(Bolt.over) == 0, "troll: cáu thì giơ tay chỉ, rồi hạ xuống")
+    let tips = [CGVector(dx: -7, dy: 0), CGVector(dx: 7, dy: 0), CGVector(dx: 0.5, dy: 6), CGVector(dx: 3, dy: -5)].map { SolidArchi.fingertip($0) }
+    check(tips[0].x < 50 && tips[1].x > 150 && tips[2].y < 70 && tips[3].y > 130 && tips.allSatisfy { CGRect(x: 0, y: 0, width: 200, height: 200).contains($0) }, "Archi: chỉ tay đúng phía con trỏ, không ra ngoài khung \(tips)")
+    check(image(.annoyed, 0.7, CGVector(dx: 7, dy: 0)) != image(.annoyed, 0, CGVector(dx: 7, dy: 0)) && image(.annoyed, Bolt.after, CGVector(dx: 7, dy: 0)) != image(.annoyed, 1, CGVector(dx: 7, dy: 0)) && Bolt.aim(0) == 0 && Bolt.aim(Bolt.lifts) == 0 && Bolt.rage(0.92) == 1 && Bolt.aim(Bolt.charge) == 1 && Bolt.rage(Bolt.after) == 0 && Bolt.aim(Bolt.after) == 1 && Bolt.aim(Bolt.over) == 0, "Archi: cáu thì giơ tay chỉ, rồi hạ xuống")
     let main = Bolt.line(from: .zero, to: CGPoint(x: 600, y: 0), seed: 3), forks = Bolt.forks(of: main, seed: 3)
     check((2...4).contains(forks.count) && forks.allSatisfy { f in f.count > 1 && f.last!.x > 0 && hypot(f.last!.x - f[0].x, f.last!.y - f[0].y) < 120 }, "tia sét: vài tia phụ, ngắn hơn hẳn tia chính")
     let s = IdleBounce.steadyKeys
-    check(s.allSatisfy { $0.up == 0 && $0.squash >= 0 && $0.squash < 0.02 } && s.first?.squash == s.last?.squash && s.last?.t == IdleBounce.steadyPeriod, "troll: chỉ thở, không nhún")
+    check(s.allSatisfy { $0.up == 0 && $0.squash >= 0 && $0.squash < 0.02 } && s.first?.squash == s.last?.squash && s.last?.t == IdleBounce.steadyPeriod, "Archi: chỉ thở, không nhún")
     Buddy3D.off = true
     let flat = Mood.allCases.map { image($0) }
-    check(Set(flat).count == flat.count && flat[0] != { Buddy3D.off = false; return image(Mood.allCases[0]) }(), "troll: máy không có GPU thì vẽ phẳng, đủ tâm trạng")
+    check(Set(flat).count == flat.count && flat[0] != { Buddy3D.off = false; return image(Mood.allCases[0]) }(), "Archi: máy không có GPU thì vẽ phẳng, đủ tâm trạng")
     Buddy3D.off = false
 }
 check(BuddyPen.turned(0x123456, by: 0) == 0x123456 && BuddyPen.turned(0xFFFFFF, by: 90) == 0xFFFFFF, "xoay màu giữ nguyên màu gốc và màu trắng")
@@ -2539,11 +2539,11 @@ do {
     check(slowedAgain && v.pace == Pace.full, "đổi nét mặt là đủ nhịp ngay")
     v.setTicking(false); check(!v.ticking, "không ai thấy thì dừng hẳn")
 
-    // Red lightning: only the troll, never in quiet mode, and a window that lets the mouse through (here off every screen).
+    // Red lightning: only Archi, never in quiet mode, and a window that lets the mouse through (here off every screen).
     v.anger(for: 1); check(v.strikeAt == nil, "tia sét: nhân vật khác không bắn")
-    v.look = BuddyLook(character: .troll); v.quiet = true; v.anger(for: 1); check(v.strikeAt == nil, "tia sét: chế độ yên tĩnh thì không bắn")
+    v.look = BuddyLook(character: .archi); v.quiet = true; v.anger(for: 1); check(v.strikeAt == nil, "tia sét: chế độ yên tĩnh thì không bắn")
     v.quiet = false; v.focused = true; v.anger(for: 1); check(v.strikeAt == nil, "tia sét: đang tập trung thì không bắn")
-    v.focused = false; v.anger(for: 1); check((v.strikeAt != nil) != NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "tia sét: troll cáu thì bắn, trừ khi giảm chuyển động")
+    v.focused = false; v.anger(for: 1); check((v.strikeAt != nil) != NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "tia sét: Archi cáu thì bắn, trừ khi giảm chuyển động")
     v.setTicking(true); v.setTicking(false); check(v.strikeAt == nil && v.strike == nil, "tia sét: cất đi thì thôi")
     let a = CGPoint(x: 10, y: 20), b = CGPoint(x: 700, y: 400), line = Bolt.line(from: a, to: b, seed: 3)
     check(line.first == a && line.last == b && line.count == 33 && line == Bolt.line(from: a, to: b, seed: 3) && line != Bolt.line(from: a, to: b, seed: 4), "tia sét: đúng hai đầu, mỗi lần một dáng")

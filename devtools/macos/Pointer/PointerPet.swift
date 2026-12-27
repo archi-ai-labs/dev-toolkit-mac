@@ -1,6 +1,6 @@
 import AppKit
 
-/// The cat, the robot or the troll beside the pointer (Settings › Experimental). Off until it is switched on, and nothing of it runs while it is off.
+/// The cat, the robot or Archi beside the pointer (Settings › Experimental). Off until it is switched on, and nothing of it runs while it is off.
 /// The pointer belongs to the whole Mac: PointerKeeper keeps the originals, PointerGuard gives them back when this app is gone.
 @MainActor final class PointerPet {
     static let shared = PointerPet()
@@ -88,7 +88,7 @@ import AppKit
     }
     var page: [String: Any] {
         var out: [String: Any] = ["on": on, "kind": Self.kind.rawValue, "sounds": Self.sounds, "yields": Self.yields, "still": Self.still,
-                                  "kinds": [["id": "cat", "name": L("Cat", "Mèo")], ["id": "robot", "name": "Robot"], ["id": "troll", "name": L("Troll Warrior", "Chiến Binh Troll")]]]
+                                  "kinds": [["id": "cat", "name": L("Cat", "Mèo")], ["id": "robot", "name": "Robot"], ["id": "archi", "name": "Archi"]]]
         if let problem { out["problem"] = problem }
         return out
     }

@@ -6,8 +6,8 @@ enum BuddyCharacter: String, CaseIterable {
     case screen, planet, sun, fluff, ghost, octopus, mochi, axolotl, cat, cactus, terminal, laptop
     /// The cat again, as a model in three dimensions (Buddy3D.swift). Everything else about it is the cat's.
     case cat3d
-    /// A troll warrior, a model as well (BuddyTroll.swift).
-    case troll
+    /// Archi, a model as well (BuddyArchi.swift).
+    case archi
 
     var name: String {
         switch self {
@@ -21,7 +21,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .axolotl: L("Axolotl", "Kỳ Nhông")
         case .cat: L("Cat", "Mèo Mướp")
         case .cat3d: L("Cat 3D", "Mèo Mướp 3D")
-        case .troll: L("Troll Warrior", "Chiến Binh Troll")
+        case .archi: "Archi"
         case .cactus: L("Cactus", "Xương Rồng")
         case .terminal: L("Terminal", "Cửa Sổ Lệnh")
         case .laptop: L("Laptop", "Máy Tính")
@@ -39,7 +39,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: [0, 60, 180, 270]
         case .axolotl: [0, 160, 200, 300]
         case .cat, .cat3d: [0, 30, 200, 280]
-        case .troll: [0, 60, 130, 215]
+        case .archi: [0, 60, 130, 215]
         case .cactus: [0, 40, 180, 300]
         case .terminal: [0, 90, 180, 270]
         case .laptop: [0, 60, 150, 300]
@@ -60,7 +60,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: (CGPoint(x: 148, y: 76), 1.2, 26)
         case .axolotl: (CGPoint(x: 112, y: 46), 1.15, 10)
         case .cat, .cat3d: (CGPoint(x: 100, y: 44), 1.05, 6)
-        case .troll: (CGPoint(x: 100, y: 29), 1.05, 6)
+        case .archi: (CGPoint(x: 100, y: 29), 1.05, 6)
         case .cactus: (CGPoint(x: 90, y: 30), 1.1, -8)
         case .terminal: (CGPoint(x: 134, y: 38), 1.15, 12)
         case .laptop: (CGPoint(x: 134, y: 38), 1.15, 12)
@@ -80,7 +80,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: pair(100, 124, 20)
         case .axolotl: pair(100, 90, 27)
         case .cat, .cat3d: pair(100, 92, 28)
-        case .troll: pair(100, 66, 16)
+        case .archi: pair(100, 66, 16)
         case .cactus: pair(100, 78, 20)
         case .terminal: pair(100, 96, 24)
         case .laptop: pair(100, 78, 24)
@@ -108,9 +108,9 @@ enum BuddyCharacter: String, CaseIterable {
         case (.ghost, .bored): p.mouthWidth = 9; p.mouthOpen = 2.6; p.mouthCurve = 0
         case (.octopus, .bored): p.lid = 0.46; p.browSkew = 5; p.mouthWidth = 18; p.mouthCurve = 3.5
         case (.octopus, .thinking): p.lid = 0.34
-        case (.troll, .carried):   // no fun at all: it scowls and struggles
+        case (.archi, .carried):   // no fun at all: it scowls and struggles
             p.lid = 0.34; p.lidTilt = -0.24; p.pupil = 0.9; p.browRaise = -4; p.browTilt = -0.36; p.mouthWidth = 19; p.mouthOpen = 1.4; p.mouthCurve = -5.5
-        case (.troll, .bored): p.mouthWidth = 17; p.mouthCurve = -3.4; p.lidTilt = 0.16
+        case (.archi, .bored): p.mouthWidth = 17; p.mouthCurve = -3.4; p.lidTilt = 0.16
         default: break
         }
         return p
@@ -139,7 +139,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: Limb(down: [at(160, 150), at(168, 152), at(172, 156), at(174, 160)], up: [at(158, 134), at(180, 126), at(188, 112), at(186, 96)], widths: (17, 15, 13), left: 0xFFC1D2, right: 0xF59AB5)
         case .axolotl: Limb(down: [at(128, 136), at(138, 142), at(141, 150), at(139, 158)], up: [at(128, 134), at(146, 124), at(154, 110), at(152, 96)], widths: (12, 11, 10), left: 0xFFE4E7, right: 0xF4BCC4)
         case .cat, .cat3d: Limb(down: [at(130, 132), at(140, 138), at(143, 148), at(140, 158)], up: [at(130, 130), at(148, 120), at(156, 106), at(154, 92)], widths: (13, 12, 11), left: 0xFFC98A, right: 0xF2994A)
-        case .troll: Limb(down: [at(130, 107), at(140, 113), at(143, 123), at(140, 134)], up: [at(130, 104), at(148, 100), at(158, 88), at(161, 74)], widths: (15, 14, 12), left: 0x7F99DC, right: 0x5C75BE)
+        case .archi: Limb(down: [at(130, 107), at(140, 113), at(143, 123), at(140, 134)], up: [at(130, 104), at(148, 100), at(158, 88), at(161, 74)], widths: (15, 14, 12), left: 0x7F99DC, right: 0x5C75BE)
         case .cactus: Limb(down: [at(144, 108), at(160, 108), at(168, 98), at(168, 82)], up: [at(144, 104), at(162, 94), at(170, 76), at(168, 58)], widths: (17, 16, 15), left: 0x86D672, right: 0x4BA95E)
         case .terminal: Limb(down: [at(170, 110), at(186, 114), at(190, 128), at(185, 146)], up: [at(170, 114), at(188, 114), at(193, 94), at(188, 76)], widths: (10, 10, 12), left: 0x6C7896, right: 0x4C5670)
         case .laptop: Limb(arm: false, down: [], up: [], widths: (0, 0, 13), left: 0xC8CED8, right: 0x98A2B0)
@@ -150,20 +150,20 @@ enum BuddyCharacter: String, CaseIterable {
     static func busy(_ p: FaceParams, left: Bool) -> Bool { p.book > 0.02 || (!left && (p.scratch > 0.02 || p.glass > 0.02)) || p.taken == (left ? -1 : 1) }
 
     /// The ones that walk on legs; the others hop along.
-    var legs: Bool { [.screen, .fluff, .octopus, .axolotl, .cat, .cat3d, .troll, .terminal].contains(self) }
+    var legs: Bool { [.screen, .fluff, .octopus, .axolotl, .cat, .cat3d, .archi, .terminal].contains(self) }
 
     /// Drawn from a model that turns, not from flat shapes.
-    var solid: Bool { self == .cat3d || self == .troll }
+    var solid: Bool { self == .cat3d || self == .archi }
     /// The step of its movement, seconds after the mood began (Beat).
     func beat(_ mood: Mood, _ t: Double, quiet: Bool = false) -> Double {
-        if self == .troll, !quiet, mood == .bored || mood == .curious { return Beat.idle(t) }
+        if self == .archi, !quiet, mood == .bored || mood == .curious { return Beat.idle(t) }
         return solid ? Beat.smooth(mood, t) : Beat.at(mood, t)
     }
 
     /// Body and face in one: a solid character turns its head, so the two cannot be drawn apart. Without a graphics
     /// processor it falls back to the flat drawing.
     func drawWhole(_ pen: BuddyPen, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double, _ beat: Double = 0) {
-        let (p, gaze) = self == .troll ? SolidTroll.manner(mood, p, gaze, beat) : (p, gaze)
+        let (p, gaze) = self == .archi ? SolidArchi.manner(mood, p, gaze, beat) : (p, gaze)
         if solid, let model = Buddy3D.model(self), model.draw(pen, self, mood, p, gaze, blink, beat) {
             if p.rest > 0.4 { snore(pen, CGFloat(p.rest)) }
             return
@@ -405,7 +405,7 @@ enum BuddyCharacter: String, CaseIterable {
             }
             pen.fill(BuddyPen.oval(92, 47, 3, 2.2), white(0.85))
 
-        case .troll:
+        case .archi:
             // Flat only where there is no graphics processor (Buddy3D): the same figure in few shapes.
             let hide = (t(0x7F99DC), t(0x5C75BE)), leather = (t(0x74503F), t(0x54382F)), bronze = BuddyPen.rgb(0xA5844F)
             pen.fade(BuddyPen.stroke(at(88, 144), at(58, 152), at(48, 172), at(66, 184), (14, 11, 4)), hide.0, hide.1)
@@ -547,7 +547,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: (at(142, 78), at(172, 122))
         case .axolotl: (at(138, 48), at(162, 84))
         case .cat, .cat3d: (at(128, 46), at(160, 88))
-        case .troll: (at(128, 36), at(141, 66))
+        case .archi: (at(128, 36), at(141, 66))
         case .cactus: (at(128, 42), at(148, 72))
         case .terminal: (at(150, 42), at(172, 86))
         case .laptop: (at(150, 42), at(170, 82))
@@ -565,7 +565,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: 0xDB6A8E
         case .axolotl: 0xD98593
         case .cat, .cat3d: 0xC9702A
-        case .troll: 0x3B4C88
+        case .archi: 0x3B4C88
         case .cactus: 0x2F7F45
         case .terminal: 0x2A3042
         case .laptop: 0x6A7484
@@ -578,7 +578,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: 148
         case .axolotl: 124
         case .cat, .cat3d: 128
-        case .troll: 110
+        case .archi: 110
         case .cactus: 116
         case .fluff: 140
         case .terminal: 132
@@ -590,7 +590,7 @@ enum BuddyCharacter: String, CaseIterable {
     func drawProps(_ pen: BuddyPen, _ p: FaceParams, _ beat: Double) {
         // A solid character holds solid things (Buddy3D); only the marks of the scratching are drawn.
         if solid, Buddy3D.model(self) != nil {
-            if p.scratch > 0.85 { itching(pen, self == .troll ? mix(at(138, 42), at(146, 56), CGFloat(p.ear)) : mix(at(158, 78), at(170, 88), CGFloat(p.ear)), out: sin(beat * 2 * .pi * 2.5) > 0 ? 1 : 0, away: 1) }
+            if p.scratch > 0.85 { itching(pen, self == .archi ? mix(at(138, 42), at(146, 56), CGFloat(p.ear)) : mix(at(158, 78), at(170, 88), CGFloat(p.ear)), out: sin(beat * 2 * .pi * 2.5) > 0 ? 1 : 0, away: 1) }
             return
         }
         if p.glass > 0.02 { drawGlass(pen, p) }
@@ -655,7 +655,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .octopus: 4
         case .mochi: 30
         case .axolotl: 14
-        case .cat, .cat3d, .troll: 10
+        case .cat, .cat3d, .archi: 10
         case .cactus: 6
         case .terminal: 22
         case .laptop: 22
@@ -673,7 +673,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: at(100, 137)
         case .axolotl: at(100, 108)
         case .cat, .cat3d: at(100, 114)
-        case .troll: at(100, 84)
+        case .archi: at(100, 84)
         case .cactus: at(100, 100)
         case .terminal: at(100, 124)
         case .laptop: at(100, 104)
@@ -812,7 +812,7 @@ enum BuddyCharacter: String, CaseIterable {
 
     /// Reading glasses; the fluff ball needs only one.
     private func glasses(_ pen: BuddyPen, _ a: CGFloat) {
-        let r: CGFloat = switch self { case .screen: 20; case .planet: 17.5; case .fluff: 37; case .octopus: 19; case .troll: 12.5; default: 15.5 }
+        let r: CGFloat = switch self { case .screen: 20; case .planet: 17.5; case .fluff: 37; case .octopus: 19; case .archi: 12.5; default: 15.5 }
         let rim = self == .screen ? BuddyPen.rgb(0xFFC857, a) : BuddyPen.rgb(0x3B2A33, a), eyes = self == .fluff ? [eyes[0]] : eyes
         pen.c.setStrokeColor(rim); pen.c.setLineWidth(3)
         for e in eyes {
@@ -836,7 +836,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: 0x54283C
         case .axolotl: 0x231829
         case .cat, .cat3d: 0x3A2214
-        case .troll: 0x263063
+        case .archi: 0x263063
         case .cactus: 0x173A22
         case .terminal: 0x7DFFB5
         case .laptop: 0xBFEAFF
@@ -845,7 +845,7 @@ enum BuddyCharacter: String, CaseIterable {
     }
 
     func drawFace(_ pen: BuddyPen, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double) {
-        defer { if p.book > 0.02, self != .troll || Buddy3D.model(self) == nil { glasses(pen, CGFloat(min(1, p.book))) } }
+        defer { if p.book > 0.02, self != .archi || Buddy3D.model(self) == nil { glasses(pen, CGFloat(min(1, p.book))) } }
         if self == .screen { return drawPixels(pen, mood, p, gaze[0], blink) }
         let look = gaze.map { CGVector(dx: $0.dx, dy: -$0.dy) }, ink = ink
         pen.c.saveGState(); defer { pen.c.restoreGState() }
@@ -863,7 +863,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .cactus: (32, 94, 8, 0.7, 0xFF7F9A)
         case .terminal: (40, 116, 8, 0.35, 0xFF8FA8)
         case .laptop: (40, 96, 8, 0.3, 0xFF8FA8)
-        case .troll: (24, 78, 6, 0, 0xE884B8)
+        case .archi: (24, 78, 6, 0, 0xE884B8)
         case .fluff, .screen: nil
         }
         if let b = blush {
@@ -875,7 +875,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .fluff:
             bigEye(pen, p, look[0], blink)
             fangs(pen, p)
-        case .troll:
+        case .archi:
             for i in 0...1 { ember(pen, eyes[i], i == 0 ? -1 : 1, p, look[i], blink, ire: mood == .annoyed ? p.ire : 0) }
             if p.mouthOpen < 2.2 {
                 // Pressed lips: one thin line, down at the ends unless it is pleased.
@@ -944,7 +944,7 @@ enum BuddyCharacter: String, CaseIterable {
         pen.c.restoreGState()
     }
 
-    /// The troll's: no pupil, a green light that is brightest where it looks. Its brows are solid.
+    /// Archi's: no pupil, a green light that is brightest where it looks. Its brows are solid.
     private func ember(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat, _ p: FaceParams, _ g: CGVector, _ blink: Double, ire: Double) {
         if Buddy3D.model(self) == nil {
             // Flat: the brows are drawn, and stern.
@@ -1087,7 +1087,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .octopus: pen.t(0x14A2BA, a)
         case .axolotl: pen.t(0xEC5A63, a)
         case .cat, .cat3d: pen.t(0xE07A2A, a)
-        case .troll: pen.t(0x2AA39C, a)
+        case .archi: pen.t(0x2AA39C, a)
         case .cactus: pen.t(0x3FA15A, a)
         case .terminal: BuddyPen.rgb(0x2FB872, a)
         case .laptop: pen.t(0x2D5BD8, a)

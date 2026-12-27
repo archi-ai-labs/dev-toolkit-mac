@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// Its voice, worked out here from plain waves: a soft meow, two beeps for the robot, or a short growl for the troll. No sound files.
+/// Its voice, worked out here from plain waves: a soft meow, two beeps for the robot, or a short growl for Archi. No sound files.
 final class CreatureVoice {
     private static let rate = 44_100.0
     private var players: [Creature.Kind: [AVAudioPlayer]] = [:], next = 0
@@ -13,7 +13,7 @@ final class CreatureVoice {
         all[next].volume = 0.35; all[next].currentTime = 0; all[next].play()
     }
 
-    static func wave(_ kind: Creature.Kind, _ which: Int) -> [Float] { switch kind { case .cat: meow(which); case .robot: beeps(which); case .troll: growl(which) } }
+    static func wave(_ kind: Creature.Kind, _ which: Int) -> [Float] { switch kind { case .cat: meow(which); case .robot: beeps(which); case .archi: growl(which) } }
 
     private static func meow(_ which: Int) -> [Float] {
         let long = [0.52, 0.62, 0.44][which], high = [1, 0.93, 1.09][which], n = Int(long * rate)

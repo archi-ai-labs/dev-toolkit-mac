@@ -63,9 +63,9 @@ enum Bolt {
         return min(1, t / 0.07) * min(1, (length - t) / 0.35) * (0.95 + 0.05 * cos(t / length * 4 * .pi))
     }
     /// Whether it strikes at all: only a pointer on the same screen, not too close and not too far.
-    static func hits(from finger: CGPoint, to pointer: CGPoint, screen: CGRect) -> Bool {
+    static func hits(from finger: CGPoint, to pointer: CGPoint, screen: CGRect, near: CGFloat = 24) -> Bool {
         let d = hypot(pointer.x - finger.x, pointer.y - finger.y)
-        return screen.insetBy(dx: -1, dy: -1).contains(pointer) && d > 24 && d < reach
+        return screen.insetBy(dx: -1, dy: -1).contains(pointer) && d > near && d < reach
     }
 }
 
@@ -74,16 +74,17 @@ final class BoltStrike {
     let panel = BuddyPanel()
     private let screen: CGRect, hand: () -> CGPoint, finger: () -> CGPoint, pointer: () -> CGPoint, began: Double
     private var timer: Timer?
-    private let layers: [CAShapeLayer], blooms: [CAGradientLayer], body: CGRect, zoom: CGFloat, lead: Double, scale: CGFloat
+    private let layers: [CAShapeLayer], blooms: [CAGradientLayer], body: CGRect, zoom: CGFloat, lead: Double, scale: CGFloat, near: CGFloat
     /// From the outside in: two glows, the red bolt, its hot inside and a white core. Colour, how solid, how wide.
     private static let looks: [(Int, CGFloat, CGFloat)] = [(0xFF1424, 0.13, 4.2), (0xFF1E2D, 0.3, 2.3), (0xF50A1A, 1, 1), (0xFF6450, 1, 0.58), (0xFFFFFF, 1, 0.27)]
     private var called = false
     private(set) var done = false
 
-    /// `lead`: seconds in which light gathers in the hand before it strikes.
-    init(over window: NSWindow, screen: CGRect, now: Double, zoom: CGFloat = 1, lead: Double = 0, hand: (() -> CGPoint)? = nil, finger: @escaping () -> CGPoint, pointer: @escaping () -> CGPoint) {
+    /// `lead`: seconds in which light gathers in the hand before it strikes. `figure`: where the one who strikes is, if it does not fill
+    /// the window (the companion beside the pointer).
+    init(over window: NSWindow, figure: CGRect? = nil, screen: CGRect, now: Double, zoom: CGFloat = 1, lead: Double = 0, hand: (() -> CGPoint)? = nil, finger: @escaping () -> CGPoint, pointer: @escaping () -> CGPoint) {
         self.screen = screen; self.finger = finger; self.hand = hand ?? finger; self.pointer = pointer; self.lead = lead; began = now
-        self.zoom = max(0.6, min(1, zoom)); body = window.frame.offsetBy(dx: -screen.minX, dy: -screen.minY); scale = window.backingScaleFactor
+        self.zoom = max(0.6, min(1, zoom)); near = figure == nil ? 24 : 6; body = (figure ?? window.frame).offsetBy(dx: -screen.minX, dy: -screen.minY); scale = window.backingScaleFactor
         layers = Self.looks.map { hex, alpha, _ in
             let l = CAShapeLayer(); l.strokeColor = nil; l.fillColor = BuddyPen.rgb(hex, alpha); l.contentsScale = window.backingScaleFactor; return l
         }
@@ -94,6 +95,7 @@ final class BoltStrike {
         }
         let view = NSView(frame: CGRect(origin: .zero, size: screen.size)); view.wantsLayer = true
         panel.contentView = view; panel.ignoresMouseEvents = true; panel.setAccessibilityElement(false); panel.setFrame(screen, display: false)
+        if figure != nil { panel.level = window.level }
         for l in Array(layers.prefix(2)) as [CALayer] + blooms + Array(layers.dropFirst(2)) { view.layer?.addSublayer(l) }
         draw(now)
         panel.order(.above, relativeTo: window.windowNumber)
@@ -104,7 +106,7 @@ final class BoltStrike {
 
     func draw(_ now: Double) {
         let t = now - began - lead, to = pointer(), from = finger()
-        guard t < Bolt.length, Bolt.hits(from: from, to: to, screen: screen) else { return close() }
+        guard t < Bolt.length, Bolt.hits(from: from, to: to, screen: screen, near: near) else { return close() }
         CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
         let here = { (p: CGPoint) in CGPoint(x: p.x - self.screen.minX, y: p.y - self.screen.minY) }
         let shape = UInt64(max(0, now - began) * Bolt.shapes) + 1
