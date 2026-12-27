@@ -51,6 +51,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Sharing a port refuses Dev Buddy's own port and says why: it only answers programs on this Mac.
 - Health › Limits: each group in the list has an icon and a title that stands out, with its items indented under it.
 - Health › Limits opens with four main measures instead of fourteen. The rest are under one button; any that is past its
   limit, changed, switched off or has a suggestion shows by itself.
