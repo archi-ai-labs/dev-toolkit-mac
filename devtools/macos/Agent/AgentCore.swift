@@ -39,9 +39,9 @@ final class AgentCore {
                 guard let read = await mac?.health() else { throw AgentError("Health readings are not available.") }
                 return Self.health(read.sample, cpuPercent: read.cpuPercent, alerts: read.alerts, detail: a["detail"] as? Bool ?? false)
             },
-            "mac.ports": { [unowned self] _, _ in
+            "mac.ports": { [unowned self] a, _ in
                 guard let mac else { throw AgentError("The port list is not available.") }
-                return Self.ports(await mac.ports())
+                return Self.ports(await mac.ports(), detail: a["detail"] as? Bool ?? false)
             },
             "news.read": { [unowned self] a, _ in try await readNews(a) },
             "news.follow": { [unowned self] a, who in try await changeFollows(a, client: who) },

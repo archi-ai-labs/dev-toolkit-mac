@@ -43,7 +43,7 @@ export function appTools() {
       input: { what: z.enum(['health', 'ports', 'ai_usage']), detail: z.boolean().optional() },
       run: async ({ what, detail }, call, usage) => (what === 'ai_usage'
         ? { ok: true, result: await usage(detail) }
-        : call(`mac.${what}`, what === 'health' && detail ? { detail } : {})),
+        : call(`mac.${what}`, detail ? { detail } : {})),
     },
     {
       name: 'news',

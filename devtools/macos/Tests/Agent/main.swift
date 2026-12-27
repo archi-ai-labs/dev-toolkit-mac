@@ -198,7 +198,9 @@ do {
                 AgentPort(port: 3000, program: "node", project: "shop", thisMacOnly: false),
                 AgentPort(port: 5432, program: "postgres", project: nil, thisMacOnly: true)]
     })
-    let ports = await w.result("mac.ports")["ports"] as? [O] ?? []
+    let lines = await w.result("mac.ports")
+    check(lines["network"] as? [String] == ["3000 node (shop)"] && lines["this Mac"] as? [String] == ["5432 postgres"], "the summary, one line a port: \(lines)")
+    let ports = await w.result("mac.ports", ["detail": true])["ports"] as? [O] ?? []
     check(ports.count == 2 && ports[0]["project"] as? String == "shop" && ports[0]["reach"] as? String == "network" && ports[1]["reach"] as? String == "this Mac", "ports: \(ports)")
     check(ports.allSatisfy { Set($0.keys).isSubset(of: ["port", "program", "project", "reach"]) }, "no other field, so no command line or environment")
     let brief = await w.result("mac.health"), full = await w.result("mac.health", ["detail": true])

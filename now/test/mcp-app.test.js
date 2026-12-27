@@ -149,7 +149,7 @@ test('health and ports go to the app, usage is NOW own and carries no projects',
     const c = await client(server.port, bearer);
     await c.callTool({ name: 'mac_status', arguments: { what: 'ports', detail: true } });
     await c.callTool({ name: 'mac_status', arguments: { what: 'health', detail: true } });
-    assert.deepEqual(app.seen.map((r) => [r.action, r.args]), [['mac.ports', {}], ['mac.health', { detail: true }]]);
+    assert.deepEqual(app.seen.map((r) => [r.action, r.args]), [['mac.ports', { detail: true }], ['mac.health', { detail: true }]]);
     assert.equal((await c.callTool({ name: 'mac_status', arguments: { what: 'kill' } })).isError, true);
     assert.equal(app.seen.length, 2);
   } finally {

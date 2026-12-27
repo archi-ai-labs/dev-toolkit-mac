@@ -20,13 +20,24 @@ struct AgentMacSource {
 }
 
 extension AgentCore {
-    static func ports(_ list: [AgentPort]) -> Any {
+    /// The summary is one line a port, sorted by who can reach it; `detail` gives the same facts as fields.
+    static func ports(_ list: [AgentPort], detail: Bool) -> Any {
         var seen = Set<String>()
-        return ["ports": list.sorted { $0.port < $1.port }.compactMap { p -> [String: Any]? in
-            var out: [String: Any] = ["port": p.port, "program": p.program, "reach": p.shared ? "internet (shared link)" : p.thisMacOnly ? "this Mac" : "network"]
-            if let name = p.project.map({ ($0 as NSString).lastPathComponent }), !name.isEmpty, name != p.program { out["project"] = name }
-            return seen.insert("\(p.port) \(p.program)").inserted ? out : nil
-        }] as [String: Any]
+        let rows = list.sorted { $0.port < $1.port }.filter { seen.insert("\($0.port) \($0.program)").inserted }
+        func project(_ p: AgentPort) -> String? {
+            p.project.map { ($0 as NSString).lastPathComponent }.flatMap { $0.isEmpty || $0 == p.program ? nil : $0 }
+        }
+        func reach(_ p: AgentPort) -> String { p.shared ? "internet (shared link)" : p.thisMacOnly ? "this Mac" : "network" }
+        if detail {
+            return ["ports": rows.map { p -> [String: Any] in
+                var out: [String: Any] = ["port": p.port, "program": p.program, "reach": reach(p)]
+                if let name = project(p) { out["project"] = name }
+                return out
+            }] as [String: Any]
+        }
+        var out: [String: [String]] = [:]
+        for p in rows { out[reach(p), default: []].append("\(p.port) \(p.program)" + (project(p).map { " (\($0))" } ?? "")) }
+        return out
     }
 
     static func health(_ s: HealthSample, cpuPercent: Double?, alerts: [HealthAlert], detail: Bool) -> Any {
