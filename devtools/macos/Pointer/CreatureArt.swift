@@ -56,9 +56,6 @@ enum CreatureArt {
         pen.c.addEllipse(in: CGRect(x: x + 0.2, y: y - 3, width: 4.6, height: 5.8)); pen.c.setLineWidth(1.5); pen.c.strokePath()
     }
     private static func snore(_ pen: BuddyPen) {
-        let x: CGFloat = 0
-        for (dx, y, s) in [(0, 6, 2.4), (6, -4, 3.4)] as [(CGFloat, CGFloat, CGFloat)] { for (ink, w) in [(white, 4.2), (black, 1.8)] as [(Int, CGFloat)] {
-            stroke(pen, ink, w, [at(x + dx - s, y - s), at(x + dx + s, y - s), at(x + dx - s, y + s), at(x + dx + s, y + s)])
-        } }
+        for (ink, w) in [(white, 4.2), (black, 1.8)] as [(Int, CGFloat)] { stroke(pen, ink, w, [at(-3.4, -3.4), at(3.4, -3.4), at(-3.4, 3.4), at(3.4, 3.4)]) }
     }
 }

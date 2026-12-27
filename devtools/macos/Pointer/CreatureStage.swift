@@ -14,7 +14,7 @@ import QuartzCore
     var sounds = false
     private let voice = CreatureVoice()
     private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
-    private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), stars: [CALayer] = [], link: CADisplayLink?, monitors: [Any] = []
+    private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snores: [CALayer] = [], stars: [CALayer] = [], link: CADisplayLink?, monitors: [Any] = []
     private var scrolled: Float = 0, louder = false
     private var last: CFTimeInterval = 0, looked: CFTimeInterval = 0, seed: Int32?
     private var waiting = false, text = false, overLink = false, pretend: CFTimeInterval = 0
@@ -73,7 +73,8 @@ import QuartzCore
         animal.bounds = CGRect(x: 0, y: 0, width: Creature.side, height: Creature.side); animal.drawableSize = CGSize(width: (Creature.side * scale).rounded(), height: (Creature.side * scale).rounded())
         animal.anchorPoint = CGPoint(x: CGFloat(Creature.foot.x) / Creature.side, y: 1 - CGFloat(Creature.foot.y) / Creature.side)
         view.layer?.addSublayer(animal)
-        for (l, p) in [(bubble, nil), (snore, CreatureArt.snore(scale: scale))] {
+        snores = [CALayer(), CALayer(), CALayer()]; let z = CreatureArt.snore(scale: scale)
+        for (l, p) in [(bubble, nil)] + snores.map({ ($0, z) }) {
             l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = scale; l.contents = p; l.opacity = 0; animal.addSublayer(l)
         }
         let star = CreatureArt.star(scale: scale)
@@ -124,15 +125,18 @@ import QuartzCore
         painter.draw(shape, on: animal) {
             animal.position = CGPoint(x: whole(CGFloat(c.body.x)), y: whole(screen.frame.height - CGFloat(c.body.y)))
             let top = CGPoint(x: CGFloat(shape.top.x), y: Creature.side - CGFloat(shape.top.y))
-            bubble.position = CGPoint(x: top.x - 6, y: top.y + 17); snore.position = CGPoint(x: top.x + 17, y: top.y - 4)
+            bubble.position = CGPoint(x: top.x - 6, y: top.y + 17);
+            for (i, l) in snores.enumerated() where c.lie > 0.01 || l.opacity > 0 {   // small beside the head, larger as they rise, then gone
+                let u = (now / 3.6 + Double(i) / 3).truncatingRemainder(dividingBy: 1), size = 0.5 + 0.65 * u
+                l.position = CGPoint(x: top.x + 11 + u * 17 + sin(u * 7) * 2.2, y: top.y - 3 + u * 38); l.setAffineTransform(.init(scaleX: size, y: size)); l.opacity = c.lie < 0.02 ? 0 : c.lie * Float(min(1, u * 6) * min(1, (1 - u) * 2.6))
+            }
             for (i, l) in stars.enumerated() where c.dizzy > 0 || l.opacity > 0 {   // round the head, smaller behind it
                 let a = now * 4.4 + Double(i) * 2.094, near = 0.85 + 0.2 * sin(a)
                 l.position = CGPoint(x: top.x + cos(a) * 19, y: top.y - 5 - sin(a) * 5); l.setAffineTransform(.init(scaleX: near, y: near)); l.opacity = c.dizzy * (sin(a) < -0.3 ? 0.55 : 1)
             }
             bubble.contents = calls[c.call > 0.75 ? 1 : 0]; bubble.opacity = min(1, c.call * 3); bubble.setAffineTransform(.init(scaleX: CGFloat(0.5 + 0.5 * c.call), y: CGFloat(0.5 + 0.5 * c.call)))
         }
-        if animal.opacity != c.strength { animal.opacity = c.strength }                                   // these two fade by themselves
-        if snore.opacity != (c.doing == .sleep ? 1 : 0) { snore.opacity = c.doing == .sleep ? 1 : 0 }
+        if animal.opacity != c.strength { animal.opacity = c.strength }                                   // fades by itself
         if c.clicks != clicks { leaveMark(CGPoint(x: CGFloat(at.x), y: screen.frame.height - CGFloat(at.y))) }
         if c.calls != called, sounds { voice.say(kind) }
         let pace = c.pace

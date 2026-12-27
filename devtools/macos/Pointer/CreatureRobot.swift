@@ -42,9 +42,9 @@ extension Creature {
         let ball = roll, hurry = min(max(length - 1, 0) / 0.5, 1) * (1 - ball), step = self.step * (1 - ball), down = max(sit, lie)
         let yaw = chest + (glance * 1.3 + 0.3) * cos(chest)   // always a little to the viewer: its face is all it has
         let frame = Frame(yaw), under = Frame(hips + glance * cos(hips))
-        let breath = sin(time * (lie > 0.5 ? 1.7 : 2.6)) * 0.35, bob = abs(sin(phase)) * 1.8 * step
+        let breath = sin(time * 2.6) * 0.35 * (1 - lie) + belly * 1.1, bob = abs(sin(phase)) * 1.8 * step
         // Half its width, height and depth; rolled up all three are the same and it is a ball.
-        let w = lerp(16, 14.5, ball), h = lerp(13 + breath - pat * 0.5, 14.5, ball), deep = lerp(8 + 1.5 * hurry, 14.5, ball), edge = lerp(1.6, 14, ball)
+        let w = lerp(16 + belly * 0.6, 14.5, ball), h = lerp(13 + breath - pat * 0.5, 14.5, ball), deep = lerp(8 + 1.5 * hurry, 14.5, ball), edge = lerp(1.6, 14, ball)
         let middle = lerp(lerp(6.4, 1.4, down) + h + bob - 1.5 * carry, Self.ball, ball)
         let pitch = (0.17 * hurry + 0.32 * (blown[0] - blown[8]) + 0.14 * carry + 0.06 * pat) * (1 - ball), rock = (sin(phase) * 0.09 * step + sin(time * 1.9) * 0.05 * wait) * (1 - ball)
         let round = SIMD2(cos(spin), sin(spin)), centre = SIMD2(Self.foot.x, Self.foot.y - Self.ball)

@@ -179,7 +179,7 @@ let before = c.body
     run(&c, 1) { _ in .init(at: SIMD2(100, 0), waiting: true) }; check(c.doing == .wait && c.idle == 0, "waits while the Mac is busy")
     run(&c, 2) { _ in .init(at: SIMD2(100, 0), text: true) }; check(c.strength > 0.2 && c.strength < 0.4, "faint over text")
     run(&c, 2.5) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .sit, "sits down")
-    run(&c, 10) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .sleep && c.pace == 10 && !c.gone, "falls asleep")
+    run(&c, 10) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .sleep && c.pace == 20 && !c.gone, "falls asleep")
     run(&c, 14) { _ in .init(at: SIMD2(100, 0)) }; check(c.gone && c.strength == 0 && c.pace == 0, "is gone after a long rest, and nothing is drawn")
     run(&c, 0.5) { t in .init(at: SIMD2(100 + t * 100, 0)) }; check(!c.gone && c.strength == 1, "and back at the first move")
 }
@@ -211,6 +211,22 @@ do {
     run(&c, 0.6) { t in .init(at: SIMD2(70 + t * 900, 0)) }; check(c.strength > 0.95, "back when the hand goes on")
     run(&c, 0.6) { t in .init(at: SIMD2(610 + t * 200, 0), link: true) }; check(c.strength < 0.35, "at once on a link")
     c.yields = false; run(&c, 1.5) { _ in .init(at: SIMD2(730, 0)) }; check(c.strength == 1 && simd_distance(c.body, SIMD2(730, 0)) < 60, "stays close and clear when that is off")
+}
+
+// Asleep its belly goes up and down, its feet stay where they are, and it can be seen again.
+do {
+    for kind in Creature.Kind.allCases {
+        var c = Creature(at: .zero, kind: kind); c.yields = true; run(&c, 13) { _ in .init(at: .zero) }
+        var low: Float = 1e3, high: Float = -1e3, foot: [Float] = [], step: Float = 0, was: Float?
+        for _ in 0..<80 {
+            c.step(1 / 20, .init(at: .zero)); let s = c.shape()
+            let y = kind == .cat ? s.bones[0].a.y - s.bones[0].a.w : s.pieces.first { $0.place.w == 11 }!.place.y - s.pieces.first { $0.place.w == 11 }!.place.z
+            low = min(low, y); high = max(high, y); if let was { step = max(step, abs(y - was)) }; was = y
+            foot.append(kind == .cat ? s.bones[4].b.y : s.pieces.first { $0.place.w == 3 }!.place.y)
+        }
+        check(c.doing == .sleep && high - low > 1.5 && high - low < 6 && step < 0.6, "the \(kind) breathes in its sleep (\(high - low), \(step) at a time)")
+        check(foot.max()! - foot.min()! < 0.05 && c.pace == 20 && c.strength > 0.7, "feet still, few pictures, to be seen (\(c.pace), \(c.strength))")
+    }
 }
 
 // Dizzy when the hand goes round and round, and only then.

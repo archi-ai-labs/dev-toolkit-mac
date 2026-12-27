@@ -71,13 +71,13 @@ struct Creature {
     }
 
     var gone: Bool { idle > Self.goneAfter }
-    var strength: Float { gone ? 0 : min(was.text ? 0.3 : 1, 1 - 0.88 * shy * (1 - 0.5 * pat)) }
+    var strength: Float { gone ? 0 : min(was.text ? 0.3 : 1, 1 - 0.88 * shy * (1 - 0.5 * pat) * (was.link ? 1 : 1 - 0.8 * lie)) }
     /// Pictures a second it needs: as many as the screen has while anything but the tail moves, few for the tail alone, none once gone.
     var pace: Float {
         if gone { return 0 }
         let settled = !going && simd_length(speed) < 3 && doing != .pat && doing != .carry && doing != .dizzy && doing != .roll && spin == 0 && doing != .call && abs(turnRate) < 0.05 && abs(length - 1) < 0.01 && blown.allSatisfy { $0 < 0.02 }
             && [sit, lie, pat, carry, roll, wait, dizzy, shy].allSatisfy { $0 < 0.01 || $0 > 0.99 }
-        return !settled ? 120 : lie > 0.99 ? 10 : 20   // the tail goes about a pixel in a picture
+        return !settled ? 120 : 20   // the tail goes about a pixel in a picture, and so does a sleeping belly
     }
 
     // MARK: Moving
@@ -203,6 +203,9 @@ struct Creature {
     /// From the ground (X, D) and a height to the picture: x, y, nearness.
     static func seen(_ g: SIMD2<Float>, _ z: Float) -> SIMD3<Float> { SIMD3(foot.x + g.x, foot.y + 0.6 * g.y - z, 0.8 * g.y + 0.6 * z) }
 
+    /// -1...1, slowly, while it sleeps: in a little quicker than out, as sleepers breathe.
+    var belly: Float { let a = time * 2; return sin(a + 0.35 * sin(a)) * lie * (1 - roll) }
+
     /// Leaning about its feet.
     func reeled(_ p: SIMD2<Float>) -> SIMD2<Float> {
         let a = sin(time * 5.1) * 0.17 * dizzy, d = p - Self.foot
@@ -228,7 +231,7 @@ struct Creature {
         func add(_ a: SIMD2<Float>, _ az: Float, _ ra: Float, _ b: SIMD2<Float>, _ bz: Float, _ rb: Float, soft: Float, head: Float = 0) {
             out.bones.append(Bone(a: SIMD4(turned(Self.seen(a, az)), ra), b: SIMD4(turned(Self.seen(b, bz)), rb), skin: SIMD4(soft, roll > 0.5 ? 0 : head, 0, 0)))
         }
-        let hurry = min(max(length - 1, 0) / 0.5, 1) * (1 - roll), step = self.step * (1 - roll), breath = sin(time * (lie > 0.5 ? 1.7 : 2.6)) * 0.3
+        let hurry = min(max(length - 1, 0) / 0.5, 1) * (1 - roll), step = self.step * (1 - roll), breath = sin(time * 2.6) * 0.3 * (1 - lie), belly = self.belly
         let bob = abs(sin(phase)) * 1.6 * step
         /// One posture over the other.
         func posed(_ stand: Joint, sit a: Joint, lie b: Joint, carry c: Joint) -> Joint { mix(mix(mix(stand, a, sit), c, carry), b, lie) }
@@ -237,9 +240,9 @@ struct Creature {
         var breast = posed([6.5 * length, 0, 15.5 + bob - 2.5 * hurry], sit: [2, 0, 17], lie: [5, 0, 7], carry: [6.5 * length, 0, 11 + bob * 0.5])
         var skull = posed([10.5 * length + 1.5 * hurry, 0, 29.5 + bob * 1.2 - 5 * hurry], sit: [4.5, 0, 33], lie: [11.5, 0, 12], carry: [10 * length, 0, 24.5 + bob])
         if roll > 0.001 { let ball: Joint = [0, 0, Self.ball]; hip = mix(hip, ball, roll); breast = mix(breast, ball, roll); skull = mix(skull, ball, roll) }   // one round ball, only the ears out
-        skull.z += call * 1.5 - pat * 1.5
+        skull.z += call * 1.5 - pat * 1.5 + belly * 0.35; hip.z += belly * 0.9; breast.z += belly * 0.5
         let hipAt = ground(hipsFrame, hip), breastAt = ground(chestFrame, breast), headAt = ground(chestFrame, [skull.x - 3 * (1 - roll), 0, 0]) + headFrame.f * 3 * (1 - roll)
-        let hipR = lerp(lerp(lerp(10.2, 11.2, sit), 10, lie) - 0.9 * hurry + breath, Self.ball, roll), breastR = lerp(lerp(10, 9, sit) - 0.8 * hurry + breath, Self.ball, roll)
+        let hipR = lerp(lerp(lerp(10.2, 11.2, sit), 10, lie) - 0.9 * hurry + breath + belly * 1.1, Self.ball, roll), breastR = lerp(lerp(10, 9, sit) - 0.8 * hurry + breath + belly * 0.5, Self.ball, roll)
         let middle = (hipAt + breastAt) / 2, arch = bob * 0.4 - 0.5 * hurry
         add(hipAt, hip.z, hipR, middle, (hip.z + breast.z) / 2 + arch, (hipR + breastR) / 2 - 0.3, soft: 0.5)
         add(middle, (hip.z + breast.z) / 2 + arch, (hipR + breastR) / 2 - 0.3, breastAt, breast.z, breastR, soft: 3)
