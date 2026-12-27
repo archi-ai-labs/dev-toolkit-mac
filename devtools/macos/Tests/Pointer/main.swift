@@ -131,41 +131,48 @@ do {
     let spot = SIMD2<Float>(300, 300)
     run(&c, 1.5) { _ in .init(at: spot) }
     let rest = simd_distance(c.body, spot)
-    check(rest > 20 && rest < 50 && c.pose == .stand && c.pause != nil, "stands beside the pointer, not on it (\(rest))")
+    check(rest > 14 && rest < 55 && c.doing == .rest && c.pace == 30, "stands beside the pointer, not on it (\(rest)); only the tail moves")
     let seat = c.body
-    run(&c, 1) { t in .init(at: spot + SIMD2(sin(t * 9) * 4, 0)) }; check(c.body == seat && c.pose == .stand, "stays while the hand moves a little")
-    func going(_ way: SIMD2<Float>) -> Creature { var c = Creature(at: .zero); run(&c, 0.5) { t in .init(at: way * t) }; return c }
-    check(going(SIMD2(250, 0)).pose == .walk && going(SIMD2(250, 0)).facesRight && !going(SIMD2(-250, 0)).facesRight, "walks to the side, looking ahead")
-    check(going(SIMD2(0, -300)).pose == .up && going(SIMD2(0, 300)).pose == .down, "seen from behind on the way up, from the front on the way down")
-    check(going(SIMD2(1500, 100)).pose == .dash && going(SIMD2(1500, 100)).pause == nil, "stretches out when the hand is fast")
-    run(&c, 1) { t in .init(at: SIMD2(300 + t * 6000, 300)) }; check(simd_distance(c.body, SIMD2(6300, 300)) < Creature.reach + 120, "keeps up with a very fast hand")
-    run(&c, 0.5) { t in .init(at: SIMD2(sin(t * 40) * 900, cos(t * 31) * 700), pressed: t > 0.2) }; check(c.body.x.isFinite && c.body.y.isFinite, "survives being shaken")
+    run(&c, 1) { t in .init(at: spot + SIMD2(sin(t * 9) * 4, 0)) }; check(simd_distance(c.body, seat) < 1.5, "stays while the hand moves a little")
+
+    // It looks where it goes, all the way round, and never jumps.
+    func going(_ way: SIMD2<Float>) -> Creature { var c = Creature(at: .zero); run(&c, 0.8) { t in .init(at: way * t) }; return c }
+    func looks(_ way: SIMD2<Float>) -> SIMD2<Float> { let h = going(way).head; return SIMD2(cos(h), sin(h)) }
+    check(looks(SIMD2(400, 0)).x > 0.9 && looks(SIMD2(-400, 0)).x < -0.9 && looks(SIMD2(0, 400)).y > 0.9 && looks(SIMD2(0, -400)).y < -0.9, "looks to the right, the left, the viewer and away")
+    check(going(SIMD2(0, -400)).shape().spots.isEmpty && going(SIMD2(0, 400)).shape().spots.count == 2, "no eyes from behind, two from the front")
+    check(going(SIMD2(1200, 0)).length > 1.3 && going(SIMD2(100, 0)).length < 1.1, "gets long in a hurry")
+    var where_ = "", worst: Float = 0, turned: Float = 0, edge: Float = 1e3
+    for path in [{ t in t < 1 ? SIMD2(t * 700, 0) : SIMD2(700 - (t - 1) * 700, 0) }, { t in SIMD2(cos(t * 5) * 200, sin(t * 5) * 160) }, { t in SIMD2(sin(t * 11) * 600, cos(t * 8) * 400) }] as [(Float) -> SIMD2<Float>] {
+        for pressed in [false, true] {
+            var c = Creature(at: path(0)), before = c.shape(), look = c.head
+            for i in 1...240 {
+                c.step(1 / 120, .init(at: path(Float(i) / 120), pressed: pressed, scrolled: i == 100, louder: i == 150))
+                let now = c.shape()
+                for (n, (a, b)) in zip(before.bones, now.bones).enumerated() { if simd_length(a.a - b.a) > worst { worst = simd_length(a.a - b.a); where_ = "bone \(n), picture \(i), pressed \(pressed)" }; for j in [b.a, b.b] { edge = min(edge, j.x - j.w, j.y - j.w, Float(Creature.side) - j.x - j.w, Float(Creature.side) - j.y - j.w) } }
+                turned = max(turned, abs(c.head - look)); look = c.head; before = now
+            }
+        }
+    }
+    check(worst < 9 && turned < 0.16, "no part jumps between two pictures (\(worst) points at \(where_), \(turned) rad)")
+    check(edge > 3, "stays inside its square, edge and all (\(edge))")
+    run(&c, 1) { t in .init(at: SIMD2(300 + t * 6000, 300)) }; check(simd_distance(c.body, SIMD2(6300, 300)) < Creature.reach + 110, "keeps up with a very fast hand")
+
     run(&c, 2) { _ in .init(at: .zero) }
     let clicks = c.clicks
-    c.step(1 / 60, .init(at: .zero, pressed: true)); c.step(1 / 60, .init(at: .zero)); check(c.clicks == clicks + 1 && c.pose == .pat, "feels even a short click")
-    run(&c, 0.4) { _ in .init(at: .zero) }; check(c.pose == .stand, "and is done with it soon")
-    run(&c, 0.5) { t in .init(at: SIMD2(t * 200, 0), pressed: true) }
-    check(c.pose == .carry && c.clicks == clicks + 2 && abs(simd_distance(c.body, SIMD2(100, 0)) - simd_length(Creature.mouth)) < 12, "carries what is dragged in its mouth")
-    run(&c, 1) { _ in .init(at: SIMD2(100, 0)) }; check(c.pose == .stand, "and lets go of it")
-    c.step(1 / 60, .init(at: SIMD2(100, 0), scrolled: true)); check(c.pose == .climb, "climbs while scrolling")
-    run(&c, 0.5) { _ in .init(at: SIMD2(100, 0)) }; c.step(1 / 60, .init(at: SIMD2(100, 0), louder: true)); check(c.pose == .meow, "says meow when the volume changes")
-    run(&c, 1.3) { _ in .init(at: SIMD2(100, 0)) }; check(c.pose == .stand, "only for a moment")
-    run(&c, 1) { _ in .init(at: SIMD2(100, 0), waiting: true) }; check(c.pose == .wait && c.idle == 0, "waits while the Mac is busy")
+    c.step(1 / 60, .init(at: .zero, pressed: true)); c.step(1 / 60, .init(at: .zero)); check(c.clicks == clicks + 1 && c.doing == .pat, "feels even a short click")
+    run(&c, 0.5) { _ in .init(at: .zero) }; check(c.doing == .rest, "and is done with it soon")
+    run(&c, 0.5) { t in .init(at: SIMD2(t * 200, 0), pressed: true) }; check(c.doing == .carry && c.clicks == clicks + 2 && simd_distance(c.body, SIMD2(100, 0)) < 50, "holds what is dragged")
+    run(&c, 1) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .rest, "and lets go of it")
+    c.step(1 / 60, .init(at: SIMD2(100, 0), scrolled: true)); check(c.doing == .climb, "climbs while scrolling")
+    run(&c, 0.7) { _ in .init(at: SIMD2(100, 0)) }; c.step(1 / 60, .init(at: SIMD2(100, 0), louder: true)); run(&c, 0.4) { _ in .init(at: SIMD2(100, 0)) }
+    check(c.doing == .call && c.call > 0.9 && c.shape().spots.count == 3, "says meow when the volume changes, with its mouth open")
+    run(&c, 1.3) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .rest && c.call == 0, "only for a moment")
+    run(&c, 1) { _ in .init(at: SIMD2(100, 0), waiting: true) }; check(c.doing == .wait && c.idle == 0, "waits while the Mac is busy")
     run(&c, 2) { _ in .init(at: SIMD2(100, 0), text: true) }; check(c.strength > 0.2 && c.strength < 0.4, "faint over text")
-    // At rest it is asked only when there is something new to show.
-    var seen: [Creature.Pose] = []
-    c = Creature(at: .zero)
-    while !c.gone && seen.count < 50 { seen.append(c.pose); c.step(c.pause ?? 1 / 60, .init(at: .zero)) }
-    check(seen == [.stand, .sit, .sleep], "a long rest takes one look for each picture: \(seen)")
-    run(&c, 2) { _ in .init(at: .zero) }; check(c.gone && c.strength == 0 && c.pause == .infinity, "is gone after a long rest, and nothing runs")
-    run(&c, 0.5) { t in .init(at: SIMD2(t * 100, 0)) }; check(!c.gone && c.strength == 1, "and back at the first move")
-    run(&c, 2) { _ in .init(at: .zero, room: SIMD2(-1, 1)) }; check(c.body.x < 0 && c.body.y > 0 && c.facesRight, "stands on the other side near an edge")
-
-    for pose in Creature.Pose.allCases { for f in 0..<pose.frames { for right in [false, true] {
-        let p = CreatureArt.picture(.init(pose: pose, frame: f, right: right), scale: 2)!, w = p.width, h = p.height, raw = PointerImage.Picture(p)!.plain!
-        let cut = (0..<w).contains { x in raw[x * 4 + 3] > 0 || raw[((h - 1) * w + x) * 4 + 3] > 0 } || (0..<h).contains { y in raw[y * w * 4 + 3] > 0 || raw[(y * w + w - 1) * 4 + 3] > 0 }
-        check(!cut && raw.contains { $0 > 0 }, "\(pose) \(f): drawn, and not cut off")
-    } } }
+    run(&c, 2.5) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .sit, "sits down")
+    run(&c, 10) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .sleep && c.pace == 10 && !c.gone, "falls asleep")
+    run(&c, 14) { _ in .init(at: SIMD2(100, 0)) }; check(c.gone && c.strength == 0 && c.pace == 0, "is gone after a long rest, and nothing is drawn")
+    run(&c, 0.5) { t in .init(at: SIMD2(100 + t * 100, 0)) }; check(!c.gone && c.strength == 1, "and back at the first move")
 }
 
 try? FileManager.default.removeItem(at: root)

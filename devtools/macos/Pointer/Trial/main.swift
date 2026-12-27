@@ -12,6 +12,7 @@ import SwiftUI
     @Published private(set) var line = "Đang tắt. Chuột là chuột gốc của máy."
     @Published private(set) var mark = Mark.plain
     @Published private(set) var usable = false
+    let painter = (Bundle.main.url(forResource: "Creature", withExtension: "metal")).flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap(CreaturePainter.init)
     private var stage: CreatureStage?
 
     private var keeper: PointerKeeper?, watch: PointerWatch?
@@ -24,7 +25,7 @@ import SwiftUI
         guard let keeper = try? PointerKeeper(server: server, folder: Self.folder) else { say("Không tạo được thư mục để giữ hình chuột gốc. Không đổi gì cả.", .bad); return }
         guard keeper.claim() else { say("Một bản khác đang mở, hãy dùng cửa sổ của bản đó.", .bad); return }
         self.keeper = keeper
-        stage = CreatureStage(server: server)
+        if let painter { stage = CreatureStage(server: server, painter: painter) }
         do { if try !keeper.restore().isEmpty { say("Lần trước app dừng đột ngột. Đã trả lại chuột gốc.", .good) } } catch { say(words(error), .bad) }
         let watch = PointerWatch(program: Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/PointerGuard"), folder: Self.folder)
         watch.lost = { [weak self] in self?.giveBack(because: "Phần canh trả chuột không chạy được nên đã trả lại chuột gốc.") }
@@ -48,7 +49,7 @@ import SwiftUI
             try keeper.apply(PointerArt.set())
             on = true
             stage?.show()
-            say("Đang bật mèo. macOS đã nhận đủ \(PointerRole.allCases.count) con trỏ, đọc lại đúng.", .good)
+            say("Đang bật mèo. macOS đã nhận đủ \(PointerRole.allCases.count) con trỏ, đọc lại đúng." + (stage == nil ? " Máy không vẽ được mèo." : ""), .good)
         } catch { on = false; stage?.hide(); say(words(error), .bad) }
     }
     func tryWaiting() { stage?.pretendWaiting(5); for i in 0..<20 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.25) { [weak self] in if self?.on == true { SystemPointers()?.show(4) } } } }
@@ -118,6 +119,15 @@ struct TryArea: View {
 
 struct TrialView: View {
     @ObservedObject var trial: Trial
+    /// From the left, from the front, sitting, from the right.
+    private var portraits: [CGImage] {
+        guard let painter = trial.painter else { return [] }
+        return [(SIMD2<Float>(60, 0), 1), (SIMD2(5, 60), 1), (SIMD2(-60, 0), 4), (SIMD2(-60, 0), 1)].compactMap { at, seconds in
+            var c = Creature(at: .zero)
+            for _ in 0..<Int(120.0 * Double(seconds)) { c.step(1 / 120, .init(at: at)) }
+            return painter.picture(c.shape(), scale: 3)?.cropping(to: CGRect(x: 144, y: 100, width: 240, height: 280))
+        }
+    }
     private var icon: (String, Color) {
         switch trial.mark {
         case .plain: ("circle", .secondary); case .good: ("checkmark.circle.fill", .green)
@@ -126,10 +136,8 @@ struct TrialView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
-                ForEach([Creature.Pose.stand, .sit, .carry, .meow], id: \.self) { p in
-                    if let i = CreatureArt.picture(.init(pose: p, frame: 0, right: true), scale: 4) { Image(decorative: i, scale: 4).frame(maxWidth: .infinity) }
-                }
+            HStack(spacing: 0) {
+                ForEach(Array(portraits.enumerated()), id: \.offset) { _, i in Image(decorative: i, scale: 3).frame(maxWidth: .infinity, maxHeight: 96, alignment: .center) }
             }
             .padding(.vertical, 8).background(Color(red: 0.95, green: 0.82, blue: 0.66), in: .rect(cornerRadius: 12))
             HStack {

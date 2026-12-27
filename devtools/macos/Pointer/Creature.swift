@@ -1,88 +1,233 @@
 import CoreGraphics
+import Foundation
 import simd
 
-/// The cat that lives beside the pointer: where it is and which picture it shows, without drawing it (CreatureArt does) and
-/// without knowing the Mac. Points, y down. The real pointer stays the system's own, so aiming is never late; only the cat follows.
+/// The cat that lives beside the pointer: a small solid body of balls and bones that turns, stretches, steps and swings its tail
+/// without a jump, worked out here and drawn flat by Creature.metal. Knows nothing about the Mac. Points, y down. The real pointer
+/// stays the system's own, so aiming is never late; only the cat follows.
+///
+/// Its own space: f forward, s sideways, z up from the ground. Seen from in front and a little above, so what is nearer to the
+/// viewer is lower on the screen: x = X, y = 0.6 D - z, where X and D are f and s turned by the way it looks (0 right, 90° to the viewer).
 struct Creature {
-    enum Pose: CaseIterable {
-        case stand, sit, sleep, walk, dash, up, down, pat, carry, climb, meow, wait
-        var frames: Int { switch self { case .walk: 4; case .wait: 8; case .dash, .up, .down, .climb: 2; default: 1 } }
-        var beat: Float { switch self { case .walk: 0.08; case .up, .down: 0.12; default: 0.1 } }
-    }
+    struct Input { var at: SIMD2<Float>; var pressed = false; var scrolled = false; var louder = false; var waiting = false; var text = false }
 
-    /// What the pointer does. `text`: over something to read or write, so the cat goes faint. `scrolled`, `louder`: since the last look.
-    /// `room`: where there is space for the body: x -1 near the right edge, 1 near the left one, else 0; y 1 near the top, else -1.
-    struct Input { var at: SIMD2<Float>; var pressed = false; var scrolled = false; var louder = false; var waiting = false; var text = false; var room = SIMD2<Float>(0, -1) }
+    /// Two balls and everything between them. Same layout as in Creature.metal.
+    struct Bone { var a: SIMD4<Float>, b: SIMD4<Float>; var skin: SIMD4<Float> }   // x, y, depth, radius; skin: how softly it melts in, whether it is the head
+    /// Something flat on the head: an eye or the mouth.
+    struct Spot { var place: SIMD4<Float>, way: SIMD4<Float>, look: SIMD4<Float> }  // x, y, radius, how much is seen; its lean, kind; glad, shut, turning, angle
 
+    enum Doing { case rest, sit, sleep, go, pat, carry, climb, call, wait }
+
+    /// The spot on the ground between its feet.
     private(set) var body: SIMD2<Float>
-    private(set) var pose = Pose.stand
-    private(set) var facesRight = false
-    /// Clicks so far: each leaves a mark for a moment.
+    private(set) var speed = SIMD2<Float>.zero
     private(set) var clicks = 0
-    /// Seconds since the pointer last did anything.
     private(set) var idle: Float = 0
-    private var speed = SIMD2<Float>.zero, age: Float = 0
-    private var patting: Float = 0, climbing: Float = 0, calling: Float = 0
-    private var going = false, carries = false, pressedAt = SIMD2<Float>.zero, was: Input
+    private(set) var doing = Doing.rest
+    /// The way it looks: head first, then chest, then hips.
+    private(set) var head: Float, chest: Float, hips: Float
+    /// How long it is: 1 at rest, more in a hurry.
+    private(set) var length: Float = 1
+    /// 0...1 while it says meow, with a swell in the middle.
+    private(set) var call: Float = 0
+
+    private var lengthSpeed: Float = 0, time: Float = 0, phase: Float = 0, step: Float = 0, going = false, was: Input
+    private var sit: Float = 0, lie: Float = 0, pat: Float = 0, carry: Float = 0, climb: Float = 0, wait: Float = 0
+    private var patting: Float = 0, climbing: Float = 0, calling: Float = 0, climbPhase: Float = 0, pressedAt = SIMD2<Float>.zero, carries = false
+    private var tail: [Float]                       // the way each piece points, every one after the one before
+    private var hand = SIMD2<Float>.zero             // the pointer on the ground, as the paws follow it
+    private var turnRate: Float = 0, glance: Float = 0.4   // how much farther than the body the head turns to the viewer
 
     static let sitAfter: Float = 2.5, sleepAfter: Float = 9, goneAfter: Float = 25
-    static let reach: Float = 95     // the body is never farther from the pointer than this
-    static let slack: Float = 12     // small moves of the hand do not make it get up
-    static let beside = SIMD2<Float>(25, 26), mouth = SIMD2<Float>(23, 8)   // from its middle to the pointer
+    static let reach: Float = 92                    // never farther from the pointer than this
+    static let side: CGFloat = 176                  // the square it is drawn in; the ground spot is at `foot`
+    static let foot = SIMD2<Float>(88, 108)
 
-    init(at: SIMD2<Float>) { body = at + SIMD2(Self.beside.x, -Self.beside.y); was = Input(at: at) }
+    init(at: SIMD2<Float>) {
+        body = at + SIMD2(30, -2); was = Input(at: at)
+        head = 2.6; chest = 2.6; hips = 2.6; tail = Array(repeating: 2.6, count: 9)
+    }
 
     var gone: Bool { idle > Self.goneAfter }
     var strength: Float { gone ? 0 : was.text ? 0.3 : 1 }
-    var frame: Int { Int(age / pose.beat) % pose.frames }
-    /// Seconds until there is another picture to show; nil while it moves over the screen, endless once it is gone.
-    var pause: Float? {
-        if going || carries { return nil }
-        if gone { return .infinity }
-        if pose.frames > 1 { return max(0.02, pose.beat - age.truncatingRemainder(dividingBy: pose.beat)) }
-        let short = [patting, climbing, calling].filter { $0 > 0 }.min()
-        let next = short ?? ([Self.sitAfter, Self.sleepAfter, Self.goneAfter].first { $0 >= idle } ?? idle) - idle
-        return max(0.02, next + 0.01)
+    /// Pictures a second it needs: as many as the screen has while anything but the tail moves, few for the tail alone, none once gone.
+    var pace: Float {
+        if gone { return 0 }
+        let settled = !going && simd_length(speed) < 3 && doing != .pat && doing != .carry && doing != .climb && doing != .call && abs(turnRate) < 0.05 && abs(length - 1) < 0.01
+            && [sit, lie, pat, carry, climb, wait].allSatisfy { $0 < 0.01 || $0 > 0.99 }
+        return !settled ? 120 : lie > 0.99 ? 10 : 30
     }
+
+    // MARK: Moving
 
     mutating func step(_ dt: Float, _ input: Input) {
-        let dt = max(dt, 0.001), before = pose
-        age += dt; patting = max(0, patting - dt); climbing = max(0, climbing - dt); calling = max(0, calling - dt)
         if simd_distance(input.at, was.at) > 0.5 || input.pressed || input.scrolled || input.louder || input.waiting { idle = 0 } else { idle += dt }
-        if input.pressed && !was.pressed { clicks += 1; patting = 0.24; pressedAt = input.at }
-        if input.scrolled { climbing = 0.35 }
-        if input.louder { calling = 1.1 }
+        if input.pressed && !was.pressed { clicks += 1; patting = 0.3; pressedAt = input.at }
+        if input.scrolled { climbing = 0.45 }
+        if input.louder { calling = calling > 0 ? max(calling, 0.7) : 1.2 }
         carries = input.pressed && (carries || simd_distance(input.at, pressedAt) > 6)
-        was = input
-        move(min(dt, 0.05))
-        pose = carries ? .carry : calling > 0 ? .meow : input.waiting ? .wait : going ? gait() : climbing > 0 ? .climb : input.pressed || patting > 0 ? .pat
-            : idle > Self.sleepAfter ? .sleep : idle > Self.sitAfter ? .sit : .stand
-        if pose != before { age = 0 }
-    }
-
-    /// From behind on the way up, from the front on the way down, stretched out when it has to hurry.
-    private func gait() -> Pose {
-        let x = abs(speed.x), y = abs(speed.y), quick = simd_length(speed)
-        let steep = pose == .up || pose == .down ? y > x * 0.9 : y > x * 1.4   // does not flicker between two views
-        if steep { return speed.y < 0 ? .up : .down }
-        return quick > (pose == .dash ? 420 : 620) ? .dash : .walk
-    }
-
-    private mutating func move(_ dt: Float) {
-        let at = was.at, side: Float = was.room.x != 0 ? was.room.x : body.x >= at.x ? 1 : -1
-        if carries {   // the thing is in its mouth, so it goes where the hand goes
-            let goal = at + SIMD2(Self.mouth.x * side, -Self.mouth.y)
-            body += (goal - body) * (1 - exp(-30 * dt)); facesRight = side < 0; going = false; speed = .zero
-        } else {
-            let goal = at + Self.beside * SIMD2(side, was.room.y), way = goal - body, d = simd_length(way)
-            if d > Self.slack { going = true } else if d < 1.5 { going = false }
-            if going {
-                speed += (way / max(d, 0.001) * min(d * 11, 2600) - speed) * (1 - exp(-20 * dt))
-                body += speed * dt
-                if abs(speed.x) > 25 { facesRight = speed.x > 0 }
-            } else { speed = .zero; facesRight = at.x > body.x }
+        let from = was.at; was = input
+        var left = min(max(dt, 0.001), 0.1); let whole = left
+        while left > 0 {   // small even steps, whatever the screen does
+            let h = min(left, 1 / 120); left -= h
+            move(h, at: from + (input.at - from) * (1 - left / whole))
         }
-        let away = body - at, l = simd_length(away)
-        if l > Self.reach { body = at + away / l * Self.reach }
+    }
+
+    private static func turn(_ from: Float, _ to: Float) -> Float { let d = (to - from).truncatingRemainder(dividingBy: 2 * .pi); return d > .pi ? d - 2 * .pi : d < -.pi ? d + 2 * .pi : d }
+    private func eased(_ v: Float, _ to: Float, _ rate: Float, _ dt: Float) -> Float { v + (to - v) * (1 - exp(-rate * dt)) }
+
+    private mutating func move(_ dt: Float, at: SIMD2<Float>) {
+        time += dt; patting = max(0, patting - dt); climbing = max(0, climbing - dt); calling = max(0, calling - dt)
+
+        // On a leash: it goes where the pointer went, and stops so that the pointer is just before its paws, never under it.
+        let to = at - body, l = max(simd_length(to), 0.01), way = to / l
+        let room = SIMD2<Float>(29, way.y < 0 ? 29 + 21 * way.y * way.y : 17)
+        let far = 1 / simd_length(way / room), goal = at - way * far
+        let off = simd_distance(goal, body)
+        if carries || off > 9 { going = true } else if off < 1 && simd_length(speed) < 12 { going = false }
+        let firm: Float = carries ? 3600 : 420
+        if going { speed += ((goal - body) * firm - speed * 2 * sqrt(firm) * 0.95) * dt } else { speed *= exp(-14 * dt) }
+        body += speed * dt
+        let d = body - at, m = simd_length(d)
+        if m > Self.reach { let n = d / m, out = simd_dot(speed, n); body = at + n * Self.reach; if out > 0 { speed -= n * out } }
+        let fast = simd_length(speed)
+
+        // What it does, and how far it is into each posture.
+        doing = calling > 0 ? .call : carries ? .carry : was.waiting ? .wait : climbing > 0 ? .climb : going && fast > 25 ? .go : was.pressed || patting > 0 ? .pat
+            : idle > Self.sleepAfter ? .sleep : idle > Self.sitAfter ? .sit : .rest
+        let calm = !going || fast < 60
+        sit = eased(sit, calm && (doing == .sit || doing == .wait) ? 1 : 0, calm ? 7 : 16, dt)
+        lie = eased(lie, doing == .sleep ? 1 : 0, idle > Self.sleepAfter ? 3.5 : 12, dt)
+        pat = eased(pat, doing == .pat ? 1 : 0, 26, dt); carry = eased(carry, carries ? 1 : 0, 14, dt)
+        climb = eased(climb, doing == .climb && calm ? 1 : 0, 13, dt); wait = eased(wait, was.waiting ? 1 : 0, 9, dt)
+        if climbing > 0 { climbPhase += dt * 17 }
+        let u = 1.2 - calling
+        call = calling > 0 ? min(1, u / 0.16) * min(1, calling / 0.22) : 0
+
+        // Turning: the head first, the rest of the body after it. Looks at the pointer; at rest a little to the viewer.
+        var look = SIMD2(to.x, to.y / 0.6)
+        look.y += abs(look.x) * (going ? 0.16 : 0.55)
+        var aim = simd_length(look) > 4 ? atan2(look.y, look.x) : head
+        if sit > 0.4 || lie > 0.1 { let s: Float = way.x < 0 ? 1 : -1; aim = .pi / 2 + s * (lie > 0.1 ? 0.75 : 0.3) }
+        if climb > 0.2 { aim = -.pi / 2 }
+        var rest = Self.turn(head, aim)
+        if abs(rest) > 2.5 { rest = Self.turn(head, .pi / 2) >= 0 ? abs(rest) : -abs(rest) }   // straight back: turns with its face to the viewer
+        let quick: Float = 9.5
+        turnRate += ((rest * quick * quick) - turnRate * 2 * quick * 0.92) * dt
+        head += turnRate * dt
+        glance = eased(glance, !going && sit < 0.5 && climb < 0.2 ? (calling > 0 ? 0.75 : 0.42) : 0, 8, dt)
+        chest += Self.turn(chest, head) * (1 - exp(-15 * dt)); hips += Self.turn(hips, chest) * (1 - exp(-12 * dt))
+        let bend = Self.turn(hips, chest); if abs(bend) > 0.8 { hips = chest - (bend > 0 ? 0.8 : -0.8) }
+        for i in tail.indices { tail[i] += Self.turn(tail[i], i == 0 ? hips : tail[i - 1]) * (1 - exp(-32 * dt)) }
+
+        var wish = SIMD2(at.x - body.x, (at.y - body.y) / 0.6); let w = simd_length(wish); if w > 28 { wish *= 28 / w }
+        hand += (wish - hand) * (1 - exp(-24 * dt))
+
+        // Stretches in a hurry and springs back a little shorter when it stops.
+        lengthSpeed += ((1 + 0.55 * min(max(fast - 120, 0) / 800, 1) - length) * 260 - lengthSpeed * 17) * dt
+        length += lengthSpeed * dt
+        step = eased(step, min(fast / 150, 1), 16, dt)
+        phase += min(fast * 0.075, 21) * dt
+    }
+
+    // MARK: Body
+
+    private typealias Joint = SIMD3<Float>   // f, s, z
+    private func mix(_ a: Joint, _ b: Joint, _ t: Float) -> Joint { a + (b - a) * t }
+    private func lerp(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }
+    private struct Frame { var f: SIMD2<Float>, s: SIMD2<Float>; init(_ yaw: Float) { f = SIMD2(cos(yaw), sin(yaw)); s = SIMD2(-sin(yaw), cos(yaw)) } }
+    /// From the ground (X, D) and a height to the picture: x, y, nearness.
+    private static func seen(_ g: SIMD2<Float>, _ z: Float) -> SIMD3<Float> { SIMD3(foot.x + g.x, foot.y + 0.6 * g.y - z, 0.8 * g.y + 0.6 * z) }
+
+    struct Shape { var bones: [Bone] = [], spots: [Spot] = [], top = SIMD2<Float>.zero }
+
+    func shape() -> Shape {
+        var out = Shape()
+        let hipsFrame = Frame(hips), chestFrame = Frame(chest), face = head + glance * cos(head), headFrame = Frame(face)
+        func ground(_ frame: Frame, _ j: Joint) -> SIMD2<Float> { frame.f * j.x + frame.s * j.y }
+        func add(_ a: SIMD2<Float>, _ az: Float, _ ra: Float, _ b: SIMD2<Float>, _ bz: Float, _ rb: Float, soft: Float, head: Float = 0) {
+            out.bones.append(Bone(a: SIMD4(Self.seen(a, az), ra), b: SIMD4(Self.seen(b, bz), rb), skin: SIMD4(soft, head, 0, 0)))
+        }
+        let hurry = min(max(length - 1, 0) / 0.5, 1), breath = sin(time * (lie > 0.5 ? 1.7 : 2.6)) * 0.3
+        let bob = abs(sin(phase)) * 1.6 * step
+        /// One posture over the other.
+        func posed(_ stand: Joint, sit a: Joint, lie b: Joint, carry c: Joint) -> Joint { mix(mix(mix(stand, a, sit), c, carry), b, lie) }
+
+        var hip = posed([-8.5 * length, 0, 14.5 + bob - 1.5 * hurry], sit: [-3, 0, 9.5], lie: [-7, 0, 7.4], carry: [-9 * length, 0, 16.5 + bob])
+        var breast = posed([6.5 * length, 0, 15.5 + bob - 2.5 * hurry], sit: [2, 0, 17], lie: [5, 0, 7], carry: [6.5 * length, 0, 11 + bob * 0.5])
+        var skull = posed([10.5 * length + 1.5 * hurry, 0, 29.5 + bob * 1.2 - 5 * hurry], sit: [4.5, 0, 33], lie: [11.5, 0, 12], carry: [10 * length, 0, 24.5 + bob])
+        if climb > 0.001 {   // up on its hind legs
+            let a = 1.2 * climb; hip = mix(hip, [-4, 0, 13], climb)
+            breast = mix(breast, [hip.x + 15 * cos(a), 0, hip.z + 15 * sin(a)], climb); skull = mix(skull, [breast.x + 3.5, 0, breast.z + 12.5], climb)
+        }
+        skull.z += call * 1.5 - pat * 1.5
+        let hipAt = ground(hipsFrame, hip), breastAt = ground(chestFrame, breast), headAt = ground(chestFrame, [skull.x - 3, 0, 0]) + headFrame.f * 3
+        let hipR = lerp(lerp(10.2, 11.2, sit), 10, lie) - 0.9 * hurry + breath, breastR = lerp(10, 9, sit) - 0.8 * hurry + breath
+        let middle = (hipAt + breastAt) / 2, arch = bob * 0.4 - 0.5 * hurry
+        add(hipAt, hip.z, hipR, middle, (hip.z + breast.z) / 2 + arch, (hipR + breastR) / 2 - 0.3, soft: 0.5)
+        add(middle, (hip.z + breast.z) / 2 + arch, (hipR + breastR) / 2 - 0.3, breastAt, breast.z, breastR, soft: 3)
+        add(breastAt, breast.z, breastR * 0.9, headAt, skull.z - 2, 8.4, soft: 4)
+
+        // Legs: a trot; in a hurry the two of each pair come closer to moving together.
+        for front in [true, false] { for s: Float in [-1, 1] {
+            let together = front ? Float(0) : 2.5, trot: Float = (s > 0) == front ? 0 : .pi
+            let ph = phase + lerp(trot, together + s * 0.35, hurry), swing = (5 + 7 * hurry) * step
+            let frame = front ? chestFrame : hipsFrame, x: Float = front ? 7.5 * length : -9 * length
+            var top: Joint = front ? [breast.x + 0.5, s * 3.8, breast.z - 3] : [hip.x, s * 4.2, hip.z - 2]
+            var paw: Joint = posed([x + cos(ph) * swing, s * 4.3, 3.4 + max(0, -sin(ph)) * (3 + 3 * hurry) * step],
+                                   sit: front ? [6.6, s * 3.5, 3.2] : [3, s * 8.6, 3.6], lie: front ? [10, s * 4, 3.4] : [1, s * 7.5, 4], carry: [x - 1 + cos(ph) * swing * 0.8, s * 4.6, 3.4 + max(0, -sin(ph)) * 3 * step])
+            if climb > 0.001 { paw = mix(paw, front ? [breast.x + 2, s * 14.5, breast.z + 13 + 7 * sin(climbPhase + (s > 0 ? 0 : .pi))] : [-3, s * 5.4, 3.4], climb); top.y = lerp(top.y, s * (front ? 6.5 : 4.4), climb) }
+            var pawAt = ground(frame, paw)
+            if front {   // reaches for the pointer: both paws while it drags, one for a pat
+                let holds = max(carry, pat * min(max(0.5 + s * chestFrame.s.y * 2, 0), 1)), shoulder = ground(frame, top)   // the paw on the viewer's side pats
+                if holds > 0.001 {
+                    let d = hand + frame.s * s * 2.6 * carry - shoulder, m = max(simd_length(d), 0.01), spot = shoulder + d * min(1, lerp(20, 16, carry) / m)
+                    let lift = pat * 11 * max(0, sin(min(patting / 0.3, 1) * .pi))
+                    pawAt += (spot - pawAt) * holds; paw.z += (3.2 + lift - paw.z) * holds
+                }
+            }
+            add(ground(frame, top), top.z, front ? 4.4 : 5.2, pawAt, paw.z, 3.5, soft: 2)
+            let toe = pawAt + frame.f * 1.8 * (1 - climb)
+            add(pawAt, paw.z, 3.5, toe, paw.z - 0.2, 3.3, soft: 0.6)
+        } }
+
+        // The tail: up and swaying, more level in a hurry, round its feet when it sits, round itself when it sleeps.
+        var p = hipAt - hipsFrame.f * (hipR - 3.5), z = hip.z + lerp(3.5, -4, max(sit, lie)), r: Float = 3.1
+        let swish = time * lerp(lerp(2.3, 1.2, lie), 6, wait)
+        for i in tail.indices {
+            let t = Float(i) / Float(tail.count - 1), sway = sin(swish - t * 2.6)
+            var rise = lerp(0.75, 1.62, sqrt(t)) - hurry * (0.36 - 0.16 * t) * (1 - 0.7 * carry) + sin(swish * 0.7 - t * 2) * 0.12
+            var aside = sway * (0.12 + 0.38 * t)
+            rise = lerp(rise, max(0, t - 0.6) * 1.5, sit); aside = lerp(aside, 1.15 + t * 2.5 + sway * 0.25 * t, sit)
+            rise = lerp(rise, 0, lie); aside = lerp(aside, 0.95 + t * 2.1 + sway * 0.05, lie)
+            let way = Frame(tail[i] + .pi + aside), long: Float = lerp(3.7, 3.9, max(sit, lie))
+            let q = p + way.f * cos(rise) * long, qz = max(2.4, z + sin(rise) * long), rr = 3.1 - 1.7 * t
+            add(p, z, r, q, qz, rr, soft: i == 0 ? 3 : 0.4)
+            p = q; z = qz; r = rr
+        }
+
+        // The head, wide and round, with two tall ears that lie back a little in a hurry.
+        func onHead(_ f: Float, _ s: Float) -> SIMD2<Float> { headAt + headFrame.f * f + headFrame.s * s }
+        let hz = skull.z
+        add(onHead(-0.5, -2.6), hz, 10.5, onHead(-0.5, 2.6), hz, 10.5, soft: 0.5, head: 1)
+        add(onHead(3.6, -1.4), hz - 2.8, 7.6, onHead(3.6, 1.4), hz - 2.8, 7.6, soft: 3, head: 1)
+        let twitch: Float = time.truncatingRemainder(dividingBy: 5.3) < 0.2 ? sin(time * 34) * 0.9 : 0
+        for s: Float in [-1, 1] {
+            add(onHead(-1.4, s * 5.8), hz + 5.4, 5.6, onHead(-1.8 - 3 * hurry, s * 9.8 + twitch * (s > 0 ? 1 : 0)), hz + 20 - 2.5 * hurry - 2 * lie, 0.7, soft: 1.6, head: 1)
+        }
+        let blink: Float = time.truncatingRemainder(dividingBy: 4.1) < 0.13 ? 1 : 0, glad = max(call, pat)
+        for s: Float in [-1, 1] {
+            let a = face + s * 0.5, n = SIMD3(cos(a), sin(a), -0.02), at = Self.seen(headAt + SIMD2(n.x, n.y) * 11.8 + headFrame.f * 0.5, hz - 0.6)
+            let facing = 0.86 * n.y + 0.5 * 0.32   // how much of it is turned to the viewer
+            guard facing > 0.05 else { continue }
+            out.spots.append(Spot(place: SIMD4(at.x, at.y, 3.1, min(facing, 1)), way: SIMD4(n.x, 0.45 * n.y, 0, 0), look: SIMD4(glad, max(lie, blink * (1 - glad)), wait, time * 7)))
+        }
+        if call > 0.02 {
+            let at = Self.seen(headAt + headFrame.f * 11.3, hz - 6), facing = 0.86 * headFrame.f.y + 0.3
+            if facing > 0.05 { out.spots.append(Spot(place: SIMD4(at.x, at.y, 3.3 * call, min(facing, 1)), way: SIMD4(headFrame.f.x, 0.45 * headFrame.f.y, 1, 0), look: .zero)) }
+        }
+        let crown = Self.seen(headAt, hz + 21); out.top = SIMD2(crown.x, crown.y)
+        return out
     }
 }
