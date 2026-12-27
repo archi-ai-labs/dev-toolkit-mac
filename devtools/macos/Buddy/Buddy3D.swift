@@ -37,6 +37,8 @@ class Buddy3D {
         var shoulder: V, arm: Float, sleeve: (Float, Float, Float)
         /// The right hand on a page, at the temple and at the ear; the middle of the book, and of the glass before a sip.
         var page: V, temple: V, ear: V, book: V, cup: V
+        /// How far down an idle arm points, in degrees.
+        var hang: Float = -60
     }
     let form: Form
     private let device: MTLDevice, queue: MTLCommandQueue, renderer: SCNRenderer
@@ -392,7 +394,7 @@ class Buddy3D {
         if mood == .giggling, beat > 0 { k += 0.09 * sin(t * 19 + side) }
         if mood == .eating { k = 0.35; sweep = 1.0 }   // both hands before its mouth
         k = min(1, max(0, k))
-        let s = shoulder(side, k), angle = (-60 + 98 * k + 13 * wave) * .pi / 180, far = form.arm - 9 + 13 * k
+        let s = shoulder(side, k), angle = (form.hang + (38 - form.hang) * k + 13 * wave) * .pi / 180, far = form.arm - 9 + 13 * k
         var h = V(side * cos(angle) * far, sin(angle) * far, 7 + 15 * k), pole = simd_normalize(Self.mix(V(side * 0.5, -0.1, -0.85), V(side * 0.55, -0.85, 0.1), k))
         // Forward and back: with each step, against the leg on the same side; kicking about while it is carried.
         let swing = sweep - walk * side * Float(p.stride) * 0.75 + held * side * Float(p.kick) * 0.35, c = cos(swing), n = sin(swing)

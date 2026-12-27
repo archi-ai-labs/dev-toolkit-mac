@@ -2,41 +2,19 @@ import AppKit
 import SceneKit
 import simd
 
-/// The little troll: a big round head on a small chubby body, long ears, two small teeth, and armour a size too grand for it
-/// (see Buddy3D.swift).
+/// The troll warrior: stern and stocky on two hooves, a large head with a crest of flat planes, glowing eyes, two strands at the
+/// chin, a ringed tail, and leather armour edged with bronze (see Buddy3D.swift).
 final class SolidTroll: Buddy3D {
-    /// The measures and colours of a design.
-    struct Plan {
-        enum Top { case tuft, fringe, helmet, crown }
-        var top: Top, ear: [V], backHorns: Bool
-        var whisker: Int, light: Int, skin: Int, dark: Int, belly: Int, lobe: Int, hair: (root: Int, tip: Int), cloth: (Int, Int)
-        var eyeY: CGFloat = 102, eyeGap: CGFloat = 27, mouthY: CGFloat = 121
-        /// Eyes that glow, bronze and leather, hooves and a tail.
-        var wild = false, wide: Float = 61
-    }
-    static let plans = [
-        Plan(top: .tuft, ear: [V(44, 14, -6), V(61, 26, -9), V(73, 42, -12), V(80, 64, -15)], backHorns: true,
-             whisker: 0x7D59D2, light: 0x86E6D3, skin: 0x4FC4B8, dark: 0x2E9A9C, belly: 0xD9FBEA, lobe: 0xFFA9BE, hair: (0x6A48C0, 0xB28CF5), cloth: (0xB05CE0, 0x7E3CB8)),
-        Plan(top: .fringe, ear: [V(44, 14, -6), V(61, 26, -9), V(73, 42, -12), V(80, 64, -15)], backHorns: false,
-             whisker: 0xDAC8FA, light: 0xBFD0FF, skin: 0x8FA6F2, dark: 0x6679D0, belly: 0xEEF2FF, lobe: 0xFFB3CC, hair: (0xE9DFF7, 0xFFFFFF), cloth: (0xB05CE0, 0x7E3CB8)),
-        Plan(top: .helmet, ear: [V(48, 0, -6), V(66, 8, -9), V(80, 19, -11), V(90, 36, -13)], backHorns: false,
-             whisker: 0x7D59D2, light: 0x86E6D3, skin: 0x4FC4B8, dark: 0x2E9A9C, belly: 0xD9FBEA, lobe: 0xFFA9BE, hair: (0x6A48C0, 0xB28CF5), cloth: (0xB05CE0, 0x7E3CB8)),
-        Plan(top: .crown, ear: [V(44, 6, -6), V(58, 16, -9), V(70, 28, -12), V(78, 45, -15)], backHorns: false,
-             whisker: 0x3F55A8, light: 0x9FB6FA, skin: 0x6C8AE6, dark: 0x4A64C4, belly: 0xB9CAFF, lobe: 0xC79AE6, hair: (0x5672D6, 0xA9C0FF), cloth: (0x7A4A36, 0x54301F), eyeGap: 25, wild: true, wide: 56),
-    ]
-    static var plan = plans[0]
-    private let plan = SolidTroll.plan
-    private static let middle = V(0, 7, 0)
-    private static var round: V { V(plan.wide, 47, 48) }
+    private static let light = 0x7F99DC, skin = 0x6780C6, dark = 0x3D4F90
+    private static let middle = V(0, 35, 0)
 
-    private let back = SCNMaterial(), hide = SCNMaterial(), belly = SCNMaterial(), rump = SCNMaterial(), lobe = SCNMaterial(), nose = SCNMaterial(), whisker = SCNMaterial(), hair = SCNMaterial(), cloth = SCNMaterial(), feet = SCNMaterial()
-    private let ivory = SCNMaterial(), horn = SCNMaterial(), gold = SCNMaterial(), shell = SCNMaterial(), gem = SCNMaterial()
-    private let plates = [SCNNode(), SCNNode()], strands = [SCNNode(), SCNNode()], brows = [SCNNode(), SCNNode()], cloak = SCNNode(), apron = SCNNode()
-    private static let chest = CGRect(x: 66, y: 120, width: 68, height: 66)
+    private let back = SCNMaterial(), hide = SCNMaterial(), brow = SCNMaterial(), lobe = SCNMaterial(), whisker = SCNMaterial(), hand = SCNMaterial()
+    private let hoof = SCNMaterial(), claw = SCNMaterial(), hollow = SCNMaterial(), bronze = SCNMaterial(), gold = SCNMaterial(), leather = SCNMaterial(), cloth = SCNMaterial()
+    private let plates = [SCNNode(), SCNNode()], strands = [SCNNode(), SCNNode()], brows = [SCNNode(), SCNNode()], tail = SCNNode(), apron = SCNNode()
 
     init?() {
-        super.init(Form(neck: V(0, -26, 0), hips: V(0, -68, 0), mask: CGRect(x: 33, y: 39, width: 134, height: 108), shoulder: V(21, -42, 5), arm: 35, sleeve: (14, 13, 11.5),
-                        page: V(39, -63, 40), temple: V(50, 12, 34), ear: V(60, 0, 24), book: V(0, -62, 45), cup: V(24, -23, 58)))
+        super.init(Form(neck: V(0, 4, 0), hips: V(0, -34, 0), mask: CGRect(x: 62, y: 22, width: 76, height: 82), shoulder: V(30, -6, 1), arm: 36, sleeve: (17, 16, 13),
+                        page: V(40, -34, 36), temple: V(33, 42, 27), ear: V(41, 34, 12), book: V(0, -34, 41), cup: V(21, 12, 50), hang: -34))
     }
 
     // MARK: Shapes
@@ -63,166 +41,184 @@ final class SolidTroll: Buddy3D {
             return mix(line[i], line[i + 1], k) + (mix(frame[i].0, frame[i + 1].0, k) * cos(a) + mix(frame[i].1, frame[i + 1].1, k) * sin(a) * flat) * r
         }
     }
-    /// Full at the foot, then to a soft point.
-    private static func spike(_ u: Float, _ w: Float) -> Float { w * pow(max(0, 1 - pow(u, 1.9)), 1.05) * min(1, 0.55 + u * 4) }
+    /// Flat planes with hard edges; `inside` is a point behind all of them.
+    private static func facets(_ faces: [[V]], _ material: SCNMaterial, inside: V) -> SCNNode {
+        let n = SCNNode()
+        for f in faces { for k in 1..<(f.count - 1) {
+            let (a, b, c) = (f[0], f[k], f[k + 1])
+            n.addChildNode(surface(1, 1, material, centre: { _ in inside }) { u, v in mix(a, mix(b, c, v), max(u, 0.0001)) })
+        } }
+        return n.flattenedClone()
+    }
+    /// A plate cut out of sheet metal, facing you.
+    private static func sheet(_ p: [(CGFloat, CGFloat)], _ depth: CGFloat, _ edge: CGFloat, _ material: SCNMaterial) -> SCNNode {
+        let path = NSBezierPath(); path.move(to: NSPoint(x: p[0].0, y: p[0].1)); p.dropFirst().forEach { path.line(to: NSPoint(x: $0.0, y: $0.1)) }; path.close()
+        let g = SCNShape(path: path, extrusionDepth: depth); g.chamferRadius = edge; g.materials = [material]
+        return SCNNode(geometry: g)
+    }
+    /// Leather in a bronze frame.
+    private func framed(_ p: [(CGFloat, CGFloat)], rim: CGFloat = 0.74) -> SCNNode {
+        let n = SCNNode(), cx = p.map(\.0).reduce(0, +) / CGFloat(p.count), cy = p.map(\.1).reduce(0, +) / CGFloat(p.count)
+        n.addChildNode(Self.sheet(p, 2.6, 0.9, bronze))
+        let inner = Self.sheet(p.map { (cx + ($0.0 - cx) * rim, cy + ($0.1 - cy) * rim) }, 1.4, 0.4, leather); inner.position.z = 1.1; n.addChildNode(inner)
+        return n
+    }
+    /// Turned on a lathe: rings of (height, half width, half depth) from top to bottom.
+    private static func turned(_ c: V, _ rings: [V], _ material: SCNMaterial, _ around: Int = 28) -> SCNNode {
+        let line = curve(rings, 24), h = (rings[0].x + rings[rings.count - 1].x) / 2
+        return surface(24, around, material, centre: { u in c + V(0, h + (line[Int(u * 24)].x - h) * 0.6, 0) }) { u, v in
+            let t = u * 24, i = min(23, Int(t)), r = mix(line[i], line[i + 1], t - Float(i)), a = v * 2 * .pi
+            return c + V(cos(a) * r.y, r.x, sin(a) * r.z)
+        }
+    }
+    private static func ring(_ c: V, _ rx: Float, _ rz: Float, _ w: Float, _ material: SCNMaterial) -> SCNNode {
+        cord((0...36).map { let a = Float($0) / 36 * 2 * .pi; return c + V(cos(a) * rx, 0, sin(a) * rz) }, material, around: 8) { _ in w }
+    }
+    /// A small bronze skull, cross on the knees.
+    private func bone(_ k: Float, cross: Bool) -> SCNNode {
+        let n = SCNNode()
+        n.addChildNode(Self.ball(V(0, 1.6, 0) * k, V(6.2, 5.6, 4.2) * k, gold, 14))
+        n.addChildNode(Self.ball(V(0, -3.6, 0.7) * k, V(4.2, 3.2, 3.2) * k, gold, 10))
+        for s: Float in [-1, 1] {
+            n.addChildNode(Self.ball(V(s * 2.6, 0.4, 3.3) * k, V(1.75, 1.7, 1.3) * k, hollow, 8))
+            if cross { n.addChildNode(Self.cord([V(s * 0.5, 1.4, 4.4) * k, V(s * 2.6, 2.4, 4.2) * k, V(s * 4.9, 3.4, 2.6) * k], gold, around: 8) { u in (0.5 + 0.6 * sin(u * .pi)) * k }) }
+        }
+        n.addChildNode(Self.ball(V(0, -1.9, 3.7) * k, V(0.75, 1, 0.7) * k, hollow, 6))
+        for x: Float in [-1.8, -0.6, 0.6, 1.8] { n.addChildNode(Self.ball(V(x, -5.7, 2.5) * k, V(0.62, 1.2, 0.8) * k, gold, 6)) }
+        return n
+    }
 
-
-    private static func skull(_ a: Float, _ b: Float, _ grow: Float = 1) -> V {
+    private static func skull(_ a: Float, _ b: Float) -> V {
         func soft(_ x: Float, _ e: Float) -> Float { (x < 0 ? -1 : 1) * pow(abs(x), e) }
-        // Fuller at the cheeks than at the top.
-        let y = soft(cos(a), 0.96), ring = pow(max(0, sin(a)), 0.86)
-        return V(round.x * ring * soft(cos(b), 0.95) * (1 - 0.09 * y), round.y * y, round.z * ring * soft(sin(b), 0.95) * (1 - 0.05 * y)) * grow + middle
+        // Nearly a block: straight sides, a broad jaw that narrows a little.
+        let y = soft(cos(a), 0.86), ring = pow(max(0, sin(a)), 0.5), jaw = 1 - 0.05 * max(0, -y)
+        return V(34.5 * ring * soft(cos(b), 0.74) * jaw, 34.5 * y, 31 * ring * soft(sin(b), 0.84) * jaw) + middle
     }
 
     override func build() {
-        for m in [back, hide, belly, rump, lobe, nose, whisker, hair, cloth, feet, ivory, horn, gem] { Self.soft(m) }
-        for m in [ivory, horn, gem, nose] { m.specular.contents = NSColor(white: 0.6, alpha: 1); m.shininess = 0.6 }
-        for m in [gold, shell] {
-            m.lightingModel = .blinn; m.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0xD9982F)); m.specular.contents = NSColor(cgColor: BuddyPen.rgb(0xFFEFC0)); m.shininess = 0.7
-            m.reflective.contents = Self.workshop; m.reflective.intensity = 0.5; m.multiply.wrapS = .clamp; m.multiply.wrapT = .clamp
+        for m in [back, hide, brow, lobe, whisker, hand, hoof, claw, hollow, leather, cloth] { Self.soft(m) }
+        for m in [hide, back, brow, hand, whisker] { m.specular.contents = NSColor(white: 0.26, alpha: 1); m.shininess = 0.35 }
+        for (m, c, shine) in [(bronze, 0x866644, 0.15), (gold, 0xA5844F, 0.2)] as [(SCNMaterial, Int, CGFloat)] {
+            m.lightingModel = .blinn; m.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(c)); m.specular.contents = NSColor(cgColor: BuddyPen.rgb(0xFFE9B8)); m.shininess = 0.6
+            m.reflective.contents = Self.workshop; m.reflective.intensity = shine
         }
-        shell.isDoubleSided = true; cloth.isDoubleSided = true
-        ivory.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0xFFF6E2))
+        leather.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x64443A)); leather.specular.contents = NSColor(white: 0.3, alpha: 1)
+        cloth.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x54382F)); cloth.isDoubleSided = true
+        hollow.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x2E1C12)); hoof.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x5B4F55)); claw.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x2C2A3C))
+        headParts(); body(); armour(); below()
+    }
 
-        skull.append(Self.surface(32, 32, face, canvas: form.mask, centre: { _ in Self.middle }) { u, v in Self.skull(u * .pi, v * .pi) })
+    private func headParts() {
+        skull.append(Self.surface(36, 36, face, canvas: form.mask, centre: { _ in Self.middle }) { u, v in Self.skull(u * .pi, v * .pi) })
         skull.append(Self.surface(24, 24, back, canvas: form.mask, centre: { _ in Self.middle }) { u, v in Self.skull(u * .pi, .pi + v * .pi) })
         skull.forEach(head.addChildNode)
-        head.addChildNode(Self.ball(V(0, -9, 48.5), V(6.4, 4.6, 4.6), nose, 12))
+        // The crest: a roof of flat planes, and a folded blade over the forehead with two ribs on each side.
+        let roof = Self.sheet([(-33, 46), (-36, 64), (-27, 77), (0, 91), (27, 77), (36, 64), (33, 46)], 48, 8, hide); roof.position.z = -3; head.addChildNode(roof)
+        let b = V(0, 43, 33), k = V(0, 67, 38), t = V(0, 85, 22), t2 = V(0, 85, 8)
+        func l(_ s: Float) -> V { V(s * 17.5, 69, 25) }; func l2(_ s: Float) -> V { V(s * 17.5, 69, 8) }
+        head.addChildNode(Self.facets([-1, 1].flatMap { (s: Float) in [[b, l(s), k], [k, l(s), t], [l(s), t, t2, l2(s)], [b, l(s), l2(s)]] }, hand, inside: V(0, 62, 10)))
         for s: Float in [-1, 1] {
-            let line = Self.curve(plan.ear.map { V($0.x * s, $0.y, $0.z) }, 20)
-            head.addChildNode(Self.cord(line, hide, around: 18, flat: 0.5, pointed: true) { u in 17 * pow(max(0, 1 - pow(u, 1.6)), 1.15) * min(1, 0.7 + u * 1.7) })
-            var hollow = plan.ear; hollow[3] = Self.mix(hollow[2], hollow[3], 0.62)
-            let inner = Self.curve(hollow.enumerated().map { V($1.x * s - s * Float($0) * 0.9, $1.y, $1.z + 5.6 - Float($0) * 0.9) }, 16)
-            head.addChildNode(Self.cord(inner, lobe, around: 14, flat: 0.42, pointed: true) { u in 10.5 * pow(max(0, 1 - pow(u, 1.5)), 1.15) * min(1, 0.6 + u * 2) })
-            let ring = SCNTorus(ringRadius: 4.4, pipeRadius: 1.5); ring.ringSegmentCount = 22; ring.pipeSegmentCount = 8; ring.materials = [gold]
-            let q = SCNNode(geometry: ring); q.simdPosition = line[11] + V(0, -10, 4); q.eulerAngles.x = .pi / 2; head.addChildNode(q)
+            for (p, w) in [([V(s * 9, 45, 28), V(s * 14, 55, 29), V(s * 23, 68, 21)], Float(5.4)), ([V(s * 16, 46, 26), V(s * 23, 54, 26), V(s * 31, 63, 15)], 4.8)] {
+                head.addChildNode(Self.cord(Self.curve(p, 14), hide, around: 12) { u in w * pow(max(0.02, sin((0.12 + 0.8 * u) * .pi)), 0.5) })
+            }
+            let line = Self.curve([V(s * 29, 32, -2), V(s * 38, 37, -4), V(s * 46, 45, -8), V(s * 53, 57, -12)], 20)
+            head.addChildNode(Self.cord(line, hide, around: 18, flat: 0.5, pointed: true) { u in 11.5 * pow(max(0, 1 - pow(u, 1.5)), 1.1) * min(1, 0.75 + u * 1.5) })
+            let inner = Self.curve([V(s * 32, 33, 2.4), V(s * 38.5, 37, 0.8), V(s * 45, 43.5, -3), V(s * 48.5, 49, -6)], 16)
+            head.addChildNode(Self.cord(inner, lobe, around: 14, flat: 0.42, pointed: true) { u in 7 * pow(max(0, 1 - pow(u, 1.5)), 1.1) * min(1, 0.6 + u * 2) })
         }
-        // Two soft strands from the sides of the chin, each with a gold bead.
         for (i, s) in [Float(-1), 1].enumerated() {
-            let n = strands[i]; n.simdPosition = V(s * 15, -29, 27); head.addChildNode(n)
-            let line = Self.curve([V(0, 3, -5), V(s * 0.5, -7, 7), V(s * 2.5, -17, 9), V(s * 7.5, -25, 9), V(s * 14, -26, 9)], 28)
-            n.addChildNode(Self.cord(line, whisker, around: 12, pointed: true) { u in 3.6 * pow(max(0, 1 - pow(u, 2.6)), 0.8) * sqrt(min(1, u * 5)) + 0.2 })
-            n.addChildNode(Self.ball(line[11], V(4.3, 3.1, 4.3), gold, 12))
+            let n = brows[i]; n.simdPosition = V(s * 16, 45, 31); head.addChildNode(n)
+            n.addChildNode(Self.cord(Self.curve([V(-s * 12.5, -5, 3), V(-s * 6, -1.6, 3.6), V(s * 4, 1.6, 1.6), V(s * 14, 0, -5)], 18), brow, around: 14, flat: 0.8) { u in 0.8 + 3.9 * pow(max(0, sin((0.14 + 0.82 * u) * .pi)), 0.6) })
+            n.childNodes.forEach { $0.castsShadow = false }   // the eyes glow: nothing darkens them
+            // The strands at the chin.
+            let m = strands[i]; m.simdPosition = V(s * 18, 10, 24); head.addChildNode(m)
+            let line = Self.curve([V(0, 3, -4), V(s * 0.6, -4, 4), V(-s * 0.6, -13, 6), V(-s * 0.2, -20, 6.5), V(s * 4.4, -26.5, 5.5)], 30)
+            m.addChildNode(Self.cord(line, whisker, around: 14, pointed: true) { u in (3.3 + 0.8 * sin(u * 5.2 - 0.6)) * pow(max(0, 1 - pow(u, 2.8)), 0.8) * sqrt(min(1, u * 6)) + 0.2 })
+            m.addChildNode(Self.cord(Array(line[10...13]), gold, around: 16) { _ in 4.1 })
+            for q in [10, 13] { m.addChildNode(Self.cord(Array(line[q...(q + 1)]), gold, around: 16) { _ in 4.7 }) }
         }
-        switch plan.top {
-        case .tuft: tuft()
-        case .fringe: fringe()
-        case .helmet: helmet()
-        case .crown: crown()
-        }
-        body(); armour()
-        if plan.wild { beast() }
-    }
-
-    private func lock(_ p: [V], _ w: Float, _ flat: Float = 0.8) { head.addChildNode(Self.cord(Self.curve(p, 16), hair, around: 14, flat: flat, pointed: true) { u in Self.spike(u, w) }) }
-    /// Five fat, soft tufts.
-    private func tuft() {
-        for (x, l, z) in [(Float(-25), Float(17), Float(4)), (25, 17, 4), (-13, 26, 9), (13, 26, 9), (0, 32, 12)] as [(Float, Float, Float)] {
-            let foot = V(x, 46 - abs(x) * 0.22, z); lock([foot, foot + V(x * 0.16, l * 0.45, 1), foot + V(x * 0.36, l * 0.8, -2), foot + V(x * 0.62, l, -7)], 11.5)
-        }
-        for x: Float in [-16, 16] { lock([V(x, 42, -14), V(x * 1.2, 56, -20), V(x * 1.4, 66, -28)], 12) }
-    }
-    /// Soft hair falling over the forehead to one side, and two small horns.
-    private func fringe() {
-        for (a, b, c, w) in [(V(16, 53, 14), V(-6, 58, 30), V(-26, 40, 41), 10.5), (V(18, 54, 10), V(2, 62, 22), V(-40, 48, 30), 11), (V(12, 53, 16), V(22, 52, 34), V(34, 36, 39), 9.5), (V(8, 54, 18), V(6, 56, 36), V(4, 38, 46), 9)] as [(V, V, V, Float)] { lock([a, b, c], w, 0.6) }
-        for (x, l, lean) in [(Float(-6), Float(20), Float(-10)), (8, 25, 2), (20, 18, 12)] as [(Float, Float, Float)] { lock([V(x, 50, 2), V(x + lean * 0.3, 50 + l * 0.6, 0), V(x + lean, 50 + l, -8)], 10.5) }
-        for s: Float in [-1, 1] { lock([V(s * 26, 46, -14), V(s * 34, 38, -28), V(s * 36, 16, -40)], 13); stub([V(s * 36, 42, -2), V(s * 47, 54, -3), V(s * 48, 66, -2), V(s * 42, 75, 2)], 7.2, into: head) }
-    }
-    /// A grand helmet, a little too big: it sits low over the eyes.
-    private func helmet() {
-        let brim: Float = 0.405
-        head.addChildNode(Self.surface(20, 44, shell, centre: { _ in Self.middle }) { u, v in Self.skull(u * brim * .pi, v * 2 * .pi, 1.07) })
-        head.addChildNode(Self.cord((0...48).map { Self.skull(brim * .pi, Float($0) / 48 * 2 * .pi, 1.075) }, gold, around: 10) { _ in 3.4 })
-        head.addChildNode(Self.cord((0...20).map { Self.skull(abs(Float($0) / 20 * 2 - 1) * brim * .pi, $0 <= 10 ? .pi / 2 : -.pi / 2, 1.075) }, gold, around: 10) { _ in 3 })
-        head.addChildNode(Self.ball(Self.skull(brim * .pi, .pi / 2, 1.1), V(6, 6, 3), gem, 12))
-        for s: Float in [-1, 1] { stub([V(s * 48, 40, 0), V(s * 68, 44, -2), V(s * 78, 60, -3), V(s * 70, 80, 0)], 10.5, into: head) }
-    }
-    /// Broad smooth blades that sweep back from the forehead, and two brows that the mood moves.
-    private func crown() {
-        for (x, l, w) in [(Float(34), Float(18), Float(9.5)), (-34, 18, 9.5), (19, 27, 13), (-19, 27, 13), (0, 36, 16)] as [(Float, Float, Float)] {
-            let y = 34 - abs(x) * 0.28, z = 41 - abs(x) * 0.42
-            lock([V(x * 0.55, y - 8, z - 17), V(x * 0.84, y + 6, z - 3), V(x * 1.02, y + 12 + l * 0.42, z - 20), V(x * 1.12, y + 12 + l, z - 44)], w, 0.6)
-        }
-        for (x, l) in [(Float(-15), Float(16)), (15, 16), (0, 24)] { lock([V(x, 40, -12), V(x * 1.2, 50 + l * 0.3, -22), V(x * 1.4, 50 + l, -36)], 14) }
-        for (i, s) in [Float(-1), 1].enumerated() {
-            let n = brows[i]; n.simdPosition = V(s * 25, 17, 40); head.addChildNode(n)
-            n.addChildNode(Self.cord(Self.curve([V(-s * 15, -1, 6), V(-s * 6, 1.5, 6.5), V(s * 5, 2.6, 3), V(s * 15, 0, -5)], 18), whisker, around: 12) { u in 0.6 + 3.7 * pow(max(0, sin((0.08 + 0.9 * u) * .pi)), 0.7) })
-        }
-    }
-    /// A curl like a ram's horn, for the shoulders.
-    private func curl(_ s: Float, into n: SCNNode) {
-        let line = (0...40).map { j -> V in let t = Float(j) / 40, a = 0.1 * Float.pi + t * 2.9 * .pi, r = 13.5 * pow(1 - t * 0.86, 0.9); return V(s * (9 + cos(a) * r), 3 + sin(a) * r * 0.94, 17 + 3 * t - abs(sin(a) * r) * 0.12) }
-        n.addChildNode(Self.ball(V(s * 9, 3, 9), V(14.5, 13.5, 8), shell, 16))
-        n.addChildNode(Self.cord(line, gold, around: 12) { u in (3.3 - 1.5 * u) * sqrt(min(1, u * 9 + 0.05)) * sqrt(min(1, (1 - u) * 12)) + 0.1 })
-    }
-    /// Hooves, a tail with two rings, leather with bronze, and a small skull on the buckle.
-    private func beast() {
-        for (i, s) in [Float(-1), 1].enumerated() {
-            for t: Float in [-1, 1] { legs[i].addChildNode(Self.ball(V(s * 17 + t * 4.1, -81.5, 9), V(7.4, 7.4, 13.5), horn, 14)) }
-            curl(s, into: plates[i])
-            for (x, y) in [(Float(24), Float(-71))] { let a = x / 28, tab = Self.ball(V(0, 0, 0), V(4.6, 7, 1.8), gold, 10); tab.simdPosition = V(s * x, y - 2, 25 * sqrt(max(0.1, 1 - a * a)) + 2); tab.eulerAngles.y = CGFloat(s * a * 0.9); torso.addChildNode(tab) }
-        }
-        let line = Self.curve([V(-12, -62, -18), V(-36, -76, -26), V(-58, -78, -24), V(-70, -62, -18), V(-68, -48, -14)], 40)
-        torso.addChildNode(Self.cord(line, hide, around: 14, pointed: true) { u in 7.5 * pow(max(0, 1 - pow(u, 1.7)), 0.8) + 0.3 })
-        for (a, w) in [(21, Float(6.1)), (29, 4.5)] { torso.addChildNode(Self.cord(Array(line[(a - 1)...(a + 1)]), gold, around: 14) { _ in w }) }
-        torso.addChildNode(Self.ball(V(0, -64, 28), V(7.6, 6.8, 4.6), gold, 14)); torso.addChildNode(Self.ball(V(0, -69.5, 28.6), V(4.6, 3.6, 3.4), gold, 10))
-        for s: Float in [-1, 1] { torso.addChildNode(Self.ball(V(s * 3, -64.6, 31.6), V(2.1, 2.4, 1.4), horn, 8)) }
-    }
-    /// A chubby horn with a gold ring and a gold tip.
-    private func stub(_ p: [V], _ w: Float, into n: SCNNode) {
-        let line = Self.curve(p, 30), wide = { (u: Float) in w * pow(max(0, 1 - pow(u, 2.2)), 0.9) + 0.2 }
-        n.addChildNode(Self.cord(line, horn, around: 16, pointed: true) { wide($0) })
-        for (from, to) in [(Float(0), Float(0.14)), (0.7, 1)] {
-            let part = (0...10).map { j -> V in let t = (from + (to - from) * Float(j) / 10) * 30, a = min(29, Int(t)); return Self.mix(line[a], line[a + 1], t - Float(a)) }
-            n.addChildNode(Self.cord(part, gold, around: 16, pointed: to == 1) { u in wide(from + (to - from) * u) + (to == 1 ? 0.6 : 1.5 * sqrt(max(0, sin(u * .pi)))) })
-        }
+        // The nose: a straight bridge, a broad tip.
+        head.addChildNode(Self.cord(Self.curve([V(0, 43, 29), V(0, 36, 31), V(0, 28, 33.5)], 10), hide, around: 12) { u in 3 + 1.5 * u })
+        head.addChildNode(Self.ball(V(0, 27, 34), V(4.8, 3.5, 4.4), hide, 12))
+        for s: Float in [-1, 1] { head.addChildNode(Self.ball(V(s * 4.3, 26.6, 32), V(2.9, 2.6, 3.2), hide, 10)) }
     }
 
     private func body() {
-        for (m, half) in [(belly, Float(0)), (rump, .pi)] {
-            trunk.append(Self.surface(20, 20, m, canvas: Self.chest, centre: { _ in V(0, -53, 0) }) { u, v in
-                let a = u * .pi, b = half + v * .pi, y = cos(a), w = 1 - 0.14 * y
-                return V(27 * sin(a) * cos(b) * w, -53 + 28 * y, 23 * sin(a) * sin(b) * w)
-            })
-        }
+        trunk.append(Self.turned(V(0, 0, 0), [V(6, 8, 6), V(2, 20, 10), V(-6, 29, 13.5), V(-15, 27, 13), V(-24, 22, 12), V(-33, 23, 13), V(-44, 20, 12), V(-48, 2, 2)], hide, 32))
         trunk.forEach(torso.addChildNode)
+        for s: Float in [-1, 1] {
+            torso.addChildNode(Self.ball(V(s * 12, -8.8, 7), V(13.4, 8.4, 9.6), hide, 16))
+            for (y, w) in [(Float(-18.2), Float(5.6)), (-24.6, 5.2)] { torso.addChildNode(Self.ball(V(s * 5.6, y, 8.8), V(w * 1.1, 3.7, 5.8), hide, 12)) }
+            torso.addChildNode(Self.ball(V(s * 16.5, -21, 5), V(6.4, 8.4, 7.2), hide, 12))
+        }
         for (i, s) in [Float(-1), 1].enumerated() {
-            let hip = V(s * 14, -68, 2), n = legs[i]
-            self.hip(i, hip)
-            n.addChildNode(Self.tube([hip, hip + V(0, -4, 1), hip + V(s, -7, 2), hip + V(s, -10, 3)], (19, 18, 17), hide, 14))
-            if !plan.wild { n.addChildNode(Self.ball(V(s * 15.5, -80.5, 8), V(12.5, 8, 14.5), feet)) }
-            let band = SCNTorus(ringRadius: 9.8, pipeRadius: 2.4); band.ringSegmentCount = 30; band.pipeSegmentCount = 10; band.materials = [gold]
-            let q = SCNNode(geometry: band); q.simdPosition = V(s * 15, -74, 4); n.addChildNode(q)
-            // Mittens, with a gold band at the wrist.
-            paws[i].addChildNode(Self.ball(V(0, 0, 0), V(7.8, 8, 7.6), feet, 12))
-            if plan.wild { for x: Float in [-1, 0, 1] { paws[i].addChildNode(Self.ball(V(x * 4.6, -6 + abs(x) * 1.2, 2), V(3.2, 4.6, 3.6), feet, 8)) } }
-            paws[i].addChildNode(Self.ball(V(-s * 6.2, -0.3, 3.2), V(3.2, 4.4, 3.7), feet, 8))
-            let cuff = SCNTorus(ringRadius: 6.5, pipeRadius: 2.4); cuff.ringSegmentCount = 26; cuff.pipeSegmentCount = 10; cuff.materials = [gold]
-            let c = SCNNode(geometry: cuff); c.position.y = 8.6; paws[i].addChildNode(c)
+            // An open hand: a palm, three fingers and a thumb with dark nails, and a leather cuff with bronze lips.
+            let p = paws[i]
+            p.addChildNode(Self.ball(V(0, -1, 0), V(7, 7, 4.4), hand, 14))
+            for (x, y, a) in [(Float(-5), Float(-6), Float(-0.42)), (-0.6, -7.6, -0.04), (3.9, -6.6, 0.34)] as [(Float, Float, Float)] {
+                let foot = V(s * x, y, 0.4), way = V(s * sin(a), -cos(a), 0), tip = foot + way * 7.5 + V(0, 0, 1.6)
+                p.addChildNode(Self.tube([foot, foot + way * 3, foot + way * 5.4 + V(0, 0, 0.4), tip], (6, 5.6, 4.8), hand, 10))
+                p.addChildNode(Self.ball(tip + way * 2.2 + V(0, 0, 0.3), V(1.7, 2.1, 1.5), claw, 8))
+            }
+            let foot = V(s * 5.2, 0.5, 1), tip = foot + V(s * 6.4, -3.4, 2.6)
+            p.addChildNode(Self.tube([foot, foot + V(s * 2.6, -0.4, 1), foot + V(s * 4.6, -1.6, 2), tip], (6.6, 6, 5), hand, 10)); p.addChildNode(Self.ball(tip + V(s * 1.6, -1.4, 0.5), V(1.8, 1.8, 1.5), claw, 8))
+            p.addChildNode(Self.turned(V(0, 0, 0), [V(21, 9.4, 9), V(15, 8.9, 8.6), V(9, 7.9, 7.6), V(5.5, 7.4, 7)], leather))
+            p.addChildNode(Self.ring(V(0, 5.6, 0), 7.4, 7, 1.5, bronze)); p.addChildNode(Self.ring(V(0, 21, 0), 9.4, 9, 1.7, bronze))
+            let guard_ = framed([(-4.5, 7), (0, 5.4), (4.5, 7), (5.4, 15), (2.2, 19), (0, 23), (-2.2, 19), (-5.4, 15)]); guard_.position.z = 8.6; p.addChildNode(guard_)
         }
     }
 
     private func armour() {
         for (i, s) in [Float(-1), 1].enumerated() {
-            // Shoulder plates: round shells with a thick gold edge.
-            let n = plates[i]; n.simdPosition = V(s * 24, -35, 4); n.eulerAngles.z = CGFloat(-s) * 0.32; torso.addChildNode(n)
-            func dome(_ u: Float, _ v: Float) -> V { let a = u * .pi * 0.5, b = v * 2 * .pi; return V(s * 6 + 16.5 * sin(a) * cos(b), 12 * cos(a) - 2, 15.5 * sin(a) * sin(b)) }
-            n.addChildNode(Self.surface(14, 30, shell, centre: { _ in V(s * 6, -4, 0) }, dome))
-            n.addChildNode(Self.cord((0...32).map { dome(1, Float($0) / 32) }, gold, around: 10) { _ in 2.7 })
-            if plan.backHorns { stub([V(s * 14, -50, -22), V(s * 46, -58, -28), V(s * 70, -44, -28), V(s * 74, -20, -24)], 8.2, into: torso) }
+            // The shoulder: a tall collar beside the cheek, a dome, a ram's curl and three spikes.
+            let n = plates[i], f = CGFloat(s); n.simdPosition = V(s * 35, 0, 3); n.simdScale = V(1.18, 1.14, 1.1); torso.addChildNode(n)
+            n.addChildNode(Self.surface(14, 28, bronze, centre: { _ in V(s * 5, -6, 0) }) { u, v in let a = u * .pi * 0.56, b = v * 2 * .pi; return V(s * 5 + 15.5 * sin(a) * cos(b), 13 * cos(a) - 2, 14 * sin(a) * sin(b)) })
+            let collar = framed([(-9, -9), (-11.5, 3), (-8, 15), (-2, 19), (7, 13), (11, 1), (5, -11)].map { ($0.0 * f, $0.1) }, rim: 0.82); collar.position = SCNVector3(f * 1.5, 1.5, 9); collar.eulerAngles = SCNVector3(-0.12, f * 0.3, 0); n.addChildNode(collar)
+            let line = (0...48).map { j -> V in let t = Float(j) / 48, a = 0.62 * Float.pi - t * 3.4 * .pi, r = 10 * pow(1 - t * 0.84, 0.9); return V(s * (6.5 + cos(a) * r), 0.5 + sin(a) * r, 13.5 + 3 * t) }
+            n.addChildNode(Self.cord(line, gold, around: 12) { u in (3.5 - 1.7 * u) * sqrt(min(1, u * 9 + 0.05)) * sqrt(min(1, (1 - u) * 12)) * (1 + 0.09 * sin(u * 62)) + 0.1 })
+            for (y, l, z) in [(Float(7), Float(8), Float(3)), (0, 9.5, 5), (-7, 8.5, 4)] { let a = V(s * 15, y, z); n.addChildNode(Self.cord(Self.curve([a, a + V(s * l * 0.6, 0.5, 1), a + V(s * l, -3.4, 1.5)], 10), gold, around: 10, pointed: true) { u in 3.7 * pow(max(0, 1 - u), 0.7) }) }
         }
-        // Belt, buckle and cloth.
-        let belt = (0...40).map { j -> V in let a = Float(j) / 40 * 2 * .pi; return V(cos(a) * 28.6, -66, sin(a) * 24.4) }
-        torso.addChildNode(Self.cord(belt, gold, around: 10) { _ in 2.9 })
-        if !plan.wild { torso.addChildNode(Self.ball(V(0, -66, 25), V(7.6, 7, 3.6), gold, 14)); torso.addChildNode(Self.ball(V(0, -66, 27.4), V(4.4, 4, 2.8), gem, 12)) }
-        func hem(_ v: Float, _ n: Float) -> Float { 0.5 - 0.5 * cos(v * n * 2 * .pi) }
-        apron.simdPosition = V(0, -68, 22); torso.addChildNode(apron)
-        apron.addChildNode(Self.surface(12, 36, cloth, centre: { u in V(0, -18 * u, -30) }) { u, v in
-            let x = (v - 0.5) * (self.plan.wild ? 15 - 3 * u : 17 + 7 * u); return V(x, -u * (13 + 4.5 * hem(v, 3)), 1.5 + 3.5 * sin(u * 1.6) - x * x * 0.012) })
-        guard !plan.wild else { return }
-        cloak.simdPosition = V(0, -34, -14); torso.addChildNode(cloak)
-        cloak.addChildNode(Self.surface(16, 60, cloth, centre: { u in V(0, -56 * u, 30) }) { u, v in
-            let x = (v - 0.5) * 2 * (19 + 28 * pow(u, 0.75)); return V(x, -u * (43 + 6 * hem(v, 6)), -8 - 10 * u + 0.004 * x * x + 1.8 * u * sin(v * 26)) })
+        torso.addChildNode(Self.turned(V(0, 0, 0), [V(-27.5, 23.4, 14.8), V(-31, 24.6, 15.8), V(-34.5, 24.6, 15.8)], leather))
+        for y: Float in [-27.4, -34.6] { torso.addChildNode(Self.ring(V(0, y, 0), 24.2, 15.4, 1.1, bronze)) }
+        // The kilt, with a worn hem, and the plates that hang from the belt.
+        torso.addChildNode(Self.surface(8, 72, cloth, centre: { u in V(0, -34 - 16 * u, 0) }) { u, v in
+            let a = v * 2 * .pi, worn = 2.2 * abs(sin(a * 5.5)) + 1.3 * sin(a * 3 + 1), w = 1 + 0.02 * u * sin(a * 14)
+            return V(cos(a) * (23.8 + 5.4 * u) * w, -33 - (15 + worn) * u, sin(a) * (15 + 3.6 * u) * w) })
+        for s: CGFloat in [-1, 1] {
+            for (x, z, turn, k) in [(CGFloat(16), CGFloat(16), CGFloat(0.42), CGFloat(1.1)), (26.6, 7.6, 1.05, 1)] {
+                let q = framed([(-3.4, 0), (0, 1.6), (3.4, 0), (4.4, -8), (2.4, -10), (3.2, -14.5), (-2.6, -16), (-4.4, -9)].map { ($0.0 * k * s, $0.1 * k) }); q.position = SCNVector3(s * x, -37, z); q.eulerAngles = SCNVector3(-0.16, s * turn, 0); torso.addChildNode(q)
+                let link = SCNTorus(ringRadius: 1.7, pipeRadius: 0.6); link.ringSegmentCount = 14; link.pipeSegmentCount = 6; link.materials = [gold]
+                let o = SCNNode(geometry: link); o.position = SCNVector3(s * x, -35.2, z + 0.6); o.eulerAngles = SCNVector3(CGFloat.pi / 2, 0, 0); torso.addChildNode(o)
+            }
+        }
+        apron.position = SCNVector3(0, -36, 18); apron.eulerAngles.x = -0.1; torso.addChildNode(apron)
+        for (y, w, z) in [(CGFloat(-19), CGFloat(6), CGFloat(0)), (-12, 7.4, 1.2), (-5, 8.8, 2.4)] {
+            let q = framed([(-w, 4), (w, 4), (w + 1.2, -2.5), (w * 0.62, -4), (0, -8), (-w * 0.62, -4), (-w - 1.2, -2.5)], rim: 0.78); q.position = SCNVector3(0, y, z); apron.addChildNode(q)
+        }
+        let wings = framed([(-11, 6), (-5, 4), (5, 4), (11, 6), (9, -5), (0, -8), (-9, -5)]); wings.position = SCNVector3(0, -30.5, 17.6); torso.addChildNode(wings)
+        let skull = bone(1.35, cross: false); skull.position = SCNVector3(0, -31, 20.5); torso.addChildNode(skull)
+    }
+
+    /// Legs, knees, hooves and the tail.
+    private func below() {
+        for (i, s) in [Float(-1), 1].enumerated() {
+            let n = legs[i], x = s * 18.5; hip(i, V(s * 12, -42, 0))
+            n.addChildNode(Self.tube([V(s * 12, -40, 0), V(x, -50, 2), V(x, -60, 2), V(x, -76, 0)], (23, 20, 15), hide, 20))
+            n.addChildNode(Self.turned(V(x, 0, 0.5), [V(-66, 8.8, 8.8), V(-71, 9, 9.2), V(-76, 10.4, 10.8), V(-80, 11.6, 12.2)], leather))
+            for (y, r, w) in [(Float(-66), Float(8.9), Float(1.1)), (-75, 10.2, 1.1), (-80, 11.6, 1.4)] { n.addChildNode(Self.ring(V(x, y, 0.5), r, r + 0.4, w, bronze)) }
+            // A cloven hoof.
+            for t: Float in [-1, 1] {
+                n.addChildNode(Self.surface(12, 18, hoof, centre: { _ in V(x + t * 5, -86, 3) }) { u, v in
+                    let a = v * 2 * .pi, r = u < 0.78 ? 0.62 + 0.38 * (u / 0.78) : (1 - u) / 0.22, y = u < 0.78 ? -79 - 12 * u / 0.78 : -91
+                    return V(x + t * 5 + cos(a) * 5.3 * r - t * 0.8 * max(0, sin(a)), y, 3 + sin(a) * (sin(a) > 0 ? 14 : 9) * r) })
+            }
+            let plate = framed([(-8.4, 3), (-5, 8), (0, 9.4), (5, 8), (8.4, 3), (6.4, -5), (0, -9), (-6.4, -5)], rim: 0.8); plate.position = SCNVector3(CGFloat(x), -56.5, 11); plate.eulerAngles.y = CGFloat(s) * 0.2; n.addChildNode(plate)
+            let k = bone(1.12, cross: true); k.position = SCNVector3(CGFloat(x) + CGFloat(s) * 0.4, -56, 13.6); k.eulerAngles.y = CGFloat(s) * 0.2; n.addChildNode(k)
+        }
+        tail.simdPosition = V(-8, -42, -10); torso.addChildNode(tail)
+        let line = Self.curve([V(2, 2, 0), V(-20, -8, -6), V(-37, -17, -6), V(-46, -29, -3), V(-41, -40, 0), V(-32, -44, 2)], 40)
+        tail.addChildNode(Self.cord(line, hide, around: 16, pointed: true) { u in 7.6 * pow(max(0, 1 - pow(u, 1.8)), 0.75) + 0.3 })
+        for (a, w) in [(18, Float(6.7)), (27, 5)] { tail.addChildNode(Self.cord(Array(line[(a - 1)...(a + 1)]), gold, around: 14) { _ in w }) }
     }
 
     // MARK: Paint
@@ -240,45 +236,40 @@ final class SolidTroll: Buddy3D {
     override func coat(_ pen: BuddyPen) { coat(pen, front: true) }
     private func coat(_ pen: BuddyPen, front: Bool) {
         let m = form.mask
-        pen.fade(CGPath(rect: m.insetBy(dx: -4, dy: -4), transform: nil), pen.t(plan.light), pen.t(plan.skin), lean: 0)
-        // The lower face is a little lighter, like a muzzle.
-        if front { pen.c.saveGState(); pen.c.translateBy(x: 100, y: 119); pen.c.scaleBy(x: 1.5, y: 1); pen.glow(0, 0, 24, pen.t(plan.belly, 0.7)); pen.c.restoreGState() }
+        pen.fade(CGPath(rect: m.insetBy(dx: -4, dy: -4), transform: nil), pen.t(Self.skin), pen.t(Self.light), lean: 0)
+        guard front else { return }
+        // Deep sockets, and a violet warmth on the cheeks.
+        for s: CGFloat in [-1, 1] {
+            pen.c.saveGState(); pen.c.translateBy(x: 100 + s * 16, y: 64); pen.c.scaleBy(x: 1.25, y: 1); pen.glow(0, 0, 14, pen.t(Self.dark, 0.95)); pen.c.restoreGState()
+            pen.glow(100 + s * 26, 78, 11, pen.t(0xA072C8, 0.55))
+        }
+        pen.c.saveGState(); pen.c.translateBy(x: 100, y: 91); pen.c.scaleBy(x: 2, y: 0.6); pen.glow(0, 0, 7, pen.t(Self.dark, 0.4)); pen.c.restoreGState()   // under the lip
     }
     override func emblem(_ p: BuddyPen) { p.fill("M20 10Q31 14 29 22Q28 29 20 34Q12 29 11 22Q9 14 20 10Z", BuddyPen.rgb(0xF7D27A)); p.fill(BuddyPen.oval(20, 21, 4, 4), BuddyPen.rgb(0x2B4AA3)) }
 
     override func dye(_ turn: CGFloat) {
         let pen = { (hex: Int) in NSColor(cgColor: BuddyPen.rgb(BuddyPen.turned(hex, by: turn)))! }
-        hide.diffuse.contents = pen(plan.skin); feet.diffuse.contents = pen(plan.light); lobe.diffuse.contents = pen(plan.lobe); nose.diffuse.contents = pen(plan.dark); whisker.diffuse.contents = pen(plan.whisker); gem.diffuse.contents = pen(0xC46BF0); horn.diffuse.contents = pen(plan.wild ? 0x3B3040 : 0x5B4A86); if plan.wild { nose.diffuse.contents = pen(0x5570CC); shell.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x5A3524)); shell.reflective.intensity = 0.12; gold.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0xB9742C)); gold.reflective.intensity = 0.42 }
+        hide.diffuse.contents = pen(0x6C86CC); hand.diffuse.contents = pen(0x7A94D8); brow.diffuse.contents = pen(0x6680C6); lobe.diffuse.contents = pen(0x9276BC); whisker.diffuse.contents = pen(0x4A5C96)
         back.diffuse.contents = paint(form.mask, 2, turn: turn) { self.coat($0, front: false) }
-        hair.diffuse.contents = paint(CGRect(x: 0, y: 0, width: 8, height: 64), 2, turn: turn) { p in p.fade(CGPath(rect: CGRect(x: -1, y: -1, width: 10, height: 66), transform: nil), p.t(self.plan.hair.root), p.t(self.plan.hair.tip), lean: 0) }
-        let c = Self.chest
-        for m in [belly, rump] {
-            m.diffuse.contents = paint(c, 3, turn: turn) { p in
-                p.fade(CGPath(rect: c.insetBy(dx: -2, dy: -2), transform: nil), p.t(self.plan.dark), p.t(self.plan.skin), lean: 0)
-                if m === self.belly { p.fill(BuddyPen.oval(100, 156, 16.5, 17), p.t(self.plan.belly, 0.95)) }
-            }
-        }
-        sleeve.diffuse.contents = paint(CGRect(x: 0, y: 0, width: 8, height: 100), 2, turn: turn) { p in p.fade(CGPath(rect: CGRect(x: -1, y: -1, width: 10, height: 102), transform: nil), p.t(self.plan.skin), p.t(self.plan.light), lean: 0) }
-        cloth.diffuse.contents = paint(CGRect(x: 0, y: 0, width: 60, height: 60), 2, turn: turn) { p in p.fade(CGPath(rect: CGRect(x: -1, y: -1, width: 62, height: 62), transform: nil), p.t(self.plan.cloth.0), p.t(self.plan.cloth.1), lean: 0) }
+        sleeve.diffuse.contents = pen(0x6C86CC)
     }
 
     override func lights() {
-        light(.ambient, 640, NSColor(srgbRed: 1, green: 0.96, blue: 0.97, alpha: 1))
-        light(.directional, 500, NSColor(srgbRed: 1, green: 0.98, blue: 0.94, alpha: 1), from: V(-0.5, 0.8, 1.05), shadow: true)
-        light(.directional, 120, NSColor(srgbRed: 1, green: 0.85, blue: 0.95, alpha: 1), from: V(0.7, -0.6, 0.8))
-        light(.directional, 360, NSColor(srgbRed: 0.85, green: 0.95, blue: 1, alpha: 1), from: V(0.75, 0.45, -0.75))   // a bright edge, for dark wallpapers
+        light(.ambient, 420, NSColor(srgbRed: 1, green: 0.96, blue: 0.97, alpha: 1))
+        light(.directional, 800, NSColor(srgbRed: 1, green: 0.98, blue: 0.94, alpha: 1), from: V(-0.55, 0.85, 1), shadow: true)
+        light(.directional, 150, NSColor(srgbRed: 1, green: 0.85, blue: 0.95, alpha: 1), from: V(0.7, -0.6, 0.8))
+        light(.directional, 420, NSColor(srgbRed: 1, green: 0.75, blue: 0.95, alpha: 1), from: V(0.8, 0.4, -0.7))   // a bright edge, for dark wallpapers
     }
 
     override func pose(_ who: BuddyCharacter, _ mood: Mood, _ p: FaceParams, _ g: CGVector, _ beat: Double) {
         super.pose(who, mood, p, g, beat)
-        for (i, s) in [CGFloat(-1), 1].enumerated() where plan.wild {
-            // Stern by nature; a glad mood lifts it.
-            brows[i].position.y = 17 + CGFloat(p.browRaise + (i == 0 ? 0 : p.browSkew)) * 0.55
-            brows[i].eulerAngles.z = s * (0.24 - CGFloat(p.browTilt) * 0.8 - CGFloat(max(0, p.browRaise)) * 0.03 - (mood == .happy || mood == .giggling ? 0.2 : 0))
-        }
         for (i, s) in [CGFloat(-1), 1].enumerated() {
+            // Stern by nature; a glad mood lifts the brows.
+            let glad: CGFloat = mood == .happy || mood == .giggling ? 1 : 0
+            brows[i].position.y = 45 + CGFloat(p.browRaise + (i == 0 ? 0 : p.browSkew)) * 0.4 + 2.5 * glad
+            brows[i].eulerAngles.z = s * (0.1 - CGFloat(p.browTilt) * 0.6 - 0.42 * glad)
             let up = CGFloat(min(1, max(0, p.arms + Double(s) * p.flail) + p.bar))
-            plates[i].eulerAngles.z = -s * 0.32 + s * 0.4 * up
+            plates[i].eulerAngles.z = -s * 0.1 + s * 0.42 * up
         }
     }
 }
