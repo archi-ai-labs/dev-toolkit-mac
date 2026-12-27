@@ -85,6 +85,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   notification brought that window forward. Now a health alert opens Health at that alert, a waiting Claude session opens the
   session (or the list of sessions), a shared link opens Ports, and an update opens About. When the panel is closed, the
   keyboard goes back to the app you were in. The Dock icon still shows the Terminal.
+- **A waiting Claude session opens even when it was archived since.** The link now names the session directly; before, Claude showed
+  a general page for one that was archived, and nothing when some of its own settings were off. What the buddy says opens the
+  same way: a health warning opens Health at that warning. The usage log notes which kind was clicked and what it opened, with no
+  title and no id.
 - **Voice said only that listening stopped by itself** when Dictation is off in macOS, and talking back and forth listened in
   vain. Both now say so and open the right page of System Settings.
 - **The buddy with a model from Ollama** no longer thinks in silence before it answers: a Qwen model took over a minute, now

@@ -33,21 +33,20 @@ extension AppDelegate {
 
     func openNotice(_ place: BuddyNotice.Place) {
         switch place {
-        case .session(let id): openClaudeSession(id)
-        case .sessions: openFromBuddy(.sessions)
-        case .ai: openFromBuddy(.quota)
-        case .system: openFromBuddy(.ram)
-        case .health: switchTab("health"); show(via: "buddy")
-        case .ports: switchTab("ports"); show(via: "buddy")
+        case .session(let id): open(.session(id), kind: "buddy", via: "buddy")
+        case .sessions: open(.sessions, kind: "buddy", via: "buddy")
+        case .ai: TermWindow.stepBack(); openFromBuddy(.quota)
+        case .system: TermWindow.stepBack(); openFromBuddy(.ram)
+        case .health(let key): open(.health(key), kind: "buddy", via: "buddy")
+        case .ports: open(.ports, kind: "buddy", via: "buddy")
         case .here, .none: break
         }
     }
 
-    func openClaudeSession(_ id: String) {
+    /// False: nothing on this Mac can show it.
+    func openClaudeSession(_ id: String) -> Bool {
         // The session lives in another app (OpenMausBot, Cursor…): Claude Desktop would not find it.
-        if id.hasPrefix("host:") { if !HostApp.open(String(id.dropFirst(5))) { openFromBuddy(.sessions) }; return }
-        guard id.hasPrefix("local_"), var u = URLComponents(string: "claude://code/continue") else { return openFromBuddy(.sessions) }
-        u.queryItems = [URLQueryItem(name: "session", value: id)]
-        if let url = u.url { NSWorkspace.shared.open(url) }
+        if id.hasPrefix("host:") { return HostApp.open(String(id.dropFirst(5))) }
+        return Notice.link(session: id).map(NSWorkspace.shared.open) ?? false
     }
 }
