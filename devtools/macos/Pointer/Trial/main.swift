@@ -1,22 +1,25 @@
 import AppKit
 import SwiftUI
 
-// "Dev Buddy Pointer Trial": tries the pointers after the buddy's characters before anything goes into Dev Buddy.
+// "Dev Buddy Pointer Trial": tries a pointer with a living animal beside it before anything goes into Dev Buddy.
 // Off when it opens. Its own bundle id, folder and version; Dev Buddy is never touched.
-//   --check LOOK DIR [SECONDS [blinks]]   for measuring only: puts one look on for half a second or SECONDS, saves pictures
+//   --check KIND DIR [SECONDS]   for measuring only: puts one look on for half a second or SECONDS, saves pictures
 //                                         of the window to DIR, gives back and quits
 
-extension PointerArt.Look {
-    var title: String { switch self { case .screen: "Màn Hình"; case .cat: "Mèo Mướp"; case .ghost: "Ma Lười" } }
+extension Creature.Kind {
+    var title: String { self == .octopus ? "Bạch Tuộc" : "Mèo Mướp" }
 }
 
 @MainActor final class Trial: ObservableObject {
     enum Mark { case plain, good, wait, bad }
-    @Published private(set) var look: PointerArt.Look?
+    @Published private(set) var look: Creature.Kind?
     @Published private(set) var line = "Đang tắt. Chuột là chuột gốc của máy."
     @Published private(set) var mark = Mark.plain
     @Published private(set) var usable = false
-    @Published var blinks = false { didSet { if let look { put(look) } } }
+    /// Whether the animal lives beside the pointer. Off: only the pointers in its colours.
+    @Published var follows = true { didSet { if let look { live(look) } } }
+    let painter = (Bundle.main.url(forResource: "Creature", withExtension: "metal")).flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap(CreaturePainter.init)
+    private var stage: CreatureStage?
 
     private var keeper: PointerKeeper?, watch: PointerWatch?
     static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Dev Buddy Pointer Trial")
@@ -28,6 +31,7 @@ extension PointerArt.Look {
         guard let keeper = try? PointerKeeper(server: server, folder: Self.folder) else { say("Không tạo được thư mục để giữ hình chuột gốc. Không đổi gì cả.", .bad); return }
         guard keeper.claim() else { say("Một bản khác đang mở, hãy dùng cửa sổ của bản đó.", .bad); return }
         self.keeper = keeper
+        if let painter { stage = CreatureStage(server: server, painter: painter) }
         do { if try !keeper.restore().isEmpty { say("Lần trước app dừng đột ngột. Đã trả lại chuột gốc.", .good) } } catch { say(words(error), .bad) }
         let watch = PointerWatch(program: Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/PointerGuard"), folder: Self.folder)
         watch.lost = { [weak self] in self?.giveBack(because: "Phần canh trả chuột không chạy được nên đã trả lại chuột gốc.") }
@@ -44,17 +48,22 @@ extension PointerArt.Look {
         }
     }
 
-    func put(_ next: PointerArt.Look) {
+    func put(_ next: Creature.Kind) {
         guard let keeper, let watch else { return }
         guard watch.start() else { say("Phần canh trả chuột không chạy được nên không đổi gì.", .bad); return }
         do {
-            try keeper.apply([.arrow: PointerArt.pointer(.arrow, next, blinks: blinks), .hand: PointerArt.pointer(.hand, next, blinks: blinks)])
+            try keeper.apply(PointerArt.set(next))
             look = next
-            say("Đang bật \(next.title). macOS đã nhận mũi tên và bàn tay, đọc lại đúng.", .good)
-        } catch { look = nil; say(words(error), .bad) }
+            live(next)
+            say("Đang bật \(next.title). macOS đã nhận đủ \(PointerRole.allCases.count) con trỏ, đọc lại đúng." + (stage == nil ? " Máy không vẽ được con vật." : ""), .good)
+        } catch { look = nil; stage?.hide(); say(words(error), .bad) }
     }
+    private func live(_ kind: Creature.Kind) { if follows { stage?.show(kind) } else { stage?.hide() } }
+    func tryWaiting() { stage?.pretendWaiting(5); for i in 0..<20 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.25) { [weak self] in if self?.look != nil { SystemPointers()?.show(4) } } } }
+    var drawn: Int { stage?.drawn ?? 0 }
 
     func giveBack(because: String? = nil) {
+        stage?.hide()
         guard let keeper else { return }
         do {
             let back = try keeper.restore()
@@ -78,6 +87,7 @@ extension PointerArt.Look {
         switch error as? PointerKeeper.Trouble {
         case .refused(let name): "macOS không nhận \(name). Đã trả lại chuột gốc."
         case .noOriginal(let name): "Không giữ được hình gốc của \(name) nên không đổi gì."
+        case .noWayBack(let name): "macOS không nhận lại hình gốc của \(name), nên không đổi gì."
         case .notKept: "Không ghi được hình gốc ra đĩa nên không đổi gì."
         case .notGivenBack(let name): "Chưa trả lại được \(name). Bấm lại nút trả chuột; nếu vẫn vậy, đăng xuất rồi đăng nhập lại là về gốc."
         case .elsewhere: "Một bản khác đang giữ chuột."
@@ -95,15 +105,17 @@ extension PointerArt.Look {
 // MARK: Window
 
 struct LookCard: View {
-    let look: PointerArt.Look, on: Bool, usable: Bool, choose: () -> Void
-    private func image(_ role: PointerRole) -> some View {
-        let s = PointerArt.canvas(role)
-        return Group { if let i = PointerArt.picture(role, look, scale: 6) { Image(decorative: i, scale: 3).frame(width: s.width * 2, height: s.height * 2) } }
+    let look: Creature.Kind, on: Bool, usable: Bool, painter: CreaturePainter?, choose: () -> Void
+    /// The animal as it sits by the pointer.
+    private var portrait: CGImage? {
+        var c = Creature(look, at: .zero)
+        for _ in 0..<100 { c.step(1 / 60, .init(at: .zero)) }
+        return painter?.picture(c, scale: 4)?.cropping(to: CGRect(x: 300, y: 360, width: 480, height: 340))
     }
     var body: some View {
         Button(action: choose) {
-            VStack(spacing: 8) {
-                HStack(spacing: 4) { image(.arrow); image(.hand) }.frame(maxWidth: .infinity).padding(.vertical, 8)
+            VStack(spacing: 4) {
+                Group { if let i = portrait { Image(decorative: i, scale: 1).resizable().scaledToFit().frame(maxWidth: .infinity) } }
                 HStack(spacing: 5) { if on { Image(systemName: "checkmark.circle.fill") }; Text(look.title).fontWeight(.medium) }
             }
             .padding(10)
@@ -145,10 +157,11 @@ struct TrialView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) { ForEach(PointerArt.Look.allCases, id: \.self) { l in LookCard(look: l, on: trial.look == l, usable: trial.usable) { trial.put(l) } } }
+            HStack(spacing: 12) { ForEach(Creature.Kind.allCases, id: \.self) { l in LookCard(look: l, on: trial.look == l, usable: trial.usable, painter: trial.painter) { trial.put(l) } } }
             HStack {
-                Toggle("Biết chớp mắt", isOn: $trial.blinks).disabled(!trial.usable)
+                Toggle("Con vật đi theo chuột", isOn: $trial.follows).disabled(!trial.usable)
                 Spacer()
+                Button("Thử lúc chờ") { trial.tryWaiting() }.controlSize(.large).disabled(trial.look == nil).help("Giả làm máy đang bận trong 5 giây")
                 Button("Trả lại chuột gốc") { trial.giveBack() }.keyboardShortcut(.cancelAction).controlSize(.large).disabled(!trial.usable)
                     .help("Phím Esc cũng được")
             }
@@ -156,7 +169,7 @@ struct TrialView: View {
                 .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
             Divider()
             TryArea()
-            Text("Đóng cửa sổ là chuột về như cũ. Nếu có gì lạ, đăng xuất rồi đăng nhập lại là máy tự về gốc.\nBản thử \(Bundle.main.infoDictionary?["TrialVersion"] as? String ?? "?")")
+            Text("Bấm, giữ kéo, để yên 9 giây (ngủ) và 25 giây (ẩn đi) để xem con vật phản ứng. Trên ô chữ nó tự mờ.\nĐóng cửa sổ là chuột về như cũ. Nếu có gì lạ, đăng xuất rồi đăng nhập lại là máy tự về gốc.\nBản thử \(Bundle.main.infoDictionary?["TrialVersion"] as? String ?? "?")")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(20).frame(width: 520)
@@ -184,13 +197,13 @@ struct TrialView: View {
             source.resume(); signals.append(source)
         }
         let a = CommandLine.arguments
-        if a.count >= 4, a[1] == "--check", let look = PointerArt.Look(rawValue: a[2]) { check(look, a[3], a.count > 4 ? Double(a[4]) ?? 0.5 : 0.5, blinks: a.count > 5); return }
+        if a.count >= 4, a[1] == "--check", let look = Creature.Kind(rawValue: a[2]) { check(look, a[3], a.count > 4 ? Double(a[4]) ?? 0.5 : 0.5); return }
         window.makeKeyAndOrderFront(nil); NSApp.activate()
     }
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
     func applicationWillTerminate(_: Notification) { trial.giveBack() }
 
-    private func check(_ look: PointerArt.Look, _ folder: String, _ seconds: Double, blinks: Bool) {
+    private func check(_ look: Creature.Kind, _ folder: String, _ seconds: Double) {
         func shot(_ name: String) {
             guard let v = window.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
             v.layoutSubtreeIfNeeded(); v.cacheDisplay(in: v.bounds, to: r)
@@ -199,9 +212,9 @@ struct TrialView: View {
         }
         window.orderBack(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [self] in
-            shot("window-off"); trial.blinks = blinks; trial.put(look); fflush(stdout)
+            shot("window-off"); trial.put(look); fflush(stdout)
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in
-                shot("window-on"); trial.giveBack()
+                shot("window-on"); print("drawn", trial.drawn); trial.giveBack()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { shot("window-back"); NSApp.terminate(nil) }
             }
         }

@@ -51,16 +51,21 @@ struct SystemPointers: PointerServer {
         return register(connection(), name, true, true, image.size, image.hot, image.frames, image.seconds, images as CFArray, &seed)
     }
 
+    /// A number that changes whenever another pointer is shown; asking is far cheaper than reading the pointer. nil: not in this macOS.
+    func seed() -> Int32? { Self.find("CGSCurrentCursorSeed").map { unsafeBitCast($0, to: Connection.self)() } }
+
     func remove(_ name: String) -> Int32 { drop(connection(), name, true) }
 
     /// Sets the plain arrow once, from the background. The app under the pointer sets its own again at the next move.
     /// Two more functions without documents; when they are gone the change only shows a moment later.
-    func refresh() {
+    func refresh() { show(0) }
+    /// Sets one of the system's pointers by its number until an app sets another. 4: busy.
+    func show(_ number: Int32) {
         typealias Property = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
         typealias Show = @convention(c) (Int32, Int32) -> Int32
         guard let a = Self.find("CGSSetConnectionProperty"), let b = Self.find("CoreCursorSet") else { return }
         let id = connection()
         _ = unsafeBitCast(a, to: Property.self)(id, id, "SetsCursorInBackground" as CFString, kCFBooleanTrue)   // of this process only
-        _ = unsafeBitCast(b, to: Show.self)(id, 0)
+        _ = unsafeBitCast(b, to: Show.self)(id, number)
     }
 }

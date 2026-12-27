@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import simd
 
 // The pointers after the buddy's characters: what is kept, changed and given back, with a pretend system, and the art itself.
 // Never touches the real pointer.
@@ -13,7 +14,8 @@ func trouble(_ work: () throws -> Void) -> PointerKeeper.Trouble? { do { try wor
 final class PretendServer: PointerServer {
     var store: [String: PointerImage] = [:], ignores: Set<String> = [], writes = 0, refreshes = 0
     func read(_ name: String) -> PointerImage? { store[name] }
-    func write(_ name: String, _ image: PointerImage) -> Int32 { writes += 1; if !ignores.contains(name) { store[name] = image }; return 0 }
+    func write(_ name: String, _ image: PointerImage) -> Int32 { writes += 1; if image.frames > 24 { return 1000 }   // as macOS 27 does
+         if !ignores.contains(name) { store[name] = image }; return 0 }
     func remove(_ name: String) -> Int32 { store[name] = nil; return 0 }
     func refresh() { refreshes += 1 }
 }
@@ -26,7 +28,7 @@ func plain(_ size: CGSize, _ grey: CGFloat) -> PointerImage {
 }
 let arrow = PointerRole.arrow.name, hand = PointerRole.hand.name
 let apple = plain(CGSize(width: 28, height: 40), 0), appleHand = plain(CGSize(width: 32, height: 32), 1)
-func look(_ l: PointerArt.Look) -> [PointerRole: PointerImage] { [.arrow: PointerArt.pointer(.arrow, l), .hand: PointerArt.pointer(.hand, l)] }
+func look(_ l: Creature.Kind) -> [PointerRole: PointerImage] { PointerArt.set(l).filter { $0.key == .arrow || $0.key == .hand } }
 let root = FileManager.default.temporaryDirectory.appendingPathComponent("pointer-tests-\(UUID().uuidString)")
 var folders = 0
 func fresh() -> (PretendServer, URL) {
@@ -44,7 +46,7 @@ do {
     try k.apply(look(.cat))
     check(k.state() == .on && s.store[arrow]!.matches(PointerArt.pointer(.arrow, .cat)), "the cat is on")
     check(k.entries.allSatisfy { $0.original != nil }, "both originals are on disk")
-    try k.apply(look(.ghost))
+    try k.apply(look(.octopus))
     check(k.entries[0].original!.matches(apple), "a second look does not become the original")
     check(try k.restore().count == 2 && s.store[arrow]!.matches(apple, tolerance: 0) && s.store[hand]!.matches(appleHand, tolerance: 0), "both given back, pixel for pixel")
     let drawn = s.refreshes
@@ -56,7 +58,7 @@ do {
 do {
     let (s, dir) = fresh()
     var k: PointerKeeper? = try PointerKeeper(server: s, folder: dir)
-    check(k!.claim(), "claimed"); try k!.apply(look(.screen))
+    check(k!.claim(), "claimed"); try k!.apply(look(.octopus))
     let other = try PointerKeeper(server: s, folder: dir)
     check(!other.claim() && trouble { try other.restore() } == .elsewhere, "a second copy may not touch it while the first lives")
     k = nil   // died without giving back
@@ -65,14 +67,20 @@ do {
 }
 do {
     let (s, dir) = fresh(), k = try PointerKeeper(server: s, folder: dir)
-    _ = k.claim(); try k.apply(look(.screen))
+    _ = k.claim(); try k.apply(look(.octopus))
     try Data("broken".utf8).write(to: dir.appendingPathComponent("changed.plist"))
     check(try k.restore().count == 2 && s.store[arrow]!.matches(apple, tolerance: 0), "a broken list: our art is known by its size, the first originals are used")
-    try k.apply(look(.screen)); try FileManager.default.removeItem(at: dir.appendingPathComponent("changed.plist"))
+    try k.apply(look(.octopus)); try FileManager.default.removeItem(at: dir.appendingPathComponent("changed.plist"))
     try k.apply(look(.cat))
     check(k.entries[0].original!.matches(apple), "a lost list: our own art is not taken for the original")
     try FileManager.default.removeItem(at: dir); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    check(trouble { try k.apply(look(.ghost)) } == .noOriginal(arrow), "everything lost: refuses rather than keeping our art as the original")
+    check(trouble { try k.apply(look(.octopus)) } == .noOriginal(arrow), "everything lost: refuses rather than keeping our art as the original")
+}
+
+do {   // the spinning ball of macOS 27.3.1 has 30 frames, and only 24 are taken back
+    let (s, dir) = fresh(), k = try PointerKeeper(server: s, folder: dir)
+    _ = k.claim(); s.store[hand]!.frames = 30
+    check(trouble { try k.apply(look(.cat)) } == .noWayBack(hand) && s.store[arrow]!.matches(apple) && s.store[hand]!.frames == 30, "what could not be given back is never changed")
 }
 
 // MARK: A system that says no, and others who change the pointer
@@ -101,27 +109,49 @@ do {
 
 // MARK: The art
 
-func alpha(_ i: CGImage, _ x: Int, _ y: Int) -> Int { Int(PointerImage.Picture(i)!.plain![(y * i.width + x) * 4 + 3]) }
-for look in PointerArt.Look.allCases {
+for look in Creature.Kind.allCases {
     for role in PointerRole.allCases {
-        let p = PointerArt.pointer(role, look), size = PointerArt.canvas(role)
-        check(p.pictures.map(\.width) == [1, 2, 5, 10].map { Int(size.width) * $0 }, "\(look) \(role): four resolutions")
-        let big = PointerArt.picture(role, look, scale: 10)!, plain = PointerImage.Picture(big)!.plain!
+        let p = PointerArt.pointer(role, look), size = PointerArt.canvas(role), n = PointerArt.frames(role)
+        check(p.pictures.map(\.width) == PointerArt.scales(role).map { Int(size.width * $0) } && p.pictures.allSatisfy { $0.height * Int(size.width) == $0.width * Int(size.height) * n }, "\(look) \(role): every resolution, frames below each other")
+        let whole = PointerArt.picture(role, look, scale: 10)!, w = whole.width, h = whole.height / n, plain = PointerImage.Picture(whole)!.plain!
         var top = Int.max, left = Int.max, right = 0, bottom = 0
-        for y in 0..<big.height { for x in 0..<big.width where plain[(y * big.width + x) * 4 + 3] > 200 { top = min(top, y); left = min(left, x); right = max(right, x); bottom = max(bottom, y) } }
+        for y in 0..<h { for x in 0..<w where plain[(y * w + x) * 4 + 3] > 200 { top = min(top, y); left = min(left, x); right = max(right, x); bottom = max(bottom, y) } }
         let hot = CGPoint(x: p.hot.x * 10, y: p.hot.y * 10)
-        check(alpha(big, Int(hot.x) + (role == .arrow ? 1 : 0), Int(hot.y) + 4) > 200, "\(look) \(role): the hot spot is on the shape")
+        check(right < w - 8 && bottom < h - 8 && left > 8 && top > 8, "\(look) \(role): nothing is cut off")
+        check(plain[((Int(hot.y) + 4) * w + Int(hot.x) + 1) * 4 + 3] > 200, "\(look) \(role): the hot spot is on the shape")
         check(CGFloat(top) > hot.y - 25 && CGFloat(top) < hot.y && (role == .hand || (CGFloat(left) > hot.x - 25 && CGFloat(left) < hot.x)), "\(look) \(role): only the rim is beyond the hot spot")
-        check(right < big.width - 10 && bottom < big.height - 10, "\(look) \(role): nothing is cut off")
-        check(right - left < 200 && bottom - top < 250, "\(look) \(role): no bigger than needed (\(right - left) × \(bottom - top))")
     }
+    let sizes = PointerRole.allCases.map(PointerArt.canvas)
+    check(!sizes.contains(CGSize(width: 28, height: 40)) && !sizes.contains(CGSize(width: 32, height: 32)) && !sizes.contains(CGSize(width: 24, height: 24)), "never the size of a system pointer")
 }
-let blink = PointerArt.pointer(.arrow, .screen, blinks: true)
-check(blink.frames == 24 && blink.pictures[0].height == 37 * 24 && !blink.matches(PointerArt.pointer(.arrow, .screen)), "the blinking one has its frames below each other")
-let back = try PropertyListDecoder().decode(PointerImage.self, from: PropertyListEncoder().encode(blink))
-check(back.matches(blink, tolerance: 0), "written and read again it is the same")
-let still = PointerArt.pointer(.arrow, .screen), one = still.pictures[1].plain!, many = blink.pictures[1].plain!
-check(zip(many, one).allSatisfy { abs(Int($0) - Int($1)) <= 8 }, "the first frame is the still pointer")
+let turning = PointerArt.pointer(.busy, .cat)
+let again = try PropertyListDecoder().decode(PointerImage.self, from: PropertyListEncoder().encode(turning))
+check(turning.frames == 24 && again.matches(turning, tolerance: 0), "written and read again it is the same")
+
+// MARK: The animal
+
+func run(_ c: inout Creature, _ seconds: Float, _ input: (Float) -> Creature.Input) { var t: Float = 0; while t < seconds { t += 1 / 60; c.step(1 / 60, input(t)) } }
+for kind in Creature.Kind.allCases {
+    var c = Creature(kind, at: .zero)
+    run(&c, 2) { _ in .init(at: SIMD2(300, 200)) }
+    let rest = simd_distance(c.body, SIMD2(300, 200))
+    check(rest > 20 && rest < 50, "\(kind): comes to sit beside the pointer, not on it (\(rest))")
+    var far: Float = 0
+    run(&c, 1) { t in .init(at: SIMD2(300 + t * 6000, 200)) }; far = simd_distance(c.body, SIMD2(6400, 200))
+    check(far < Creature.reach + 120, "\(kind): keeps up with a very fast hand")
+    let edge = Float(Creature.side) / 2
+    run(&c, 0.5) { t in .init(at: SIMD2(sin(t * 40) * 900, cos(t * 31) * 700), pressed: t > 0.2) }
+    check(c.bones().allSatisfy { max(abs($0.a.x), abs($0.a.y)) + $0.a.w < edge && $0.a.w >= 0 && $0.a.x.isFinite }, "\(kind): stays inside its square, even when shaken")
+    run(&c, 1) { _ in .init(at: .zero) }
+    c.step(1 / 60, .init(at: .zero, pressed: true)); check(c.tap > 0.9, "\(kind): feels a click")
+    run(&c, 0.6) { _ in .init(at: .zero, pressed: true) }; check(c.tap == 0 && c.hold > 0.9, "\(kind): and a button held down")
+    run(&c, 1) { _ in .init(at: .zero, waiting: true) }; check(c.wait > 0.9 && c.idle == 0, "\(kind): is busy while the Mac is")
+    run(&c, 1) { _ in .init(at: .zero, text: true) }; check(c.strength < 0.4 && c.strength > 0.2, "\(kind): faint over text")
+    run(&c, 12) { _ in .init(at: .zero) }; check(c.sleep > 0.9 && !c.still, "\(kind): falls asleep")
+    run(&c, 18) { _ in .init(at: .zero) }; check(c.still, "\(kind): is gone after a long rest, and nothing is drawn")
+    run(&c, 0.5) { t in .init(at: SIMD2(t * 100, 0)) }; check(!c.still && c.seen > 0.9 && c.sleep < 0.1, "\(kind): and back at the first move")
+    run(&c, 2) { _ in .init(at: .zero, room: SIMD2(-1, -1)) }; check(c.body.x < 0 && c.body.y < 0, "\(kind): sits on the other side near an edge")
+}
 
 try? FileManager.default.removeItem(at: root)
 print("Pointer: \(passed) passed, \(failed) wrong")

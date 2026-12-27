@@ -1,19 +1,28 @@
 import Foundation
 
-/// The two pointers that are changed, by the names macOS 26 and later draw them from.
+/// The pointers that are changed, by the names macOS 26 and later draw them from.
+/// `busy` is the arrow while something is still opening. The spinning ball of an app that does not answer is left alone on
+/// purpose: it has 30 frames, macOS takes no more than 24 back, so once changed it could not be given back as it was.
 enum PointerRole: String, CaseIterable, Codable {
-    case arrow, hand
-    var name: String { self == .arrow ? "com.apple.coregraphics.ArrowS" : "com.apple.cursor.13" }
+    case arrow, hand, busy
+    var name: String {
+        switch self {
+        case .arrow: "com.apple.coregraphics.ArrowS"
+        case .hand: "com.apple.cursor.13"
+        case .busy: "com.apple.cursor.4"
+        }
+    }
 }
 
 /// Changes the pointers and gives the originals back. The pointer belongs to the whole Mac, so:
 /// - the originals are on disk before the first change, and our own art can never take their place there;
+/// - an original is written back once before the first change; one that does not come out the same is never changed;
 /// - every change is read back, and undone when the system did not take it;
 /// - a pointer that somebody else changed meanwhile is left alone.
 /// Only the holder of `claim` may change anything. The kernel frees the claim when its holder dies, however it dies.
 final class PointerKeeper {
     enum Trouble: Error, Equatable {
-        case noOriginal(String), notKept(String), refused(String), elsewhere, notGivenBack(String)
+        case noOriginal(String), noWayBack(String), notKept(String), refused(String), elsewhere, notGivenBack(String)
     }
     struct Entry: Codable { var role: PointerRole; var original: PointerImage?; var ours: PointerImage }
     enum State { case off, on, changedElsewhere }
@@ -68,6 +77,9 @@ final class PointerKeeper {
                 if let now, !isOurs(now, role) { plan[i].original = now }
                 plan[i].ours = art[role]!
             } else {
+                if let now, !isOurs(now, role) {
+                    guard server.write(role.name, now) == 0, server.read(role.name)?.matches(now) == true else { throw Trouble.noWayBack(role.name) }
+                }
                 var original = now
                 if let now, isOurs(now, role) { original = load(PointerImage.self, first(role)) }   // the list was lost, the original was not
                 // The arrow is always there. The hand may not be loaded yet: then giving it back means taking ours away.
