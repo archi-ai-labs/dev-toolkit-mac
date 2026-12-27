@@ -8,6 +8,9 @@ import QuartzCore
     private let server: SystemPointers, painter: CreaturePainter
     /// Who walks beside the pointer; can change while it is on.
     var kind = Creature.Kind.cat { didSet { if kind != oldValue, window != nil { open() } } }
+    /// Whether its own calls can be heard.
+    var sounds = false
+    private let voice = CreatureVoice()
     private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
     private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), link: CADisplayLink?, monitors: [Any] = []
     private var scrolled: Float = 0, louder = false
@@ -101,7 +104,7 @@ import QuartzCore
     @objc private func turn() {
         guard var c = creature, let window, let link, let screen = screen() else { return }
         if screen.frame != window.frame { open(); return }
-        let now = CACurrentMediaTime(), dt = last == 0 ? 1 / 60 : now - last, clicks = c.clicks
+        let now = CACurrentMediaTime(), dt = last == 0 ? 1 / 60 : now - last, clicks = c.clicks, called = c.calls
         last = now; turns += 1
         lookAtPointer(now)
         let at = place(on: screen)
@@ -120,6 +123,7 @@ import QuartzCore
         if animal.opacity != c.strength { animal.opacity = c.strength }                                   // these two fade by themselves
         if snore.opacity != (c.doing == .sleep ? 1 : 0) { snore.opacity = c.doing == .sleep ? 1 : 0 }
         if c.clicks != clicks { leaveMark(CGPoint(x: CGFloat(at.x), y: screen.frame.height - CGFloat(at.y))) }
+        if c.calls != called, sounds { voice.say(kind) }
         let pace = c.pace
         link.isPaused = pace == 0
         if pace > 0 { link.preferredFrameRateRange = pace > 60 ? CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) : CAFrameRateRange(minimum: pace * 0.8, maximum: pace * 1.2, preferred: pace) }

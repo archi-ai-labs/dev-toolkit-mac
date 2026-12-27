@@ -18,6 +18,7 @@ import SwiftUI
         didSet { UserDefaults.standard.set(kind.rawValue, forKey: "kind"); stage?.kind = kind; if on { say("Đang bật \(kind.name). Chuột vẫn được giữ như trước.", .good) } }
     }
 
+    @Published var sounds = UserDefaults.standard.object(forKey: "sounds") as? Bool ?? true { didSet { UserDefaults.standard.set(sounds, forKey: "sounds"); stage?.sounds = sounds } }
     private var keeper: PointerKeeper?, watch: PointerWatch?
     static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Dev Buddy Pointer Trial")
 
@@ -28,7 +29,7 @@ import SwiftUI
         guard let keeper = try? PointerKeeper(server: server, folder: Self.folder) else { say("Không tạo được thư mục để giữ hình chuột gốc. Không đổi gì cả.", .bad); return }
         guard keeper.claim() else { say("Một bản khác đang mở, hãy dùng cửa sổ của bản đó.", .bad); return }
         self.keeper = keeper
-        if let painter { stage = CreatureStage(server: server, painter: painter); stage?.kind = kind }
+        if let painter { stage = CreatureStage(server: server, painter: painter); stage?.kind = kind; stage?.sounds = sounds }
         do { if try !keeper.restore().isEmpty { say("Lần trước app dừng đột ngột. Đã trả lại chuột gốc.", .good) } } catch { say(words(error), .bad) }
         let watch = PointerWatch(program: Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/PointerGuard"), folder: Self.folder)
         watch.lost = { [weak self] in self?.giveBack(because: "Phần canh trả chuột không chạy được nên đã trả lại chuột gốc.") }
@@ -55,6 +56,8 @@ import SwiftUI
             say("Đang bật \(kind.name). macOS đã nhận đủ \(PointerRole.allCases.count) con trỏ, đọc lại đúng." + (stage == nil ? " Máy không vẽ được \(kind.name)." : ""), .good)
         } catch { on = false; stage?.hide(); say(words(error), .bad) }
     }
+    private let voice = CreatureVoice()
+    func sample() { voice.say(kind) }
     func tryWaiting() { stage?.pretendWaiting(5); for i in 0..<20 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.25) { [weak self] in if self?.on == true { SystemPointers()?.show(4) } } } }
     var turns: Int { stage?.turns ?? 0 }
 
@@ -145,7 +148,12 @@ struct TrialView: View {
                 ForEach(Array(portraits.enumerated()), id: \.offset) { _, i in Image(decorative: i, scale: 3).frame(maxWidth: .infinity, maxHeight: 96, alignment: .center) }
             }
             .padding(.vertical, 8).background(Color(red: 0.95, green: 0.82, blue: 0.66), in: .rect(cornerRadius: 12))
-            Picker("Nhân vật", selection: $trial.kind) { ForEach(Creature.Kind.allCases, id: \.self) { Text($0.name.capitalized).tag($0) } }.pickerStyle(.segmented).controlSize(.large)
+            HStack(spacing: 12) {
+                Picker("Nhân vật", selection: $trial.kind) { ForEach(Creature.Kind.allCases, id: \.self) { Text($0.name.capitalized).tag($0) } }.pickerStyle(.segmented).controlSize(.large).fixedSize()
+                Spacer()
+                Toggle("Kêu thành tiếng", isOn: $trial.sounds).toggleStyle(.switch).fixedSize()
+                Button("Nghe thử") { trial.sample() }.controlSize(.large)
+            }
             HStack {
                 Toggle("Đi theo chuột", isOn: Binding(get: { trial.on }, set: { $0 ? trial.put() : trial.giveBack() })).toggleStyle(.switch).disabled(!trial.usable)
                 Spacer()
@@ -157,7 +165,7 @@ struct TrialView: View {
                 .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
             Divider()
             TryArea()
-            Text("Thử bấm, kéo một vật, cuộn, chỉnh âm lượng, rê thật nhanh. Để yên 9 giây thì ngủ, 25 giây thì ẩn. Trên ô chữ thì mờ đi.\nĐóng cửa sổ là chuột về như cũ. Nếu có gì lạ, đăng xuất rồi đăng nhập lại là máy tự về gốc.\nBản thử \(Bundle.main.infoDictionary?["TrialVersion"] as? String ?? "?")")
+            Text("Lắc nhanh chuột qua lại để nựng, nó kêu hai tiếng. Quay lại sau lúc để yên lâu hoặc khoảng 10 phút một lần, nó kêu một tiếng.\nThử bấm, kéo một vật, cuộn, chỉnh âm lượng, rê thật nhanh. Để yên 9 giây thì ngủ, 25 giây thì ẩn. Trên ô chữ thì mờ đi.\nĐóng cửa sổ là chuột về như cũ. Nếu có gì lạ, đăng xuất rồi đăng nhập lại là máy tự về gốc.\nBản thử \(Bundle.main.infoDictionary?["TrialVersion"] as? String ?? "?")")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(20).frame(width: 520)

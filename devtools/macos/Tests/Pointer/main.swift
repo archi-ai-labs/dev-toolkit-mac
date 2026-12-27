@@ -184,6 +184,21 @@ let before = c.body
     run(&c, 0.5) { t in .init(at: SIMD2(100 + t * 100, 0)) }; check(!c.gone && c.strength == 1, "and back at the first move")
 }
 
+// Its own calls: when stroked, when the hand comes back, and once in a long while.
+do {
+    var c = Creature(at: .zero)
+    run(&c, 1.2) { t in .init(at: SIMD2(sin(t * 28) * 45, 0)) }; run(&c, 2.2) { _ in .init(at: .zero) }
+    check(c.calls == 2 && c.call == 0, "calls twice when the hand strokes it (\(c.calls))")
+    for (name, path) in [("a straight way", { t in SIMD2(t * 900, 0) }), ("circles", { t in SIMD2(cos(t * 4) * 200, sin(t * 4) * 200) }), ("small work", { t in SIMD2(sin(t * 5) * 60, 0) })] as [(String, (Float) -> SIMD2<Float>)] {
+        var c = Creature(at: path(0)); run(&c, 6) { t in .init(at: path(t)) }; check(c.calls == 0, "silent on \(name)")
+    }
+    c = Creature(at: .zero); run(&c, 1.2) { t in .init(at: SIMD2(sin(t * 28) * 45, 0), pressed: true) }; check(c.calls == 0, "silent while something is dragged")
+    c = Creature(at: .zero); run(&c, 40) { _ in .init(at: .zero) }; run(&c, 1) { t in .init(at: SIMD2(t * 90, 0)) }; check(c.calls == 0, "silent after a short rest")
+    run(&c, 130) { _ in .init(at: SIMD2(90, 0)) }; run(&c, 1) { t in .init(at: SIMD2(90 + t * 90, 0)) }; check(c.calls == 1, "greets after a long one (\(c.calls))")
+    run(&c, 1210) { t in .init(at: SIMD2(180 + sin(t) * 80, 0)) }; check(c.calls == 3, "once in ten minutes of work (\(c.calls))")
+    c = Creature(at: .zero); run(&c, 1) { t in .init(at: .zero, louder: t < 0.02) }; check(c.calls == 0 && c.call > 0, "a change of the volume shows the bubble but makes no sound")
+}
+
 // The robot moves as the cat does; only its body is another.
 do {
     var worst: Float = 0, part: Float = 0, edge: Float = 1e3, most = 0

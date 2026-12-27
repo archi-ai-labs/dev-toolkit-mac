@@ -31,6 +31,11 @@ struct Creature {
     private(set) var head: Float, chest: Float, hips: Float
     /// How long it is: 1 at rest, more in a hurry.
     private(set) var length: Float = 1
+    /// How often it called of its own accord, which can be heard: twice when it is stroked (the hand goes quickly to and fro), once when
+    /// the hand comes back after a long rest, and once in a long while. Not more than one of the last two in `quiet` seconds.
+    private(set) var calls = 0
+    private var owed = 0, sinceCall: Float = 2, wave: Float = 0, waveWay: Float = 0, turnsOfHand: [Float] = [], xWas: Float?
+    static let quiet: Float = 120, awhile: Float = 600
     /// 0...1 while it says meow, with a swell in the middle.
     private(set) var call: Float = 0
 
@@ -70,7 +75,10 @@ struct Creature {
     // MARK: Moving
 
     mutating func step(_ dt: Float, _ input: Input) {
-        if simd_distance(input.at, was.at) > 0.5 || input.pressed || input.scrolled != 0 || input.louder || input.waiting { idle = 0 } else { idle += dt }
+        if simd_distance(input.at, was.at) > 0.5 || input.pressed || input.scrolled != 0 || input.louder || input.waiting {
+            if gone, sinceCall > Self.quiet, owed == 0 { owed = 1 }
+            idle = 0
+        } else { idle += dt }
         if input.pressed && !was.pressed { clicks += 1; patting = Self.patTime; pressedAt = input.at }
         if input.scrolled != 0 {
             if roll < 0.05 && spin == 0 { home = body - input.at; side = cos(head) < 0 ? -1 : 1; shift = 0 }
@@ -91,6 +99,14 @@ struct Creature {
 
     private mutating func move(_ dt: Float, at: SIMD2<Float>) {
         time += dt; patting = max(0, patting - dt); rolling = max(0, rolling - dt); calling = max(0, calling - dt)
+
+        // Its own calls.
+        sinceCall += dt
+        wave += ((at.x - (xWas ?? at.x)) / dt - wave) * (1 - exp(-45 * dt)); xWas = at.x
+        if abs(wave) > 350, wave * waveWay <= 0 { waveWay = wave > 0 ? 1 : -1; turnsOfHand = turnsOfHand.filter { time - $0 < 0.9 } + [time] }
+        if turnsOfHand.count >= 5 { turnsOfHand = []; if !was.pressed, sinceCall > 1.5 { owed = 2 } }
+        if sinceCall > Self.awhile, idle < 1, owed == 0 { owed = 1 }
+        if owed > 0, calling == 0 { owed -= 1; calls += 1; calling = 0.9; sinceCall = 0 }
 
         // On a leash: it goes where the pointer went, and stops so that the pointer is just before its paws, never under it.
         let to = at - body, l = max(simd_length(to), 0.01), way = to / l
