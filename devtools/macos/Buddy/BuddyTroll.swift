@@ -7,10 +7,12 @@ import simd
 final class SolidTroll: Buddy3D {
     /// The measures and colours of a design.
     struct Plan {
-        enum Top { case tuft, fringe, helmet }
+        enum Top { case tuft, fringe, helmet, crown }
         var top: Top, ear: [V], backHorns: Bool
         var whisker: Int, light: Int, skin: Int, dark: Int, belly: Int, lobe: Int, hair: (root: Int, tip: Int), cloth: (Int, Int)
         var eyeY: CGFloat = 102, eyeGap: CGFloat = 27, mouthY: CGFloat = 121
+        /// Eyes that glow, bronze and leather, hooves and a tail.
+        var wild = false, wide: Float = 61
     }
     static let plans = [
         Plan(top: .tuft, ear: [V(44, 14, -6), V(61, 26, -9), V(73, 42, -12), V(80, 64, -15)], backHorns: true,
@@ -19,14 +21,17 @@ final class SolidTroll: Buddy3D {
              whisker: 0xDAC8FA, light: 0xBFD0FF, skin: 0x8FA6F2, dark: 0x6679D0, belly: 0xEEF2FF, lobe: 0xFFB3CC, hair: (0xE9DFF7, 0xFFFFFF), cloth: (0xB05CE0, 0x7E3CB8)),
         Plan(top: .helmet, ear: [V(48, 0, -6), V(66, 8, -9), V(80, 19, -11), V(90, 36, -13)], backHorns: false,
              whisker: 0x7D59D2, light: 0x86E6D3, skin: 0x4FC4B8, dark: 0x2E9A9C, belly: 0xD9FBEA, lobe: 0xFFA9BE, hair: (0x6A48C0, 0xB28CF5), cloth: (0xB05CE0, 0x7E3CB8)),
+        Plan(top: .crown, ear: [V(44, 6, -6), V(58, 16, -9), V(70, 28, -12), V(78, 45, -15)], backHorns: false,
+             whisker: 0x3F55A8, light: 0x9FB6FA, skin: 0x6C8AE6, dark: 0x4A64C4, belly: 0xB9CAFF, lobe: 0xC79AE6, hair: (0x5672D6, 0xA9C0FF), cloth: (0x7A4A36, 0x54301F), eyeGap: 25, wild: true, wide: 56),
     ]
     static var plan = plans[0]
     private let plan = SolidTroll.plan
-    private static let middle = V(0, 7, 0), round = V(61, 47, 48)
+    private static let middle = V(0, 7, 0)
+    private static var round: V { V(plan.wide, 47, 48) }
 
     private let back = SCNMaterial(), hide = SCNMaterial(), belly = SCNMaterial(), rump = SCNMaterial(), lobe = SCNMaterial(), nose = SCNMaterial(), whisker = SCNMaterial(), hair = SCNMaterial(), cloth = SCNMaterial(), feet = SCNMaterial()
     private let ivory = SCNMaterial(), horn = SCNMaterial(), gold = SCNMaterial(), shell = SCNMaterial(), gem = SCNMaterial()
-    private let plates = [SCNNode(), SCNNode()], strands = [SCNNode(), SCNNode()], cloak = SCNNode(), apron = SCNNode()
+    private let plates = [SCNNode(), SCNNode()], strands = [SCNNode(), SCNNode()], brows = [SCNNode(), SCNNode()], cloak = SCNNode(), apron = SCNNode()
     private static let chest = CGRect(x: 66, y: 120, width: 68, height: 66)
 
     init?() {
@@ -103,8 +108,10 @@ final class SolidTroll: Buddy3D {
         case .tuft: tuft()
         case .fringe: fringe()
         case .helmet: helmet()
+        case .crown: crown()
         }
         body(); armour()
+        if plan.wild { beast() }
     }
 
     private func lock(_ p: [V], _ w: Float, _ flat: Float = 0.8) { head.addChildNode(Self.cord(Self.curve(p, 16), hair, around: 14, flat: flat, pointed: true) { u in Self.spike(u, w) }) }
@@ -130,6 +137,37 @@ final class SolidTroll: Buddy3D {
         head.addChildNode(Self.ball(Self.skull(brim * .pi, .pi / 2, 1.1), V(6, 6, 3), gem, 12))
         for s: Float in [-1, 1] { stub([V(s * 48, 40, 0), V(s * 68, 44, -2), V(s * 78, 60, -3), V(s * 70, 80, 0)], 10.5, into: head) }
     }
+    /// Broad smooth blades that sweep back from the forehead, and two brows that the mood moves.
+    private func crown() {
+        for (x, l, w) in [(Float(34), Float(18), Float(9.5)), (-34, 18, 9.5), (19, 27, 13), (-19, 27, 13), (0, 36, 16)] as [(Float, Float, Float)] {
+            let y = 34 - abs(x) * 0.28, z = 41 - abs(x) * 0.42
+            lock([V(x * 0.55, y - 8, z - 17), V(x * 0.84, y + 6, z - 3), V(x * 1.02, y + 12 + l * 0.42, z - 20), V(x * 1.12, y + 12 + l, z - 44)], w, 0.6)
+        }
+        for (x, l) in [(Float(-15), Float(16)), (15, 16), (0, 24)] { lock([V(x, 40, -12), V(x * 1.2, 50 + l * 0.3, -22), V(x * 1.4, 50 + l, -36)], 14) }
+        for (i, s) in [Float(-1), 1].enumerated() {
+            let n = brows[i]; n.simdPosition = V(s * 25, 17, 40); head.addChildNode(n)
+            n.addChildNode(Self.cord(Self.curve([V(-s * 15, -1, 6), V(-s * 6, 1.5, 6.5), V(s * 5, 2.6, 3), V(s * 15, 0, -5)], 18), whisker, around: 12) { u in 0.6 + 3.7 * pow(max(0, sin((0.08 + 0.9 * u) * .pi)), 0.7) })
+        }
+    }
+    /// A curl like a ram's horn, for the shoulders.
+    private func curl(_ s: Float, into n: SCNNode) {
+        let line = (0...40).map { j -> V in let t = Float(j) / 40, a = 0.1 * Float.pi + t * 2.9 * .pi, r = 13.5 * pow(1 - t * 0.86, 0.9); return V(s * (9 + cos(a) * r), 3 + sin(a) * r * 0.94, 17 + 3 * t - abs(sin(a) * r) * 0.12) }
+        n.addChildNode(Self.ball(V(s * 9, 3, 9), V(14.5, 13.5, 8), shell, 16))
+        n.addChildNode(Self.cord(line, gold, around: 12) { u in (3.3 - 1.5 * u) * sqrt(min(1, u * 9 + 0.05)) * sqrt(min(1, (1 - u) * 12)) + 0.1 })
+    }
+    /// Hooves, a tail with two rings, leather with bronze, and a small skull on the buckle.
+    private func beast() {
+        for (i, s) in [Float(-1), 1].enumerated() {
+            for t: Float in [-1, 1] { legs[i].addChildNode(Self.ball(V(s * 17 + t * 4.1, -81.5, 9), V(7.4, 7.4, 13.5), horn, 14)) }
+            curl(s, into: plates[i])
+            for (x, y) in [(Float(24), Float(-71))] { let a = x / 28, tab = Self.ball(V(0, 0, 0), V(4.6, 7, 1.8), gold, 10); tab.simdPosition = V(s * x, y - 2, 25 * sqrt(max(0.1, 1 - a * a)) + 2); tab.eulerAngles.y = CGFloat(s * a * 0.9); torso.addChildNode(tab) }
+        }
+        let line = Self.curve([V(-12, -62, -18), V(-36, -76, -26), V(-58, -78, -24), V(-70, -62, -18), V(-68, -48, -14)], 40)
+        torso.addChildNode(Self.cord(line, hide, around: 14, pointed: true) { u in 7.5 * pow(max(0, 1 - pow(u, 1.7)), 0.8) + 0.3 })
+        for (a, w) in [(21, Float(6.1)), (29, 4.5)] { torso.addChildNode(Self.cord(Array(line[(a - 1)...(a + 1)]), gold, around: 14) { _ in w }) }
+        torso.addChildNode(Self.ball(V(0, -64, 28), V(7.6, 6.8, 4.6), gold, 14)); torso.addChildNode(Self.ball(V(0, -69.5, 28.6), V(4.6, 3.6, 3.4), gold, 10))
+        for s: Float in [-1, 1] { torso.addChildNode(Self.ball(V(s * 3, -64.6, 31.6), V(2.1, 2.4, 1.4), horn, 8)) }
+    }
     /// A chubby horn with a gold ring and a gold tip.
     private func stub(_ p: [V], _ w: Float, into n: SCNNode) {
         let line = Self.curve(p, 30), wide = { (u: Float) in w * pow(max(0, 1 - pow(u, 2.2)), 0.9) + 0.2 }
@@ -152,11 +190,12 @@ final class SolidTroll: Buddy3D {
             let hip = V(s * 14, -68, 2), n = legs[i]
             self.hip(i, hip)
             n.addChildNode(Self.tube([hip, hip + V(0, -4, 1), hip + V(s, -7, 2), hip + V(s, -10, 3)], (19, 18, 17), hide, 14))
-            n.addChildNode(Self.ball(V(s * 15.5, -80.5, 8), V(12.5, 8, 14.5), feet))
+            if !plan.wild { n.addChildNode(Self.ball(V(s * 15.5, -80.5, 8), V(12.5, 8, 14.5), feet)) }
             let band = SCNTorus(ringRadius: 9.8, pipeRadius: 2.4); band.ringSegmentCount = 30; band.pipeSegmentCount = 10; band.materials = [gold]
             let q = SCNNode(geometry: band); q.simdPosition = V(s * 15, -74, 4); n.addChildNode(q)
             // Mittens, with a gold band at the wrist.
             paws[i].addChildNode(Self.ball(V(0, 0, 0), V(7.8, 8, 7.6), feet, 12))
+            if plan.wild { for x: Float in [-1, 0, 1] { paws[i].addChildNode(Self.ball(V(x * 4.6, -6 + abs(x) * 1.2, 2), V(3.2, 4.6, 3.6), feet, 8)) } }
             paws[i].addChildNode(Self.ball(V(-s * 6.2, -0.3, 3.2), V(3.2, 4.4, 3.7), feet, 8))
             let cuff = SCNTorus(ringRadius: 6.5, pipeRadius: 2.4); cuff.ringSegmentCount = 26; cuff.pipeSegmentCount = 10; cuff.materials = [gold]
             let c = SCNNode(geometry: cuff); c.position.y = 8.6; paws[i].addChildNode(c)
@@ -175,11 +214,12 @@ final class SolidTroll: Buddy3D {
         // Belt, buckle and cloth.
         let belt = (0...40).map { j -> V in let a = Float(j) / 40 * 2 * .pi; return V(cos(a) * 28.6, -66, sin(a) * 24.4) }
         torso.addChildNode(Self.cord(belt, gold, around: 10) { _ in 2.9 })
-        torso.addChildNode(Self.ball(V(0, -66, 25), V(7.6, 7, 3.6), gold, 14)); torso.addChildNode(Self.ball(V(0, -66, 27.4), V(4.4, 4, 2.8), gem, 12))
+        if !plan.wild { torso.addChildNode(Self.ball(V(0, -66, 25), V(7.6, 7, 3.6), gold, 14)); torso.addChildNode(Self.ball(V(0, -66, 27.4), V(4.4, 4, 2.8), gem, 12)) }
         func hem(_ v: Float, _ n: Float) -> Float { 0.5 - 0.5 * cos(v * n * 2 * .pi) }
         apron.simdPosition = V(0, -68, 22); torso.addChildNode(apron)
         apron.addChildNode(Self.surface(12, 36, cloth, centre: { u in V(0, -18 * u, -30) }) { u, v in
-            let x = (v - 0.5) * (17 + 7 * u); return V(x, -u * (13 + 4.5 * hem(v, 3)), 1.5 + 3.5 * sin(u * 1.6) - x * x * 0.012) })
+            let x = (v - 0.5) * (self.plan.wild ? 15 - 3 * u : 17 + 7 * u); return V(x, -u * (13 + 4.5 * hem(v, 3)), 1.5 + 3.5 * sin(u * 1.6) - x * x * 0.012) })
+        guard !plan.wild else { return }
         cloak.simdPosition = V(0, -34, -14); torso.addChildNode(cloak)
         cloak.addChildNode(Self.surface(16, 60, cloth, centre: { u in V(0, -56 * u, 30) }) { u, v in
             let x = (v - 0.5) * 2 * (19 + 28 * pow(u, 0.75)); return V(x, -u * (43 + 6 * hem(v, 6)), -8 - 10 * u + 0.004 * x * x + 1.8 * u * sin(v * 26)) })
@@ -208,7 +248,7 @@ final class SolidTroll: Buddy3D {
 
     override func dye(_ turn: CGFloat) {
         let pen = { (hex: Int) in NSColor(cgColor: BuddyPen.rgb(BuddyPen.turned(hex, by: turn)))! }
-        hide.diffuse.contents = pen(plan.skin); feet.diffuse.contents = pen(plan.light); lobe.diffuse.contents = pen(plan.lobe); nose.diffuse.contents = pen(plan.dark); whisker.diffuse.contents = pen(plan.whisker); gem.diffuse.contents = pen(0xC46BF0); horn.diffuse.contents = pen(0x5B4A86)
+        hide.diffuse.contents = pen(plan.skin); feet.diffuse.contents = pen(plan.light); lobe.diffuse.contents = pen(plan.lobe); nose.diffuse.contents = pen(plan.dark); whisker.diffuse.contents = pen(plan.whisker); gem.diffuse.contents = pen(0xC46BF0); horn.diffuse.contents = pen(plan.wild ? 0x3B3040 : 0x5B4A86); if plan.wild { nose.diffuse.contents = pen(0x5570CC); shell.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x5A3524)); shell.reflective.intensity = 0.12; gold.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0xB9742C)); gold.reflective.intensity = 0.42 }
         back.diffuse.contents = paint(form.mask, 2, turn: turn) { self.coat($0, front: false) }
         hair.diffuse.contents = paint(CGRect(x: 0, y: 0, width: 8, height: 64), 2, turn: turn) { p in p.fade(CGPath(rect: CGRect(x: -1, y: -1, width: 10, height: 66), transform: nil), p.t(self.plan.hair.root), p.t(self.plan.hair.tip), lean: 0) }
         let c = Self.chest
@@ -231,6 +271,11 @@ final class SolidTroll: Buddy3D {
 
     override func pose(_ who: BuddyCharacter, _ mood: Mood, _ p: FaceParams, _ g: CGVector, _ beat: Double) {
         super.pose(who, mood, p, g, beat)
+        for (i, s) in [CGFloat(-1), 1].enumerated() where plan.wild {
+            // Stern by nature; a glad mood lifts it.
+            brows[i].position.y = 17 + CGFloat(p.browRaise + (i == 0 ? 0 : p.browSkew)) * 0.55
+            brows[i].eulerAngles.z = s * (0.24 - CGFloat(p.browTilt) * 0.8 - CGFloat(max(0, p.browRaise)) * 0.03 - (mood == .happy || mood == .giggling ? 0.2 : 0))
+        }
         for (i, s) in [CGFloat(-1), 1].enumerated() {
             let up = CGFloat(min(1, max(0, p.arms + Double(s) * p.flail) + p.bar))
             plates[i].eulerAngles.z = -s * 0.32 + s * 0.4 * up

@@ -910,7 +910,8 @@ enum BuddyCharacter: String, CaseIterable {
     /// The little troll's: big, round and wet, dark with a green glow at the bottom.
     private func dewy(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat, _ p: FaceParams, _ g: CGVector, _ blink: Double) {
         let s = CGSize(width: 13, height: 15)
-        brow(pen, at(c.x + side * 1, c.y - s.height - 6), side, 7.5, p)
+        let wild = SolidTroll.plan.wild   // its brows are solid
+        if !wild { brow(pen, at(c.x + side * 1, c.y - s.height - 6), side, 7.5, p) }
         if p.whirl > 0.5 { return spiral(pen, c, 14, side, p.roll) }
         if laughing(p), blink < 0.5 { return arc(pen, at(c.x, c.y + 3), 12.5, up: true, 5.4) }
         let shut = closed(p, blink)
@@ -923,6 +924,15 @@ enum BuddyCharacter: String, CaseIterable {
             let drop = CGFloat(abs(p.lidTilt)) * 1.7, tilt = CGFloat(p.lidTilt) * side * 1.5, edge = y - h * (1 - drop)
             let cut = CGMutablePath(); cut.addLines(between: [at(x - 40, edge - 40 * tilt), at(x + 40, edge + 40 * tilt), at(x + 40, y + 50), at(x - 40, y + 50)])
             pen.c.addPath(cut); pen.c.clip()
+        }
+        if wild {
+            // No pupil: a light that is brightest where it looks.
+            pen.glow(c.x, c.y, 19, BuddyPen.rgb(0xA6FF7A, 0.55))
+            let e = BuddyPen.oval(c.x + g.dx * 0.25, c.y + g.dy * 0.25, 12.5, 11.5 * CGFloat(min(1, 1.14 - shut)))
+            pen.fill(e, BuddyPen.rgb(0x7CF24A))
+            pen.inside(e) { pen.glow(c.x + g.dx * 0.9, c.y + g.dy * 0.9, 14, BuddyPen.rgb(0xFBFFD9)); pen.fill(BuddyPen.oval(c.x + g.dx * 0.9 - 3.5, c.y + g.dy * 0.9 - 4, 3.2, 2.8), BuddyPen.rgb(0xFFFFFF, 0.95)) }
+            pen.c.addPath(e); pen.c.setStrokeColor(pen.t(0x3A50A8, 0.85)); pen.c.setLineWidth(1.3); pen.c.strokePath()
+            return pen.c.restoreGState()
         }
         pen.fill(eye, ink)
         pen.inside(eye) {
