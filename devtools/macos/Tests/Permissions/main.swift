@@ -26,8 +26,8 @@ check(PermRules.usedBy(.screen, agentNoBuddy).isEmpty, "tasks switch without the
 check(PermRules.usedBy(.microphone, all).isEmpty && PermRules.usedBy(.speech, all).isEmpty, "voice never required")
 
 // asked for on first use: never needed, never counted
-check(PermRules.onFirstUse(.microphone, all) == ["typing by voice", "voice calls"], "the microphone serves typing and calls")
-check(PermRules.onFirstUse(.speech, all) == ["typing by voice"], "speech recognition only for typing")
+check(PermRules.onFirstUse(.microphone, all) == ["typing by voice", "talking with the buddy", "voice calls"], "the microphone serves typing, talking and calls")
+check(PermRules.onFirstUse(.speech, all) == ["typing by voice", "talking with the buddy"], "speech recognition only for typing and talking")
 check(PermRules.onFirstUse(.automation, all) == ["the send-file shortcut"], "Finder for the send shortcut")
 check(PermKind.allCases.allSatisfy { PermRules.onFirstUse($0, agentNoBuddy).isEmpty }, "without the buddy nothing asks later")
 check(PermKind.allCases.allSatisfy { PermRules.usedBy($0, all).isEmpty != PermRules.onFirstUse($0, all).isEmpty }, "every permission has a feature, needed or on first use")

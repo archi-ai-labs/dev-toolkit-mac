@@ -70,7 +70,7 @@ Bảng tự mở. Lần đầu, nó mở ở **Cài đặt › Chung**, nơi b�
 
 - **Trợ năng:** tự dán và đọc chữ đang bôi đen.
 - **Ghi màn hình:** chỉ khi bạn bật giao việc cho [nhân vật nổi](#nhân-vật-nổi-thử-nghiệm). Không phần nào khác dùng quyền này.
-- **Micro và Nhận dạng giọng nói:** chỉ khi bạn nói với nhân vật nổi, hỏi lần đầu bạn bấm nút micro hoặc giữ phím nói. Gọi thoại cũng dùng Micro.
+- **Micro và Nhận dạng giọng nói:** chỉ khi bạn nói với nhân vật nổi, hỏi lần đầu bạn bấm nút micro, giữ phím nói hoặc bật nói chuyện qua lại. Gọi thoại cũng dùng Micro.
 - **Tự động hoá (Finder):** biết bạn đang chọn file nào khi bấm phím tắt gửi file, hỏi lần đầu bạn dùng.
 - **Thông báo:** phiên Claude đang chờ bạn, hoặc cảnh báo sức khoẻ máy. Mỗi loại có công tắc riêng.
 
@@ -186,6 +186,7 @@ Một nhân vật nhỏ nổi trên các cửa sổ. Chọn một trong mười 
 | Trò chuyện qua công cụ AI trên máy (Claude Code, Antigravity; Cursor và Codex sau) | công cụ đã cài và bạn tự đăng nhập | chữ bạn gõ, các lượt trước, lời dặn và điều nó nhớ về bạn, và (cùng công tắc) số liệu máy, qua công cụ đó, tới công ty của nó, tính vào gói của bạn |
 | Trò chuyện bằng khoá API (Claude, Groq, OpenRouter) | một khoá API bạn chọn trong Két | chữ bạn gõ, lời dặn và điều nó nhớ về bạn, và (có công tắc, mặc định bật) số liệu máy, tên các phiên Claude đang chờ và, với Claude, những gì nó tra trong Dev Buddy, tới công ty đó |
 | Nói thay vì gõ | quyền Micro và Nhận dạng giọng nói, hỏi lần đầu bạn dùng | âm thanh, tới Apple, trừ khi macOS chuyển được ngôn ngữ của bạn thành chữ ngay trên máy |
+| Nói chuyện qua lại | hai quyền như trên; bộ giọng đọc nếu muốn giọng Việt hay | tiếng bạn nói, như trên, và chỉ lúc bạn đang nói. Lời của bạn **tự gửi** khi bạn ngừng: tới model trên máy này nếu có, không thì tới AI bạn chọn trong chat |
 | Trò chuyện bằng AI trên máy | [Ollama](https://ollama.com/download) hoặc [oMLX](https://github.com/jundot/omlx) và một model, hoặc máy chủ chuẩn OpenAI ở `localhost`, không cần khoá | không gửi gì |
 | Giao việc (công tắc riêng, cũng mặc định tắt) | quyền Ghi màn hình và Trợ năng | việc bạn giao và ảnh màn hình lúc làm, tới Anthropic |
 
@@ -232,6 +233,7 @@ Những gì cuộc trò chuyện biết, mỗi phần có chỗ chỉnh riêng �
 - **Khoá dán vào chat** không được gửi hay lưu: hãy cất vào Két.
 - **Câu soạn sẵn** trên ô gõ: bấm một cái là hỏi. Tự viết câu của bạn trong Cài đặt.
 - **Nói thay vì gõ:** bấm nút micro, hoặc giữ Control-Option-V ở bất cứ đâu. Chữ hiện vào ô gõ, bạn bấm Return thì mới gửi. Nó thôi nghe sau một phút.
+- **Nói chuyện qua lại:** bấm nút sóng âm cạnh micro. Bạn nói, nhân vật trả lời thành tiếng rồi nghe tiếp, giữa chừng không phải bấm gì. Ở đây mỗi câu tự gửi khi bạn ngừng nói; lần đầu, và mỗi khi nơi nhận thay đổi, nó nói rõ ai nhận lời và âm thanh đi đâu. Có model trên máy thì model đó trả lời (miễn phí, lời không rời máy); bấm vào tên model để dùng AI của chat, khi đó tính vào gói hoặc khoá của bạn. Nói chen vào là nó im. Việc cần duyệt vẫn phải bấm nút: lúc chờ thì micro tắt, nói “ừ” không tính; giao việc thì về lại chat cùng kế hoạch. **Dừng**, Esc, đóng cửa sổ, có cuộc gọi, khoá màn hình, máy ngủ, hoặc một phút im lặng là micro tắt ngay. Nó không bao giờ tự bật. Tiếng tivi hay người bên cạnh có thể bị nhận nhầm là bạn.
 
 Muốn trò chuyện bằng AI trên máy thì mở Ollama, tải một model (ví dụ `ollama pull gemma3:4b`, khoảng 3 GB), rồi chọn nó trong danh sách model. Nhân vật tự tìm thấy ở `127.0.0.1:11434`. Model cloud của Ollama không hiện trong danh sách, vì chúng gửi chữ bạn gõ tới máy chủ của họ. [oMLX](https://github.com/jundot/omlx) dùng được song song: model trò chuyện của nó nằm chung danh sách, mỗi model ghi rõ thuộc app nào, nên trùng tên cũng không lẫn. Nhân vật chỉ đọc hai thứ trong `~/.omlx/settings.json`: cổng, và oMLX có chia việc cho máy Mac khác không; nếu có thì nhân vật không dùng, vì chữ bạn gõ có thể rời máy. Muốn dùng địa chỉ khác trên máy này: `defaults write local.devtools.menubar buddy.omlx.address http://127.0.0.1:9000`. Nếu oMLX được đặt để hỏi khoá thì lưu khoá vào Két, tên có chữ `OMLX`. Khi đổi từ AI trên máy sang Claude hay OpenRouter, đoạn trò chuyện trước đó không bị gửi theo. AI trên máy chỉ trò chuyện được; giao việc cần Claude.
 
