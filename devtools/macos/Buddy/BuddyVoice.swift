@@ -3,7 +3,8 @@ import AppKit
 import Speech
 
 // Talking instead of typing: the mic button in the chat (click to start, click to stop) and a key held down anywhere.
-// The words land in the text box; nothing is sent until the person presses Return. Permissions are asked for on the
+// The words land in the text box; nothing is sent until the person presses Return. (Talking back and forth, where each
+// sentence is sent by itself, is BuddyTalk.swift.) Permissions are asked for on the
 // first press, never at launch.
 
 /// The rules, without a microphone: what each press, permission and recognition result leads to.

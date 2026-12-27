@@ -1,7 +1,8 @@
 import AVFoundation
 
 /// The microphone and the speaker of a call. macOS's own voice processing takes the echo out, so it works without
-/// headphones. Runs only between "yes" and the end of the call; the sound goes to the other Mac and nowhere else.
+/// headphones. In a call it runs only between "yes" and the end; the sound goes to the other Mac and nowhere else.
+/// Talking with the buddy uses it too (BuddyTalkAudio.swift), for the same reason: it must not hear itself.
 final class CallAudio: @unchecked Sendable {
     /// 20 ms of your voice, and how loud it is (0…1). Called on an audio thread.
     var onVoice: @Sendable ([Int16]) -> Void = { _ in }
@@ -10,10 +11,15 @@ final class CallAudio: @unchecked Sendable {
     var onBroken: @Sendable () -> Void = {}
 
     private let q = DispatchQueue(label: "call.audio")
-    private let out = CallBuffer(), lock = NSLock()
+    private let out: CallBuffer, times: Int, lock = NSLock()
     private var engine: AVAudioEngine?, watch: NSObjectProtocol?, on = false, muted = false, tries = 0
 
+    /// `times`: what is played comes at so many times the call's rate.
+    init(times: Int = 1) { self.times = times; out = CallBuffer(times: times) }
+
     func play(_ s: [Int16]) { out.put(s) }
+    /// Not a sound more of what waits to be played.
+    func hush() { out.clear() }
     /// Muted: nothing leaves this Mac.
     func mute(_ m: Bool) {
         lock.withLock { muted = m }
@@ -33,7 +39,7 @@ final class CallAudio: @unchecked Sendable {
             input.isVoiceProcessingInputMuted = lock.withLock { muted }
             let from = input.outputFormat(forBus: 0)
             guard from.channelCount > 0, from.sampleRate > 0,
-                  let heard = AVAudioFormat(standardFormatWithSampleRate: CallSound.rate, channels: 1),
+                  let heard = AVAudioFormat(standardFormatWithSampleRate: CallSound.rate * Double(times), channels: 1),
                   let mic = CallMic(from: from) else { throw ShareError.closed }
             let source = AVAudioSourceNode(format: heard) { [out] _, _, frames, list in
                 let b = UnsafeMutableAudioBufferListPointer(list)

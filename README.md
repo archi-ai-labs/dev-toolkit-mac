@@ -69,7 +69,7 @@ The panel opens by itself. The first time, it opens on **Settings › General**,
 
 - **Accessibility:** paste for you and read the text you select.
 - **Screen Recording:** only if you switch on tasks for the [floating buddy](#floating-buddy-experimental). Nothing else uses it.
-- **Microphone and Speech Recognition:** only when you talk to the floating buddy, asked the first time you click its microphone or hold its key. Voice calls use the microphone too.
+- **Microphone and Speech Recognition:** only when you talk to the floating buddy, asked the first time you click its microphone, hold its key, or start talking back and forth. Voice calls use the microphone too.
 - **Automation (Finder):** which files you selected, when you press the send-file shortcut. Asked the first time.
 - **Notifications:** a Claude session is waiting for you, or a Mac Health alert. Each has its own switch.
 
@@ -185,6 +185,7 @@ A small character that floats above your windows. Pick one of thirteen character
 | Chat through an AI tool on this Mac (Claude Code, Antigravity; Cursor and Codex later) | the tool installed and signed in by you | what you type, the earlier turns, your instructions and what it remembers about you, and (the same switch) the Mac's readings, through that tool, to its company, billed to your own plan |
 | Chat with an API key (Claude, Groq, OpenRouter) | an API key you pick from the Vault | what you type, your instructions and what it remembers about you, and (a switch, on by default) the Mac's readings, the titles of waiting Claude sessions and, with Claude, what it looks up in Dev Buddy, to that company |
 | Talking instead of typing | Microphone and Speech Recognition, asked for the first time you use it | the sound, to Apple, unless macOS can turn your language into text on this Mac |
+| Talking back and forth | the same two permissions; the voice kit for a Vietnamese voice | the sound of what you say, as above, and only while you speak. Your words are sent **by themselves** when you stop: to a model on this Mac when there is one, else to the AI you picked in the chat |
 | Chat with a model on this Mac | [Ollama](https://ollama.com/download) or [oMLX](https://github.com/jundot/omlx) and a model, or any OpenAI-compatible server at `localhost`, no key | nothing |
 | Tasks (a second switch, also off) | Screen Recording and Accessibility | the task, and screenshots while it works, to Anthropic |
 
@@ -232,6 +233,7 @@ What the chat knows, each part with its own control in **Settings › Experiment
 - **A key pasted into the chat** is not sent or kept: add it to the Vault instead.
 - **Questions at hand** above the text box: one click asks them. Write your own in Settings.
 - **Talk instead of typing:** click the microphone, or hold Control-Option-V anywhere. The words land in the text box and nothing is sent until you press Return. It stops listening after a minute.
+- **Talk back and forth:** press the sound wave beside the microphone. You speak, the buddy answers aloud, then listens again, with nothing to press in between. Here each sentence is sent by itself when you stop speaking; the first time, and whenever that changes, it says who gets the words and where the sound goes. A model on this Mac answers when there is one (free, the words stay here); press its name to use the chat's own AI instead, which counts towards your plan or key. Speak over it and it stops. What needs your approval still needs its button: the microphone is off while it waits, and a spoken yes does not count; a task goes back to the chat with its plan. **Stop**, Esc, closing the window, a call, a locked or sleeping screen, or a minute of silence closes the microphone at once. It never starts by itself. A television or another person nearby can be taken for you.
 
 To chat with a model on this Mac, open Ollama, download a model (for example `ollama pull gemma3:4b`, about 3 GB), then pick it from the list of models. The buddy finds it by itself at `127.0.0.1:11434`. Ollama's cloud models are left out, because they send your words to its servers. [oMLX](https://github.com/jundot/omlx) works beside it: its chat models join the same list, each under its own app, so the same name in both is never mixed up. The buddy reads two things from `~/.omlx/settings.json`, the port and whether oMLX shares its work with other Macs; if it does, the buddy does not use it, because your words could leave this Mac. For another address on this Mac: `defaults write local.devtools.menubar buddy.omlx.address http://127.0.0.1:9000`. If oMLX is set to ask for a key, save it in the Vault with `OMLX` in its name. When you change from a model on this Mac to Claude or OpenRouter, the earlier conversation is not sent along. Models on this Mac can only chat; tasks need Claude.
 
