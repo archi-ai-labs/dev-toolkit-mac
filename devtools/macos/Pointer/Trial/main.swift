@@ -3,7 +3,8 @@ import SwiftUI
 
 // "Dev Buddy Pointer Trial": tries the pointers after the buddy's characters before anything goes into Dev Buddy.
 // Off when it opens. Its own bundle id, folder and version; Dev Buddy is never touched.
-//   --check LOOK DIR   for the build only: puts one look on, saves pictures of the window to DIR, gives back and quits
+//   --check LOOK DIR [SECONDS [blinks]]   for measuring only: puts one look on for half a second or SECONDS, saves pictures
+//                                         of the window to DIR, gives back and quits
 
 extension PointerArt.Look {
     var title: String { switch self { case .screen: "Màn Hình"; case .cat: "Mèo Mướp"; case .ghost: "Ma Lười" } }
@@ -45,7 +46,7 @@ extension PointerArt.Look {
 
     func put(_ next: PointerArt.Look) {
         guard let keeper, let watch else { return }
-        guard watch.start() else { say("Phần canh trả chuột không chạy được, nên em không đổi gì.", .bad); return }
+        guard watch.start() else { say("Phần canh trả chuột không chạy được nên không đổi gì.", .bad); return }
         do {
             try keeper.apply([.arrow: PointerArt.pointer(.arrow, next, blinks: blinks), .hand: PointerArt.pointer(.hand, next, blinks: blinks)])
             look = next
@@ -119,6 +120,7 @@ struct TryArea: View {
     @State private var hits = 0
     private func ground(_ title: String, _ back: Color, _ ink: Color) -> some View {
         Text(title).font(.callout).foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: 72).background(back, in: .rect(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.15)))
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -182,13 +184,13 @@ struct TrialView: View {
             source.resume(); signals.append(source)
         }
         let a = CommandLine.arguments
-        if a.count == 4, a[1] == "--check", let look = PointerArt.Look(rawValue: a[2]) { check(look, a[3]); return }
+        if a.count >= 4, a[1] == "--check", let look = PointerArt.Look(rawValue: a[2]) { check(look, a[3], a.count > 4 ? Double(a[4]) ?? 0.5 : 0.5, blinks: a.count > 5); return }
         window.makeKeyAndOrderFront(nil); NSApp.activate()
     }
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
     func applicationWillTerminate(_: Notification) { trial.giveBack() }
 
-    private func check(_ look: PointerArt.Look, _ folder: String) {
+    private func check(_ look: PointerArt.Look, _ folder: String, _ seconds: Double, blinks: Bool) {
         func shot(_ name: String) {
             guard let v = window.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
             v.layoutSubtreeIfNeeded(); v.cacheDisplay(in: v.bounds, to: r)
@@ -197,8 +199,8 @@ struct TrialView: View {
         }
         window.orderBack(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [self] in
-            shot("window-off"); trial.put(look)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+            shot("window-off"); trial.blinks = blinks; trial.put(look); fflush(stdout)
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in
                 shot("window-on"); trial.giveBack()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { shot("window-back"); NSApp.terminate(nil) }
             }
