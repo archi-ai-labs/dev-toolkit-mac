@@ -55,7 +55,7 @@ struct Creature {
         if gone { return 0 }
         let settled = !going && simd_length(speed) < 3 && doing != .pat && doing != .carry && doing != .climb && doing != .call && abs(turnRate) < 0.05 && abs(length - 1) < 0.01
             && [sit, lie, pat, carry, climb, wait].allSatisfy { $0 < 0.01 || $0 > 0.99 }
-        return !settled ? 120 : lie > 0.99 ? 10 : 30
+        return !settled ? 120 : lie > 0.99 ? 10 : 20   // the tail goes about a pixel in a picture
     }
 
     // MARK: Moving

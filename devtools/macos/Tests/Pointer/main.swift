@@ -131,7 +131,7 @@ do {
     let spot = SIMD2<Float>(300, 300)
     run(&c, 1.5) { _ in .init(at: spot) }
     let rest = simd_distance(c.body, spot)
-    check(rest > 14 && rest < 55 && c.doing == .rest && c.pace == 30, "stands beside the pointer, not on it (\(rest)); only the tail moves")
+    check(rest > 14 && rest < 55 && c.doing == .rest && c.pace == 20, "stands beside the pointer, not on it (\(rest)); only the tail moves")
     let seat = c.body
     run(&c, 1) { t in .init(at: spot + SIMD2(sin(t * 9) * 4, 0)) }; check(simd_distance(c.body, seat) < 1.5, "stays while the hand moves a little")
 
