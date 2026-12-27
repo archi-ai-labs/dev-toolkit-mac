@@ -200,6 +200,8 @@ final class Tunnel {
     var onOpen: (Int) -> Void = { _ in }
     private(set) var installDone: Int64 = 0
     private var process: Process?
+    /// NOW's own port, as the app's settings have it. NOW refuses what comes through a tunnel (now/src/origin.js).
+    var ownPort: () -> Int? = { nil }
     /// Tests answer the question here instead of in an alert.
     var asks: ((Kind, Int?) -> Bool)?
     /// And give the network's answers and the time here.
@@ -282,6 +284,10 @@ final class Tunnel {
             return done(L("A tunnel is already running. Stop it first.", "Đang có một tunnel chạy. Dừng nó trước đã."))
         }
         if kind == .quick { guard let port, (1...65535).contains(port) else { return done(L("No such port.", "Không có cổng này.")) } }
+        if kind == .quick, port == ownPort() {
+            return done(L("Dev Buddy's own port can't be shared: it only answers programs on this Mac.",
+                          "Không chia sẻ được cổng của chính Dev Buddy: cổng này chỉ trả lời chương trình trên máy này."))
+        }
         if kind == .named, !Self.hasToken { return done(L("Add your tunnel token first.", "Thêm token của tunnel trước đã.")) }
         guard asks?(kind, port) ?? confirm(kind, port: port) else { return done(L("Not shared.", "Chưa chia sẻ.")) }
         begin(kind, port: port)

@@ -232,6 +232,18 @@ mod tests {
             }
             assert_eq!(status(port, "POST /api/ai/nodes/groq", &bad, r#"{"baseUrl":"http://127.0.0.1:9/v1"}"#), 403);
         }
+        // Through a tunnel: Host already rewritten to this port, only the added header tells. A key changes nothing.
+        for name in ["Cf-Connecting-Ip", "Cf-Ray", "Cdn-Loop", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "Forwarded", "Via", "X-Real-Ip"] {
+            for key in ["", "Authorization: Bearer fake-key\r\n"] {
+                let bad = format!("{host}{name}: x\r\n{key}");
+                for r in routes.iter().chain(&["GET /api/stream", "GET /v1/audio/voices"]) {
+                    assert_eq!(status(port, r, &bad, ""), 403, "{r} {bad}");
+                }
+                for post in ["POST /v1/messages", "POST /v1/embeddings", "POST /v1/chat/completions", "POST /v1/audio/speech", "POST /api/ai/keys", "POST /api/open"] {
+                    assert_eq!(status(port, post, &bad, "{}"), 403, "{post} {bad}");
+                }
+            }
+        }
         assert_eq!(reached.load(Ordering::SeqCst), 0, "a refused request reached Node");
         assert!(!config.exists(), "a refused request changed ai.json");
 

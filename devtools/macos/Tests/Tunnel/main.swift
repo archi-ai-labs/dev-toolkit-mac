@@ -112,6 +112,12 @@ Task { @MainActor in
     t.asks = { _, _ in false }
     var said: String?; t.start(.quick, port: 3000) { said = $0 }
     check(said != nil && t.stage == .off && pids() == nil, "saying no opens nothing")
+    var questions = 0; t.asks = { _, _ in questions += 1; return true }
+    t.ownPort = { 4411 }
+    t.start(.quick, port: 4411) { said = $0 }
+    check(said == L("Dev Buddy's own port can't be shared: it only answers programs on this Mac.",
+                    "Không chia sẻ được cổng của chính Dev Buddy: cổng này chỉ trả lời chương trình trên máy này.") && questions == 0 && t.stage == .off && pids() == nil,
+          "NOW's own port is refused before the question")
     t.asks = { _, _ in true }
     t.start(.quick, port: 3000) { said = $0 }
     check(said == nil, "saying yes starts it")

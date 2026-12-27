@@ -57,6 +57,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A roomier chat:** the day's list and the lines of weather and news no longer sit over the conversation (news and what you
   follow are in the **Brief** tab), the header is one line, and the box is one line until you write more. The questions at hand
   show in an empty chat, or when you type `/`. An empty chat no longer loses its tabs and its box when the list is long.
+- Sharing a port refuses Dev Buddy's own port and says why: it only answers programs on this Mac.
 - Health › Limits: each group in the list has an icon and a title that stands out, with its items indented under it.
 - Health › Limits opens with four main measures instead of fourteen. The rest are under one button; any that is past its
   limit, changed, switched off or has a suggestion shows by itself.
