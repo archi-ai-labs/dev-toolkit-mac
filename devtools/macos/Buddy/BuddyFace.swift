@@ -63,6 +63,8 @@ struct FaceParams: Equatable {
     /// 1 = a glass of water at the mouth in the right hand. `sip`, 0...1, is how far it is tipped; set by `alive`.
     var glass: Double = 0
     var sip: Double = 0
+    /// How red the eyes of an angry Archi are: 0 still green, 1 red, more while it works itself up.
+    var ire: Double = 1
     /// How far the face is turned away: 1 shows only the back of the head. Sulking.
     var away: Double = 0
     /// 1 = spirals for eyes (dizzy); `roll`, radians, is how far they have turned. Set by `alive`.
@@ -192,6 +194,19 @@ enum Beat {
         case .talking, .scratching, .itching, .walking, .pullUp, .drinking, .eating, .giggling: (t * 30).rounded(.down) / 30
         default: at(mood, t)
         }
+    }
+    /// A solid character with a manner of its own (Archi) moves a little now and then while it stands about: one act of
+    /// `idleFor` seconds in every `idleEvery`, each time the next of `idleActs`. In between it is as still as the others.
+    static let idleEvery = 14.0, idleFor = 4.0, idleActs = 5
+    static func idle(_ t: Double) -> Double {
+        let into = t.truncatingRemainder(dividingBy: idleEvery) - (idleEvery - idleFor)
+        return into > 0 ? ((t - into) * 1000 + (into * 30).rounded(.down) / 30 * 1000).rounded() / 1000 : 0
+    }
+    /// Which act that is, and how far along (0...1).
+    static func act(_ beat: Double) -> (Int, Double)? {
+        guard beat > 0 else { return nil }
+        let turn = (beat / idleEvery).rounded(.down), into = beat - turn * idleEvery - (idleEvery - idleFor)
+        return (Int(turn) % idleActs, min(1, max(0, into / idleFor)))
     }
     /// How far the mouth is open while speaking: syllables of different sizes, with a short breath now and then.
     static func mouth(_ beat: Double) -> Double {
@@ -392,6 +407,9 @@ enum IdleBounce {
         (5.62, 0, -0.06), (5.84, 2.6, 0.04), (6.04, 0, -0.045), (6.24, 1.3, 0.02), (6.46, 0, -0.012), (6.7, 0, 0),
         (period, 0, 0),
     ]
+    /// A warrior does not bounce (Archi): it stands its ground and breathes, slow and deep.
+    static let steadyPeriod = 5.2
+    static let steadyKeys: [(t: Double, up: Double, squash: Double)] = [(0, 0, 0), (2.2, 0, 0.011), (2.7, 0, 0.011), (4.6, 0, 0), (steadyPeriod, 0, 0)]
     /// Quiet mode: slow breaths only, no bounce.
     static let calmPeriod = 9.0
     static let calmKeys: [(t: Double, up: Double, squash: Double)] = [(0, 0, 0), (4.5, 0, 0.008), (calmPeriod, 0, 0)]

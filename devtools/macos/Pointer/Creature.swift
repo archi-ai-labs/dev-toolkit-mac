@@ -17,7 +17,7 @@ struct Creature {
     /// Something flat on the head: an eye or the mouth.
     struct Spot { var place: SIMD4<Float>, way: SIMD4<Float>, look: SIMD4<Float> }  // x, y, radius, how much is seen; its lean, kind; glad, shut, turning, angle
 
-    enum Kind: String, CaseIterable { case cat, robot }
+    enum Kind: String, CaseIterable { case cat, robot, archi }
     var kind = Kind.cat
     enum Doing { case rest, sit, sleep, go, pat, carry, dizzy, roll, call, wait }
 
@@ -37,7 +37,13 @@ struct Creature {
     private var aside = false, slowFor: Float = 0, asideAt = SIMD2<Float>.zero
     /// 0...1: how dizzy it is, from a hand that goes round and round.
     private(set) var dizzy: Float = 0
-    private var reeling: Float = 0, wound: Float = 0, handWay = SIMD2<Float>.zero, handWas: SIMD2<Float>?
+    private(set) var reeling: Float = 0
+    /// Archi does not reel: it roars, and then strikes the pointer with lightning. How often it did, and when in its anger.
+    private(set) var strikes = 0
+    static let strikeAt: Float = 1.7
+    /// 0...1: how much it sweats from hauling the chain; dries slowly.
+    private(set) var sweat: Float = 0
+    private var wound: Float = 0, handWay = SIMD2<Float>.zero, handWas: SIMD2<Float>?
     static let turnsToReel: Float = 3, reelTime: Float = 3.2
     /// How often it called of its own accord, which can be heard: twice when it is stroked (the hand goes quickly to and fro), once when
     /// the hand comes back after a long rest, and once in a long while. Not more than one of the last two in `quiet` seconds.
@@ -90,7 +96,7 @@ struct Creature {
         if input.pressed && !was.pressed { clicks += 1; patting = Self.patTime; pressedAt = input.at }
         if input.scrolled != 0 {
             if roll < 0.05 && spin == 0 { home = body - input.at; side = cos(head) < 0 ? -1 : 1; shift = 0 }
-            rolling = 0.3; rollWay = input.scrolled < 0 ? 1 : -1; rollSpeed = min(15, 6 + abs(input.scrolled) / max(dt, 0.004) * 0.006)
+            rolling = 0.3; rollWay = input.scrolled < 0 ? 1 : -1; rollSpeed = min(15, 6 + abs(input.scrolled) / max(dt, 0.004) * 0.006) * (kind == .archi ? 0.5 : 1)   // the chain is heavy
         }
         if input.louder { calling = calling > 0 ? max(calling, 0.7) : 1.2 }
         carries = input.pressed && (carries || simd_distance(input.at, pressedAt) > 6)
@@ -120,8 +126,10 @@ struct Creature {
         let handWent = (at - (handWas ?? at)) / dt, wayBefore = handWay; handWas = at
         handWay += (handWent - handWay) * (1 - exp(-30 * dt))
         if simd_length(handWay) > 150, simd_length(wayBefore) > 150 { let d = Self.turn(atan2(wayBefore.y, wayBefore.x), atan2(handWay.y, handWay.x)); if abs(d) < 0.5 { wound += d }; wound *= exp(-0.12 * dt) } else { wound *= exp(-2.5 * dt) }
-        reeling = max(0, reeling - dt)
-        if reeling > 0 || was.pressed { wound = 0 } else if abs(wound) > Self.turnsToReel * 2 * .pi { wound = 0; reeling = Self.reelTime }
+        let reeled = reeling; reeling = max(0, reeling - dt)
+        if kind == .archi, reeled > Self.strikeAt, reeling <= Self.strikeAt, !carries { strikes += 1 }
+        sweat = eased(sweat, rolling > 0 ? 1 : 0, rolling > 0 ? 1.6 : 0.8, dt); if rolling == 0, sweat < 0.02 { sweat = 0 }
+        if reeling > 0 || was.pressed { wound = 0 } else if abs(wound) > Self.turnsToReel * 2 * .pi { wound = 0; reeling = Self.reelTime; if kind == .archi { owed = 0; calls += 1; calling = 1.2; sinceCall = 0 } }
         dizzy = eased(dizzy, reeling > 0 && roll < 0.05 ? 1 : 0, 7, dt); if reeling == 0, dizzy < 0.005 { dizzy = 0 }
 
         // Aside or not: a short slow moment is enough; only a quick or a long way brings it back, so it does not come and go between two buttons.
@@ -134,10 +142,11 @@ struct Creature {
 
         // On a leash: it goes where the pointer went, and stops so that the pointer is just before its paws, never under it.
         let to = at - body, l = max(simd_length(to), 0.01), way = to / l
-        let room = SIMD2<Float>(35 + 44 * shy, way.y < 0 ? 33 + 21 * way.y * way.y + 24 * shy : 21 + 32 * shy)
+        let back = kind == .archi ? max(shy, dizzy) : shy   // steps back to strike
+        let room = SIMD2<Float>(35 + 44 * back, way.y < 0 ? 33 + 21 * way.y * way.y + 24 * back : 21 + 32 * back)
         let far = 1 / simd_length(way / room), clear = abs(home.x) > 18 || home.y * rollWay > 0
         shift = eased(shift, rolling > 0 && clear ? rollWay * 30 : 0, 5, dt)
-        let goal = roll > 0.05 ? at + home + SIMD2(0, shift) : at - way * far + SIMD2(sin(time * 3.7), 0.4 * cos(time * 2.9)) * 9 * dizzy   // rolls some way up or down beside the pointer
+        let goal = roll > 0.05 ? at + home + SIMD2(0, shift) : at - way * far + SIMD2(sin(time * 3.7), 0.4 * cos(time * 2.9)) * 9 * (kind == .archi ? 0 : dizzy)   // rolls some way up or down beside the pointer
         let off = simd_distance(goal, body)
         if carries || off > 9 { going = true } else if off < 1 && simd_length(speed) < 12 { going = false }
         let firm: Float = carries ? 3600 : 420
@@ -148,7 +157,7 @@ struct Creature {
         let fast = simd_length(speed)
 
         // What it does, and how far it is into each posture.
-        doing = calling > 0 ? .call : carries ? .carry : reeling > 0 ? .dizzy : was.waiting ? .wait : rolling > 0 ? .roll : going && fast > 25 ? .go : was.pressed || patting > 0 ? .pat
+        doing = kind == .archi && reeling > 0 && !carries ? .dizzy : calling > 0 ? .call : carries ? .carry : reeling > 0 ? .dizzy : was.waiting ? .wait : rolling > 0 ? .roll : going && fast > 25 ? .go : was.pressed || patting > 0 ? .pat
             : idle > Self.sleepAfter ? .sleep : idle > Self.sitAfter ? .sit : .rest
         let calm = !going || fast < 60
         sit = eased(sit, calm && (doing == .sit || doing == .wait) ? 1 : 0, calm ? 7 : 16, dt)
@@ -158,7 +167,7 @@ struct Creature {
         // Rolls as long as the hand scrolls, then on to the next time its feet are down.
         if doing == .roll { spinRate = eased(spinRate, rollWay * side * rollSpeed * roll, 12, dt); spin += spinRate * dt } else if spin != 0 {
             let whole = 2 * Float.pi, end = (spinRate > 0 ? ceil(spin / whole) : floor(spin / whole)) * whole, left = end - spin
-            let go = min(abs(left) * 9 + 1, 13) * dt
+            let go = min(abs(left) * 9 + 1, kind == .archi ? 7 : 13) * dt
             if go >= abs(left) { spin = 0; spinRate = 0 } else { spin += left > 0 ? go : -go }
         }
         let u = 1.2 - calling
@@ -169,9 +178,9 @@ struct Creature {
         look.y += abs(look.x) * (going ? 0.16 : 0.55)
         if !going && idle > 0.3 && look.y < 0 { look = SIMD2(cos(head) < 0 ? -1 : 1, 0.55) * 10 }   // stopped with its back to the viewer: comes round again
         var aim = simd_length(look) > 4 ? atan2(look.y, look.x) : head
-        if sit > 0.4 || lie > 0.1 { let s: Float = way.x < 0 ? 1 : -1; aim = .pi / 2 + s * (lie > 0.1 ? 0.75 : 0.3) }
+        if sit > 0.4 || lie > 0.1 { let s: Float = way.x < 0 ? 1 : -1; aim = .pi / 2 + s * (lie > 0.1 ? (kind == .archi ? 0.2 : 0.75) : 0.3) }
         if roll > 0.05 { aim = side < 0 ? .pi / 2 + 0.2 : .pi / 2 - 0.2 }
-        if dizzy > 0.3 { aim = .pi / 2 + sin(time * 4.3) * 0.5 }
+        if dizzy > 0.3 { aim = .pi / 2 + (kind == .archi ? 0 : sin(time * 4.3) * 0.5) }   // Archi does not reel, it is furious
         var rest = Self.turn(head, aim)
         if abs(rest) > 2.5 { rest = Self.turn(head, .pi / 2) >= 0 ? abs(rest) : -abs(rest) }   // straight back: turns with its face to the viewer
         let quick: Float = 9.5
@@ -191,7 +200,7 @@ struct Creature {
         lengthSpeed += ((1 + 0.55 * min(max(fast - 120, 0) / 800, 1) - length) * 260 - lengthSpeed * 17) * dt
         length += lengthSpeed * dt
         step = eased(step, min(fast / 150, 1), 16, dt)
-        phase += min(fast * 0.075, 21) * dt
+        phase += (kind == .archi ? min(fast * 0.058, 15) : min(fast * 0.075, 21)) * dt   // Archi takes long, heavy steps
     }
 
     // MARK: Body
@@ -212,10 +221,10 @@ struct Creature {
         return Self.foot + SIMD2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a))
     }
 
-    /// A cat has bones and spots, a robot pieces.
-    struct Shape { var bones: [Bone] = [], spots: [Spot] = [], pieces: [Piece] = [], top = SIMD2<Float>.zero }
+    /// A cat has bones and spots, the others pieces.
+    struct Shape { var bones: [Bone] = [], spots: [Spot] = [], pieces: [Piece] = [], top = SIMD2<Float>.zero, muzzle = SIMD2<Float>.zero }   // muzzle: the hand Archi's lightning leaves from
 
-    func shape() -> Shape { kind == .cat ? catShape() : robotShape() }
+    func shape() -> Shape { switch kind { case .cat: catShape(); case .robot: robotShape(); case .archi: archiShape() } }
 
     private func catShape() -> Shape {
         var out = Shape()

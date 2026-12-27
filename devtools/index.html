@@ -2854,7 +2854,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     </div>
     <div class="kblk" id="labPetBlk">
       <h2>Pointer companion</h2>
-      <p class="us-note">The arrow becomes a small dot, everywhere on this Mac, and a cat or a robot follows it. Your own pointer comes back when you switch this off or quit Dev Buddy. No permission needed.</p>
+      <p class="us-note">The arrow becomes a small dot, everywhere on this Mac, and a cat, a robot or Archi follows it. Your own pointer comes back when you switch this off or quit Dev Buddy. No permission needed.</p>
       <div class="krow2"><label class="kt" for="petOn">Follow my pointer</label><span class="kfx" id="petStill" hidden>only the dot, because Reduce motion is on</span><button class="tgl" type="button" role="switch" aria-checked="false" id="petOn"></button></div>
       <p class="set-err" id="petErr" role="alert" data-no-tr hidden></p>
       <div id="labPet" hidden>
@@ -3401,7 +3401,7 @@ const VI_STATIC = {
   "Tasks on this Mac": "Giao việc trên máy",
   "mouse and keyboard, after you approve": "dùng chuột và bàn phím, sau khi bạn duyệt",
   "Pointer companion": "Bạn đi theo chuột",
-  "The arrow becomes a small dot, everywhere on this Mac, and a cat or a robot follows it. Your own pointer comes back when you switch this off or quit Dev Buddy. No permission needed.": "Mũi tên thành một chấm nhỏ trên cả máy, và một con mèo hoặc robot đi theo. Chuột gốc trở lại khi bạn tắt mục này hoặc thoát Dev Buddy. Không cần quyền nào.",
+  "The arrow becomes a small dot, everywhere on this Mac, and a cat, a robot or Archi follows it. Your own pointer comes back when you switch this off or quit Dev Buddy. No permission needed.": "Mũi tên thành một chấm nhỏ trên cả máy, và một con mèo, robot hoặc Archi đi theo. Chuột gốc trở lại khi bạn tắt mục này hoặc thoát Dev Buddy. Không cần quyền nào.",
   "Follow my pointer": "Đi theo chuột",
   "only the dot, because Reduce motion is on": "chỉ có chấm nhỏ, vì máy đang bật Giảm chuyển động",
   "Companion": "Nhân vật",
@@ -10131,7 +10131,7 @@ function palTools() {
     list.push(palGo(L('Permissions: what Dev Buddy may do', 'Quyền: Dev Buddy được làm gì'), general, 'i-lock', () => { setSec = 'perm'; goTab('set') }, ['Permissions: what Dev Buddy may do' + ' ' + 'Quyền: Dev Buddy được làm gì', 'Settings Cài đặt']),
       palGo(L('Startup and the NOW server', 'Khởi động và server NOW'), general, 'i-laptop', () => { setSec = 'app'; goTab('set') }, ['Startup and the NOW server' + ' ' + 'Khởi động và server NOW', 'Settings Cài đặt']),
       palGo(L('Floating buddy (experimental)', 'Nhân vật nổi (thử nghiệm)'), L('Settings', 'Cài đặt'), 'i-star', () => { setSec = 'lab'; goTab('set') }, ['Floating buddy (experimental)' + ' ' + 'Nhân vật nổi (thử nghiệm)', 'Settings Cài đặt']),
-      palGo(L('Pointer companion: a cat or a robot', 'Bạn đi theo chuột: mèo hoặc robot'), L('Settings', 'Cài đặt'), 'i-cursor', () => { setSec = 'lab'; goTab('set') }, ['Pointer companion: a cat or a robot' + ' ' + 'Bạn đi theo chuột: mèo hoặc robot', 'Settings Cài đặt mouse']),
+      palGo(L('Pointer companion: a cat, a robot or Archi', 'Bạn đi theo chuột: mèo, robot hoặc Archi'), L('Settings', 'Cài đặt'), 'i-cursor', () => { setSec = 'lab'; goTab('set') }, ['Pointer companion: a cat, a robot or Archi' + ' ' + 'Bạn đi theo chuột: mèo, robot hoặc Archi', 'Settings Cài đặt mouse']),
       palGo(L('Work mode: Normal, Remote or Custom', 'Chế độ làm việc: Bình thường, Từ xa, Tuỳ chỉnh'), L('Settings', 'Cài đặt'), 'i-mac', () => { setSec = 'work'; goTab('set') }, ['Work mode: Normal, Remote or Custom' + ' ' + 'Chế độ làm việc: Bình thường, Từ xa, Tuỳ chỉnh', 'Settings Cài đặt']),
       palGo(L('About Dev Buddy: what it put on this Mac', 'Giới thiệu Dev Buddy: đã cài gì lên máy'), L('Settings', 'Cài đặt'), 'i-info', () => { setSec = 'about'; goTab('set') }, ['About Dev Buddy: what it put on this Mac' + ' ' + 'Giới thiệu Dev Buddy: đã cài gì lên máy', 'Settings Cài đặt']),
       palGo(L('Quit Dev Buddy', 'Thoát Dev Buddy'), general, 'i-x', () => appSend({ quit: true }), ['Quit Dev Buddy' + ' ' + 'Thoát Dev Buddy', 'Settings Cài đặt']),
@@ -10805,7 +10805,7 @@ function labPaint() {
   $('#labPerm').hidden = !tasks || !lack.length;
   $('#labPermFx').textContent = '! ' + L('Needs ', 'Cần ') + lack.join(' · ');
 }
-/* The cat or robot beside the pointer (Pointer/PointerPet.swift). `on` is what the Mac shows, not what was asked for. */
+/* The cat, robot or Archi beside the pointer (Pointer/PointerPet.swift). `on` is what the Mac shows, not what was asked for. */
 function petPaint(p) {
   $('#labPetBlk').hidden = !p; if (!p) return;
   for (const [id, on] of [['#petOn', p.on], ['#petYields', p.yields], ['#petSounds', p.sounds]]) $(id).setAttribute('aria-checked', String(!!on));
