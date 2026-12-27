@@ -1192,7 +1192,7 @@ private struct Drifting<Content: View>: View {
                     } else {
                         Color.clear.frame(maxWidth: .infinity).frame(height: tall).overlay {
                             Sliding(content: HStack(spacing: gap) { content(); content().accessibilityHidden(true) }.fixedSize(),
-                                    size: CGSize(width: one * 2 + gap, height: tall), lap: one + gap, speed: speed, since: start.addingTimeInterval(held), inset: Self.edge)
+                                    size: CGSize(width: one * 2 + gap, height: tall), lap: one + gap, speed: speed, since: start.addingTimeInterval(held), inset: Self.edge) { heldAt = heldAt ?? Date(); hovering = true }
                         }
                         .contentShape(Rectangle())   // the whole lane notices the pointer, gaps too
                     }
@@ -1224,9 +1224,12 @@ private struct Sliding<Content: View>: NSViewRepresentable {
     /// When the row stood at its start: the same clock as `Drifting.row(at:)`, so holding it does not make it jump.
     var since: Date
     var inset: CGFloat
+    /// Puts the real row in place of the picture, as the pointer does.
+    var hold: () -> Void
 
     final class Host: NSView {
         private let inner: NSHostingView<Content>
+        private var hold: () -> Void = {}
         private var run: (lap: CGFloat, speed: CGFloat, since: Date)?
         init(_ content: Content) {
             inner = NSHostingView(rootView: content)
@@ -1237,9 +1240,23 @@ private struct Sliding<Content: View>: NSViewRepresentable {
         }
         required init?(coder: NSCoder) { fatalError() }
         override var isFlipped: Bool { true }
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }   // the pointer brings the real row, which takes the click
+        // The pointer brings the real row, which takes the click. When the row came up under a pointer that lay still, nobody
+        // noticed the pointer: the click brings the real row and is then given to it.
+        override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) {}
+        override func mouseUp(with up: NSEvent) {
+            guard let window, bounds.contains(convert(up.locationInWindow, from: nil)) else { return }
+            hold()
+            DispatchQueue.main.async {
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    if let e = NSEvent.mouseEvent(with: type, location: up.locationInWindow, modifierFlags: up.modifierFlags, timestamp: up.timestamp,
+                                                  windowNumber: up.windowNumber, context: nil, eventNumber: up.eventNumber, clickCount: 1, pressure: 1) { window.sendEvent(e) }
+                }
+            }
+        }
         func show(_ s: Sliding) {
-            inner.rootView = s.content
+            inner.rootView = s.content; hold = s.hold
             let f = NSRect(origin: NSPoint(x: s.inset, y: 0), size: s.size)
             if inner.frame != f { inner.frame = f }
             guard run?.lap != s.lap || run?.speed != s.speed || run?.since != s.since else { return }

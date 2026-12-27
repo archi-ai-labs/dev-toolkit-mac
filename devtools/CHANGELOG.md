@@ -62,6 +62,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - "SITTING 52 min" in the menu bar, new in 1.31.0. The buddy still reminds you to take a break.
 
+### Fixed
+
+- **A question drifting by in the chat could not be clicked** when it came up under a pointer that lay still, for example after
+  an answer. The first click now works.
+
 ## [1.31.0] — 2026-12-25
 
 Much less processor time while it stands by, warning limits you set yourself, numbers under the buddy and in the menu bar
