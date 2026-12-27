@@ -43,6 +43,8 @@ import AppKit
     }
 
     private(set) var weather: Weather? = load("forecast", Weather.self) { didSet { Self.save("forecast", weather); onRead() } }
+    /// The list as last saved, for when the buddy is off and there is no reader (AgentHost/).
+    static var kept: [Follow] { load("follows", [Follow].self) ?? [] }
     private(set) var follows: [Follow] = load("follows", [Follow].self) ?? [] { didSet { Self.save("follows", follows); onRead() } }
     /// The headlines as last read. `failed`: the papers that did not answer.
     struct News { var at: Double, items: [Headline], failed: Set<String> = [], from: NewsChoice }

@@ -20,6 +20,7 @@ final class AgentCore {
     let habits: HabitStore?
     /// Set by the running app (AgentHost/); nil where there is none.
     var mac: AgentMacSource?
+    var news: AgentNewsSource?
     /// Told when something an agent (or an undo) changed, with the area, so what is open shows it.
     var onChange: (AgentLog.Area) -> Void = { _ in }
 
@@ -41,6 +42,8 @@ final class AgentCore {
                 guard let mac else { throw AgentError("The port list is not available.") }
                 return Self.ports(await mac.ports())
             },
+            "news.read": { [unowned self] a, _ in try await readNews(a) },
+            "news.follow": { [unowned self] a, who in try await changeFollows(a, client: who) },
         ]
     }
 
@@ -109,7 +112,8 @@ final class AgentCore {
         guard let entry = log.entry(id), entry.undone == nil else { return L("That change was already taken back.", "Thay đổi này đã được hoàn tác.") }
         let problem: String? = switch entry.area {
         case .habits: undoHabits(entry.undo)
-        case .follows, .characters: L("That can't be taken back here.", "Không hoàn tác được ở đây.")
+        case .follows: undoFollows(entry.undo)
+        case .characters: L("That can't be taken back here.", "Không hoàn tác được ở đây.")
         }
         if problem == nil {
             log.markUndone(id)
