@@ -13,8 +13,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **What is left today, on a small card beside the chat:** habits and the reminders you set, in the order of the day. Press one
   and it leaves the list; **Done** at the bottom brings it back. The list button in the chat's header hides the card, and then
-  shows how many are left. The card opens on a drawn lake and mountains in the light of the hour and the weather outside, with
-  your character on the bank: the day runs across the sky, and each thing to do hangs at its time.
+  shows how many are left. The card opens on a lifelike lake under snowy mountains, a 3D view made by code in the
+  light of the hour and the weather outside: the day runs across the sky, and each thing to do hangs at its time.
 - **AI agents on this Mac can work with Dev Buddy**, over the MCP server that was already on port 4400: read and change goals,
   habits, what you follow and the character library; read this Mac's health, open ports, AI usage and the news. Each change
   shows at once, with the name the agent gives itself and an Undo. An agent needs the key in the app's support folder. The

@@ -14,8 +14,6 @@ import SwiftUI
     /// Minutes after midnight: the light in the picture.
     @Published private(set) var minute = BuddyToday.clock()
     static var clock: () -> Int = { let c = Calendar.current.dateComponents([.hour, .minute], from: Date()); return (c.hour ?? 0) * 60 + (c.minute ?? 0) }
-    /// The character was changed: the one in the picture too.
-    func redraw() { objectWillChange.send() }
 
     /// The reminders still to come, taking one off, putting one back. Set by the controller.
     var reminders: () -> [BuddyReminder] = { [] }
@@ -120,9 +118,8 @@ struct TodayCard: View {
 
     private var scene: some View {
         let w = brief.on.contains(.weather) ? brief.weather.flatMap { $0.old(brief.now) ? nil : $0 } : nil, n = today.list.left.count
-        let l = DayLight(minute: today.minute, cloudy: (w?.code ?? 0) > 2 ? 1 : 0), words = l.words.color()
         func beads(_ i: [TodayList.Item], _ done: Bool) -> [(at: Int, done: Bool)] { i.compactMap { i in i.at.map { ($0, done) } } }
-        return DayScene(minute: today.minute, code: w?.code, beads: beads(today.list.left, false) + beads(today.list.done, true), next: today.list.left.first?.at, look: BuddySettings.look)
+        return DayScene(minute: today.minute, code: w?.code, beads: beads(today.list.left, false) + beads(today.list.done, true), next: today.list.left.first?.at)
             .accessibilityHidden(true)
             .overlay(alignment: .topLeading) {
                 if n > 0 {
@@ -130,14 +127,14 @@ struct TodayCard: View {
                         Text("\(n)").font(.system(size: 30, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
                         Text(L("left", "việc")).font(.system(size: 12, weight: .medium)).padding(.top, 5)
                     }
-                    .foregroundStyle(words).padding(.leading, 15).padding(.top, 4)
+                    .foregroundStyle(.white).shadow(color: .black.opacity(0.45), radius: 2, y: 0.5).padding(.leading, 15).padding(.top, 4)
                     .accessibilityElement(children: .ignore).accessibilityLabel(L("\(n) left today", "Hôm nay còn \(n) việc"))
                 }
             }
             .overlay(alignment: .topTrailing) {
                 if let w {
                     Button { brief.openTab(.weather) } label: {
-                        Text(Weather.degrees(w.temp)).font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(words).padding(.horizontal, 8).frame(minWidth: 28, minHeight: 28).contentShape(Rectangle())
+                        Text(Weather.degrees(w.temp)).font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(.white).shadow(color: .black.opacity(0.45), radius: 2, y: 0.5).padding(.horizontal, 8).frame(minWidth: 28, minHeight: 28).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).padding(.trailing, 7).padding(.top, 4).help(w.line(brief.now)).accessibilityLabel(OutsidePart.weather.name + ", " + Weather.degrees(w.temp) + ", " + w.line(brief.now))
                 }

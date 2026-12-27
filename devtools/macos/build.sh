@@ -197,6 +197,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS"
 mv "$tmp/DevTools" "$app/Contents/MacOS/DevTools"
 cp "$here/../index.html" "$app/Contents/Resources/index.html"
 cp "$here/Habits/habit-core.js" "$app/Contents/Resources/habit-core.js"   # the habit rules, run by Habits/HabitCore.swift
+cp "$here/Buddy/DayView.metal" "$app/Contents/Resources/DayView.metal"   # the view on the card of today, compiled when it runs (Buddy/BuddyDayPainter.swift)
 cp -R "$here/Habits/ui" "$app/Contents/Resources/habit-ui"               # the habit screens, the Habits tab (Habits/HabitTab.swift)
 [[ -f "$here/AppIcon.icns" ]] && cp "$here/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 mv "$tmp/DevToolsWidget" "$appex/Contents/MacOS/DevToolsWidget"

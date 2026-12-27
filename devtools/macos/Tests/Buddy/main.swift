@@ -216,9 +216,12 @@ do {
         check(m.left.map(\.text) == ["b", "c", "night", "none"] && m.done.map(\.text) == ["a", "said", "late"] && !m.done.contains(where: \.late), "đánh dấu lời hẹn thì nó sang phần đã xong")
         check(kept.untick(rem("late", 15), now: now) && !kept.untick(rem("said", 9), now: now) && kept.fired.map(\.id).contains("said") && kept.gone.isEmpty, "bỏ đánh dấu thì lời hẹn trở lại")
         check(TodayList.away(600, now: 600) == nil && TodayList.away(645, now: 600)?.contains("45") == true && TodayList.away(690, now: 600)?.contains("30") == true && TodayList.away(1000, now: 600)?.contains("40") == false, "còn bao lâu, nói ngắn")
-        // The picture: words that can be read at every minute, a path that stays in the sky, beads that never lie on each other.
-        let hard = (0...1440).flatMap { m in [0.0, 1].map { DayLight(minute: m, cloudy: $0).contrast } }.min() ?? 0
-        check(hard > 4.2, "chữ trên trời đọc được ở mọi giờ: \(hard)")
+        // The picture: light that changes softly, a path that stays in the sky, beads that never lie on each other.
+        let skies = (0...1440).map { DaySky(minute: $0, code: 1) }
+        func one(_ v: SIMD4<Float>) -> Bool { abs((v.x * v.x + v.y * v.y + v.z * v.z).squareRoot() - 1) < 0.001 }
+        check(skies.allSatisfy { one($0.sun) && one($0.glow) && one($0.lamp) && $0.key > 0.05 && $0.key < 0.35 && $0.lamp.w >= 0 } && zip(skies, skies.dropFirst()).allSatisfy { abs($0.key - $1.key) < 0.01 && abs($0.sun.w - $1.sun.w) < 0.7 && abs($0.set.x - $1.set.x) < 0.05 }, "ánh sáng đổi dần, không nhảy")
+        check(skies[720].sun.w > 50 && skies[1300].set.x == 1 && skies[1300].glow.w == 1 && skies[720].glow.w == 0 && skies[720].lamp.w == 0 && skies[1300].lamp.w > 0.2 && skies[1300].key < skies[720].key, "trưa có nắng, đêm có trăng và nhà lên đèn")
+        check([0, 1, 2].allSatisfy { DaySky.weather($0).cover < 0.3 } && [3, 45, 61, 73, 81, 95].allSatisfy { DaySky.weather($0).cover == 1 } && DaySky.weather(45).fog > DaySky.weather(61).fog && DaySky.step(723) == 720 && DaySky.step(1079) == 1078, "trời theo mã thời tiết, vẽ lại theo nhịp")
         let way = stride(from: 0, through: 1440, by: 5).map { DayPath.point($0) }
         check(way.allSatisfy { $0.x > 8 && $0.x < 212 && $0.y > 14 && $0.y < DayPath.shore } && zip(way, way.dropFirst()).allSatisfy { $0.x <= $1.x && hypot($0.x - $1.x, $0.y - $1.y) < 4 }, "đường trong ngày liền mạch, nằm trong trời")
         let beads = DayPath.beads([(500, true), (510, false), (512, false), (900, true)])

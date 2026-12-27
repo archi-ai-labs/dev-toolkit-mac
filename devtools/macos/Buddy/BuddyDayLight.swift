@@ -1,46 +1,43 @@
-import SwiftUI
+import Foundation
+import simd
 
-/// The light of an hour for the picture on the card of today (BuddyDayScene.swift): the colours from the sky down to the
-/// grass, and how much of night there is. Only sums; tested in Tests/Buddy.
-struct DayLight {
-    struct Tint: Equatable {
-        var r: Double, g: Double, b: Double
-        init(_ hex: Int) { r = Double(hex >> 16 & 255) / 255; g = Double(hex >> 8 & 255) / 255; b = Double(hex & 255) / 255 }
-        init(r: Double, g: Double, b: Double) { self.r = r; self.g = g; self.b = b }
-        func to(_ o: Tint, _ t: Double) -> Tint { Tint(r: r + (o.r - r) * t, g: g + (o.g - g) * t, b: b + (o.b - b) * t) }
-        var light: Double { func l(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }; return 0.2126 * l(r) + 0.7152 * l(g) + 0.0722 * l(b) }
-        /// The same light without its colour: what clouds do to a view.
-        func grey(_ t: Double) -> Tint { let v = 0.3 * r + 0.59 * g + 0.11 * b; return to(Tint(r: v * 0.93, g: v * 0.97, b: v * 1.03), t) }
-        func color(_ a: Double = 1) -> Color { Color(.sRGB, red: r, green: g, blue: b, opacity: a) }
+/// The light of a minute, for the painter of the view (BuddyDayPainter.swift, DayView.metal). Only sums; tested in Tests/Buddy.
+struct DaySky: Equatable {
+    /// As DayView.metal reads it: the sun and its height; where the disc stands in the picture and 1 for the moon; where the
+    /// land is lit from and how bright the windows are; then night, cover of clouds, fog, and the number of the sample.
+    var sun, glow, lamp, set: SIMD4<Float>
+    /// How bright the finished picture is on average: less at night, so that night looks like night.
+    var key: Float
+
+    init(minute m: Int, code: Int?) {
+        let t = Double(m), up = sin((t - 360) / 720 * .pi)
+        let high: Double = t < 360 ? -(360 - t) * 0.11 : t > 1080 ? -(t - 1080) * 0.11 : 58 * pow(max(up, 0), 1.3)
+        let p = DayPath.point(m), moon = m < DayPath.first || m >= 1100
+        let g = simd_normalize(SIMD3(Float((p.x - 110) / 183), Float((86 - p.y) / 183), 1))
+        let r = Float(max(high, -18) * .pi / 180), way = simd_normalize(SIMD3(moon && t > 1080 ? 0.18 : g.x, 0, 1))
+        let night = Float(min(max((-high - 3.5) / 7, 0), 1)), side: Float = p.x < 110 ? -1 : 1
+        let from = moon ? SIMD3<Float>(0.75, 0.55, -0.5) : SIMD3(side * (0.55 + 0.45 * Float(1 - up)), max(0.16, Float(up) * 0.8), -0.42)
+        let (cover, fog) = Self.weather(code)
+        let windows = min(max((0.5 - high) / 5, cover > 0.9 && high < 14 ? 0.5 : 0), 1)
+        sun = SIMD4(way.x * cos(r), sin(r), way.z * cos(r), Float(high)); glow = SIMD4(g, moon ? 1 : 0)
+        lamp = SIMD4(simd_normalize(from), Float(windows) * (0.25 + 0.3 * (1 - night))); set = SIMD4(night, cover, fog, 0)
+        let h = Float(high)
+        key = h > 0 ? 0.18 + 0.15 * min(h / 25, 1) : 0.18 - 0.115 * min(-h / 11, 1)
     }
-    var top, mid, low, lit, shade, far, near, hill, ground: Tint
-    /// 0 by day, 1 at night.
-    var night: Double
-
-    private static let hours: [(at: Double, tints: [Int], night: Double)] = [
-        (270, [0x0A1030, 0x1A2558, 0x3B4687, 0x56629C, 0x2B3569, 0x34407A, 0x202B58, 0x141D40, 0x0B1229], 1),
-        (345, [0x2F3F7E, 0xA184B4, 0xF9B494, 0xFFD6C2, 0xA981AC, 0x8C82B4, 0x5A5F96, 0x3B476F, 0x232D4C], 0.35),
-        (440, [0x4E97D6, 0xA3CFEE, 0xFFE8CB, 0xFFFFFF, 0xCBD7EA, 0xA6BDDE, 0x6C91BE, 0x4A8474, 0x2C6049], 0),
-        (690, [0x2F84D3, 0x7DBCEE, 0xDCF1FA, 0xFFFFFF, 0xC3D7EA, 0x97B9DC, 0x5784B3, 0x468F62, 0x2C6C43], 0),
-        (930, [0x4289CE, 0x9CC8E6, 0xFBEBCB, 0xFFFBF0, 0xD5D3DC, 0xA5B4D2, 0x6B82AC, 0x5A8A5C, 0x37663F], 0),
-        (1010, [0x5B87BE, 0xEDBD8E, 0xFFDE9C, 0xFFF0CF, 0xDDA488, 0xBE9CA8, 0x857196, 0x66735B, 0x3F4F38], 0),
-        (1075, [0x45478C, 0xCB6A8A, 0xFFA95F, 0xFFC497, 0x8D5587, 0x91608F, 0x5B4478, 0x3D3258, 0x251F3B], 0.15),
-        (1130, [0x1F275F, 0x5A4A8E, 0xD98689, 0xA77CA2, 0x483F7C, 0x504B88, 0x32336A, 0x212550, 0x131733], 0.7),
-        (1200, [0x0A1030, 0x1A2558, 0x3B4687, 0x56629C, 0x2B3569, 0x34407A, 0x202B58, 0x141D40, 0x0B1229], 1)]
-
-    init(minute: Int, cloudy: Double = 0) {
-        let m = Double(min(max(minute, 0), 1440)), h = Self.hours
-        let i = min(max(h.firstIndex { $0.at > m } ?? h.count, 1), h.count - 1), a = h[i - 1], b = h[i]
-        let t = min(max((m - a.at) / (b.at - a.at), 0), 1)
-        let c = zip(a.tints, b.tints).map { Tint($0).to(Tint($1), t).grey(cloudy * 0.7) }
-        (top, mid, low, lit, shade, far, near, hill, ground) = (c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
-        night = a.night + (b.night - a.night) * t
+    /// How much of the sky is closed and how thick the air is, by the code of the weather service.
+    static func weather(_ code: Int?) -> (cover: Float, fog: Float) {
+        switch code ?? 1 {
+        case ...0: (0.03, 0)
+        case 1: (0.1, 0)
+        case 2: (0.17, 0)
+        case 45, 48: (1, 0.4)
+        case 3: (1, 0)
+        case 71...77, 85, 86: (1, 0.16)
+        default: (1, 0.1)
+        }
     }
-
-    static let ink = Tint(0x081222)
-    /// White or ink over the sky, whichever reads better.
-    var words: Tint { let l = top.to(mid, 0.3).light; return 1.05 / (l + 0.05) >= (l + 0.05) / (Self.ink.light + 0.05) ? Tint(0xFFFFFF) : Self.ink }
-    var contrast: Double { let l = top.to(mid, 0.3).light + 0.05, w = words.light + 0.05; return max(l, w) / min(l, w) }
+    /// The minute that is painted: every four, every two while the sun comes and goes, when the light changes fast.
+    static func step(_ m: Int) -> Int { (330..<450).contains(m) || (1000..<1170).contains(m) ? m / 2 * 2 : m / 4 * 4 }
 }
 
 /// Where a time of the day stands in the picture: up and down with the sun until 18:00, then up with the moon.
