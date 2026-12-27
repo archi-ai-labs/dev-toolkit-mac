@@ -150,10 +150,11 @@ suite "$tmp/run-agent-tests" "$here/Habits/habit-core.js" -- -target $app_target
 pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArt}.swift)
 suite "$tmp/run-pointer-tests" -- -target $app_target "${pointer_core[@]}" "$here/Tests/Pointer/main.swift"
 
-# The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved and the log commands, whole and cut at random places.
+# The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved, the log commands, whole and cut
+#    at random places; the keys, what is folded, and what a click on a notification opens.
 term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift "$here"/Term/TermSpace.swift "$here"/Term/TermLibrary.swift)
 sftp_core=("${term_core[@]}" "$here"/Term/TermSftp.swift "$here"/Term/TermFiles.swift)
-suite "$tmp/run-term-tests" -- -target $app_target "${term_core[@]}" "$here/Tests/Term/main.swift"
+suite "$tmp/run-term-tests" -- -target $app_target "${term_core[@]}" "$here"/Tools/Notice.swift "$here/Tests/Term/main.swift"
 # The same with real programs on a pseudo-terminal (a shell, vim, less, top, a pretend ssh); no network. Always runs.
 suite live env SECRET_X=1 "$tmp/run-termpty-tests" -- -target $app_target "${term_core[@]}" "$here/Tests/TermPty/main.swift"
 suite live "$tmp/run-termsftp-tests" -- -target $app_target "${sftp_core[@]}" "$here/Tests/TermSftp/main.swift"

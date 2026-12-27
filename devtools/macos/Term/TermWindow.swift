@@ -26,11 +26,55 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             if !isQuiet { NSApp.setActivationPolicy(.regular) }
             w.newPage()
         }
+        w.waits = false; backUntil = 0
         if isQuiet { return w.orderFrontRegardless() }
         NSApp.activate(ignoringOtherApps: true)
         if w.isMiniaturized { w.deminiaturize(nil) }
         w.makeKeyAndOrderFront(nil)
         w.focusScreen()
+    }
+    /// Where the window stood among those of other apps when Dev Buddy was last made the app in front. macOS brings the window
+    /// forward with it, whatever that was for.
+    private static var place: (above: Int, front: pid_t?, at: TimeInterval)?
+    private static var backUntil: TimeInterval = 0
+    /// It was put back behind the others, and does not take the keyboard (which would bring it forward) until it is asked for.
+    private var waits = false
+    override var canBecomeKey: Bool { !waits }
+    override var canBecomeMain: Bool { !waits }
+    /// For `applicationWillBecomeActive`: the order is still the old one then.
+    static func notePlace() {
+        place = nil
+        if ProcessInfo.processInfo.systemUptime >= backUntil { open_?.waits = false }
+        guard let w = open_, w.isVisible, !w.isMiniaturized,
+              let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return }
+        let usual = all.filter { $0[kCGWindowLayer as String] as? Int == 0 && $0[kCGWindowNumber as String] is Int }
+        guard let i = usual.firstIndex(where: { $0[kCGWindowNumber as String] as? Int == w.windowNumber }), i > 0, let above = usual[i - 1][kCGWindowNumber as String] as? Int else { return }   // it was on top already: it stays there
+        let now = ProcessInfo.processInfo.systemUptime
+        place = (above, (usual[0][kCGWindowOwnerPID as String] as? Int32).flatMap { $0 == getpid() ? nil : $0 }, now)
+        if now < backUntil { DispatchQueue.main.async { stepBack() } }
+    }
+    /// Dev Buddy came to the front for something else: the terminal goes back under the window it was under. True when it stood
+    /// behind another app. Called before the app is in front, it holds for the next moment too.
+    @discardableResult
+    static func stepBack() -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        backUntil = now + 1.5
+        guard let w = open_, let p = place, now - p.at < 2 else { return !NSApp.isActive }
+        w.waits = true
+        // Again a moment later: macOS may bring it forward only after the click was told.
+        for t in [0, 0.03, 0.12, 0.3] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak w] in if let w, w.waits { w.order(.below, relativeTo: p.above) } }
+        }
+        return true
+    }
+    /// The panel that a notification opened is shut: the keyboard goes back to the app the person was in, not to the terminal.
+    static func panelShut() {
+        guard open_?.waits == true, let pid = place?.front else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {   // a click on another window has been taken by then
+            guard open_?.waits == true, NSApp.isActive, NSApp.keyWindow == nil, let app = NSRunningApplication(processIdentifier: pid) else { return }
+            NSApp.yieldActivation(to: app)
+            app.activate(from: .current)
+        }
     }
     /// Another theme or language: the same tabs, drawn anew.
     static func restyle() { open_?.build() }
@@ -565,6 +609,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     /// The tabs and the list lie over the title bar, so macOS never sees two clicks there: they are taken here.
     override func sendEvent(_ e: NSEvent) {
+        if waits, e.type == .leftMouseDown { waits = false; makeKeyAndOrderFront(nil) }
         // The panel of commands goes when the terminal beside it is wanted again.
         if e.type == .leftMouseDown, attachedSheet == nil, let root, root.drawer, root.isPage(root.convert(e.locationInWindow, from: nil)) { root.drawer = false }
         super.sendEvent(e)

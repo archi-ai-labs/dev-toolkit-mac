@@ -381,5 +381,17 @@ do {
     check(TermCommand(text: " docker logs -f  ").tidied.text == "docker logs -f " && TermCommand(text: "   ").tidied.text.isEmpty, "one space at the end stays")
 }
 
+// What a click on a notification opens.
+do {
+    func t(_ id: String, _ category: String = "", _ session: String? = nil, _ action: String? = nil) -> Notice.Target? { Notice.target(id: id, category: category, session: session, action: action) }
+    check(t(Notice.health + "swap.used") == .health("swap.used") && t(Notice.health + "proc.ram:Some App") == .health("proc.ram:Some App"), "a health alert: the Health page at that alert")
+    check(t(Notice.waiting + "1", "", "local_ab") == .session("local_ab") && t(Notice.waiting + "1", "", "host:app") == .session("host:app"), "a waiting session: that session")
+    check(t(Notice.waiting + "1") == .sessions && t(Notice.waiting + "1", "", "https://x.example") == .sessions, "a session that cannot be opened: the list of them")
+    check(t("tunnel-open", Notice.link) == .ports, "a shared link: Ports")
+    check(t("update-9.9.9", Notice.update) == .about && t("update-9.9.9", Notice.update, nil, Notice.updateNow) == .update && t("update-9.9.9", Notice.update, nil, Notice.updateLater) == nil, "an update: About, its button installs, Later does nothing")
+    check(t("something") == .home && t("something", "", nil, "close") == nil, "another kind: the panel; another button: nothing")
+    check(Notice.isDock(at: 100, heard: nil) && Notice.isDock(at: 100, heard: 60) && !Notice.isDock(at: 100, heard: 100.1) && !Notice.isDock(at: 100, heard: 99.9), "the Dock, or the notification just before or after")
+}
+
 print(failures == 0 ? "OK — \(checks) terminal checks passed" : "\(failures)/\(checks) terminal checks FAILED")
 exit(failures == 0 ? 0 : 1)

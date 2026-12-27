@@ -104,7 +104,7 @@ enum HealthCLI {
                 c.subtitle = "Mac Health"
                 if a.level == .bad { c.sound = .default }
                 let done = DispatchSemaphore(value: 0)
-                center.add(UNNotificationRequest(identifier: "mac-health.\(a.key)", content: c, trigger: nil)) { err in
+                center.add(UNNotificationRequest(identifier: Notice.health + a.key, content: c, trigger: nil)) { err in
                     if let err { log += "mac-health: notification failed: \(err.localizedDescription)\n" }
                     done.signal()
                 }

@@ -759,8 +759,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             c.body = x.project.map { "\(x.title) · \($0)" } ?? x.title
             c.sound = .default
             c.threadIdentifier = "claude-waiting"
-            if let open = x.open { c.userInfo = ["ccdId": open] }
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "claude-waiting-\(x.id)", content: c, trigger: nil))
+            if let open = x.open { c.userInfo = [Notice.session: open] }
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Notice.waiting + x.id, content: c, trigger: nil))
         }
     }
 
@@ -777,7 +777,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                         c.title = title
                         c.body = L("Click to copy it from the Ports page.", "Bấm để vào trang Cổng và chép link.")
                         c.sound = .default
-                        c.categoryIdentifier = Self.linkCategory
+                        c.categoryIdentifier = Notice.link
                         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "tunnel-open", content: c, trigger: nil))
                     } else if panelOpen { self?.web.evaluateJavaScript("toast('\(title)')") }
                 }
@@ -786,28 +786,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard popover.isShown, loaded else { return tell(panelOpen: false) }
         web.evaluateJavaScript("document.body.dataset.tab") { tab, _ in if tab as? String != "ports" { tell(panelOpen: true) } }
     }
-    static let linkCategory = "tunnel.open"
 
     func setNotifyWaiting(_ on: Bool) {
         notifyWaiting = on
         seenWaiting = Set(nowBadge.waitingList.map(\.id))   // only sessions that start waiting from now on
     }
 
-    // Show the banner even while Dev Buddy is in front, and open the session when its notification is clicked.
+    // Show the banner even while Dev Buddy is in front, and open what a notification is about when it is clicked.
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification,
                                 withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         done([.banner, .sound])
     }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse,
                                 withCompletionHandler done: @escaping () -> Void) {
-        if r.notification.request.content.categoryIdentifier == Release.category {
-            if r.actionIdentifier == Release.updateAction { updateFromMenu() }
-            else if r.actionIdentifier == UNNotificationDefaultActionIdentifier { openAbout(via: "update") }
-            return done()
+        defer { done() }
+        let q = r.notification.request
+        noticeAt = ProcessInfo.processInfo.systemUptime
+        let action = r.actionIdentifier == UNNotificationDefaultActionIdentifier ? nil : r.actionIdentifier
+        if let t = Notice.target(id: q.identifier, category: q.content.categoryIdentifier, session: q.content.userInfo[Notice.session] as? String, action: action) { open(t) }
+    }
+    /// When the last click on a notification came in.
+    private var noticeAt: TimeInterval?
+    private func open(_ t: Notice.Target) {
+        // The click has made Dev Buddy the app in front, and its terminal with it: that goes back to where it was.
+        let behind = TermWindow.stepBack()
+        switch t {
+        case .health(let key):
+            if let args = jsLiteral([key]) { runInPage("openHealthAlert(\(args)[0])") }
+            show(via: "notification")
+        case .session(let id): openClaudeSession(id)
+        case .sessions: switchTab("nowsess"); show(via: "notification")
+        case .ports: switchTab("ports"); show(via: "notification")
+        case .about: openAbout(via: "update")
+        case .update: updateFromMenu()
+        case .home: show(via: "notification", home: true)
         }
-        if r.notification.request.content.categoryIdentifier == Self.linkCategory { switchTab("ports"); show(via: "notification"); return done() }
-        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_") || ccd.hasPrefix("host:") { openClaudeSession(ccd) }
-        done()
+        if behind { openedOverTerminal = false }
     }
 
     @objc func openNowTab() { switchTab("now"); show(via: "menu") }
@@ -834,6 +848,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The NOW tab holds a live connection that keeps the server scanning; drop it while the panel is closed.
     func popoverDidClose(_ n: Notification) {
         logPopoverClose()
+        TermWindow.panelShut()
         closeNowView()
         habitTab.close()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
@@ -1454,10 +1469,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     // Launching the app again (Dock, Spotlight) opens the panel. While a terminal is open the Dock icon is there for it.
+    // A click on a notification comes in here too, and that one opens what the notification is about.
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool {
-        if TermWindow.isOpen { TermWindow.open(); return false }
-        show(via: "reopen", home: true); return false
+        let at = ProcessInfo.processInfo.systemUptime
+        DispatchQueue.main.asyncAfter(deadline: .now() + Notice.wait) { [weak self] in
+            guard let self, Notice.isDock(at: at, heard: self.noticeAt) else { return }
+            if TermWindow.isOpen { TermWindow.open() } else { self.show(via: "reopen", home: true) }
+        }
+        return false
     }
+    func applicationWillBecomeActive(_ n: Notification) { TermWindow.notePlace() }
 
     @objc func clicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
