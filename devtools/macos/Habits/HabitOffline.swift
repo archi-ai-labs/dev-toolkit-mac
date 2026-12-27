@@ -125,10 +125,13 @@ struct HabitDraft: Equatable {
     init?(json: String) {
         guard json.count <= 2_000, let obj = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else { return nil }
         for p in Part.allCases {
-            if let v = (obj[p.rawValue] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !v.isEmpty { parts[p] = String(v.prefix(120)) }
+            if let v = (obj[p.rawValue] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !Self.blank(v) { parts[p] = String(v.prefix(120)) }
         }
         if parts.isEmpty { return nil }
     }
+
+    /// Nothing, or only the "…" of the pattern the model was shown.
+    static func blank(_ s: String) -> Bool { s.trimmingCharacters(in: CharacterSet(charactersIn: "….").union(.whitespacesAndNewlines)).isEmpty }
 
     var missing: [Part] { Part.allCases.filter { parts[$0] == nil } }
     var complete: Bool { missing.isEmpty }

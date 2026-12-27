@@ -64,6 +64,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The buddy with a model from Ollama** no longer thinks in silence before it answers: a Qwen model took over a minute, now
+  a second or two.
+- **A habit the buddy offered could go missing**, with the words after it, when the model closed its command with spaces. Words
+  copied from the buddy's own instructions no longer become a habit.
 - **A question drifting by in the chat could not be clicked** when it came up under a pointer that lay still, for example after
   an answer. The first click now works.
 

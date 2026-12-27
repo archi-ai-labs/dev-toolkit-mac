@@ -793,9 +793,9 @@ do {
     for far in ["http://192.0.2.1:8000", "https://example.com", "http://127.0.0.1.example.com:8000", "http://127.0.0.1@example.com", ""] { check(at(far, file) == "http://127.0.0.1:8123", "không ra khỏi máy: \(far)") }
     check(LocalAI.omlx(saved: nil, settings: Data(#"{"server":{"distributed_inference_enabled":true}}"#.utf8)).spread && !LocalAI.omlx(saved: nil, settings: Data(file.utf8)).spread, "biết khi oMLX chia model cho máy khác")
 
-    // What is sent: thinking off and the key for oMLX only.
+    // What is sent: thinking off for both, the key for oMLX only.
     let ra = try! a.chatRequest(talk, key: "k-123", system: ""), rb = try! b.chatRequest(talk, key: "k-123", system: ""), rc = try! b.chatRequest(talk, key: "", system: "")
-    check(body(ra)["reasoning_effort"] == nil && body(rb)["reasoning_effort"] as? String == "none" && body(rb)["model"] as? String == "same", "oMLX không nghĩ thành tiếng, Ollama giữ như cũ")
+    check(body(ra)["reasoning_effort"] as? String == "none" && body(rb)["reasoning_effort"] as? String == "none" && body(rb)["model"] as? String == "same", "model trên máy không nghĩ thành tiếng")
     check(ra.value(forHTTPHeaderField: "authorization") == nil && rb.value(forHTTPHeaderField: "authorization") == "Bearer k-123" && rc.value(forHTTPHeaderField: "authorization") == nil, "khoá của oMLX không tới Ollama")
     check(!b.ready(.locked) && !b.ready(.spread) && !b.ready(.off) && b.ready(.models(["same"])) && !b.needsKey && !b.canAct, "chỉ cho gõ khi oMLX trả lời được")
     check(b.owns(name: "OMLX_API_KEY") && !b.owns(name: "OPENAI_API_KEY") && !b.owns(name: "OLLAMA_KEY"), "chỉ nhận khoá của oMLX")
@@ -991,6 +991,10 @@ do {
     check(asked.count == 1, "mỗi lệnh habit chỉ hỏi app một lần")
     check(BuddyMarks.split(habitAns).changes.isEmpty, "không có thói quen thì không có nút")
     check(BuddyMarks.split(habitAns) { _ in nil }.changes.isEmpty, "đề xuất không làm được thì không có nút")
+    let loose = BuddyMarks.split("Nhé.\n[[habit {\"do\":\"log\",\"habit\":\"a\"} ] ]\nXong [[size small]]") { _ in "x" }
+    check(loose.changes.count == 2 && loose.shown == "Nhé.\n\nXong", "ngoặc đóng có dấu cách vẫn nhận, không mất nút hay chữ phía sau")
+    check(BuddyMarks.split("Thử [[suggest a [b] ] c]] nhé").shown == "Thử  nhé", "ngoặc lẻ trong chữ không cắt lệnh sớm")
+    check(BuddyMarks.split(#"[[habit {"do":"edit","habit":"a","text":"…"}]]"#) { _ in "x" }.changes.isEmpty && HabitDraft(json: #"{"text":"…","after":"Pha cà phê"}"#)?.parts == [.after: "Pha cà phê"], "chép lại dấu … của mẫu thì không thành dữ liệu")
     check(BuddyMarks.split("[[habit [1,2]]]") { _ in "x" }.changes.isEmpty && BuddyMarks.split("[[habit không phải json]]") { _ in "x" }.changes.isEmpty, "chỉ nhận một đối tượng JSON")
     let withHabits = BuddyMind.prompt(persona: "P", guide: false, changes: true, instructions: "", memory: [], settings: nil, state: nil, habits: "- “Mở sách”")
     check(withHabits.contains("<habits>\n- “Mở sách”\n</habits>") && withHabits.contains("[[habit {\"do\":\"log\""), "prompt có thói quen và cách đề xuất")
