@@ -50,6 +50,7 @@ extension Creature {
         let round = SIMD2(cos(spin), sin(spin)), centre = SIMD2(Self.foot.x, Self.foot.y - Self.ball)
         func picture(_ g: SIMD2<Float>, _ z: Float) -> SIMD2<Float> {
             let q = Self.seen(g, z), p = SIMD2(q.x, q.y)
+            if dizzy > 0 { return reeled(p) }
             if spin == 0 { return p }
             let d = p - centre; return centre + SIMD2(d.x * round.x - d.y * round.y, d.x * round.y + d.y * round.x)
         }
@@ -73,7 +74,7 @@ extension Creature {
                 before.append((foot.y - 40, [Piece([from, to], 2.6, 0xC9441F, line: line, part: s > 0 ? 1 : 2), Piece([to, toe], 3.3, to: 3.1, orange, line: line, part: s > 0 ? 3 : 4)]))
 
                 let (shoulder, sz) = solid(0, s * (w - 0.5), -0.5)
-                let cheer = max(call, 0) * 13, back = blown[2] * 9 * (1 - carry)
+                let cheer = max(call, 0) * 13 + dizzy * (4 + 4 * sin(time * 6 + s)), back = blown[2] * 9 * (1 - carry)
                 var (palm, pz) = solid(1.5 - cos(ph) * 6 * step - back, s * (w + 4.4 + 1.5 * call), -7.5 + cheer + 4 * hurry)
                 palm = simd_mix(palm, frame.f * 9 + frame.s * s * 11, SIMD2(repeating: down * (1 - call))); pz = lerp(pz, 6, down * (1 - call))
                 let holds = max(carry, pat * min(max(0.5 + s * frame.s.y * 2 + s * simd_dot(hand, frame.s) * 0.06, 0), 1))   // the arm nearer to the pointer taps
@@ -109,6 +110,12 @@ extension Creature {
             let blink: Float = time.truncatingRemainder(dividingBy: 4.1) < 0.13 ? 1 : 0, glad = max(call, pat) * (1 - ball)
             if wait > 0.5 {   // three dots that run
                 for i in 0..<3 { let n = max(0, sin(time * 7 - Float(i) * 1.1)); stroke([5.6 - Float(i) * 5.6, up + n * 1.6], [5.6 - Float(i) * 5.6, up + n * 1.6], 1.4 + n * 0.8, green) }
+            } else if dizzy > 0.5 {   // spirals that turn, and a wavy mouth
+                for s: Float in [-1, 1] {
+                    func at(_ i: Int) -> SIMD2<Float> { let t = Float(i) / 10, a = t * 10.5 - time * 7; return SIMD2(s * 5 + cos(a) * (0.3 + 3.2 * t), up + 1.4 + sin(a) * (0.3 + 3.2 * t)) }
+                    for i in 0..<10 { stroke(at(i), at(i + 1), 0.55, green) }
+                }
+                for i in 0..<4 { let y = { (i: Int) in up - 4.4 + (i % 2 == 0 ? 0.6 : -0.6) as Float }; stroke([Float(i) * 1.5 - 3, y(i)], [Float(i) * 1.5 - 1.5, y(i + 1)], 0.6, green) }
             } else {
                 for s: Float in [-1, 1] {
                     let x = s * 5, y = up + 1.6

@@ -10,6 +10,13 @@ enum CreatureArt {
     /// Beside the cat while it calls, small and without the mark at first, and while it sleeps.
     static func bubble(_ kind: Creature.Kind = .cat, loud: Bool, scale: CGFloat) -> CGImage? { draw(scale) { bubble($0, kind, loud) } }
     static func snore(scale: CGFloat) -> CGImage? { draw(scale) { snore($0) } }
+    /// One of those that go round its head when it is dizzy.
+    static func star(scale: CGFloat) -> CGImage? {
+        draw(scale) { pen in
+            let p = CGMutablePath(); p.addLines(between: (0..<10).map { let a = CGFloat($0) * .pi / 5 - .pi / 2, r: CGFloat = $0 % 2 == 0 ? 4.6 : 2.1; return at(cos(a) * r, sin(a) * r) }); p.closeSubpath()
+            pen.c.setStrokeColor(BuddyPen.rgb(white)); pen.c.setLineWidth(3); pen.c.addPath(p); pen.c.strokePath(); pen.fill(p, BuddyPen.rgb(orange))
+        }
+    }
     /// What a click leaves for a moment: a thin ring round the pointer.
     static func mark(scale: CGFloat) -> CGImage? {
         draw(scale) { pen in

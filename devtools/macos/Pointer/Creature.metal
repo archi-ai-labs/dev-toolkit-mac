@@ -53,6 +53,10 @@ fragment float4 creatureColour(Corner in [[stage_in]], constant Scene &s [[buffe
             c *= saturate(0.5 + (v.y - mix(-r - 2, 0.2, shut)) / soft);                  // shut: only the lower one
             float a = fract((atan2(v.y, v.x) - q.look.w) / (2 * M_PI_F));
             c *= 1 - q.look.z * smoothstep(0.66, 0.70, a);                               // waiting: an arc that turns
+            if (q.way.w > 0.5) {                                                         // dizzy: a spiral that turns
+                float2 w = p - q.place.xy; float far = length(w), at = fract(far / 2.3 - (atan2(w.y, w.x) + q.look.w) / (2 * M_PI_F));
+                c = saturate(0.5 - (abs(at - 0.5) * 2.3 - 0.5) / soft) * saturate(0.5 - (far - 4.6) / soft);
+            }
             tint = float3(0.96, 0.63, 0.235);
         }
         c *= smoothstep(0.05, 0.22, q.place.w) * black;

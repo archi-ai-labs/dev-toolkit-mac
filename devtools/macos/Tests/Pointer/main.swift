@@ -131,7 +131,7 @@ do {
     let spot = SIMD2<Float>(300, 300)
     run(&c, 1.5) { _ in .init(at: spot) }
     let rest = simd_distance(c.body, spot)
-    check(rest > 14 && rest < 55 && c.doing == .rest && c.pace == 20, "stands beside the pointer, not on it (\(rest)); only the tail moves")
+    check(rest > 20 && rest < 60 && c.doing == .rest && c.pace == 20, "stands beside the pointer, not on it (\(rest)); only the tail moves")
     let seat = c.body
     run(&c, 1) { t in .init(at: spot + SIMD2(sin(t * 9) * 4, 0)) }; check(simd_distance(c.body, seat) < 1.5, "stays while the hand moves a little")
 
@@ -197,6 +197,37 @@ do {
     run(&c, 130) { _ in .init(at: SIMD2(90, 0)) }; run(&c, 1) { t in .init(at: SIMD2(90 + t * 90, 0)) }; check(c.calls == 1, "greets after a long one (\(c.calls))")
     run(&c, 1210) { t in .init(at: SIMD2(180 + sin(t) * 80, 0)) }; check(c.calls == 3, "once in ten minutes of work (\(c.calls))")
     c = Creature(at: .zero); run(&c, 1) { t in .init(at: .zero, louder: t < 0.02) }; check(c.calls == 0 && c.call > 0, "a change of the volume shows the bubble but makes no sound")
+}
+
+// Makes room for what is under the pointer.
+do {
+    var c = Creature(at: SIMD2(-200, 0)); c.yields = true
+    run(&c, 0.5) { t in .init(at: SIMD2(-200 + t * 400, 0)) }; check(c.strength == 1, "there while the hand moves")
+    let near = simd_distance(c.body, .zero)
+    run(&c, 1.2) { _ in .init(at: .zero) }; let far = simd_distance(c.body, .zero)
+    check(far > 58 && c.strength < 0.3, "aside and faint once it stops (\(near) to \(far), \(c.strength))")
+    run(&c, 1) { _ in .init(at: .zero) }; check(c.pace == 20 && c.strength < 0.3, "and then at rest there (\(c.pace))")
+    run(&c, 1) { t in .init(at: SIMD2(t * 70, 0)) }; check(c.strength < 0.3, "stays aside on the way to the next button")
+    run(&c, 0.6) { t in .init(at: SIMD2(70 + t * 900, 0)) }; check(c.strength > 0.95, "back when the hand goes on")
+    run(&c, 0.6) { t in .init(at: SIMD2(610 + t * 200, 0), link: true) }; check(c.strength < 0.35, "at once on a link")
+    c.yields = false; run(&c, 1.5) { _ in .init(at: SIMD2(730, 0)) }; check(c.strength == 1 && simd_distance(c.body, SIMD2(730, 0)) < 60, "stays close and clear when that is off")
+}
+
+// Dizzy when the hand goes round and round, and only then.
+do {
+    for (kind, way) in [(Creature.Kind.cat, 1), (.robot, -1)] as [(Creature.Kind, Float)] {
+        var c = Creature(at: SIMD2(70, 0), kind: kind)
+        run(&c, 1) { t in .init(at: SIMD2(cos(t * 10) * 70, way * sin(t * 10) * 70)) }; check(c.doing != .dizzy, "one round and a half is nothing")
+        var seen = false, worst: Float = 0, last: Float = 0
+        run(&c, 1.6) { t in .init(at: SIMD2(cos(10 + t * 10) * 70, way * sin(10 + t * 10) * 70)) }; seen = c.doing == .dizzy && c.pace == 120
+        for _ in 0..<240 { c.step(1 / 120, .init(at: .zero)); let x = c.shape().top.x; if last != 0 { worst = max(worst, abs(x - last)) }; last = x }
+        check(seen && worst < 5, "dizzy after some rounds (\(kind), \(worst))")
+        run(&c, 4) { t in .init(at: SIMD2(t * 20, 0)) }; check(c.dizzy == 0 && c.doing != .dizzy, "and well again")
+    }
+    for (name, path) in [("to and fro", { t in SIMD2(sin(t * 28) * 45, 0) }), ("a figure of eight", { t in SIMD2(sin(t * 5) * 150, sin(t * 10) * 70) }), ("a slow curve", { t in SIMD2(cos(t * 0.8) * 300, sin(t * 0.8) * 300) })] as [(String, (Float) -> SIMD2<Float>)] {
+        var c = Creature(at: path(0)), ever = false; var t: Float = 0
+        while t < 12 { t += 1 / 60; c.step(1 / 60, .init(at: path(t))); ever = ever || c.doing == .dizzy }; check(!ever, "not dizzy from \(name)")
+    }
 }
 
 // The robot moves as the cat does; only its body is another.

@@ -19,6 +19,7 @@ import SwiftUI
     }
 
     @Published var sounds = UserDefaults.standard.object(forKey: "sounds") as? Bool ?? true { didSet { UserDefaults.standard.set(sounds, forKey: "sounds"); stage?.sounds = sounds } }
+    @Published var yields = UserDefaults.standard.object(forKey: "yields") as? Bool ?? true { didSet { UserDefaults.standard.set(yields, forKey: "yields"); stage?.yields = yields } }
     private var keeper: PointerKeeper?, watch: PointerWatch?
     static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Dev Buddy Pointer Trial")
 
@@ -29,7 +30,7 @@ import SwiftUI
         guard let keeper = try? PointerKeeper(server: server, folder: Self.folder) else { say("Không tạo được thư mục để giữ hình chuột gốc. Không đổi gì cả.", .bad); return }
         guard keeper.claim() else { say("Một bản khác đang mở, hãy dùng cửa sổ của bản đó.", .bad); return }
         self.keeper = keeper
-        if let painter { stage = CreatureStage(server: server, painter: painter); stage?.kind = kind; stage?.sounds = sounds }
+        if let painter { stage = CreatureStage(server: server, painter: painter); stage?.kind = kind; stage?.sounds = sounds; stage?.yields = yields }
         do { if try !keeper.restore().isEmpty { say("Lần trước app dừng đột ngột. Đã trả lại chuột gốc.", .good) } } catch { say(words(error), .bad) }
         let watch = PointerWatch(program: Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/PointerGuard"), folder: Self.folder)
         watch.lost = { [weak self] in self?.giveBack(because: "Phần canh trả chuột không chạy được nên đã trả lại chuột gốc.") }
@@ -161,11 +162,12 @@ struct TrialView: View {
                 Button("Trả lại chuột gốc") { trial.giveBack() }.keyboardShortcut(.cancelAction).controlSize(.large).disabled(!trial.usable)
                     .help("Phím Esc cũng được")
             }
+            Toggle("Né ra và mờ đi khi chuột dừng hoặc ở trên nút", isOn: $trial.yields).toggleStyle(.switch)
             HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: icon.0).foregroundStyle(icon.1); Text(trial.line).fixedSize(horizontal: false, vertical: true) }
                 .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
             Divider()
             TryArea()
-            Text("Lắc nhanh chuột qua lại để nựng, nó kêu hai tiếng. Quay lại sau lúc để yên lâu hoặc khoảng 10 phút một lần, nó kêu một tiếng.\nThử bấm, kéo một vật, cuộn, chỉnh âm lượng, rê thật nhanh. Để yên 9 giây thì ngủ, 25 giây thì ẩn. Trên ô chữ thì mờ đi.\nĐóng cửa sổ là chuột về như cũ. Nếu có gì lạ, đăng xuất rồi đăng nhập lại là máy tự về gốc.\nBản thử \(Bundle.main.infoDictionary?["TrialVersion"] as? String ?? "?")")
+            Text("Lắc nhanh chuột qua lại để nựng, nó kêu hai tiếng. Quay lại sau lúc để yên lâu hoặc khoảng 10 phút một lần, nó kêu một tiếng.\nXoay chuột vài vòng liền thì nó chóng mặt. Thử bấm, kéo một vật, cuộn, chỉnh âm lượng, rê thật nhanh. Để yên 9 giây thì ngủ, 25 giây thì ẩn. Trên ô chữ thì mờ đi.\nĐóng cửa sổ là chuột về như cũ. Nếu có gì lạ, đăng xuất rồi đăng nhập lại là máy tự về gốc.\nBản thử \(Bundle.main.infoDictionary?["TrialVersion"] as? String ?? "?")")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(20).frame(width: 520)

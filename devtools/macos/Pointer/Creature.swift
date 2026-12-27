@@ -10,7 +10,7 @@ import simd
 /// viewer is lower on the screen: x = X, y = 0.6 D - z, where X and D are f and s turned by the way it looks (0 right, 90° to the viewer).
 struct Creature {
     /// `scrolled`: how far since the last time, in points, less than 0 on the way down a page.
-    struct Input { var at: SIMD2<Float>; var pressed = false; var scrolled: Float = 0; var louder = false; var waiting = false; var text = false }
+    struct Input { var at: SIMD2<Float>; var pressed = false; var scrolled: Float = 0; var louder = false; var waiting = false; var text = false; var link = false }
 
     /// Two balls and everything between them. Same layout as in Creature.metal.
     struct Bone { var a: SIMD4<Float>, b: SIMD4<Float>; var skin: SIMD4<Float> }   // x, y, depth, radius; skin: how softly it melts in, whether it is the head
@@ -19,7 +19,7 @@ struct Creature {
 
     enum Kind: String, CaseIterable { case cat, robot }
     var kind = Kind.cat
-    enum Doing { case rest, sit, sleep, go, pat, carry, roll, call, wait }
+    enum Doing { case rest, sit, sleep, go, pat, carry, dizzy, roll, call, wait }
 
     /// The spot on the ground between its feet.
     private(set) var body: SIMD2<Float>
@@ -31,6 +31,14 @@ struct Creature {
     private(set) var head: Float, chest: Float, hips: Float
     /// How long it is: 1 at rest, more in a hurry.
     private(set) var length: Float = 1
+    /// Makes room for what is under the pointer: when the hand slows down, stops or is on something to click, it steps farther away and turns faint.
+    var yields = false
+    private(set) var shy: Float = 0
+    private var aside = false, slowFor: Float = 0, asideAt = SIMD2<Float>.zero
+    /// 0...1: how dizzy it is, from a hand that goes round and round.
+    private(set) var dizzy: Float = 0
+    private var reeling: Float = 0, wound: Float = 0, handWay = SIMD2<Float>.zero, handWas: SIMD2<Float>?
+    static let turnsToReel: Float = 3, reelTime: Float = 3.2
     /// How often it called of its own accord, which can be heard: twice when it is stroked (the hand goes quickly to and fro), once when
     /// the hand comes back after a long rest, and once in a long while. Not more than one of the last two in `quiet` seconds.
     private(set) var calls = 0
@@ -52,7 +60,7 @@ struct Creature {
     static let sitAfter: Float = 2.5, sleepAfter: Float = 9, goneAfter: Float = 25
     static let ball: Float = 15.5
     static let patTime: Float = 0.42
-    static let reach: Float = 92                    // never farther from the pointer than this
+    static let reach: Float = 120                    // never farther from the pointer than this
     static let side: CGFloat = 176                  // the square it is drawn in; the ground spot is at `foot`
     static let foot = SIMD2<Float>(88, 108)
 
@@ -63,12 +71,12 @@ struct Creature {
     }
 
     var gone: Bool { idle > Self.goneAfter }
-    var strength: Float { gone ? 0 : was.text ? 0.3 : 1 }
+    var strength: Float { gone ? 0 : min(was.text ? 0.3 : 1, 1 - 0.88 * shy * (1 - 0.5 * pat)) }
     /// Pictures a second it needs: as many as the screen has while anything but the tail moves, few for the tail alone, none once gone.
     var pace: Float {
         if gone { return 0 }
-        let settled = !going && simd_length(speed) < 3 && doing != .pat && doing != .carry && doing != .roll && spin == 0 && doing != .call && abs(turnRate) < 0.05 && abs(length - 1) < 0.01 && blown.allSatisfy { $0 < 0.02 }
-            && [sit, lie, pat, carry, roll, wait].allSatisfy { $0 < 0.01 || $0 > 0.99 }
+        let settled = !going && simd_length(speed) < 3 && doing != .pat && doing != .carry && doing != .dizzy && doing != .roll && spin == 0 && doing != .call && abs(turnRate) < 0.05 && abs(length - 1) < 0.01 && blown.allSatisfy { $0 < 0.02 }
+            && [sit, lie, pat, carry, roll, wait, dizzy, shy].allSatisfy { $0 < 0.01 || $0 > 0.99 }
         return !settled ? 120 : lie > 0.99 ? 10 : 20   // the tail goes about a pixel in a picture
     }
 
@@ -108,12 +116,28 @@ struct Creature {
         if sinceCall > Self.awhile, idle < 1, owed == 0 { owed = 1 }
         if owed > 0, calling == 0 { owed -= 1; calls += 1; calling = 0.9; sinceCall = 0 }
 
+        // Goes the hand round and round? Only a steady curve counts; going back unwinds it, a rest lets it fade.
+        let handWent = (at - (handWas ?? at)) / dt, wayBefore = handWay; handWas = at
+        handWay += (handWent - handWay) * (1 - exp(-30 * dt))
+        if simd_length(handWay) > 150, simd_length(wayBefore) > 150 { let d = Self.turn(atan2(wayBefore.y, wayBefore.x), atan2(handWay.y, handWay.x)); if abs(d) < 0.5 { wound += d }; wound *= exp(-0.12 * dt) } else { wound *= exp(-2.5 * dt) }
+        reeling = max(0, reeling - dt)
+        if reeling > 0 || was.pressed { wound = 0 } else if abs(wound) > Self.turnsToReel * 2 * .pi { wound = 0; reeling = Self.reelTime }
+        dizzy = eased(dizzy, reeling > 0 && roll < 0.05 ? 1 : 0, 7, dt); if reeling == 0, dizzy < 0.005 { dizzy = 0 }
+
+        // Aside or not: a short slow moment is enough; only a quick or a long way brings it back, so it does not come and go between two buttons.
+        slowFor = simd_length(handWay) < 90 ? slowFor + dt : 0
+        if !yields || carries || calling > 0 || reeling > 0 || rolling > 0 || spin != 0 || was.waiting { aside = false }
+        else if aside { if !was.link, simd_length(handWay) > 380 || simd_distance(at, asideAt) > 90 { aside = false } }
+        else if was.link || slowFor > 0.15 { aside = true; asideAt = at }
+        if was.link { asideAt = at }
+        shy = eased(shy, aside ? 1 : 0, aside ? 12 : 11, dt); if !aside, shy < 0.005 { shy = 0 }
+
         // On a leash: it goes where the pointer went, and stops so that the pointer is just before its paws, never under it.
         let to = at - body, l = max(simd_length(to), 0.01), way = to / l
-        let room = SIMD2<Float>(29, way.y < 0 ? 29 + 21 * way.y * way.y : 17)
+        let room = SIMD2<Float>(35 + 44 * shy, way.y < 0 ? 33 + 21 * way.y * way.y + 24 * shy : 21 + 32 * shy)
         let far = 1 / simd_length(way / room), clear = abs(home.x) > 18 || home.y * rollWay > 0
         shift = eased(shift, rolling > 0 && clear ? rollWay * 30 : 0, 5, dt)
-        let goal = roll > 0.05 ? at + home + SIMD2(0, shift) : at - way * far   // rolls some way up or down beside the pointer
+        let goal = roll > 0.05 ? at + home + SIMD2(0, shift) : at - way * far + SIMD2(sin(time * 3.7), 0.4 * cos(time * 2.9)) * 9 * dizzy   // rolls some way up or down beside the pointer
         let off = simd_distance(goal, body)
         if carries || off > 9 { going = true } else if off < 1 && simd_length(speed) < 12 { going = false }
         let firm: Float = carries ? 3600 : 420
@@ -124,7 +148,7 @@ struct Creature {
         let fast = simd_length(speed)
 
         // What it does, and how far it is into each posture.
-        doing = calling > 0 ? .call : carries ? .carry : was.waiting ? .wait : rolling > 0 ? .roll : going && fast > 25 ? .go : was.pressed || patting > 0 ? .pat
+        doing = calling > 0 ? .call : carries ? .carry : reeling > 0 ? .dizzy : was.waiting ? .wait : rolling > 0 ? .roll : going && fast > 25 ? .go : was.pressed || patting > 0 ? .pat
             : idle > Self.sleepAfter ? .sleep : idle > Self.sitAfter ? .sit : .rest
         let calm = !going || fast < 60
         sit = eased(sit, calm && (doing == .sit || doing == .wait) ? 1 : 0, calm ? 7 : 16, dt)
@@ -147,6 +171,7 @@ struct Creature {
         var aim = simd_length(look) > 4 ? atan2(look.y, look.x) : head
         if sit > 0.4 || lie > 0.1 { let s: Float = way.x < 0 ? 1 : -1; aim = .pi / 2 + s * (lie > 0.1 ? 0.75 : 0.3) }
         if roll > 0.05 { aim = side < 0 ? .pi / 2 + 0.2 : .pi / 2 - 0.2 }
+        if dizzy > 0.3 { aim = .pi / 2 + sin(time * 4.3) * 0.5 }
         var rest = Self.turn(head, aim)
         if abs(rest) > 2.5 { rest = Self.turn(head, .pi / 2) >= 0 ? abs(rest) : -abs(rest) }   // straight back: turns with its face to the viewer
         let quick: Float = 9.5
@@ -178,6 +203,12 @@ struct Creature {
     /// From the ground (X, D) and a height to the picture: x, y, nearness.
     static func seen(_ g: SIMD2<Float>, _ z: Float) -> SIMD3<Float> { SIMD3(foot.x + g.x, foot.y + 0.6 * g.y - z, 0.8 * g.y + 0.6 * z) }
 
+    /// Leaning about its feet.
+    func reeled(_ p: SIMD2<Float>) -> SIMD2<Float> {
+        let a = sin(time * 5.1) * 0.17 * dizzy, d = p - Self.foot
+        return Self.foot + SIMD2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a))
+    }
+
     /// A cat has bones and spots, a robot pieces.
     struct Shape { var bones: [Bone] = [], spots: [Spot] = [], pieces: [Piece] = [], top = SIMD2<Float>.zero }
 
@@ -188,8 +219,9 @@ struct Creature {
         let hipsFrame = Frame(hips), chestFrame = Frame(chest), face = head + glance * cos(head), headFrame = Frame(face)
         func ground(_ frame: Frame, _ j: Joint) -> SIMD2<Float> { frame.f * j.x + frame.s * j.y }
         let round = SIMD2(cos(spin), sin(spin)), middleOfBall = SIMD2(Self.foot.x, Self.foot.y - Self.ball)
-        /// The picture of the ball turns as it rolls.
+        /// The picture of the ball turns as it rolls, and all of it leans to and fro when it is dizzy.
         func turned(_ p: SIMD3<Float>) -> SIMD3<Float> {
+            if dizzy > 0 { let q = reeled(SIMD2(p.x, p.y)); return SIMD3(q.x, q.y, p.z) }
             if spin == 0 { return p }
             let d = SIMD2(p.x, p.y) - middleOfBall; return SIMD3(middleOfBall.x + d.x * round.x - d.y * round.y, middleOfBall.y + d.x * round.y + d.y * round.x, p.z)
         }
@@ -270,13 +302,13 @@ struct Creature {
             let a = face + s * 0.5, n = SIMD3(cos(a), sin(a), -0.02), at = turned(Self.seen(headAt + SIMD2(n.x, n.y) * 11.8 + headFrame.f * 0.5, hz - 0.6)), lean = SIMD2(n.x, 0.45 * n.y)
             let facing = 0.86 * n.y + 0.5 * 0.32   // how much of it is turned to the viewer
             guard facing > 0.05 else { continue }
-            out.spots.append(Spot(place: SIMD4(at.x, at.y, 3.1, min(facing, 1)), way: SIMD4(lean.x * round.x - lean.y * round.y, lean.x * round.y + lean.y * round.x, 0, 0), look: SIMD4(glad, max(lie, blink * (1 - glad)) * (1 - roll), wait, time * 7)))
+            out.spots.append(Spot(place: SIMD4(at.x, at.y, 3.1, min(facing, 1)), way: SIMD4(lean.x * round.x - lean.y * round.y, lean.x * round.y + lean.y * round.x, 0, dizzy > 0.5 ? 1 : 0), look: SIMD4(glad, max(lie, blink * (1 - glad)) * (1 - roll), wait, time * 7)))
         }
         if call > 0.02 {
             let at = turned(Self.seen(headAt + headFrame.f * 11.3, hz - 6)), facing = 0.86 * headFrame.f.y + 0.3
             if facing > 0.05 { out.spots.append(Spot(place: SIMD4(at.x, at.y, 3.3 * call, min(facing, 1)), way: SIMD4(headFrame.f.x, 0.45 * headFrame.f.y, 1, 0), look: .zero)) }
         }
-        let crown = Self.seen(headAt, hz + 17); out.top = SIMD2(crown.x, crown.y)
+        let crown = turned(Self.seen(headAt, hz + 17)); out.top = SIMD2(crown.x, crown.y)
         return out
     }
 }

@@ -8,14 +8,16 @@ import QuartzCore
     private let server: SystemPointers, painter: CreaturePainter
     /// Who walks beside the pointer; can change while it is on.
     var kind = Creature.Kind.cat { didSet { if kind != oldValue, window != nil { open() } } }
+    /// Whether it makes room for buttons and what they say.
+    var yields = true
     /// Whether its own calls can be heard.
     var sounds = false
     private let voice = CreatureVoice()
     private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
-    private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), link: CADisplayLink?, monitors: [Any] = []
+    private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), stars: [CALayer] = [], link: CADisplayLink?, monitors: [Any] = []
     private var scrolled: Float = 0, louder = false
     private var last: CFTimeInterval = 0, looked: CFTimeInterval = 0, seed: Int32?
-    private var waiting = false, text = false, pretend: CFTimeInterval = 0
+    private var waiting = false, text = false, overLink = false, pretend: CFTimeInterval = 0
     private let beam: CGSize?, ball: CGSize?
     /// Pictures drawn since it came on.
     private(set) var turns = 0
@@ -74,6 +76,10 @@ import QuartzCore
         for (l, p) in [(bubble, nil), (snore, CreatureArt.snore(scale: scale))] {
             l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = scale; l.contents = p; l.opacity = 0; animal.addSublayer(l)
         }
+        let star = CreatureArt.star(scale: scale)
+        stars = (0..<3).map { _ in
+            let l = CALayer(); l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = scale; l.contents = star; l.opacity = 0; animal.addSublayer(l); return l
+        }
         w.setFrame(screen.frame, display: false); w.orderFrontRegardless()
         let link = view.displayLink(target: self, selector: #selector(turn))
         link.add(to: .main, forMode: .common)
@@ -98,18 +104,19 @@ import QuartzCore
         if next != nil, next == seed { return }
         seed = next
         let size = NSCursor.currentSystem?.image.size
-        waiting = size != nil && (size == ball || size == PointerArt.canvas(.busy)); text = size != nil && size == beam
+        waiting = size != nil && (size == ball || size == PointerArt.canvas(.busy)); text = size != nil && size == beam; overLink = size != nil && size == PointerArt.canvas(.hand)
     }
 
     @objc private func turn() {
         guard var c = creature, let window, let link, let screen = screen() else { return }
         if screen.frame != window.frame { open(); return }
         let now = CACurrentMediaTime(), dt = last == 0 ? 1 / 60 : now - last, clicks = c.clicks, called = c.calls
+        c.yields = yields
         last = now; turns += 1
         lookAtPointer(now)
         let at = place(on: screen)
         let hand = pretendHand?() ?? (pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled)
-        c.step(Float(dt), .init(at: at, pressed: hand.pressed, scrolled: hand.scrolled, louder: louder, waiting: waiting || now < pretend, text: text))
+        c.step(Float(dt), .init(at: at, pressed: hand.pressed, scrolled: hand.scrolled, louder: louder, waiting: waiting || now < pretend, text: text, link: overLink))
         scrolled = 0; louder = false
         creature = c
         let shape = c.shape(), scale = screen.backingScaleFactor
@@ -118,6 +125,10 @@ import QuartzCore
             animal.position = CGPoint(x: whole(CGFloat(c.body.x)), y: whole(screen.frame.height - CGFloat(c.body.y)))
             let top = CGPoint(x: CGFloat(shape.top.x), y: Creature.side - CGFloat(shape.top.y))
             bubble.position = CGPoint(x: top.x - 6, y: top.y + 17); snore.position = CGPoint(x: top.x + 17, y: top.y - 4)
+            for (i, l) in stars.enumerated() where c.dizzy > 0 || l.opacity > 0 {   // round the head, smaller behind it
+                let a = now * 4.4 + Double(i) * 2.094, near = 0.85 + 0.2 * sin(a)
+                l.position = CGPoint(x: top.x + cos(a) * 19, y: top.y - 5 - sin(a) * 5); l.setAffineTransform(.init(scaleX: near, y: near)); l.opacity = c.dizzy * (sin(a) < -0.3 ? 0.55 : 1)
+            }
             bubble.contents = calls[c.call > 0.75 ? 1 : 0]; bubble.opacity = min(1, c.call * 3); bubble.setAffineTransform(.init(scaleX: CGFloat(0.5 + 0.5 * c.call), y: CGFloat(0.5 + 0.5 * c.call)))
         }
         if animal.opacity != c.strength { animal.opacity = c.strength }                                   // these two fade by themselves
