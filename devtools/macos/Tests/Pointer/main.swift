@@ -140,6 +140,10 @@ do {
     func looks(_ way: SIMD2<Float>) -> SIMD2<Float> { let h = going(way).head; return SIMD2(cos(h), sin(h)) }
     check(looks(SIMD2(400, 0)).x > 0.9 && looks(SIMD2(-400, 0)).x < -0.9 && looks(SIMD2(0, 400)).y > 0.9 && looks(SIMD2(0, -400)).y < -0.9, "looks to the right, the left, the viewer and away")
     check(going(SIMD2(0, -400)).shape().spots.isEmpty && going(SIMD2(0, 400)).shape().spots.count == 2, "no eyes from behind, two from the front")
+    for x in [Float(-60), 0, 60] {
+        var c = Creature(at: .zero); run(&c, 1) { t in .init(at: SIMD2(x, -300) * min(t * 2, 1)) }
+        run(&c, 1.2) { _ in .init(at: SIMD2(x, -300)) }; check(c.doing == .rest && c.shape().spots.count >= 1 && sin(c.head) > 0.2 && c.pace == 20, "shows its face again after it went away (\(x))")
+    }
     check(going(SIMD2(1200, 0)).length > 1.3 && going(SIMD2(100, 0)).length < 1.1, "gets long in a hurry")
     var where_ = "", worst: Float = 0, turned: Float = 0, edge: Float = 1e3
     for path in [{ t in t < 1 ? SIMD2(t * 700, 0) : SIMD2(700 - (t - 1) * 700, 0) }, { t in SIMD2(cos(t * 5) * 200, sin(t * 5) * 160) }, { t in SIMD2(sin(t * 11) * 600, cos(t * 8) * 400) }] as [(Float) -> SIMD2<Float>] {

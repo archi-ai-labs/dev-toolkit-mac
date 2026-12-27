@@ -108,6 +108,7 @@ struct Creature {
         // Turning: the head first, the rest of the body after it. Looks at the pointer; at rest a little to the viewer.
         var look = SIMD2(to.x, to.y / 0.6)
         look.y += abs(look.x) * (going ? 0.16 : 0.55)
+        if !going && idle > 0.3 && look.y < 0 { look = SIMD2(cos(head) < 0 ? -1 : 1, 0.55) * 10 }   // stopped with its back to the viewer: comes round again
         var aim = simd_length(look) > 4 ? atan2(look.y, look.x) : head
         if sit > 0.4 || lie > 0.1 { let s: Float = way.x < 0 ? 1 : -1; aim = .pi / 2 + s * (lie > 0.1 ? 0.75 : 0.3) }
         if climb > 0.2 { aim = -.pi / 2 }
