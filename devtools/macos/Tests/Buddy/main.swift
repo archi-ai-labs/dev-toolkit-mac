@@ -187,6 +187,47 @@ do {
         check(area.contains(s) && area.contains(w.frame) && area.contains(c), "không cái nào ra khỏi màn hình \(b)")
         check(!s.intersects(w.frame) && !s.intersects(c), "dải, bong bóng, chat không đè nhau \(b)")
     }
+    do {   // The card of today: beside the chat, clear of the buddy, never off the screen.
+        let s = CGSize(width: 220, height: 290)
+        for b: CGRect in [corner, middle, top] {
+            let c = CGRect(origin: BesidePlace.chat(chat, buddy: b, strip: nil, area: area), size: chat)
+            guard let at = BesidePlace.today(s, chat: c, buddy: b, area: area) else { check(false, "thẻ hôm nay có chỗ đứng"); continue }
+            let r = CGRect(origin: at, size: s)
+            check(area.contains(r) && !r.intersects(c) && r.maxY == c.maxY, "thẻ hôm nay đứng cạnh khung chat, ngang mép trên")
+            let far = b.midX >= c.midX ? r.maxX <= c.minX : r.minX >= c.maxX
+            let room = b.midX >= c.midX ? c.minX - area.minX > 236 : area.maxX - c.maxX > 236
+            check(far == room, "thẻ hôm nay ở phía xa nhân vật khi đủ chỗ")
+        }
+        check(BesidePlace.today(s, chat: CGRect(x: 10, y: 20, width: 420, height: 600), buddy: .zero, area: CGRect(x: 0, y: 0, width: 640, height: 700)) == nil, "không đủ chỗ thì không hiện")
+    }
+    do {   // What is left today: habits and reminders in the order of the day.
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 12))!
+        func rem(_ id: String, _ h: Double) -> BuddyReminder { BuddyReminder(id: id, at: cal.startOfDay(for: now).timeIntervalSince1970 + h * 3600, what: id) }
+        func row(_ id: String, _ at: Int?, _ state: String = "pending") -> HabitPlan.Row { .init(id: id, text: id, at: at, state: state) }
+        let plan = HabitPlan(rows: [row("a", 420, "done"), row("b", 480), row("x", 500, "skipped"), row("c", 1260), row("night", 30), row("none", nil)])
+        var kept = TodayList.Kept(fired: [rem("said", 9), rem("old", -5)], gone: [])
+        func list(_ r: [BuddyReminder]) -> TodayList { TodayList(plan: plan, reminders: r, kept: kept, now: now, cal: cal) }
+        let l = list([rem("late", 15), rem("tomorrow", 30)])
+        check(l.left.map(\.text) == ["b", "said", "late", "c", "night", "none"], "hôm nay theo thứ tự giờ: \(l.left.map(\.text))")
+        check(l.done.map(\.text) == ["a"] && l.left[1].late && !l.left[2].late, "việc xong rời danh sách, lời hẹn đã báo thì ghi quá giờ")
+        kept.tick(kept.fired[0]); kept.tick(rem("late", 15))
+        let m = list([])
+        check(m.left.map(\.text) == ["b", "c", "night", "none"] && m.done.map(\.text) == ["a", "said", "late"] && !m.done.contains(where: \.late), "đánh dấu lời hẹn thì nó sang phần đã xong")
+        check(kept.untick(rem("late", 15), now: now) && !kept.untick(rem("said", 9), now: now) && kept.fired.map(\.id).contains("said") && kept.gone.isEmpty, "bỏ đánh dấu thì lời hẹn trở lại")
+        check(TodayList.away(600, now: 600) == nil && TodayList.away(645, now: 600)?.contains("45") == true && TodayList.away(690, now: 600)?.contains("30") == true && TodayList.away(1000, now: 600)?.contains("40") == false, "còn bao lâu, nói ngắn")
+        // The picture: light that changes softly, a path that stays in the sky, beads that never lie on each other.
+        let skies = (0...1440).map { DaySky(minute: $0, code: 1) }
+        func one(_ v: SIMD4<Float>) -> Bool { abs((v.x * v.x + v.y * v.y + v.z * v.z).squareRoot() - 1) < 0.001 }
+        check(skies.allSatisfy { one($0.sun) && one($0.glow) && one($0.lamp) && $0.key > 0.05 && $0.key < 0.35 && $0.lamp.w >= 0 } && zip(skies, skies.dropFirst()).allSatisfy { abs($0.key - $1.key) < 0.01 && abs($0.sun.w - $1.sun.w) < 0.7 && abs($0.set.x - $1.set.x) < 0.05 }, "ánh sáng đổi dần, không nhảy")
+        check(skies[720].sun.w > 50 && skies[1300].set.x == 1 && skies[1300].glow.w == 1 && skies[720].glow.w == 0 && skies[720].lamp.w == 0 && skies[1300].lamp.w > 0.2 && skies[1300].key < skies[720].key, "trưa có nắng, đêm có trăng và nhà lên đèn")
+        check([0, 1, 2].allSatisfy { DaySky.weather($0).cover < 0.3 } && [3, 45, 61, 73, 81, 95].allSatisfy { DaySky.weather($0).cover == 1 } && DaySky.weather(45).fog > DaySky.weather(61).fog && DaySky.step(723) == 720 && DaySky.step(1079) == 1078, "trời theo mã thời tiết, vẽ lại theo nhịp")
+        let way = stride(from: 0, through: 1440, by: 5).map { DayPath.point($0) }
+        check(way.allSatisfy { $0.x > 8 && $0.x < 212 && $0.y > 14 && $0.y < DayPath.shore } && zip(way, way.dropFirst()).allSatisfy { $0.x <= $1.x && hypot($0.x - $1.x, $0.y - $1.y) < 4 }, "đường trong ngày liền mạch, nằm trong trời")
+        let beads = DayPath.beads([(500, true), (510, false), (512, false), (900, true)])
+        check(beads.count == 2 && beads[0].at == 510 && !beads[0].done, "hai chấm trùng nhau thì còn một, việc chưa làm trước")
+        check(TodayList(plan: nil, reminders: [], kept: .init(), now: now, cal: cal).isEmpty, "không có gì thì không có thẻ")
+    }
     check(BesidePlace.strip(small, buddy: middle, area: area).maxY < middle.minY && BesidePlace.strip(small, buddy: corner, area: area).minY > corner.maxY, "dưới chân, sát đáy thì trên đầu")
     check(BesidePlace.bubble(bubble, buddy: middle, strip: nil, area: area).tail != nil && BesidePlace.bubble(bubble, buddy: top, strip: nil, area: area).tail == nil, "sát mép trên thì đứng cạnh, không đuôi")
     let tall = CGSize(width: 240, height: 90), near = CGRect(x: 600, y: 50, width: 164, height: 168)

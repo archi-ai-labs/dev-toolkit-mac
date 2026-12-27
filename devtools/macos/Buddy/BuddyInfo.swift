@@ -318,5 +318,12 @@ enum BesidePlace {
         if x < area.minX + 8 { x = max(b.maxX - 8, near.map { $0.maxX + 6 } ?? -.infinity) }
         return CGPoint(x: clamp(x, area.minX + 8, area.maxX - s.width - 8), y: y)
     }
+    /// The card of today: level with the chat's top, on the side away from the buddy; on the buddy's side when the screen ends
+    /// there. nil: no room on either side.
+    static func today(_ s: CGSize, chat c: CGRect, buddy b: CGRect, area: CGRect) -> CGPoint? {
+        let left = c.minX - 10 - s.width, right = c.maxX + 10, y = max(c.maxY - s.height, area.minY + 8)
+        let sides = (b.midX >= c.midX ? [left, right] : [right, left]).filter { $0 >= area.minX + 4 && $0 + s.width <= area.maxX - 4 }
+        return (sides.first { !CGRect(origin: CGPoint(x: $0, y: y), size: s).intersects(b) } ?? sides.first).map { CGPoint(x: $0, y: y) }
+    }
     private static func clamp(_ v: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat { min(max(v, low), max(low, high)) }
 }

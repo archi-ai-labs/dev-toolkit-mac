@@ -28,7 +28,7 @@ build)
   <key>LSEnvironment</key><dict><key>CFFIXED_USER_HOME</key><string>$home</string><key>OMLX</key><string>$omlx</string></dict>
 </dict></plist>
 PLIST
-  swiftc ${OPT:--O} -j8 -target arm64-apple-macos26.0 -o "$bin" "$here/try/main.swift" "$mac/DevTools.swift" "$mac/Lang.swift" "$mac"/{Stats,Now,Tools,Clip,Health,Buddy,Habits,Term}/*.swift "$out/Tones.swift" "$out/NowConfig.swift"
+  swiftc ${OPT:--O} -j8 -target arm64-apple-macos26.0 -o "$bin" "$here/try/main.swift" "$mac/DevTools.swift" "$mac/Lang.swift" "$mac"/{Stats,Now,Tools,Clip,Health,Buddy,Habits,Agent,AgentHost,Term}/*.swift "$out/Tones.swift" "$out/NowConfig.swift"
   codesign --force -s - "$app" ;;
 try) open "$app" ;;
 turns) CFFIXED_USER_HOME="$home" OMLX="$omlx" "$bin" --turns ;;

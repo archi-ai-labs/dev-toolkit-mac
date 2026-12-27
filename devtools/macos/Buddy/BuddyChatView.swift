@@ -32,9 +32,10 @@ final class ChatPanel: NSPanel {
 /// Two screens that never mix: talking, and giving a task. Each shows its own words and one thing to do.
 struct BuddyChatView: View {
     @ObservedObject var chat: BuddyChat
-    /// The weather, the news and what you follow, for the lines under the header.
+    /// Kept up to date while the chat is open: the card of today shows its weather.
     var brief: BriefModel
     @ObservedObject private var day = BuddyPlan.shared
+    @ObservedObject private var today = BuddyToday.shared
     var close: () -> Void
     /// The two answers to what the buddy says by itself.
     var act: () -> Void, dismiss: () -> Void
@@ -52,7 +53,7 @@ struct BuddyChatView: View {
 
     /// Questions and tasks in one conversation: the chat tells them apart by itself.
     private var lines: [BuddyChat.Line] { chat.lines }
-    private var headHeight: CGFloat { theme == .compact ? 48 : theme == .warm ? 68 : 60 }
+    private var headHeight: CGFloat { theme == .compact ? 40 : 44 }
     private var empty: Bool { lines.isEmpty && chat.run == nil }
 
     var body: some View {
@@ -78,9 +79,7 @@ struct BuddyChatView: View {
         .onAppear { typing = true }
         .onChange(of: chat.run != nil) { chat.choosing = false }   // a plan to approve is never hidden
         // What is late or next changes with the clock.
-        .task(id: chat.shown) { while chat.shown, !Task.isCancelled { try? await Task.sleep(for: .seconds(60)); if chat.shown { day.refresh(); brief.sync() } } }
-        // Talking now: the list folds to its one line, for this time only.
-        .onChange(of: lines.count { $0.who == .me }) { was, n in if n > was { day.open = false } }
+        .task(id: chat.shown) { while chat.shown, !Task.isCancelled { try? await Task.sleep(for: .seconds(60)); if chat.shown { day.refresh(); today.refresh(); brief.sync() } } }
     }
 
     @ViewBuilder private var talk: some View {
@@ -104,10 +103,8 @@ struct BuddyChatView: View {
             .accessibilityElement(children: .contain)
         }
         if empty {
-            // A line for each part where they fit, one for all where the rest needs the height.
-            ViewThatFits(in: .vertical) { opening(short: false); opening(short: true) }
+            VStack(spacing: 0) { Spacer(minLength: 0); greeting.padding(.vertical, 8); Spacer(minLength: 0) }
         } else {
-            if chat.run == nil { GlanceStrip(m: brief, short: true); PlanBar() }   // a task to approve or to watch has the window to itself
             transcript
         }
         if let run = chat.run { TaskCard(chat: chat, run: run).fixedSize(horizontal: false, vertical: true).layoutPriority(1) }
@@ -129,24 +126,16 @@ struct BuddyChatView: View {
                 IconButton("chevron.left", L("Back to the chat", "Về trò chuyện")) { chat.choosing = false; typing = true }
                 Text(L("Character", "Nhân vật")).font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
             } else {
-                if !empty || theme == .warm {
+                if !empty {
                     Button { chat.choosing = true } label: {
-                        Portrait(look: chat.look, width: theme == .warm ? 38 : theme == .compact ? 28 : 34)
-                            .padding(theme == .warm ? 4 : 0)
-                            .background(theme == .warm ? Tone.pill : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(alignment: .bottomTrailing) {   // says that it can be changed
-                                Image(systemName: "pencil").font(.system(size: 8, weight: .bold)).foregroundStyle(Tone.quiet).frame(width: 15, height: 15)
-                                    .background(Tone.solid, in: Circle()).overlay(Circle().strokeBorder(Tone.line)).offset(x: 4, y: 2)
-                            }
-                            .contentShape(Rectangle())
+                        Portrait(look: chat.look, width: 28).frame(minWidth: 32, minHeight: 32).contentShape(Rectangle())
                     }
-                        .buttonStyle(.plain).hint(L("Change character", "Đổi nhân vật")).accessibilityLabel(L("Change character", "Đổi nhân vật"))
+                        .buttonStyle(.plain).hint(chat.look.character.name + " · " + L("Change character", "Đổi nhân vật")).accessibilityLabel(L("Change character", "Đổi nhân vật"))
                 }
-                Text(theme == .warm ? chat.look.character.name : L("Buddy", "Bạn nhỏ")).lineLimit(1).fixedSize()
-                    .font(.system(size: theme == .compact ? 13 : 15, weight: .semibold, design: theme == .compact ? .monospaced : .default)).accessibilityAddTraits(.isHeader)
                 ModelPill(chat: chat)
             }
             Spacer(minLength: 0)
+            if !chat.choosing, chat.run == nil { TodayPill() }
             // A clean page for a new topic. The old one can be brought back for a few seconds (the note under it).
             if !chat.choosing, chat.run == nil, !chat.lines.isEmpty {
                 IconButton("square.and.pencil", L("New conversation", "Cuộc trò chuyện mới")) { chat.startOver() }.disabled(chat.busy || chat.run != nil)
@@ -154,8 +143,8 @@ struct BuddyChatView: View {
             IconButton("ellipsis", L("Options", "Tuỳ chọn"), action: options)
             if chat.choosing { IconButton("xmark", L("Close", "Đóng"), action: close) }   // else on the tabs' row
         }
-        .padding(.leading, chat.choosing ? 12 : Self.edge).padding(.trailing, 12)
-        .frame(height: headHeight)
+        .padding(.leading, chat.choosing ? 12 : 16).padding(.trailing, 12)
+        .frame(height: chat.choosing ? 60 : headHeight)
         .overlay(alignment: .bottom) { if theme == .compact { Tone.line.frame(height: 1) } }
     }
 
@@ -216,7 +205,8 @@ struct BuddyChatView: View {
 
     /// Questions the person keeps at hand (Settings › Experimental). One click asks: they wrote them to be asked.
     @ViewBuilder private var presets: some View {
-        if chat.run == nil, chat.ready, !chat.choosing {
+        // Over the box of an empty chat; in a conversation, "/" lists them.
+        if empty, chat.ready, !chat.choosing {
             // They drift slowly to the left and come round again; the pointer on them holds them still.
             // Stopped while the picker is open: a list redrawn 30 times a second ate the clicks on the picker's rows.
             Drifting(gap: 6, stopped: chat.picker != nil || chat.run != nil) {
@@ -238,13 +228,7 @@ struct BuddyChatView: View {
         }
     }
 
-    private func opening(short: Bool) -> some View {
-        VStack(spacing: 0) { GlanceStrip(m: brief, short: short); Spacer(minLength: 0); hello.padding(.vertical, 8); Spacer(minLength: 0) }
-    }
     /// Nothing said yet: the buddy itself, one line, a few ways to begin.
-    @ViewBuilder private var hello: some View {
-        if let p = day.plan, !p.rows.isEmpty { PlanHello(look: chat.look, plan: p) { chat.choosing = true }.padding(.horizontal, Self.edge) } else { greeting }
-    }
     private var greeting: some View {
         VStack(spacing: 0) {
             Portrait(look: chat.look, width: theme == .compact ? 80 : 104)
@@ -253,7 +237,18 @@ struct BuddyChatView: View {
             Text(L("What can I help with?", "Tôi giúp gì được bạn?")).font(.system(size: 20, weight: .semibold)).padding(.top, 10)
             Text(privacy)
                 .font(.system(size: 13)).foregroundStyle(Tone.quiet).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
-            if day.unreadable || day.plan?.any == false { PlanInvite().planGround().padding(.top, 20) }
+            if day.unreadable || day.plan?.any == false, !BuddyPlan.declined || day.unreadable { PlanInvite(closable: true).planGround().padding(.top, 20) }
+            else if !today.showing, let n = today.list.left.first {
+                // The card is put away: what is next, in one line that brings it back.
+                Button { today.open = true } label: {
+                    HStack(spacing: 8) {
+                        if let at = n.at { Text(HabitPlan.clock(at)).monospacedDigit().foregroundStyle(n.late ? Tone.warn : Tone.quiet) }
+                        Text(n.text).lineLimit(1).truncationMode(.tail)
+                    }
+                    .font(.system(size: 13)).padding(.horizontal, 14).frame(minHeight: 32).background(Tone.pill, in: Capsule()).contentShape(Capsule())
+                }
+                .buttonStyle(.plain).padding(.top, 16).hint(L("Show today's list", "Hiện việc hôm nay"))
+            }
         }
         .frame(maxWidth: .infinity).padding(.horizontal, Self.edge)
     }
@@ -306,16 +301,16 @@ struct BuddyChatView: View {
     @ViewBuilder private var box: some View {
         let asked = if case .waiting(.question)? = chat.run?.state { true } else { false }
         if chat.run == nil || asked {
-            VStack(alignment: .leading, spacing: 2) {
+            // One line until the words need more; the buttons stay at the bottom.
+            HStack(alignment: .bottom, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if theme == .compact { Text("›").font(.system(size: 14, weight: .bold, design: .monospaced)).foregroundStyle(Tone.accent).accessibilityHidden(true) }
                     TextField(asked ? L("e.g. The Work folder", "VD: Thư mục Công việc") : chat.choosingTopic ? L("A topic, a feed link or a GitHub project", "Chủ đề, link RSS hoặc dự án GitHub") : chat.canTask ? L("Ask, or ask me to do something", "Hỏi, hoặc nhờ tôi làm gì đó") : chat.provider is OfflineProvider ? L("Ask about this Mac, or type /", "Hỏi về máy, hoặc gõ /") : L("Ask anything, or type /", "Hỏi gì cũng được, hoặc gõ /"), text: $chat.draft, axis: .vertical)
                         .textFieldStyle(.plain).lineLimit(1...6).focused($typing)
                         .onSubmit { chat.send(); typing = true }
                 }
-                .padding(.leading, theme == .compact ? 6 : 10).padding(.top, 8).padding(.trailing, 6)
-                HStack(spacing: 8) {
-                    Spacer(minLength: 0)
+                .padding(.leading, theme == .compact ? 6 : 10).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 2) {
                     if !asked, !chat.busy {
                         MicButton(voice: chat.voice)
                         TalkButton { chat.talking.start() }
@@ -326,8 +321,8 @@ struct BuddyChatView: View {
             }
             .font(.system(size: 14, design: theme == .compact ? .monospaced : .default))
             .padding(.leading, 6).padding(.trailing, 6).padding(.vertical, 6)
-            .background(theme == .warm ? Tone.solid : Tone.body, in: RoundedRectangle(cornerRadius: boxCorner, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: boxCorner, style: .continuous).strokeBorder(typing ? Tone.accent : Tone.line))
+            .background(theme == .warm ? Tone.solid : Tone.body, in: RoundedRectangle(cornerRadius: min(boxCorner, 20), style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: min(boxCorner, 20), style: .continuous).strokeBorder(typing ? Tone.accent : Tone.line))
             .padding(.horizontal, theme == .compact ? 12 : 16).padding(.top, 10).padding(.bottom, theme == .compact ? 4 : 16)
             if theme == .compact {
                 Text(L("⏎ send · esc close", "⏎ gửi · esc đóng") + (chat.voice.key.map { L(" · hold \($0) to talk", " · giữ \($0) để nói") } ?? "")).font(.system(size: 10, design: .monospaced)).foregroundStyle(Tone.quiet)
