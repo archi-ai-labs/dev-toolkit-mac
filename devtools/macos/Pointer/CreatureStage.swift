@@ -87,7 +87,7 @@ import QuartzCore
     }
 
     private func lookAtPointer(_ now: CFTimeInterval) {
-        guard now - looked > 0.2 else { return }
+        guard now - looked > 0.2, pretendPointer == nil else { return }
         looked = now
         let next = server.seed()
         if next != nil, next == seed { return }
