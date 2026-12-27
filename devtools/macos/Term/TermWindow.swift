@@ -26,14 +26,58 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             if !isQuiet { NSApp.setActivationPolicy(.regular) }
             w.newPage()
         }
+        w.waits = false; backUntil = 0
         if isQuiet { return w.orderFrontRegardless() }
         NSApp.activate(ignoringOtherApps: true)
         if w.isMiniaturized { w.deminiaturize(nil) }
         w.makeKeyAndOrderFront(nil)
         w.focusScreen()
     }
+    /// Where the window stood among those of other apps when Dev Buddy was last made the app in front. macOS brings the window
+    /// forward with it, whatever that was for.
+    private static var place: (above: Int, front: pid_t?, at: TimeInterval)?
+    private static var backUntil: TimeInterval = 0
+    /// It was put back behind the others, and does not take the keyboard (which would bring it forward) until it is asked for.
+    private var waits = false
+    override var canBecomeKey: Bool { !waits }
+    override var canBecomeMain: Bool { !waits }
+    /// For `applicationWillBecomeActive`: the order is still the old one then.
+    static func notePlace() {
+        place = nil
+        if ProcessInfo.processInfo.systemUptime >= backUntil { open_?.waits = false }
+        guard let w = open_, w.isVisible, !w.isMiniaturized,
+              let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return }
+        let usual = all.filter { $0[kCGWindowLayer as String] as? Int == 0 && $0[kCGWindowNumber as String] is Int }
+        guard let i = usual.firstIndex(where: { $0[kCGWindowNumber as String] as? Int == w.windowNumber }), i > 0, let above = usual[i - 1][kCGWindowNumber as String] as? Int else { return }   // it was on top already: it stays there
+        let now = ProcessInfo.processInfo.systemUptime
+        place = (above, (usual[0][kCGWindowOwnerPID as String] as? Int32).flatMap { $0 == getpid() ? nil : $0 }, now)
+        if now < backUntil { DispatchQueue.main.async { stepBack() } }
+    }
+    /// Dev Buddy came to the front for something else: the terminal goes back under the window it was under. True when it stood
+    /// behind another app. Called before the app is in front, it holds for the next moment too.
+    @discardableResult
+    static func stepBack() -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        backUntil = now + 1.5
+        guard let w = open_, let p = place, now - p.at < 2 else { return !NSApp.isActive }
+        w.waits = true
+        // Again a moment later: macOS may bring it forward only after the click was told.
+        for t in [0, 0.03, 0.12, 0.3] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak w] in if let w, w.waits { w.order(.below, relativeTo: p.above) } }
+        }
+        return true
+    }
+    /// The panel that a notification opened is shut: the keyboard goes back to the app the person was in, not to the terminal.
+    static func panelShut() {
+        guard open_?.waits == true, let pid = place?.front else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {   // a click on another window has been taken by then
+            guard open_?.waits == true, NSApp.isActive, NSApp.keyWindow == nil, let app = NSRunningApplication(processIdentifier: pid) else { return }
+            NSApp.yieldActivation(to: app)
+            app.activate(from: .current)
+        }
+    }
     /// Another theme or language: the same tabs, drawn anew.
-    static func restyle() { open_?.build() }
+    static func restyle() { open_?.build(); if let w = open_, w.isKeyWindow { TermBar.show(for: w) } }
     /// The app is quitting: every program is told to end.
     static func hangUp() { open_?.sessions.forEach { $0.pty?.hangUpNow() }; open_?.tabs.forEach { ($0.page as? FileDesk)?.close() } }
 
@@ -139,7 +183,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         findBar.field.delegate = self
         findBar.onStep = { [weak self] in self?.step($0) }
         findBar.onClose = { [weak self] in self?.hideFind() }
-        status = TermStatus(behind)
+        status = TermStatus(behind) { [weak self] in self?.run(.keys) }
         showLists()
         root = TermRoot(side: side, commands: commands, strip: strip, stage: stage, pages: [start, files], find: findBar, status: status)
         contentView = root
@@ -456,13 +500,13 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     private func splitMenu(under v: NSView) {
         guard let t = space, t.body == .screens, attachedSheet == nil else { return }
         guard t.room > 0 else { return full() }
-        func item(_ k: TermSession.Kind, detail: String = "", apart: Bool = false) -> TermChoiceItem {
-            TermChoiceItem(title: k.server ?? L("This Mac", "Máy này"), detail: detail, icon: k == .local ? "laptopcomputer" : "server.rack", apart: apart) { [weak self] in self?.open([k]) }
+        func item(_ k: TermSession.Kind, keys: String = "", apart: Bool = false) -> TermChoiceItem {
+            TermChoiceItem(title: k.server ?? L("This Mac", "Máy này"), keys: keys, icon: k == .local ? "laptopcomputer" : "server.rack", apart: apart) { [weak self] in self?.open([k]) }
         }
         let same = t.current?.kind ?? .local
         var rest = places.filter { $0.id != same.id }
         rest.sort { (store.recent.firstIndex(of: $0.id) ?? 99) < (store.recent.firstIndex(of: $1.id) ?? 99) }
-        var list = [item(same, detail: "⌘D")]
+        var list = [item(same, keys: TermKeys.label(.split))]
         if same != .local { list.append(item(.local)) }
         for (i, k) in rest.prefix(8).enumerated() { list.append(item(k, apart: i == 0)) }
         if rest.count > 8 {
@@ -485,7 +529,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
                 list.append(TermChoiceItem(title: L("Into “\(Self.name(o))”", "Gộp vào “\(Self.name(o))”"), icon: "arrow.right.square", apart: n == 0) { [weak self] in self?.merge(t, into: o) })
             }
         }
-        list.append(TermChoiceItem(title: L("Close", "Đóng"), icon: "xmark", apart: !list.isEmpty) { [weak self] in if let k = self?.tabs.firstIndex(where: { $0 === t }) { self?.closeTab(k) } })
+        list.append(TermChoiceItem(title: L("Close", "Đóng"), keys: i == at && t.panes.count < 2 ? TermKeys.label(.close) : "", icon: "xmark", apart: !list.isEmpty) { [weak self] in if let k = self?.tabs.firstIndex(where: { $0 === t }) { self?.closeTab(k) } })
         TermMenu.open(list, under: v, width: 240, look)
     }
     private func rename(_ t: TermSpace) {
@@ -540,9 +584,12 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         themeWatch = nil
         pulse?.invalidate(); pulse = nil
         Self.open_ = nil
+        TermBar.hide()
         NSApp.setActivationPolicy(.accessory)
     }
-    func windowDidBecomeKey(_ notification: Notification) { showLists(); refresh() }
+    func windowDidBecomeKey(_ notification: Notification) { showLists(); refresh(); TermBar.show(for: self) }
+    /// A form of its own over the window leaves the menu where it is.
+    func windowDidResignKey(_ notification: Notification) { DispatchQueue.main.async { [weak self] in if self?.isKeyWindow != true, self?.attachedSheet == nil { TermBar.hide() } } }
 
     private func toggleSide() {
         guard let t = space, t.panes.count > 1 else { return }   // the Station is nothing without it, and one terminal has nothing to list
@@ -565,6 +612,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     /// The tabs and the list lie over the title bar, so macOS never sees two clicks there: they are taken here.
     override func sendEvent(_ e: NSEvent) {
+        if waits, e.type == .leftMouseDown { waits = false; makeKeyAndOrderFront(nil) }
         // The panel of commands goes when the terminal beside it is wanted again.
         if e.type == .leftMouseDown, attachedSheet == nil, let root, root.drawer, root.isPage(root.convert(e.locationInWindow, from: nil)) { root.drawer = false }
         super.sendEvent(e)
@@ -586,62 +634,79 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     override func performKeyEquivalent(with e: NSEvent) -> Bool { shortcut(e) || super.performKeyEquivalent(with: e) }
 
+    /// Which key does what is in `TermKeys`.
     private func shortcut(_ e: NSEvent) -> Bool {
-        guard e.type == .keyDown, attachedSheet == nil else { return false }
-        let m = e.modifierFlags.intersection([.command, .shift, .control, .option]), key = e.charactersIgnoringModifiers?.lowercased() ?? ""
-        if m == [.command, .control], key == "f" {   // from a View menu in other apps; there is none here
-            if !e.isARepeat { toggleFullScreen(nil) }
-            return true
-        }
-        if e.keyCode == 48, m == .control || m == [.control, .shift] {
-            if !tabs.isEmpty { pick((at + (m == .control ? 1 : tabs.count - 1)) % tabs.count) }
-            return true
-        }
-        // The keyboard's way to go from screen to screen, and to move one.
-        if m == [.command, .option] || m == [.command, .option, .shift], let (dx, dy) = [123: (-1, 0), 124: (1, 0), 125: (0, 1), 126: (0, -1)][Int(e.keyCode)] {
-            if m.contains(.shift) { if dx != 0 { shift(dx) } } else { walk(dx, dy) }
-            return true
-        }
-        if m == [.command, .option], let n = Int(key), (1...9).contains(n) { if !e.isARepeat { use(at: n - 1) }; return true }
-        if m == [.command, .shift], e.keyCode == 36 { if let s = current { toggleBig(s) }; return true }
-        if m == [.command, .shift] {
-            switch key {
-            case "g": step(-1)
-            case "[", "{": if !tabs.isEmpty { pick((at + tabs.count - 1) % tabs.count) }
-            case "]", "}": if !tabs.isEmpty { pick((at + 1) % tabs.count) }
-            case "l": showLog()
-            case "i": toggleTogether()
-            case "t": if !e.isARepeat { reopen() }
-            case "d": strip.askSplit()
-            case "s": if let k = current?.kind, k != .local { openFiles(k) } else { NSSound.beep() }
-            case "\\", "|": toggleCommands()
-            case "+", "=": zoom(1)
-            default: return false
-            }
-            return true
-        }
-        guard m == .command else { return false }
-        switch key {
-        case "t": newPage()
-        case "d": if let s = current { open([s.kind]) }
-        case "w": closeFront()
-        case "q": performClose(nil)   // the window, not Dev Buddy: it stays in the menu bar
-        case "f": if space?.body == .files { files.column(files.left.table === firstResponder ? .mac : .server).flipFilter() } else { showFind() }
-        case "r" where space?.body == .files: (space?.page as? FileDesk)?.again(.mac); (space?.page as? FileDesk)?.again(.server)
-        case "g": step(1)
-        case ",": showKeep()
-        case "j": if !e.isARepeat { toggleCommands() }
-        case "/": showKeys()
-        case "k": current?.with { $0.clearAll() }; current?.anchor = nil; current?.selection = nil; current?.send([12]); term?.scrollToEnd()
-        case "=", "+": zoom(1)
-        case "-": zoom(-1)
-        case "0": zoom(12.5 - fontSize)
-        case "\\": toggleSide()
-        case "m": miniaturize(nil)
-        case "1"..."9": let n = Int(key)! - 1; pick(n == 8 ? tabs.count - 1 : n)
-        default: return false
+        guard e.type == .keyDown, attachedSheet == nil, let s = TermKeys.stroke(e.modifierFlags, e.charactersIgnoringModifiers ?? "", e.keyCode) else { return false }
+        switch s {
+        case .tab(let n): pick(n == 9 ? tabs.count - 1 : n - 1)
+        case .command(let n): if !e.isARepeat { use(at: n - 1) }
+        case .act(let a): if !e.isARepeat || Self.repeats.contains(a) { run(a) }
         }
         return true
+    }
+    /// Held down, these go on.
+    private static let repeats: Set<TermAct> = [.nextTab, .previousTab, .left, .right, .up, .down, .moveLeft, .moveRight, .next, .previous, .larger, .smaller]
+
+    /// Whether there is something for it to work on just now.
+    func can(_ a: TermAct) -> Bool {
+        let screens = space?.body == .screens, several = (space?.panes.count ?? 0) > 1
+        return switch a {
+        case .newTab, .settings, .keys, .full, .minimize, .shut: true
+        case .close: !tabs.isEmpty
+        case .reopen: !closed.isEmpty
+        case .nextTab, .previousTab: tabs.count > 1
+        case .split, .splitChoose, .commands, .log, .next, .previous, .clear, .larger, .smaller, .usual: screens
+        case .find: screens || space?.body == .files
+        case .left, .right, .up, .down, .big, .together, .side: screens && several
+        case .moveLeft, .moveRight: several || tabs.count > 1
+        case .files: screens && current?.kind != .local
+        case .again: space?.body == .files
+        }
+    }
+    func run(_ a: TermAct) {
+        guard attachedSheet == nil else { return }
+        guard can(a) else { return NSSound.beep() }
+        switch a {
+        case .newTab: newPage()
+        case .close: closeFront()
+        case .reopen: reopen()
+        case .nextTab: pick((at + 1) % tabs.count)
+        case .previousTab: pick((at + tabs.count - 1) % tabs.count)
+        case .split: if let s = current { open([s.kind]) }
+        case .splitChoose: strip.askSplit()
+        case .left: walk(-1, 0)
+        case .right: walk(1, 0)
+        case .up: walk(0, -1)
+        case .down: walk(0, 1)
+        case .moveLeft: shift(-1)
+        case .moveRight: shift(1)
+        case .big: if let s = current { toggleBig(s) }
+        case .together: toggleTogether()
+        case .commands: toggleCommands()
+        case .log: showLog()
+        case .files: if let k = current?.kind { openFiles(k) }
+        case .find: if space?.body == .files { files.column(files.left.table === firstResponder ? .mac : .server).flipFilter() } else { showFind() }
+        case .next: step(1)
+        case .previous: step(-1)
+        case .clear: current?.with { $0.clearAll() }; current?.anchor = nil; current?.selection = nil; current?.send([12]); term?.scrollToEnd()
+        case .larger: zoom(1)
+        case .smaller: zoom(-1)
+        case .usual: zoom(12.5 - fontSize)
+        case .again: (space?.page as? FileDesk)?.again(.mac); (space?.page as? FileDesk)?.again(.server)
+        case .full: toggleFullScreen(nil)
+        case .side: toggleSide()
+        case .settings: showKeep()
+        case .keys: showKeys()
+        case .minimize: miniaturize(nil)
+        case .shut: performClose(nil)   // the window, not Dev Buddy: it stays in the menu bar
+        }
+    }
+    @objc func pickFromBar(_ i: NSMenuItem) { if let a = (i.representedObject as? String).flatMap(TermAct.init) { run(a) } }
+    override func validateMenuItem(_ i: NSMenuItem) -> Bool {
+        guard i.action == #selector(pickFromBar(_:)) else { return super.validateMenuItem(i) }
+        guard let a = (i.representedObject as? String).flatMap(TermAct.init) else { return false }
+        i.state = (a == .commands && root.drawer) || (a == .together && space?.together == true) || (a == .side && !root.sideHidden && can(.side)) ? .on : .off
+        return attachedSheet == nil && can(a)
     }
     private func zoom(_ by: CGFloat) { fontSize += by; stage.panes.forEach { $0.term.fontSize = fontSize } }
 

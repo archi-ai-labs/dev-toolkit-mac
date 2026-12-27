@@ -76,6 +76,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Terminal: the shortcuts are in sight.** A Shortcuts button is always at the bottom right of the window, a Terminal menu in the
+  menu bar lists every action with its key while the terminal is in front, and the key stands beside the action in lists and
+  button tips. All of them, and the window itself, read one list.
+- **Terminal: folders of commands fold**, in the drawer and in the Station, and so do the Station's sections (groups, recent,
+  servers). A folded one says how many are in it, it stays folded after a restart, and a search still finds what is inside.
+- **A notification opens what it is about, and the Terminal stays where it was.** With a Terminal window open, a click on any
+  notification brought that window forward. Now a health alert opens Health at that alert, a waiting Claude session opens the
+  session (or the list of sessions), a shared link opens Ports, and an update opens About. When the panel is closed, the
+  keyboard goes back to the app you were in. The Dock icon still shows the Terminal.
 - **Voice said only that listening stopped by itself** when Dictation is off in macOS, and talking back and forth listened in
   vain. Both now say so and open the right page of System Settings.
 - **The buddy with a model from Ollama** no longer thinks in silence before it answers: a Qwen model took over a minute, now

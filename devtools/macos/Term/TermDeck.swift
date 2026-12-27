@@ -131,6 +131,65 @@ extension FormLook {
     }
 }
 
+/// The heading of a group that folds: the whole line is the button. Folded, it says how many are in it.
+final class TermFoldHead: NSButton {
+    private let look: FormLook, icon: String, count: Int, run: () -> Void
+    let key: String, open: Bool
+    private var hovering = false { didSet { needsDisplay = true } }
+    static let height: CGFloat = 28
+
+    init(_ name: String, icon: String, key: String, count: Int, open: Bool, _ look: FormLook, run: @escaping () -> Void) {
+        self.look = look; self.icon = icon; self.key = key; self.count = count; self.open = open; self.run = run
+        super.init(frame: .zero)
+        title = name; isBordered = false; focusRingType = .none; wantsLayer = true
+        target = self; action = #selector(pressed)
+        toolTip = open ? L("Fold", "Gập lại") : L("Unfold", "Mở ra")
+        setAccessibilityRole(.disclosureTriangle)
+        setAccessibilityLabel(L("\(name), \(count) in it", "\(name), \(count) mục"))
+        setAccessibilityExpanded(open); setAccessibilityValue(open ? 1 : 0)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+    }
+    required init?(coder: NSCoder) { nil }
+    @objc private func pressed() { run() }
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+    override var canBecomeKeyView: Bool { !isHiddenOrHasHiddenAncestor }
+    override var mouseDownCanMoveWindow: Bool { false }
+    /// Return presses it (Space does by itself); the arrows close and open it as in any outline.
+    override func keyDown(with e: NSEvent) {
+        switch e.keyCode {
+        case 36, 76: performClick(nil)
+        case 123 where open, 124 where !open: performClick(nil)
+        default: super.keyDown(with: e)
+        }
+    }
+    override func becomeFirstResponder() -> Bool { needsDisplay = true; scrollToVisible(bounds); return true }
+    override func resignFirstResponder() -> Bool { needsDisplay = true; return true }
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let r = min(look.small, 7), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r)
+        if hovering || isHighlighted { look.shade(isHighlighted ? 0.12 : 0.07).setFill(); box.fill() }
+        if window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
+        look.put(open ? "chevron.down" : "chevron.right", 9, look.quiet, in: NSRect(x: 5, y: 0, width: 14, height: bounds.height))
+        look.put(icon, 12, look.quiet, in: NSRect(x: 22, y: 0, width: 18, height: bounds.height))
+        let n = look.words(open ? "" : "\(count)", 12, .regular, look.quiet), t = look.words(title, 13, .semibold, look.ink), h = t.size().height
+        let wide = min(t.size().width + 1, max(0, bounds.width - 46 - n.size().width - 18))
+        t.draw(in: NSRect(x: 46, y: ((bounds.height - h) / 2).rounded(), width: wide, height: h))
+        if !open { n.draw(at: NSPoint(x: 46 + wide + 8, y: ((bounds.height - n.size().height) / 2).rounded())) }
+    }
+
+    /// `change` lays the same views, or new ones for the same things, out anew: they go to their places, and what was folded away comes in.
+    static func fold(in list: NSView, _ change: () -> Void) {
+        let old = Dictionary(list.subviews.compactMap { v in v.identifier.map { ($0, TermMotion.seen(v)) } }, uniquingKeysWith: { a, _ in a })
+        let held = (list.window?.firstResponder as? TermFoldHead)?.key
+        change()
+        for v in list.subviews where v.layer != nil { if let id = v.identifier { TermMotion.glide(v, from: old[id], scales: false) } }
+        if let held, let h = list.subviews.first(where: { ($0 as? TermFoldHead)?.key == held }) { list.window?.makeFirstResponder(h) }
+    }
+}
+
 /// The person's commands or the library, with what was searched for.
 final class TermDeck: NSView {
     var onCommand: (TermCommand) -> Void = { _ in }, onRecipe: (TermRecipe) -> Void = { _ in }
@@ -139,7 +198,7 @@ final class TermDeck: NSView {
     private let look: FormLook, says: (mine: String, ready: String), scroll = NSScrollView(), list = TermList(), none = NSTextField(wrappingLabelWithString: "")
     private var blocks: [Block] = [], cards: [TermCard] = []
     private(set) var library = false, group: String?, words = ""
-    private var saved: [TermCommand] = [], keys: [String: String] = [:]
+    private var saved: [TermCommand] = [], folds = TermFolds(), keys: [String: String] = [:]
 
     /// `says`: what a click does, with a command of the person's own and with a ready one.
     init(_ look: FormLook, says: (mine: String, ready: String)) {
@@ -155,7 +214,7 @@ final class TermDeck: NSView {
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
 
-    func show(_ commands: [TermCommand]) { let list = TermCommand.inOrder(commands); if list != saved { saved = list; keys = Dictionary(uniqueKeysWithValues: saved.prefix(9).enumerated().map { ($1.id, "⌥⌘\($0 + 1)") }); fill() } }
+    func show(_ commands: [TermCommand]) { let list = TermCommand.inOrder(commands), now = TermFolds.saved(); if list != saved || now != folds { folds = now; saved = list; keys = Dictionary(uniqueKeysWithValues: saved.prefix(9).enumerated().map { ($1.id, TermKeys.command($0 + 1)) }); fill() } }
     func find(_ s: String) { let w = s.trimmingCharacters(in: .whitespaces); if w != words { words = w; fill(); scroll.contentView.scroll(to: .zero) } }
     func turn(library on: Bool) { if on != library || group != nil { go(on, nil, forward: on) } }
     /// Out of a subject. False when there is nowhere to go back to.
@@ -171,7 +230,7 @@ final class TermDeck: NSView {
         TermMotion.push(scroll, forward: forward)
     }
     func pressFirst() { cards.first?.performClick(nil) }
-    func focusFirst() { if let v = cards.first ?? list.subviews.first(where: { $0 is TermTile }) { window?.makeFirstResponder(v) } }
+    func focusFirst() { if let v = list.subviews.first(where: { $0 is TermCard || $0 is TermTile || $0 is TermFoldHead }) { window?.makeFirstResponder(v) } }
 
     private func fill() {
         list.subviews.forEach { $0.removeFromSuperview() }
@@ -180,7 +239,13 @@ final class TermDeck: NSView {
         if searching || !library {
             if searching, !mine.isEmpty { head(TermShelf.commands.name, "star") }
             for g in Set(mine.map(\.group)).sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
-                if !searching, !g.isEmpty { head(g, "folder") }
+                if !searching, !g.isEmpty {
+                    let key = "commands/" + g, open = TermFolds.saved().isOpen(key)
+                    let h = TermFoldHead(g, icon: open ? "folder" : "folder.fill", key: key, count: mine.count { $0.group == g }, open: open, look) { [weak self] in self?.fold(key) }
+                    h.identifier = .init("head " + key)
+                    blocks.append(.head(h)); list.addSubview(h)
+                    if !open { continue }
+                }
                 put(mine.filter { $0.group == g && $0.name.isEmpty }.map(card), TermCard.bareHeight)
                 put(mine.filter { $0.group == g && !$0.name.isEmpty }.map(card))
             }
@@ -203,6 +268,11 @@ final class TermDeck: NSView {
         none.stringValue = searching ? L("No command like that.", "Không có lệnh nào như vậy.") : L("Nothing saved yet. Add a command, or take some from the library with ☆.", "Chưa lưu lệnh nào. Thêm mới, hoặc bấm ☆ ở lệnh trong thư viện.")
         needsLayout = true
     }
+    /// The Station and the drawer show the same folders; the other one follows when it is next filled.
+    private func fold(_ key: String) {
+        var f = TermFolds.saved(); f.turn(key); f.save(); folds = f
+        TermFoldHead.fold(in: list) { fill(); layoutSubtreeIfNeeded() }
+    }
     private func head(_ s: String, _ icon: String) {
         let t = NSTextField(labelWithString: s), i = NSImageView(image: look.icon(icon, 12, look.quiet) ?? NSImage())
         t.font = look.font(13, .semibold); t.textColor = look.ink; i.setAccessibilityElement(false)
@@ -212,8 +282,10 @@ final class TermDeck: NSView {
     }
     private func put(_ some: [TermCard], _ height: CGFloat = TermCard.height) { guard !some.isEmpty else { return }; blocks.append(.cards(some, height)); cards += some; some.forEach(list.addSubview) }
     private func card(_ c: TermCommand) -> TermCard {
-        TermCard(c.title, code: c.text, asks: c.text.hasSuffix(" ") ? "…" : "", mark: c.runs ? "play.fill" : nil, key: keys[c.id], says: c.runs ? L("Runs at once", "Chạy ngay") : says.mine,
+        let card = TermCard(c.title, code: c.text, asks: c.text.hasSuffix(" ") ? "…" : "", mark: c.runs ? "play.fill" : nil, key: keys[c.id], says: c.runs ? L("Runs at once", "Chạy ngay") : says.mine,
                  tools: [("trash", L("Remove…", "Xoá…"), { [weak self] in self?.onRemove(c) }), ("pencil", L("Edit…", "Sửa…"), { [weak self] in self?.onEdit(c) })], look) { [weak self] in self?.onCommand(c) }
+        card.identifier = .init("card " + c.id)
+        return card
     }
     private func card(_ r: TermRecipe) -> TermCard {
         let kept = saved.contains { $0.text == r.text }
@@ -235,6 +307,7 @@ final class TermDeck: NSView {
         }
         for b in blocks {
             switch b {
+            case .head(let v as TermFoldHead): y += y == 0 ? 0 : 4; v.frame = NSRect(x: 0, y: y, width: w, height: TermFoldHead.height); y += TermFoldHead.height + 6
             case .head(let v): y += y == 0 ? 0 : 8; v.setFrameOrigin(NSPoint(x: v is FormButton ? 0 : 4, y: y)); y += max(24, v.frame.height) + 4
             case .tiles(let v): grid(v, least: 136, height: TermTile.height)
             case .cards(let v, let h): grid(v, least: 270, height: h)

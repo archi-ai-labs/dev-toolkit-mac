@@ -4844,17 +4844,31 @@ async function healthLoad(msg = 'summary') {
 let hlAlertsHtml = '', hlAlertsN = null;   // what is painted now; hlAlertsN: how many are behind, serious ones among them
 function hlAlertsPaint(alerts) {
   const al = [...alerts].sort((a, b) => (b.level === 'bad') - (a.level === 'bad')), [top, ...rest] = al;
-  const card = (a, cls = '', role = '') => `<div class="hl-alert${cls}"${role} data-lv="${a.level}"><span class="ic" aria-hidden="true">${a.level === 'bad' ? '‼' : '!'}</span><span class="t">${a.level === 'bad' ? `<span class="vh">${L('Serious:', 'Nghiêm trọng:')} </span>` : ''}${hlE(a.title)}</span><span class="a">${hlE(a.advice)}</span></div>`;
+  const card = (a, cls = '', role = '') => `<div class="hl-alert${cls}"${role} data-lv="${a.level}" data-key="${hlE(a.key)}"><span class="ic" aria-hidden="true">${a.level === 'bad' ? '‼' : '!'}</span><span class="t">${a.level === 'bad' ? `<span class="vh">${L('Serious:', 'Nghiêm trọng:')} </span>` : ''}${hlE(a.title)}</span><span class="a">${hlE(a.advice)}</span></div>`;
   const html = !top ? '' : !rest.length ? card(top) : `<div class="hl-stack">${card(top, ' hl-top')}
     <button type="button" class="hl-fold" data-lv="${rest[0].level}" aria-controls="hlRest"><span></span><svg class="i chev" aria-hidden="true"><use href="#i-expand"/></svg></button>${rest[1] ? `<div class="hl-edge" data-lv="${rest[1].level}"></div>` : ''}</div>
     <div class="hl-rest" id="hlRest"><div role="list">${rest.map(a => card(a, '', ' role="listitem"')).join('')}</div></div>`;
   if (!rest.length) HL_OPEN.delete('alerts');
-  if (html === hlAlertsHtml) return;   // the same warnings: keep the focus, a selection and a running motion
+  if (html === hlAlertsHtml) return hlAlertPoint();   // the same warnings: keep the focus, a selection and a running motion
   const box = $('#hlAlerts'), had = box.contains(document.activeElement);
   hlAlertsHtml = html; hlAlertsN = [rest.length, rest.filter(a => a.level === 'bad').length];
   box.innerHTML = html;
   hlFold(HL_OPEN.has('alerts'), false);
   if (had && top) { const to = box.querySelector('.hl-fold') || box.querySelector('.hl-alert'); if (to.tagName !== 'BUTTON') to.tabIndex = -1; to.focus({ preventScroll: true }) }
+  hlAlertPoint();
+}
+/* A notification was clicked: the page opens at its warning, as soon as the warnings are there. */
+let hlWanted = null;
+window.openHealthAlert = key => { hlWanted = key; if (setTab('health') !== false && HEALTH?.alerts) hlAlertPoint(false) };
+function hlAlertPoint(done = true) {
+  const box = $('#hlAlerts'), card = hlWanted && [...box.querySelectorAll('.hl-alert')].find(e => e.dataset.key === hlWanted);
+  if (!card) { if (done) hlWanted = null; return }   // no longer wrong: the page alone
+  hlWanted = null;
+  if (card.closest('#hlRest')) hlFold(true, false);
+  requestAnimationFrame(() => {
+    card.tabIndex = -1; card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'center', behavior: REDUCE.matches ? 'auto' : 'smooth' });
+  });
 }
 function hlFold(open, move = true) {
   const btn = $('#hlAlerts .hl-fold'), rest = $('#hlRest'); if (!btn) return;

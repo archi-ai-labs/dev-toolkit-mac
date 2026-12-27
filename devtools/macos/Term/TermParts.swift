@@ -184,16 +184,16 @@ final class TermStrip: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = look.ground.cgColor
-        side = tool("", "sidebar.left", L("Show or hide the list for this tab", "Hiện hoặc ẩn danh sách ở tab này"), "⌘\\") { [weak self] in self?.onSide() }
-        new = tool("", "plus", L("New tab: servers, keys, commands", "Tab mới: server, key, lệnh"), "⌘T") { [weak self] in self?.onNew() }
-        split = tool("", "rectangle.split.2x1", L("Another screen beside this one", "Thêm một màn bên cạnh"), "⌘D") { [weak self] in guard let self else { return }; self.onSplit(self.split) }
-        log = tool("", "text.alignleft", L("View log", "Xem log"), "⇧⌘L") { [weak self] in self?.onLog() }
-        find = tool("", "magnifyingglass", L("Find", "Tìm"), "⌘F") { [weak self] in self?.onFind() }
-        gear = tool("", "gearshape", L("Settings", "Cài đặt"), "⌘,") { [weak self] in self?.onSettings() }
-        stars = tool("", "star", L("Commands", "Lệnh"), "⌘J") { [weak self] in self?.onCommands() }
+        side = tool("", "sidebar.left", L("Show or hide the list for this tab", "Hiện hoặc ẩn danh sách ở tab này"), TermKeys.label(.side)) { [weak self] in self?.onSide() }
+        new = tool("", "plus", L("New tab: servers, keys, commands", "Tab mới: server, key, lệnh"), TermKeys.label(.newTab)) { [weak self] in self?.onNew() }
+        split = tool("", "rectangle.split.2x1", L("Another screen beside this one", "Thêm một màn bên cạnh"), TermKeys.label(.splitChoose)) { [weak self] in guard let self else { return }; self.onSplit(self.split) }
+        log = tool("", "text.alignleft", L("View log", "Xem log"), TermKeys.label(.log)) { [weak self] in self?.onLog() }
+        find = tool("", "magnifyingglass", L("Find", "Tìm"), TermKeys.label(.find)) { [weak self] in self?.onFind() }
+        gear = tool("", "gearshape", L("Settings", "Cài đặt"), TermKeys.label(.settings)) { [weak self] in self?.onSettings() }
+        stars = tool("", "star", L("Commands", "Lệnh"), TermKeys.label(.commands)) { [weak self] in self?.onCommands() }
         stars.layer?.cornerRadius = min(look.small, 7)
         together = TermChoice(L("Type in all", "Gõ mọi màn"), icon: nil, look, radio: false) { [weak self] in self?.onTogether() }
-        together.toolTip = L("What you type goes to every screen of this tab", "Gõ một màn, mọi màn trong tab này cùng nhận") + "  ⇧⌘I"
+        together.toolTip = L("What you type goes to every screen of this tab", "Gõ một màn, mọi màn trong tab này cùng nhận") + "  " + TermKeys.label(.together)
         for v in [side, new, split, log, find, gear, stars, together] as [NSView] { addSubview(v) }
         setAccessibilityElement(true); setAccessibilityRole(.tabGroup); setAccessibilityLabel(L("Tabs", "Các tab"))
     }
@@ -407,7 +407,7 @@ final class TermRound: NSButton {
     }
 }
 
-/// The line at the bottom: the log of the tab in front on the left, what the terminal costs on the right.
+/// The line at the bottom: the log of the tab in front on the left, what the terminal costs on the right, and the way to the shortcuts.
 final class TermStatus: NSView {
     struct Now: Equatable {
         var lines = 0, most = 0, bytes = 0, mostBytes = 0, speed = 0
@@ -419,9 +419,9 @@ final class TermStatus: NSView {
     }
     static let height: CGFloat = 26
     private let look: FormLook
-    private let kept: Item, log: Item, speed: Item, cpu: Item, ram: Item, all: Item
+    private let kept: Item, log: Item, speed: Item, cpu: Item, ram: Item, all: Item, keys: FormButton
 
-    init(_ look: FormLook) {
+    init(_ look: FormLook, onKeys: @escaping () -> Void) {
         self.look = look
         func item(_ icon: String, _ widest: String) -> Item { Item(icon, widest: widest, look) }
         kept = item("text.alignleft", L("200,000 / 200,000 lines", "200.000 / 200.000 dòng"))
@@ -429,10 +429,13 @@ final class TermStatus: NSView {
         speed = item("arrow.down.to.line", L("000,000 lines/s", "000.000 dòng/s"))
         cpu = item("cpu", "CPU 000%"); ram = item("memorychip", "RAM 0,00 GB")
         all = Item("keyboard", widest: L("Typing in 16 screens", "Đang gõ vào 16 màn"), look, colour: look.accent)
+        keys = FormButton(TermKeys.name(.keys) + "  " + TermKeys.label(.keys), .link, look, icon: "command", run: onKeys)
+        keys.toolTip = L("Every shortcut of the terminal, on one page", "Mọi phím tắt của terminal, trên một trang")
+        keys.setAccessibilityLabel(TermKeys.name(.keys))
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = look.ground.cgColor
-        for v in [all, kept, log, speed, cpu, ram] as [NSView] { addSubview(v) }
+        for v in [all, kept, log, speed, cpu, ram, keys] as [NSView] { addSubview(v) }
         setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel(L("Terminal status", "Tình trạng terminal"))
         kept.toolTip = L("Lines kept in this tab, and the most it keeps", "Số dòng đang giữ trong tab này, và mức tối đa")
         log.toolTip = L("Memory for the log of this tab, and the most it takes", "RAM cho log của tab này, và mức tối đa")
@@ -475,13 +478,14 @@ final class TermStatus: NSView {
     /// What does not fit goes, the least needed first; nothing is cut off.
     override func layout() {
         super.layout()
-        let gap: CGFloat = 18, room = bounds.width - 24
+        let gap: CGFloat = 18, k = keys.intrinsicContentSize.width, room = bounds.width - 24 - k - gap
         var shown = (typing ? [all] : []) + (plain ? [] : [kept, log, speed]) + [cpu, ram]
         for v in [log, speed, kept] where shown.reduce(-gap, { $0 + $1.widest + gap }) > room { shown.removeAll { $0 === v } }
         for v in [all, kept, log, speed, cpu, ram] { v.isHidden = !shown.contains { $0 === v } }
         var x: CGFloat = 12
         for v in [all, kept, log, speed] where !v.isHidden { v.frame = NSRect(x: x, y: 1, width: v.widest, height: bounds.height - 1); x += v.widest + gap }
-        x = bounds.width - 12
+        keys.frame = NSRect(x: bounds.width - 8 - k, y: 1, width: k, height: bounds.height - 2)
+        x = keys.frame.minX - gap + 6
         for v in [ram, cpu] { x -= v.widest; v.frame = NSRect(x: x, y: 1, width: v.widest, height: bounds.height - 1); x -= gap }
     }
 
@@ -529,8 +533,8 @@ final class TermFindBar: NSView {
         field.placeholderAttributedString = NSAttributedString(string: L("e.g. timeout", "VD: timeout"), attributes: [.font: look.font(13), .foregroundColor: look.quiet])
         field.setAccessibilityLabel(L("Find in this tab", "Tìm trong tab này"))
         words.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular); words.textColor = look.quiet; words.alignment = .right
-        up = button("chevron.up", L("Previous", "Kết quả trước"), "⇧⌘G") { [weak self] in self?.onStep(-1) }
-        down = button("chevron.down", L("Next", "Kết quả sau"), "⌘G") { [weak self] in self?.onStep(1) }
+        up = button("chevron.up", L("Previous", "Kết quả trước"), TermKeys.label(.previous)) { [weak self] in self?.onStep(-1) }
+        down = button("chevron.down", L("Next", "Kết quả sau"), TermKeys.label(.next)) { [weak self] in self?.onStep(1) }
         shut = button("xmark", L("Close find", "Đóng tìm"), "esc") { [weak self] in self?.onClose() }
         for v in [icon, field, words, up, down, shut] as [NSView] { addSubview(v) }
     }

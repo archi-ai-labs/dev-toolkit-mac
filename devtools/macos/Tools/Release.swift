@@ -63,8 +63,6 @@ enum Release {
 
     // MARK: Telling
 
-    static let category = "update", updateAction = "update.now"
-
     /// One notification for each version. Never asks for the permission: without it, the menu and Settings show the version.
     private static func announce() {
         guard let v = update, UserDefaults.standard.string(forKey: toldKey) != v else { return }
@@ -74,15 +72,15 @@ enum Release {
             DispatchQueue.main.async {
                 guard UserDefaults.standard.string(forKey: toldKey) != v else { return }
                 UserDefaults.standard.set(v, forKey: toldKey)
-                center.setNotificationCategories([UNNotificationCategory(identifier: category, actions: [
-                    UNNotificationAction(identifier: updateAction, title: L("Update", "Cập nhật"), options: [.foreground]),
-                    UNNotificationAction(identifier: "update.later", title: L("Later", "Để sau")),
+                center.setNotificationCategories([UNNotificationCategory(identifier: Notice.update, actions: [
+                    UNNotificationAction(identifier: Notice.updateNow, title: L("Update", "Cập nhật"), options: [.foreground]),
+                    UNNotificationAction(identifier: Notice.updateLater, title: L("Later", "Để sau")),
                 ], intentIdentifiers: [])])
                 let c = UNMutableNotificationContent()
                 c.title = L("Dev Buddy \(v) is out", "Đã có Dev Buddy \(v)")
                 let summary = UserDefaults.standard.dictionary(forKey: summaryKey)?[Lang.current.rawValue] as? String
                 c.body = summary ?? L("You have \(current).", "Máy này đang dùng \(current).")
-                c.categoryIdentifier = category
+                c.categoryIdentifier = Notice.update
                 center.add(UNNotificationRequest(identifier: "update-\(v)", content: c, trigger: nil))
             }
         }

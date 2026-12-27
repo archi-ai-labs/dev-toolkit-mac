@@ -156,6 +156,21 @@ final class TermStore {
     }
 }
 
+/// The groups that are folded away, by key: `commands/` and a group's name, `station/` and a section's. New ones are open.
+struct TermFolds: Equatable {
+    private(set) var shut: [String] = []   // the latest last
+    static let most = 500
+    private static let name = "terminalFolded"
+
+    static func saved(_ d: UserDefaults = .standard) -> TermFolds { TermFolds(shut: Array((d.stringArray(forKey: name) ?? []).suffix(most))) }
+    func save(_ d: UserDefaults = .standard) { d.set(shut, forKey: Self.name) }
+    /// While something is searched for every group is open, so nothing found stays out of sight.
+    func isOpen(_ key: String, searching: Bool = false) -> Bool { searching || !shut.contains(key) }
+    mutating func turn(_ key: String) {
+        if let i = shut.firstIndex(of: key) { shut.remove(at: i) } else { shut = (shut + [key]).suffix(Self.most) }
+    }
+}
+
 /// How much a tab keeps, whichever comes first. In memory only.
 struct TermKeep: Equatable {
     var lines = 10_000, megabytes = 32
