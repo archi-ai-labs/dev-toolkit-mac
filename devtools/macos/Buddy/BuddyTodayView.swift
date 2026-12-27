@@ -11,6 +11,11 @@ import SwiftUI
     /// On the screen now: the chat then does not repeat what is next.
     @Published fileprivate(set) var showing = false
     @Published var unfolded = false
+    /// Minutes after midnight: the light in the picture.
+    @Published private(set) var minute = BuddyToday.clock()
+    static var clock: () -> Int = { let c = Calendar.current.dateComponents([.hour, .minute], from: Date()); return (c.hour ?? 0) * 60 + (c.minute ?? 0) }
+    /// The character was changed: the one in the picture too.
+    func redraw() { objectWillChange.send() }
 
     /// The reminders still to come, taking one off, putting one back. Set by the controller.
     var reminders: () -> [BuddyReminder] = { [] }
@@ -28,6 +33,7 @@ import SwiftUI
     private func read(_ p: HabitPlan?) {
         let l = TodayList(plan: p, reminders: reminders(), kept: kept, now: Date())
         if l != list { list = l }
+        let m = Self.clock(); if minute != m { minute = m }
         if l.done.isEmpty, unfolded { unfolded = false }
     }
 
@@ -53,6 +59,17 @@ import SwiftUI
     }
 }
 
+private extension TodayList.Item {
+    /// For VoiceOver: the time, the words, and what the bell and the colour say.
+    func spoken(late: Bool) -> String {
+        var w = [text]
+        if let at { w.insert(HabitPlan.clock(at), at: 0) }
+        if reminds { w.append(L("reminder", "lời hẹn")) }
+        if late { w.append(L("past its time", "đã quá giờ")) }
+        return w.joined(separator: ", ")
+    }
+}
+
 /// The small card that floats beside the chat: how many are left, each with its time, a circle to press.
 struct TodayCard: View {
     static let width: CGFloat = 220
@@ -61,27 +78,34 @@ struct TodayCard: View {
     @ObservedObject var brief: BriefModel
     var tall: (CGFloat) -> Void = { _ in }
     @State private var rows: CGFloat = 0
+    @State private var over = false
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            head
-            if !today.list.left.isEmpty || today.unfolded {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(today.list.left) { i in TodayRow(item: i, first: i.id == today.list.left.first?.id) { today.tick(i) } }
-                        if today.unfolded { ForEach(today.list.done) { i in TodayRow(item: i, done: true) { today.untick(i) } } }
-                    }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rows = $0 }
+            scene
+            VStack(alignment: .leading, spacing: 0) {
+                if let i = today.list.left.first { hero(i) } else {
+                    Text(L("All done", "Xong hết rồi")).font(.system(size: 16, weight: .semibold)).padding(.horizontal, 8).padding(.top, 6)
                 }
-                .scrollIndicators(rows > 316 ? .visible : .never).frame(height: min(rows, 316))
+                let rest = Array(today.list.left.dropFirst())
+                if !rest.isEmpty || today.unfolded {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(rest) { i in TodayRow(item: i) { today.tick(i) } }
+                            if today.unfolded { ForEach(today.list.done) { i in TodayRow(item: i, done: true) { today.untick(i) } } }
+                        }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rows = $0 }
+                    }
+                    .scrollIndicators(rows > Self.most ? .visible : .never).frame(height: min(rows, Self.most))
+                }
+                if let why = day.problem {
+                    Text(why).font(.system(size: 11)).foregroundStyle(Tone.warn).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.vertical, 4)
+                }
+                foot
             }
-            if let why = day.problem {
-                Text(why).font(.system(size: 11)).foregroundStyle(Tone.warn).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.vertical, 4)
-            }
-            foot
+            .padding(8)
         }
-        .padding(8)
         .frame(width: Self.width)
         .foregroundStyle(Tone.ink)
         .buddySurface(radius: BuddyTheme.now.inner)
@@ -91,27 +115,58 @@ struct TodayCard: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .contain).accessibilityLabel(L("Today", "Hôm nay"))
     }
+    /// Six rows and a half: more than that scrolls, and shows that it does.
+    private static let most: CGFloat = 221
 
-    private var head: some View {
-        HStack(alignment: .center, spacing: 8) {
-            let n = today.list.left.count
-            if n > 0 {
-                Text("\(n)").font(.system(size: 30, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
-                Text(L("left today", "việc còn lại")).font(.system(size: 13)).foregroundStyle(Tone.quiet).lineLimit(1)
-            } else {
-                Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(Tone.ok).accessibilityHidden(true)
-                Text(L("All done", "Xong hết rồi")).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            if brief.on.contains(.weather), let w = brief.weather, !w.old(brief.now) {
-                Button { brief.openTab(.weather) } label: {
-                    HStack(spacing: 3) { SkyArt(code: w.code, daylight: w.daylight, size: 20); Text(Weather.degrees(w.temp)).font(.system(size: 14, weight: .medium)).monospacedDigit() }
-                        .frame(minHeight: 28).contentShape(Rectangle())
+    private var scene: some View {
+        let w = brief.on.contains(.weather) ? brief.weather.flatMap { $0.old(brief.now) ? nil : $0 } : nil, n = today.list.left.count
+        let l = DayLight(minute: today.minute, cloudy: (w?.code ?? 0) > 2 ? 1 : 0), words = l.words.color()
+        func beads(_ i: [TodayList.Item], _ done: Bool) -> [(at: Int, done: Bool)] { i.compactMap { i in i.at.map { ($0, done) } } }
+        return DayScene(minute: today.minute, code: w?.code, beads: beads(today.list.left, false) + beads(today.list.done, true), next: today.list.left.first?.at, look: BuddySettings.look)
+            .accessibilityHidden(true)
+            .overlay(alignment: .topLeading) {
+                if n > 0 {
+                    HStack(alignment: .top, spacing: 4) {
+                        Text("\(n)").font(.system(size: 30, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
+                        Text(L("left", "việc")).font(.system(size: 12, weight: .medium)).padding(.top, 5)
+                    }
+                    .foregroundStyle(words).padding(.leading, 15).padding(.top, 4)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(L("\(n) left today", "Hôm nay còn \(n) việc"))
                 }
-                .buttonStyle(.plain).fixedSize().help(w.line(brief.now)).accessibilityLabel(OutsidePart.weather.name + ", " + Weather.degrees(w.temp) + ", " + w.line(brief.now))
             }
+            .overlay(alignment: .topTrailing) {
+                if let w {
+                    Button { brief.openTab(.weather) } label: {
+                        Text(Weather.degrees(w.temp)).font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(words).padding(.horizontal, 8).frame(minWidth: 28, minHeight: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).padding(.trailing, 7).padding(.top, 4).help(w.line(brief.now)).accessibilityLabel(OutsidePart.weather.name + ", " + Weather.degrees(w.temp) + ", " + w.line(brief.now))
+                }
+            }
+    }
+
+    /// The one to do now, larger, with how long there is.
+    private func hero(_ i: TodayList.Item) -> some View {
+        Button { today.tick(i) } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 4) {
+                        if let at = i.at { Text(HabitPlan.clock(at)).foregroundStyle(Tone.quiet) }
+                        if i.late { Text(L("past its time", "đã quá giờ")).foregroundStyle(Tone.warn) }
+                        else if let at = i.at, let w = TodayList.away(at, now: today.minute) { Text("· " + w).foregroundStyle(Tone.quiet) }
+                        if i.reminds { Image(systemName: "bell").font(.system(size: 9)).foregroundStyle(Tone.quiet).accessibilityHidden(true) }
+                    }
+                    .font(.system(size: 12)).monospacedDigit().lineLimit(1)
+                    Text(i.text).font(.system(size: 16, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: over ? "checkmark" : "circle").font(.system(size: over ? 14 : 17, weight: over ? .bold : .regular)).foregroundStyle(over ? Tone.ok : Tone.quiet)
+                    .frame(width: 36, height: 36).background(Tone.pill, in: Circle())
+            }
+            .padding(.leading, 8).padding(.trailing, 4).padding(.vertical, 4).contentShape(Rectangle())
         }
-        .padding(.horizontal, 8).frame(minHeight: 40)
+        .buttonStyle(.plain).onHover { over = $0 }.help(i.text)
+        .accessibilityLabel(i.spoken(late: i.late))
+        .accessibilityHint(L("Marks it done", "Đánh dấu xong"))
     }
 
     @ViewBuilder private var foot: some View {
@@ -139,28 +194,29 @@ struct TodayCard: View {
 
 /// One thing to do: a press anywhere ticks it, and it leaves the list.
 private struct TodayRow: View {
-    var item: TodayList.Item, first = false, done = false, press: () -> Void
+    var item: TodayList.Item, done = false, press: () -> Void
     @State private var over = false
 
     var body: some View {
         Button(action: press) {
             HStack(spacing: 8) {
-                Text(item.at.map(HabitPlan.clock) ?? "–").font(.system(size: 12.5, weight: first ? .semibold : .regular)).monospacedDigit()
-                    .foregroundStyle(item.late && !done ? Tone.warn : first ? Tone.ink : Tone.quiet).frame(width: 38, alignment: .leading)
+                Text(item.at.map(HabitPlan.clock) ?? "–").font(.system(size: 12.5, weight: item.late && !done ? .semibold : .regular)).monospacedDigit()
+                    .foregroundStyle(item.late && !done ? Tone.warn : Tone.quiet).frame(width: 38, alignment: .leading)
                 VStack(alignment: .leading, spacing: 0) {
-                    (item.reminds ? Text("\(item.text) \(Text(Image(systemName: "bell")).font(.system(size: 9)).foregroundStyle(Tone.quiet))") : Text(item.text))
-                        .font(.system(size: 13, weight: first ? .semibold : .regular)).foregroundStyle(done ? Tone.quiet : Tone.ink).lineLimit(2).multilineTextAlignment(.leading)
-                    if item.late, !done { Text(L("Past its time", "Đã quá giờ")).font(.system(size: 11)).foregroundStyle(Tone.warn) }
+                    (item.reminds ? Text("\(item.text)\u{00A0}\(Text(Image(systemName: "bell")).font(.system(size: 9)).foregroundStyle(Tone.quiet))") : Text(item.text))
+                        .font(.system(size: 13)).foregroundStyle(done ? Tone.quiet : Tone.ink).lineLimit(2).multilineTextAlignment(.leading)
                 }
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: done ? "checkmark.circle.fill" : over ? "checkmark.circle" : "circle").font(.system(size: 15)).foregroundStyle(done ? Tone.ok : over ? Tone.ink : Tone.quiet)
             }
             .padding(.horizontal, 8).padding(.vertical, 5).frame(minHeight: 34)
-            .background(first || over ? Tone.pill : .clear, in: RoundedRectangle(cornerRadius: max(6, BuddyTheme.now.inner - 7), style: .continuous))
+            .overlay(alignment: .trailing) {   // the tick shows under the pointer; the words have the whole row
+                if done || over { Image(systemName: done ? "checkmark.circle.fill" : "checkmark.circle").font(.system(size: 16)).foregroundStyle(Tone.ok).padding(3).background(over ? Tone.pill : .clear, in: Circle()).padding(.trailing, 5) }
+            }
+            .background(over ? Tone.pill : .clear, in: RoundedRectangle(cornerRadius: max(6, BuddyTheme.now.inner - 7), style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { over = $0 }.help(item.text)
-        .accessibilityLabel((item.at.map { HabitPlan.clock($0) + ", " } ?? "") + item.text + (item.reminds ? L(", reminder", ", lời hẹn") : "") + (item.late && !done ? L(", past its time", ", đã quá giờ") : ""))
+        .buttonStyle(.plain).onHover { over = $0 }.help(item.text + (item.late && !done ? L(", past its time", ", đã quá giờ") : ""))
+        .accessibilityLabel(item.spoken(late: item.late && !done))
         .accessibilityValue(done ? L("Done", "Đã xong") : "")
         .accessibilityHint(done ? L("Takes the tick back", "Bỏ đánh dấu") : L("Marks it done", "Đánh dấu xong"))
     }

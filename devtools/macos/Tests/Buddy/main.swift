@@ -215,6 +215,14 @@ do {
         let m = list([])
         check(m.left.map(\.text) == ["b", "c", "night", "none"] && m.done.map(\.text) == ["a", "said", "late"] && !m.done.contains(where: \.late), "đánh dấu lời hẹn thì nó sang phần đã xong")
         check(kept.untick(rem("late", 15), now: now) && !kept.untick(rem("said", 9), now: now) && kept.fired.map(\.id).contains("said") && kept.gone.isEmpty, "bỏ đánh dấu thì lời hẹn trở lại")
+        check(TodayList.away(600, now: 600) == nil && TodayList.away(645, now: 600)?.contains("45") == true && TodayList.away(690, now: 600)?.contains("30") == true && TodayList.away(1000, now: 600)?.contains("40") == false, "còn bao lâu, nói ngắn")
+        // The picture: words that can be read at every minute, a path that stays in the sky, beads that never lie on each other.
+        let hard = (0...1440).flatMap { m in [0.0, 1].map { DayLight(minute: m, cloudy: $0).contrast } }.min() ?? 0
+        check(hard > 4.2, "chữ trên trời đọc được ở mọi giờ: \(hard)")
+        let way = stride(from: 0, through: 1440, by: 5).map { DayPath.point($0) }
+        check(way.allSatisfy { $0.x > 8 && $0.x < 212 && $0.y > 14 && $0.y < DayPath.shore } && zip(way, way.dropFirst()).allSatisfy { $0.x <= $1.x && hypot($0.x - $1.x, $0.y - $1.y) < 4 }, "đường trong ngày liền mạch, nằm trong trời")
+        let beads = DayPath.beads([(500, true), (510, false), (512, false), (900, true)])
+        check(beads.count == 2 && beads[0].at == 510 && !beads[0].done, "hai chấm trùng nhau thì còn một, việc chưa làm trước")
         check(TodayList(plan: nil, reminders: [], kept: .init(), now: now, cal: cal).isEmpty, "không có gì thì không có thẻ")
     }
     check(BesidePlace.strip(small, buddy: middle, area: area).maxY < middle.minY && BesidePlace.strip(small, buddy: corner, area: area).minY > corner.maxY, "dưới chân, sát đáy thì trên đầu")

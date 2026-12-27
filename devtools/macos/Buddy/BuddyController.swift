@@ -1500,7 +1500,7 @@ final class SavedMemory: AgentMemory {
     func refresh() { chat?.refresh() }
 
     func set(on: Bool) { BuddySettings.on = on; apply(); onChange() }
-    func set(look: BuddyLook) { BuddySettings.look = look; view?.look = look; chat?.look = look; onChange() }
+    func set(look: BuddyLook) { BuddySettings.look = look; view?.look = look; chat?.look = look; BuddyToday.shared.redraw(); onChange() }
     func set(size: BuddySize) {
         BuddySettings.size = size
         if let panel, let view {

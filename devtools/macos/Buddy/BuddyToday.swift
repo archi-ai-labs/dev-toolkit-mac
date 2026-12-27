@@ -38,6 +38,14 @@ struct TodayList: Equatable {
         done += kept.today(now, cal).gone.map { var i = item($0); i.late = false; return i }
     }
 
+    /// How long until then, in few words. nil: its time has gone by.
+    static func away(_ at: Int, now: Int) -> String? {
+        let d = at - now, h = d / 60, m = d % 60
+        if d <= 0 { return nil }
+        if h == 0 { return L("in \(m) min", "còn \(m) phút") }
+        return m == 0 || h > 2 ? L("in \(h) h", "còn \(h) giờ") : L("in \(h) h \(m) min", "còn \(h) giờ \(m) phút")
+    }
+
     /// The reminders of today that are no longer waiting for their time: kept so that one you were told about stays on the
     /// list until you tick it, and a tick can be taken back.
     struct Kept: Equatable, Codable {
