@@ -14,16 +14,15 @@ version=${base%.*}.$(( ${base##*.} + $(git -C "$mac" rev-list --count "devtools-
 commit=$(git -C "$mac" rev-parse --short=7 HEAD)
 if [[ -n "$(git -C "$mac" status --porcelain -- Pointer Tests/Pointer Buddy/BuddyPen.swift)" ]]; then commit+=+; fi
 
-core=("$mac/Buddy/BuddyPen.swift" "$mac"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature}.swift)
-live=("$mac"/Pointer/{PointerWatch,CreaturePainter,CreatureStage}.swift)
+core=("$mac/Buddy/BuddyPen.swift" "$mac"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureArt}.swift)
+live=("$mac"/Pointer/{PointerWatch,CreatureStage}.swift)
 swiftc -O -target $target -o "$tmp/tests" "${core[@]}" "$mac/Tests/Pointer/main.swift" & tests=$!
 swiftc -O -target $target -o "$tmp/PointerGuard" "${core[@]}" "$mac/Pointer/Guard/main.swift" & guard=$!
 swiftc -O -target $target -o "$tmp/PointerTrial" "${core[@]}" "${live[@]}" "$mac/Pointer/Trial/main.swift" & trial=$!
 wait $tests; wait $guard; wait $trial
 "$tmp/tests"
 
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$mac/Pointer/Creature.metal" "$app/Contents/Resources/"
+mkdir -p "$app/Contents/MacOS"
 cp "$tmp/PointerGuard" "$tmp/PointerTrial" "$app/Contents/MacOS/"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

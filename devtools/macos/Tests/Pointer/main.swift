@@ -133,24 +133,39 @@ check(turning.frames == 24 && again.matches(turning, tolerance: 0), "written and
 func run(_ c: inout Creature, _ seconds: Float, _ input: (Float) -> Creature.Input) { var t: Float = 0; while t < seconds { t += 1 / 60; c.step(1 / 60, input(t)) } }
 for kind in Creature.Kind.allCases {
     var c = Creature(kind, at: .zero)
-    run(&c, 2) { _ in .init(at: SIMD2(300, 200)) }
-    let rest = simd_distance(c.body, SIMD2(300, 200))
-    check(rest > 20 && rest < 50, "\(kind): comes to sit beside the pointer, not on it (\(rest))")
-    var far: Float = 0
-    run(&c, 1) { t in .init(at: SIMD2(300 + t * 6000, 200)) }; far = simd_distance(c.body, SIMD2(6400, 200))
-    check(far < Creature.reach + 120, "\(kind): keeps up with a very fast hand")
-    let edge = Float(Creature.side) / 2
+    let spot = SIMD2<Float>(300, 200)
+    run(&c, 2) { _ in .init(at: spot) }
+    let rest = simd_distance(c.body, spot)
+    check(rest > 25 && rest < 60 && c.pose == .rest && c.pause != nil, "\(kind): comes to sit beside the pointer, not on it (\(rest))")
+    let seat = c.body
+    run(&c, 1) { t in .init(at: spot + SIMD2(sin(t * 9) * 8, 0)) }; check(c.body == seat && c.pose == .rest, "\(kind): stays seated while the hand moves a little")
+    run(&c, 1) { t in .init(at: SIMD2(300 + t * 6000, 200)) }
+    check(simd_distance(c.body, SIMD2(6400, 200)) < Creature.reach + 120 && c.pose == .go && c.pause == nil && c.facesRight, "\(kind): keeps up with a very fast hand, looking ahead")
     run(&c, 0.5) { t in .init(at: SIMD2(sin(t * 40) * 900, cos(t * 31) * 700), pressed: t > 0.2) }
-    check(c.bones().allSatisfy { max(abs($0.a.x), abs($0.a.y)) + $0.a.w < edge && $0.a.w >= 0 && $0.a.x.isFinite }, "\(kind): stays inside its square, even when shaken")
-    run(&c, 1) { _ in .init(at: .zero) }
-    c.step(1 / 60, .init(at: .zero, pressed: true)); check(c.tap > 0.9, "\(kind): feels a click")
-    run(&c, 0.6) { _ in .init(at: .zero, pressed: true) }; check(c.tap == 0 && c.hold > 0.9, "\(kind): and a button held down")
-    run(&c, 1) { _ in .init(at: .zero, waiting: true) }; check(c.wait > 0.9 && c.idle == 0, "\(kind): is busy while the Mac is")
-    run(&c, 1) { _ in .init(at: .zero, text: true) }; check(c.strength < 0.4 && c.strength > 0.2, "\(kind): faint over text")
-    run(&c, 12) { _ in .init(at: .zero) }; check(c.sleep > 0.9 && !c.still, "\(kind): falls asleep")
-    run(&c, 18) { _ in .init(at: .zero) }; check(c.still, "\(kind): is gone after a long rest, and nothing is drawn")
-    run(&c, 0.5) { t in .init(at: SIMD2(t * 100, 0)) }; check(!c.still && c.seen > 0.9 && c.sleep < 0.1, "\(kind): and back at the first move")
-    run(&c, 2) { _ in .init(at: .zero, room: SIMD2(-1, -1)) }; check(c.body.x < 0 && c.body.y < 0, "\(kind): sits on the other side near an edge")
+    check(c.body.x.isFinite && c.body.y.isFinite, "\(kind): survives being shaken")
+    run(&c, 2) { _ in .init(at: .zero) }
+    let clicks = c.clicks
+    c.step(1 / 60, .init(at: .zero, pressed: true)); c.step(1 / 60, .init(at: .zero)); check(c.clicks == clicks + 1 && c.pose == .pat, "\(kind): feels even a short click")
+    run(&c, 0.4) { _ in .init(at: .zero) }; check(c.pose == .rest, "\(kind): and is done with it soon")
+    run(&c, 1) { _ in .init(at: .zero, pressed: true) }; check(c.pose == .pat && c.clicks == clicks + 2, "\(kind): holds on while the button is down, one click only")
+    run(&c, 1) { _ in .init(at: .zero, waiting: true) }; check(c.pose == (kind == .cat ? .go : .wait) && c.idle == 0, "\(kind): is busy while the Mac is")
+    run(&c, 2) { _ in .init(at: .zero, text: true) }; check(c.strength > 0.2 && c.strength < 0.4, "\(kind): faint over text")
+    // At rest it is asked only when there is something new to show.
+    var asked = 0, t: Float = 0
+    while t < 8 { let p = c.pause ?? 1 / 60; t += p; asked += 1; c.step(p, .init(at: .zero)) }
+    check(asked < 40, "\(kind): sits without much work (\(asked) looks in 8 s)")
+    run(&c, 4) { _ in .init(at: .zero) }; check(c.pose == .sleep && !c.gone, "\(kind): falls asleep")
+    run(&c, 18) { _ in .init(at: .zero) }; check(c.gone && c.strength == 0 && c.pause == .infinity, "\(kind): is gone after a long rest, and nothing runs")
+    run(&c, 0.5) { t in .init(at: SIMD2(t * 100, 0)) }; check(!c.gone && c.strength == 1 && c.pose != .sleep, "\(kind): and back at the first move")
+    run(&c, 2) { _ in .init(at: .zero, room: SIMD2(-1, -1)) }; check(c.body.x < 0 && c.body.y < 0 && c.facesRight, "\(kind): sits on the other side near an edge")
+
+    let pictures = CreatureArt.all(kind, scale: 2)
+    check(pictures.count == Creature.Pose.allCases.reduce(0) { $0 + $1.frames } + Creature.Pose.rest.frames, "\(kind): every picture is there")
+    let cut = pictures.filter { _, p in
+        let w = p.width, h = p.height, raw = PointerImage.Picture(p)!.plain!
+        return (0..<w).contains { x in raw[x * 4 + 3] > 0 || raw[((h - 1) * w + x) * 4 + 3] > 0 } || (0..<h).contains { y in raw[y * w * 4 + 3] > 0 || raw[(y * w + w - 1) * 4 + 3] > 0 }
+    }
+    check(cut.isEmpty, "\(kind): no picture is cut off (\(cut.keys.map { "\($0.pose) \($0.frame)" }))")
 }
 
 try? FileManager.default.removeItem(at: root)
