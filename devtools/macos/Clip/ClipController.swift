@@ -125,11 +125,7 @@ final class ClipController: NSObject {
         bezel.onOpenVault = { [weak self] in self?.onOpenVault?() }
         bezel.hasVault = { !VaultStore.catalogSnapshot().isEmpty }
 
-        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?() }
-        watcher.onCopy = { [weak self] types, text, count in self?.copied(types, text, count) }
-        watcher.isPaused = defaults.bool(forKey: Pref.paused)
-        watcher.start()
-
+        watchCopies()
         bindClipHotkeys()
         translatePanel.onCopy = { [weak self] translation in
             self?.store.push(translation)
@@ -164,6 +160,14 @@ final class ClipController: NSObject {
         // No Vault preload here: the AI port usually still holds the key, and a read after a rebuild
         // can bring up the Keychain dialog. The key is read only when the port answers 401.
 
+    }
+
+    /// The history and the card after a copy; no shortcut and no window yet.
+    func watchCopies() {
+        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?() }
+        watcher.onCopy = { [weak self] types, text, count in self?.copied(types, text, count) }
+        watcher.isPaused = defaults.bool(forKey: Pref.paused)
+        watcher.start()
     }
 
     /// Register both clipboard shortcuts from the saved bindings. A failure leaves that one nil

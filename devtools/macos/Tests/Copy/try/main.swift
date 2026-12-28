@@ -13,7 +13,23 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 if let look = UserDefaults.standard.string(forKey: "look") { app.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua) }
 
-extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPasteboard(name: .init("local.devtools.copy-trial")) } }
+/// `--offscreen` and `--panels`: every window goes far beyond the edge of the screen and none takes the keyboard.
+enum Beyond {
+    static func swap(_ c: AnyClass, _ a: Selector, _ b: Selector) { method_exchangeImplementations(class_getInstanceMethod(c, a)!, class_getInstanceMethod(c, b)!) }
+    @MainActor static func start() {
+        app.setActivationPolicy(.prohibited)
+        swap(NSWindow.self, #selector(NSWindow.setFrame(_:display:)), #selector(NSWindow.beyondFrame(_:display:)))
+        swap(NSWindow.self, #selector(NSWindow.makeKeyAndOrderFront(_:)), #selector(NSWindow.beyondKey(_:)))
+        swap(NSWorkspace.self, #selector(getter: NSWorkspace.frontmostApplication), #selector(NSWorkspace.steadyFront))
+    }
+}
+extension NSWindow {
+    @objc func beyondFrame(_ r: NSRect, display: Bool) { beyondFrame(r.minX > -10_000 ? r.offsetBy(dx: -20_000, dy: 0) : r, display: display) }
+    @objc func beyondKey(_ sender: Any?) { if frame.minX < -10_000 { orderFrontRegardless() } }
+}
+/// Copies seem to come from one app, whatever is used meanwhile.
+extension NSWorkspace { @objc func steadyFront() -> NSRunningApplication? { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first } }
+extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPasteboard(name: .init("local.devtools.copy-trial.\(getpid())")) } }
 
 /// Every card on one sheet, large enough to look at.
 @MainActor func badges(_ dir: URL) {
@@ -102,12 +118,13 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     } }
 }
 
-@MainActor func live(_ d: AppDelegate) async {
+/// `d`: the whole app, on the screen; without it only the cards, beyond its edge.
+@MainActor func live(_ d: AppDelegate?, _ clip: ClipController) async {
     var bad = 0, slowest = 0.0
     func check(_ ok: Bool, _ what: String) { print(ok ? "ok   " : "FAIL ", what); if !ok { bad += 1 } }
     func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
-    let board = NSPasteboard.general, clip = d.clipController   // its own: the two were exchanged below
-    guard board.name.rawValue == "local.devtools.copy-trial" else { print("this is the real clipboard: stopped"); exit(1) }
+    let board = NSPasteboard.general   // its own: the two were exchanged below
+    guard board.name.rawValue == "local.devtools.copy-trial.\(getpid())" else { print("this is the real clipboard: stopped"); exit(1) }
     Permissions.pretend = { _ in .ask }   // nothing is allowed: the button has to work like that
     @MainActor func badge() -> NSWindow? { NSApp.windows.first { String(describing: type(of: $0)).contains("BadgePanel") && $0.isVisible && $0.alphaValue > 0 } }
     @MainActor func parts() -> [NSView] {
@@ -149,34 +166,97 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         return nil
     }
 
-    /// A copy made while Dev Buddy is in front gets no button.
-    @MainActor func away() async {
-        d.closePopover(reason: "app"); NSApp.hide(nil)
-        for _ in 0..<30 where NSApp.isActive || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() { await wait(0.1) }
+    @MainActor func field() -> SelectionBadge.EditView? { badge()?.firstResponder as? SelectionBadge.EditView }
+    @MainActor func pencil() -> NSView? { parts().first { $0.accessibilityLabel() == "Edit before pasting" } }
+    @MainActor func key(_ code: UInt16, _ chars: String, _ mods: NSEvent.ModifierFlags = []) {
+        guard let w = badge(), let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber,
+                                                        context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) else { return }
+        if mods.contains(.command) { _ = w.performKeyEquivalent(with: e) } else { w.sendEvent(e) }
     }
-    /// Clipboard › Settings, open. The page is freed some seconds after the panel closes.
-    @MainActor func settings() async {
-        d.show(via: "launch", home: true)
-        for _ in 0..<50 { await wait(0.1); if d.loaded { break } }
-        await wait(0.5); await page("(setTab('clipset'), clipLoad(), 1)"); await wait(0.6)
-    }
-    @MainActor @discardableResult func page(_ js: String) async -> String {
-        do { return "\(try await d.web.evaluateJavaScript("String(\(js))") ?? "")" } catch { print("       page:", (error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error); return "" }
-    }
-    for _ in 0..<40 where !d.loaded { await wait(0.1) }
-    await wait(1)
-    await away()
-    let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-    print("     in front:", NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")
+    @MainActor func rich(_ s: String) { was = says().first; board.clearContents(); board.setString("<b>\(s)</b>", forType: .html); board.setString(s, forType: .string) }
+    @MainActor func history() -> [String] { (clip.snapshot()["items"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String } }
 
+    func end() {
+        board.releaseGlobally()
+        print("     slowest to show: \(String(format: "%.1f", slowest)) s")
+        print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
+    }
+
+    /// What only the real screen and the real keyboard can show.
+    @MainActor func seen(_ d: AppDelegate) async {
+        /// A copy made while Dev Buddy is in front gets no button.
+        @MainActor func away() async {
+            d.closePopover(reason: "app"); NSApp.hide(nil)
+            for _ in 0..<30 where NSApp.isActive || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() { await wait(0.1) }
+        }
+        /// Clipboard › Settings, open. The page is freed some seconds after the panel closes.
+        @MainActor func settings() async {
+            d.show(via: "launch", home: true)
+            for _ in 0..<50 { await wait(0.1); if d.loaded { break } }
+            await wait(0.5); await page("(setTab('clipset'), clipLoad(), 1)"); await wait(0.6)
+        }
+        @MainActor @discardableResult func page(_ js: String) async -> String {
+            do { return "\(try await d.web.evaluateJavaScript("String(\(js))") ?? "")" } catch { print("       page:", (error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error); return "" }
+        }
+        for _ in 0..<40 where !d.loaded { await wait(0.1) }
+        await wait(1)
+        await away()
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        print("     in front:", NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")
+
+        copy("The meeting has moved to Thursday afternoon, please tell the others.")
+        check(await comes() != nil, "a card on the screen")
+        check(badge()?.isKeyWindow == false && badge()?.canBecomeKey == false && NSApp.keyWindow == nil && !NSApp.isActive, "it does not take the keyboard")
+        check(NSWorkspace.shared.frontmostApplication?.processIdentifier == front, "the app in front stays in front")
+        check(pencil()?.accessibilityPerformPress() == true, "the pencil"); await wait(0.3)
+        check(field() != nil && badge()?.isKeyWindow == true && NSWorkspace.shared.frontmostApplication?.processIdentifier == front, "the field has the keyboard, the app in front stays there")
+        key(53, "\u{1b}"); await wait(0.3)
+        check(NSApp.keyWindow == nil && !NSApp.isActive && NSWorkspace.shared.frontmostApplication?.processIdentifier == front, "the keyboard is given back")
+        let langs = ["English", "Chinese", "Japanese", "Korean", "French"]
+        // A window of the app under the resting pointer, like the buddy or the menu bar icon.
+        let m = NSEvent.mouseLocation, under = NSPanel(contentRect: NSRect(x: m.x - 20, y: m.y - 20, width: 40, height: 40), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        under.isReleasedWhenClosed = false; under.orderFrontRegardless()
+        copy("Con trỏ đang nằm trên buddy"); check(await comes() == langs, "the pointer resting on a window of Dev Buddy: it still shows")
+        under.orderOut(nil)
+
+        CopyMemory(defaults: .standard).keep(CopyHabit(ignored: 8), .translate, NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "")
+        await settings()
+        await page("(document.querySelector('[data-copy-lang=de]').click(), document.querySelector('[data-copy-lang=fr]').click(), 1)"); await wait(0.4)
+        let chosen = await page("[...document.querySelectorAll('[data-copy-lang][aria-pressed=true]')].map(b => b.dataset.copyLang)")
+        check(chosen == "en,zh,ja,ko,de", "languages are chosen on the page (\(chosen))")
+        let row = await page("$('#copyCard').textContent")
+        check(row.contains("shows less often"), "on the page too")
+        await page("(document.querySelector('[data-copy-app]').click(), 1)"); await wait(0.5); await away()
+        copy("{\"other\": \"made up\", \"list\": [4, 5]}")
+        check(await comes() == nil, "switched off for the app: nothing")
+        await settings(); await page("(document.querySelector('[data-copy-app]').click(), 1)"); await wait(0.5); await away()
+        copy("{\"third\": \"made up\", \"list\": [6, 7]}")
+        check(await comes() != nil, "switched on again: it shows")
+        await settings(); await page("(document.querySelector('[data-copy-on]').click(), 1)"); await wait(0.5); await away()
+        copy("{\"fourth\": \"made up\", \"list\": [8, 9]}")
+        check(await comes() == nil, "switched off everywhere: nothing")
+
+        // The terminal's shortcut.
+        let wasFront = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        d.toggleTerminal(); await wait(1.2)
+        let term = NSApp.windows.compactMap { $0 as? TermWindow }.first
+        check(term?.isKeyWindow == true && term?.sessions.count == 1 && term?.current?.pty != nil, "the terminal comes up with a shell ready")
+        print("       active \(NSApp.isActive), key \(term?.isKeyWindow ?? false), shown \(term?.isVisible ?? false), screens \(term?.sessions.count ?? -1), idle \(Int(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown))) s")
+        d.toggleTerminal(); await wait(0.8)
+        check(term?.isVisible == false && TermWindow.isOpen && term?.current?.ended == nil, "pressed again it is hidden, its shell runs on")
+        check(NSWorkspace.shared.frontmostApplication?.processIdentifier == wasFront, "and the app before it is in front")
+        d.toggleTerminal(); await wait(0.8)
+        check(term?.isKeyWindow == true && term?.sessions.count == 1, "once more: the same terminal")
+        term?.close(); await wait(0.3)
+    }
+
+    if let d { await seen(d); return end() }
     let english = "The meeting has moved to Thursday afternoon, please tell the others."
     copy(english)
     check(await comes() != nil && says().first == english && what().hasPrefix("Copied · English · "), "English: what was copied is there at once, and what it is")
     for _ in 0..<40 where words().isEmpty { await wait(0.1) }
     print("     under it:", says().dropFirst(), words())
     check(words() == ["Listen", "More"] && says().count == 2 && says()[1] != english, "its translation under it, nothing pressed")
-    check(badge()?.isKeyWindow == false && badge()?.canBecomeKey == false && NSApp.keyWindow == nil && !NSApp.isActive, "it does not take the keyboard")
-    check(NSWorkspace.shared.frontmostApplication?.processIdentifier == front, "the app in front stays in front (\(front ?? 0) → \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none"), ours \(getpid()))")
     let from = Date(); await gone(); let stayed = Date().timeIntervalSince(from)
     check(stayed > 7 && stayed < 14, "left alone it goes by itself (\(String(format: "%.1f", stayed)) s)")
 
@@ -246,26 +326,11 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         check(await comes() == nil, "marked \(type.split(separator: ".").last!): nothing")
     }
 
-    // A window of the app under the resting pointer, like the buddy or the menu bar icon.
-    let m = NSEvent.mouseLocation, under = NSPanel(contentRect: NSRect(x: m.x - 20, y: m.y - 20, width: 40, height: 40), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-    under.isReleasedWhenClosed = false; under.orderFrontRegardless()
-    copy("Con trỏ đang nằm trên buddy"); check(await comes() == langs, "the pointer resting on a window of Dev Buddy: it still shows")
-    under.orderOut(nil)
     copy("Fake!Pass2026"); check(await comes() == [] && says() == ["Fa\(CopySecret.dots)26"] && what() == "Copied · Could be a password · 13 characters", "a password alone: a guess, with its ends")
     let picture = NSImage(size: NSSize(width: 40, height: 30), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
     was = says().first; board.clearContents(); board.writeObjects([picture]); check(await comes() == [] && what() == "Copied · Picture" && says().first?.contains(" × ") == true, "a picture: its size (\(says()))")
 
     // Correcting the text on the card.
-    @MainActor func field() -> SelectionBadge.EditView? { badge()?.firstResponder as? SelectionBadge.EditView }
-    @MainActor func pencil() -> NSView? { parts().first { $0.accessibilityLabel() == "Edit before pasting" } }
-    @MainActor func key(_ code: UInt16, _ chars: String, _ mods: NSEvent.ModifierFlags = []) {
-        guard let w = badge(), let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber,
-                                                        context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) else { return }
-        if mods.contains(.command) { _ = w.performKeyEquivalent(with: e) } else { w.sendEvent(e) }
-    }
-    @MainActor func rich(_ s: String) { was = says().first; board.clearContents(); board.setString("<b>\(s)</b>", forType: .html); board.setString(s, forType: .string) }
-    @MainActor func history() -> [String] { (clip.snapshot()["items"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String } }
-
     // The result is taken, then the original comes back as it was.
     let again = "The parcel will arrive on Monday before noon, please stay at home."
     copy(again); _ = await comes()
@@ -288,14 +353,12 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     _ = close(); await wait(0.2)
 
     let wrong = "The meating has moved\nto Friday morning, please tell everybody about it."
-    let inFront = NSWorkspace.shared.frontmostApplication?.processIdentifier
     rich(wrong); _ = await comes()
-    check(pencil() != nil && NSApp.keyWindow == nil, "a text has a pencil; the keyboard is not taken")
+    check(pencil() != nil, "a text has a pencil")
     var n = board.changeCount
     check(pencil()?.accessibilityPerformPress() == true, "pressed"); await wait(0.3)
-    check(field()?.string == wrong && badge()?.isKeyWindow == true, "the whole text is in a field that has the keyboard")
+    check(field()?.string == wrong, "the whole text is in a field")
     check(says().contains("Saving drops the formatting") && words() == ["Save", "Cancel"], "it says that the formatting goes")
-    check(NSWorkspace.shared.frontmostApplication?.processIdentifier == inFront, "the app in front stays there (\(inFront ?? 0) → \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none"), active \(NSApp.isActive))")
     field()?.setSelectedRange((wrong as NSString).range(of: "meating")); field()?.setMarkedText("mee", selectedRange: NSRange(location: 3, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
     key(36, "\r"); await wait(0.1)
     check(field() != nil && board.changeCount == n, "Return while an input method composes saves nothing")
@@ -310,7 +373,6 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     key(36, "\r"); await wait(0.5)
     check(board.string(forType: .string) == right && board.string(forType: .html) == nil, "Return: ⌘V pastes the corrected text")
     check(Array(history().prefix(2)) == [right, wrong], "⌘⇧V has it first and the original under it")
-    check(NSApp.keyWindow == nil && !NSApp.isActive && NSWorkspace.shared.frontmostApplication?.processIdentifier == inFront, "the keyboard is given back")
     n = board.changeCount
     for _ in 0..<50 where words().isEmpty { await wait(0.1) }
     print("     after it:", says())
@@ -321,7 +383,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     _ = pencil()?.accessibilityPerformPress(); await wait(0.2); key(36, "\r"); await wait(0.3)
     check(field() == nil && board.changeCount == n && board.string(forType: .html) != nil, "saved unchanged: the clipboard is not touched")
     _ = pencil()?.accessibilityPerformPress(); await wait(0.2); field()?.insertText("no", replacementRange: NSRange(location: 0, length: 1)); key(53, "\u{1b}"); await wait(0.3)
-    check(field() == nil && board.changeCount == n && NSApp.keyWindow == nil && badge() != nil, "Esc: the clipboard as it was, the card is back")
+    check(field() == nil && board.changeCount == n && badge() != nil, "Esc: the clipboard as it was, the card is back")
     _ = pencil()?.accessibilityPerformPress(); await wait(0.2); key(0, "a", .command); key(7, "x", .command); await wait(0.1)
     check(field()?.string == "" && board.string(forType: .html) == nil, "⌘A and ⌘X work in the field")
     key(36, "\r"); await wait(0.1); check(field() != nil && says().contains("Nothing to paste yet"), "an empty text is not saved")
@@ -336,7 +398,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     key(36, "\r"); await wait(0.1); key(36, "\r"); await wait(0.1)
     check(board.string(forType: .string) == "something newer" && says().contains("Something else was copied meanwhile") && words() == ["Use my text", "Keep the new copy"], "Return asks, twice too, and writes nothing")
     check(press("Keep the new copy"), "pressed"); await wait(0.3)
-    check(board.string(forType: .string) == "something newer" && badge() == nil && NSApp.keyWindow == nil, "the newer one is kept")
+    check(board.string(forType: .string) == "something newer" && badge() == nil, "the newer one is kept")
     copy("Yet another made up sentence that is going to be corrected."); _ = await comes()
     _ = pencil()?.accessibilityPerformPress(); await wait(0.2); field()?.insertText("Mine. ", replacementRange: NSRange(location: 0, length: 0))
     board.clearContents(); board.setString("newer again", forType: .string); await wait(0.6); key(36, "\r"); await wait(0.1)
@@ -387,38 +449,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     check(await comes() == [] && says().count == 1, "closed five times: no translation by itself, only what was copied")
     let state = clip.snapshot()["copyButton"] as? [String: Any], apps = state?["apps"] as? [[String: Any]] ?? []
     check(apps.contains { ($0["rarer"] as? [String]) == ["Translate"] }, "and the settings say so")
-    await settings()
-    print("       ", apps.map { "\($0["id"] ?? "") \($0["rarer"] ?? "")" })
-    await page("(document.querySelector('[data-copy-lang=de]').click(), document.querySelector('[data-copy-lang=fr]').click(), 1)"); await wait(0.4)
-    let chosen = await page("[...document.querySelectorAll('[data-copy-lang][aria-pressed=true]')].map(b => b.dataset.copyLang)")
-    check(chosen == "en,zh,ja,ko,de", "languages are chosen on the page (\(chosen))")
-    let row = await page("$('#copyCard').textContent")
-    check(row.contains("shows less often"), "on the page too")
-    await page("(document.querySelector('[data-copy-app]').click(), 1)"); await wait(0.5); await away()
-    copy("{\"other\": \"made up\", \"list\": [4, 5]}")
-    check(await comes() == nil, "switched off for the app: nothing")
-    await settings(); await page("(document.querySelector('[data-copy-app]').click(), 1)"); await wait(0.5); await away()
-    copy("{\"third\": \"made up\", \"list\": [6, 7]}")
-    check(await comes() != nil, "switched on again: it shows")
-    await settings(); await page("(document.querySelector('[data-copy-on]').click(), 1)"); await wait(0.5); await away()
-    copy("{\"fourth\": \"made up\", \"list\": [8, 9]}")
-    check(await comes() == nil, "switched off everywhere: nothing")
-
-    // The terminal's shortcut.
-    let wasFront = NSWorkspace.shared.frontmostApplication?.processIdentifier
-    d.toggleTerminal(); await wait(1.2)
-    let term = NSApp.windows.compactMap { $0 as? TermWindow }.first
-    check(term?.isKeyWindow == true && term?.sessions.count == 1 && term?.current?.pty != nil, "the terminal comes up with a shell ready")
-    print("       active \(NSApp.isActive), key \(term?.isKeyWindow ?? false), shown \(term?.isVisible ?? false), screens \(term?.sessions.count ?? -1), idle \(Int(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown))) s")
-    d.toggleTerminal(); await wait(0.8)
-    check(term?.isVisible == false && TermWindow.isOpen && term?.current?.ended == nil, "pressed again it is hidden, its shell runs on")
-    check(NSWorkspace.shared.frontmostApplication?.processIdentifier == wasFront, "and the app before it is in front")
-    d.toggleTerminal(); await wait(0.8)
-    check(term?.isKeyWindow == true && term?.sessions.count == 1, "once more: the same terminal")
-    term?.close(); await wait(0.3)
-    board.releaseGlobally()
-    print("     slowest to show: \(String(format: "%.1f", slowest)) s")
-    print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
+    end()
 }
 
 /// The translate panel, as it opens on a text and on a decoded value.
@@ -440,7 +471,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         }
     } }
 }
-if let i = args.firstIndex(of: "--panels") { MainActor.assumeIsolated { panels(URL(fileURLWithPath: args[i + 1])) }; exit(0) }
+if let i = args.firstIndex(of: "--panels") { MainActor.assumeIsolated { Beyond.start(); panels(URL(fileURLWithPath: args[i + 1])) }; exit(0) }
 if let i = args.firstIndex(of: "--badges") {
     MainActor.assumeIsolated { badges(URL(fileURLWithPath: args[i + 1])) }; exit(0)
 }
@@ -449,10 +480,19 @@ if args.contains("--made-up-habits") {
     m.keep(CopyHabit(ignored: 8), .translate, "com.apple.TextEdit"); m.keep(CopyHabit(), .translate, "com.apple.Safari"); m.set("com.apple.Notes", on: false)
     UserDefaults.standard.synchronize(); exit(0)
 }
-if args.contains("--live") {   // before the app looks at the clipboard for the first time
+if args.contains("--live") || args.contains("--offscreen") {   // before the app looks at the clipboard for the first time
     method_exchangeImplementations(class_getClassMethod(NSPasteboard.self, #selector(getter: NSPasteboard.general))!, class_getClassMethod(NSPasteboard.self, #selector(NSPasteboard.ownBoard))!)
+}
+if args.contains("--offscreen") {
+    MainActor.assumeIsolated {
+        Beyond.start()
+        let clip = ClipController()
+        clip.watchCopies()
+        Task { @MainActor in await live(nil, clip) }
+    }
+    app.run()
 }
 let delegate = AppDelegate()
 app.delegate = delegate
-if args.contains("--live") { Task { @MainActor in await live(delegate) } }
+if args.contains("--live") { Task { @MainActor in await live(delegate, delegate.clipController) } }
 app.run()
