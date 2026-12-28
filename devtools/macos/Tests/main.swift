@@ -190,23 +190,20 @@ do {
     check(EaseOff.wants(well).ease == .full && EaseOff.wants(well).cause == nil && EaseOff.wants(R()).ease == .full, "well, or nothing read: everything is drawn")
     check(wants { $0.thermal = 2 } == .less && wants { $0.thermal = 3 } == .least && wants { $0.thermal = 1 } == .full, "heat from macOS")
     check(wants { $0.celsius = 96 } == .less && wants { $0.celsius = 106 } == .least, "heat of the chip")
-    check(wants { $0.queue = 2 } == .full && wants { $0.queue = 9 } == .full, "a long queue alone: a day of work, not trouble")
+    check(wants { $0.queue = 2 } == .less && wants { $0.queue = 3.5 } == .least, "the queue")
     check(wants { $0.memory = 88 } == .less && wants { $0.memory = 96 } == .least && wants { $0.pressure = 2 } == .less && wants { $0.pressure = 4 } == .least, "memory and its pressure")
-    check(wants { $0.cpu = 100 } == .full && EaseOff.wants(with { $0.cpu = 100 }, strained: true).ease == .less, "a busy processor counts once it has lasted, and alone it is less, never least")
-    check(EaseOff.wants(with { $0.cpu = 100; $0.queue = 2 }, strained: true).ease == .less && EaseOff.wants(with { $0.cpu = 100; $0.queue = 3.5 }, strained: true).ease == .least, "busy for long with a red queue: least")
+    check(wants { $0.cpu = 85 } == .less && wants { $0.cpu = 100 } == .less, "a busy processor alone is work: less, never least")
     check(wants { $0.lowPower = true } == .less && EaseOff.wants(with { $0.lowPower = true }).cause == .power, "Low Power Mode")
     check(EaseOff.wants(with { $0.cpu = 100; $0.memory = 96 }).cause == .memory, "the worst one is the reason")
     LiveLimits.now.cpu.on = false
-    do { var e = EaseOff(), t = 0.0; run(&e, with { $0.cpu = 100 }, 300, from: &t); check(e.level == .full, "a limit the person turned off does not count here either") }
+    check(wants { $0.cpu = 100 } == .full, "a limit the person turned off does not count here either")
     LiveLimits.now = .standard
 
     var e = EaseOff(), t = 0.0
     run(&e, well, 10, from: &t); run(&e, with { $0.cpu = 100 }, 15, from: &t)
     check(e.level == .full, "a short peak changes nothing")
-    run(&e, well, 10, from: &t); run(&e, with { $0.cpu = 100 }, 80, from: &t)
-    check(e.level == .full, "neither does a minute of it, such as a build")
-    run(&e, with { $0.cpu = 100 }, 20, from: &t)
-    check(e.level == .less && e.cause == .cpu && e.says(.auto) && !e.calming, "a minute and a half without a break: less, and it says so")
+    run(&e, well, 10, from: &t); run(&e, with { $0.cpu = 100 }, 30, from: &t)
+    check(e.level == .less && e.cause == .cpu && e.says(.auto) && !e.calming, "half a minute of load: less, and it says so")
     run(&e, well, 100, from: &t)
     check(e.level == .less && e.calming && e.says(.auto), "calm, but not for long enough")
     run(&e, with { $0.cpu = 100 }, 30, from: &t); run(&e, well, 170, from: &t)
@@ -217,18 +214,6 @@ do {
     var changes = 0, before = e.level
     for i in 0..<600 { t += 1; e.read(with { $0.cpu = i / 12 % 2 == 0 ? 100 : 30 }, now: t); if e.level != before { changes += 1; before = e.level } }
     check(changes <= 1, "load that comes and goes does not flicker: \(changes) changes in ten minutes")
-    // Busy but well: agents, builds and local AI all day, with a queue that stays amber or red.
-    e = EaseOff(); changes = 0
-    for i in 0..<7200 {
-        t += 1
-        let build = i % 300 < 70, r = with { $0.cpu = build ? 98 : 35 + Double(i % 7) * 8; $0.queue = i < 3600 ? 2 : 3.4; $0.celsius = build ? 92 : 75; $0.thermal = 1; $0.memory = 78 }
-        e.read(r, now: t); if e.level != .full { changes += 1 }
-    }
-    check(changes == 0, "two hours of hard ordinary work: everything is drawn, \(changes) s lowered")
-    run(&e, with { $0.cpu = 60; $0.queue = 2; $0.thermal = 2 }, 1, from: &t)
-    check(e.level == .less && e.cause == .heat, "but heat in the middle of it counts at once")
-    e = EaseOff(); run(&e, with { $0.cpu = 100; $0.queue = 0.6 }, 95, from: &t)
-    check(e.level == .less && e.cause == .cpu, "a busy processor with a short queue counts too")
     e = EaseOff()
     changes = 0; before = .full
     for i in 0..<900 { t += 1; e.read(with { $0.memory = i / 40 % 2 == 0 ? 88 : 60 }, now: t); if e.level != before { changes += 1; before = e.level } }
