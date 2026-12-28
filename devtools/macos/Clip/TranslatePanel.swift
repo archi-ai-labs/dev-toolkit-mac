@@ -46,14 +46,14 @@ final class SolidPanelView: NSView {
     }
 }
 
-/// Coloured band at the top: teal when translating, indigo when decoding. It says what the panel is doing
-/// before anything is read, and holds the panel-wide tools (open in Dev Buddy, pin, close).
+/// The top of the panel: what it is doing in words, and the panel-wide tools (open in Dev Buddy, pin, close). The same calm
+/// ground for translating and decoding.
 /// The band is the drag handle: the window is borderless, so there is no title bar to grab.
 final class PanelHeaderView: NSView {
-    var colors: (NSColor, NSColor) = (.black, .black) { didSet { needsDisplay = true } }
     override var isFlipped: Bool { true }
     override func draw(_ dirtyRect: NSRect) {
-        NSGradient(starting: colors.0, ending: colors.1)?.draw(in: bounds, angle: 0)
+        TranslatePanel.Palette.cardLine.setFill()
+        NSRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1).fill()
     }
 
     /// Buttons and the engine switch keep their clicks. The title and the empty band move the window.
@@ -87,8 +87,9 @@ final class PanelCardView: NSView {
         layer?.backgroundColor = (tint.map { TranslatePanel.Palette.card.blended(withFraction: 0.07, of: $0) ?? TranslatePanel.Palette.card }
                                   ?? TranslatePanel.Palette.card).cgColor
         layer?.cornerRadius = 10
-        layer?.borderWidth = accent == nil ? 1 : (hover ? 2 : 1.5)
-        layer?.borderColor = (accent ?? TranslatePanel.Palette.cardLine).cgColor
+        // The one accent shows under the pointer; at rest only a warning has a colour.
+        layer?.borderWidth = 1
+        layer?.borderColor = (accent == TranslatePanel.Palette.warn || hover ? accent ?? TranslatePanel.Palette.cardLine : TranslatePanel.Palette.cardLine).cgColor
     }
     override func updateTrackingAreas() {
         if let tracking { removeTrackingArea(tracking); self.tracking = nil }
@@ -254,14 +255,14 @@ func cg(_ c: NSColor, in v: NSView) -> CGColor {
     return out
 }
 
-/// White glyph button in the coloured header (open, pin, close): a soft white disc fades in under the pointer.
+/// Quiet glyph button in the header (open, pin, close): a soft ground fades in under the pointer.
 final class HeaderButton: NSButton {
     private var tracking: NSTrackingArea?
     private var hover = false { didSet { guard hover != oldValue else { return }; Motion.crossfade(layer); needsDisplay = true } }
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() {
         layer?.cornerRadius = 7
-        layer?.backgroundColor = hover ? NSColor.white.withAlphaComponent(0.18).cgColor : NSColor.clear.cgColor
+        layer?.backgroundColor = (hover ? TranslatePanel.Palette.pill : NSColor.clear).cgColor
     }
     override func updateTrackingAreas() {
         if let tracking { removeTrackingArea(tracking) }
@@ -329,8 +330,8 @@ final class PanelFillButton: NSButton {
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
 }
 
-/// Full-width pill that opens a link ([globe] Tronscan · mainnet ↗). Under the pointer it takes an indigo tint and
-/// border and its arrow turns indigo, so the user sees which one a click (or its key) will open.
+/// Full-width pill that opens a link ([globe] Tronscan · mainnet ↗). Under the pointer it takes a tint of the accent and
+/// a border, and its arrow the accent, so the user sees which one a click (or its key) will open.
 final class PanelPillButton: NSButton {
     private var normal: NSAttributedString
     private var hot: NSAttributedString
@@ -356,7 +357,7 @@ final class PanelPillButton: NSButton {
         layer?.cornerRadius = radius
         layer?.backgroundColor = cg(hover ? TranslatePanel.Palette.pillHot : TranslatePanel.Palette.pill, in: self)
         layer?.borderWidth = 1
-        layer?.borderColor = hover ? cg(TranslatePanel.Palette.indigo.withAlphaComponent(0.55), in: self) : NSColor.clear.cgColor
+        layer?.borderColor = hover ? cg(TranslatePanel.Palette.teal.withAlphaComponent(0.55), in: self) : NSColor.clear.cgColor
     }
     private func paint() {
         attributedTitle = hover ? hot : normal
@@ -458,22 +459,16 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         static let quiet = dyn(0x565F6B, 0xA2A9B2)   // ≥ 5:1 on the card
         static let ok = dyn(0x237040, 0x5CC487)
         static let warn = dyn(0x96590A, 0xE8A94A)
+        /// The only accent, for translating and decoding alike.
         static let teal = dyn(0x0B7A83, 0x3FB8C1)
-        static let indigo = dyn(0x4A4FB0, 0x8E93EA)
-        static let wordClass = teal
+        static let wordClass = quiet
         static let pill = dyn(0xECEEF1, 0x30343A)
-        static let pillHot = dyn(0xE6E7FA, 0x33365A)   // indigo tint under the pointer; ink stays ≥ 10:1
+        static let pillHot = dyn(0xDFEFF0, 0x2C3E42)   // a tint of the accent under the pointer; ink stays ≥ 9:1
         static let okWash = dyn(0xDDF1E4, 0x1F3A2A)    // a copied row flashes this, then fades back
         // the Copy button after a copy: deep green in both modes, white text ≥ 4.5:1
         static let okFill = NSColor(srgbRed: 0x23 / 255, green: 0x70 / 255, blue: 0x40 / 255, alpha: 1)
         // filled Copy buttons: the same deep tone in light and dark, so white text keeps ≥ 4.5:1 (5.1 and 6.6)
         static let tealFill = NSColor(srgbRed: 0x0B / 255, green: 0x7A / 255, blue: 0x83 / 255, alpha: 1)
-        static let indigoFill = NSColor(srgbRed: 0x4A / 255, green: 0x4F / 255, blue: 0xB0 / 255, alpha: 1)
-        // header bands: white text stays ≥ 4.5:1 across the whole gradient
-        static let tealBand = (NSColor(srgbRed: 0x0A / 255, green: 0x66 / 255, blue: 0x6E / 255, alpha: 1),
-                               NSColor(srgbRed: 0x0E / 255, green: 0x76 / 255, blue: 0x80 / 255, alpha: 1))
-        static let indigoBand = (NSColor(srgbRed: 0x37 / 255, green: 0x3B / 255, blue: 0x90 / 255, alpha: 1),
-                                 NSColor(srgbRed: 0x47 / 255, green: 0x4C / 255, blue: 0xAA / 255, alpha: 1))
     }
 
     override init() {
@@ -544,7 +539,6 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     }
 
     private func renderTranslation() {
-        header.colors = Palette.tealBand
         headerIcon.image = NSImage(systemSymbolName: "character.bubble", accessibilityDescription: nil)
         titleLabel.stringValue = direction.isEmpty ? L("Translate", "Dịch") : direction
         subtitleLabel.stringValue = L("Word by word. Other readings sit on each cloud model.", "Sát từng từ. Góc dịch khác nằm ở từng model cloud.")
@@ -578,7 +572,6 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     }
 
     private func renderDecoded(_ d: Decoded) {
-        header.colors = Palette.indigoBand
         headerIcon.image = NSImage(systemSymbolName: Self.symbol(for: d.kind), accessibilityDescription: nil)
         titleLabel.stringValue = L("Decode", "Giải mã")
         subtitleLabel.stringValue = d.kind
@@ -596,9 +589,9 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         let mainTitle = isMain ? first.label : d.copyLabel.prefix(1).uppercased() + d.copyLabel.dropFirst()
         let mainValue = isMain ? first.value : d.copy
         let long = mainValue.count > 80 || mainValue.contains("\n")
-        let copy = primaryButton(L("Copy", "Chép"), accent: Palette.indigoFill) { [weak self] in self?.copyMain() }
+        let copy = primaryButton(L("Copy", "Chép"), accent: Palette.tealFill) { [weak self] in self?.copyMain() }
         let mainField = Self.wrapping(mainValue, size: long ? 14 : 17, weight: long ? .regular : .semibold, color: Palette.ink, mono: true, width: inner)
-        let mainCard = addCard(title: mainTitle, accent: Palette.indigo, tools: [copy], body: [mainField])
+        let mainCard = addCard(title: mainTitle, accent: Palette.teal, tools: [copy], body: [mainField])
         copyOnClick(mainCard, copy, text: mainField)
         if !d.links.isEmpty { addLinks(d.links, caution: d.caution) }
         let rest = isMain ? Array(d.rows.dropFirst()) : d.rows.filter { $0.value != d.copy }
@@ -679,7 +672,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
                     t.append(Self.symbol("arrow.up.right", size: 10.5, color: arrow))
                     return t
                 }
-                let b = PanelPillButton(title: face(Palette.quiet), hot: face(Palette.indigo), target: self, action: #selector(linkPressed(_:)))
+                let b = PanelPillButton(title: face(Palette.quiet), hot: face(Palette.teal), target: self, action: #selector(linkPressed(_:)))
                 linkButtons[link.url] = b
                 b.toolTip = link.url.replacingOccurrences(of: "reveal:", with: "") + (link.key.map { L("\nKey: \($0)", "\nPhím \($0)") } ?? "")
                 b.setAccessibilityLabel(L("Open \(target) with \(title)", "Mở \(target) bằng \(title)"))
@@ -1101,14 +1094,15 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         panel.contentView = root
 
         // header band
-        headerIcon.contentTintColor = .white
+        headerIcon.contentTintColor = Palette.teal
         headerIcon.symbolConfiguration = .init(pointSize: 14, weight: .semibold)
-        titleLabel.font = .systemFont(ofSize: 15, weight: .semibold); titleLabel.textColor = .white
-        subtitleLabel.font = .systemFont(ofSize: 12); subtitleLabel.textColor = NSColor.white.withAlphaComponent(0.88)
+        titleLabel.font = .systemFont(ofSize: 15, weight: .semibold); titleLabel.textColor = Palette.ink
+        subtitleLabel.font = .systemFont(ofSize: 12.5); subtitleLabel.textColor = Palette.quiet
         subtitleLabel.lineBreakMode = .byTruncatingTail
         subtitleLabel.setContentCompressionResistancePriority(.init(200), for: .horizontal)
         engineSwitch.target = self; engineSwitch.action = #selector(engineChanged)
         engineSwitch.controlSize = .regular
+        engineSwitch.selectedSegmentBezelColor = Palette.tealFill
         engineSwitch.segmentDistribution = .fillEqually
         engineSwitch.translatesAutoresizingMaskIntoConstraints = false
         engineSwitch.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -1124,7 +1118,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         for (b, sym, tip, sel) in headerButtons {
             b.image = NSImage(systemSymbolName: sym, accessibilityDescription: tip)
             b.isBordered = false; b.bezelStyle = .regularSquare
-            b.contentTintColor = .white
+            b.contentTintColor = Palette.quiet
             b.symbolConfiguration = .init(pointSize: 13, weight: .medium)
             b.target = self; b.action = sel
             b.toolTip = tip; b.setAccessibilityLabel(tip)

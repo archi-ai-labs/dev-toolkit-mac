@@ -15,6 +15,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 - The translate and decode panel is wider and taller, with larger words and more room around them.
+- Translating and decoding look the same now: a neutral panel with one accent, in place of a teal and an indigo one.
 
 ## [1.34.0] — 2026-12-28
 
