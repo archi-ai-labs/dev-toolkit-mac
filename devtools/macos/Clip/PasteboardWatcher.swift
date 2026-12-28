@@ -10,6 +10,8 @@ final class PasteboardWatcher {
     /// While paused, changes are skipped and never imported later.
     var isPaused = false
     var onText: ((String) -> Void)?
+    /// Every copy that may be recorded, also one without text (files): its types, its text, and its place in the pasteboard's count.
+    var onCopy: ((_ types: [String], _ text: String?, _ count: Int) -> Void)?
 
     init(pasteboard: NSPasteboard = .general) {
         self.pasteboard = pasteboard
@@ -42,10 +44,46 @@ final class PasteboardWatcher {
         guard !isPaused else { return nil }
 
         let types = pasteboard.types?.map(\.rawValue) ?? []
-        guard ClipFilter.shouldRecord(types: types),
-              let text = pasteboard.string(forType: .string) else { return nil }
-        onText?(text)
+        guard ClipFilter.shouldRecord(types: types) else { return nil }
+        let text = pasteboard.string(forType: .string)
+        if let text { onText?(text) }
+        onCopy?(types, text, current)
         return text
+    }
+
+    /// Whether nothing was copied since `count`.
+    func isStill(_ count: Int) -> Bool { pasteboard.changeCount == count }
+    /// The files on the pasteboard.
+    func files() -> [URL] { pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? [] }
+
+    /// Of the picture on the pasteboard, in pixels.
+    func pictureSize() -> (Int, Int)? {
+        guard let r = NSImage(pasteboard: pasteboard)?.representations.first, r.pixelsWide > 0 else { return nil }
+        return (r.pixelsWide, r.pixelsHigh)
+    }
+
+    var count: Int { pasteboard.changeCount }
+    /// Whether the text on it carries fonts, colours or links that a plain text would lose.
+    static func isRich(_ types: [String]) -> Bool { types.contains { ["public.rtf", "public.html", "com.apple.flat-rtfd", "com.apple.webarchive"].contains($0) } }
+
+    typealias Snapshot = [[NSPasteboard.PasteboardType: Data]]
+    /// All that is on it, in every form it has.
+    func snapshot() -> Snapshot {
+        (pasteboard.pasteboardItems ?? []).map { item in
+            item.types.reduce(into: [:]) { entry, type in if let data = item.data(forType: type) { entry[type] = data } }
+        }
+    }
+    /// Puts it back. Not recorded as a copy.
+    func restore(_ snapshot: Snapshot) {
+        pasteboard.clearContents()
+        if !snapshot.isEmpty {
+            pasteboard.writeObjects(snapshot.map { entry in
+                let item = NSPasteboardItem()
+                for (type, data) in entry { item.setData(data, forType: type) }
+                return item
+            })
+        }
+        resync()
     }
 
     /// Treats the current pasteboard state as already seen (nothing recorded).

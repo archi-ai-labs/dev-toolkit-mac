@@ -1,0 +1,434 @@
+// The whole app under another name (run.sh beside this folder), to try the card after ⌘C.
+//   (nothing)            the app itself, on the real clipboard
+//   --live               made-up copies on a clipboard of its own; the card is checked and pressed from inside
+//   --badges DIR         every card, light and dark, Vietnamese and English, drawn into files
+//   --made-up-habits     settings as after a few weeks, for the pictures
+//   --probe-tab …        a page into a file (DevTools.swift)
+import AppKit
+import ObjectiveC
+
+setvbuf(stdout, nil, _IOLBF, 0)
+let args = CommandLine.arguments
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+if let look = UserDefaults.standard.string(forKey: "look") { app.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua) }
+
+extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPasteboard(name: .init("local.devtools.copy-trial")) } }
+
+/// Every card on one sheet, large enough to look at.
+@MainActor func badges(_ dir: URL) {
+    for lang in Lang.allCases { for dark in [false, true] {
+        Lang.override = lang
+        let sheet = NSStackView()
+        sheet.orientation = .vertical; sheet.alignment = .leading; sheet.spacing = 14
+        sheet.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
+        var keep: [SelectionBadge] = []
+        let nothing: () -> Void = {}
+        let press = { (k: CopyKind) in ClipController.copyPart(k, act: nothing) }
+        let small = [("speaker.wave.2", L("Listen", "Nghe")), ("doc.on.doc", L("Copy", "Chép")), ("arrow.up.left.and.arrow.down.right", L("More", "Xem thêm"))]
+            .map { BadgePart(icon: BadgePart.symbol($0.0), title: $0.1, about: $0.1, outcome: "used", act: nothing) }
+        let text = L("La réunion est reportée à jeudi après-midi.", "The meeting has moved to Thursday afternoon, please tell the others.")
+        let target = L("en", "vi"), own = L("Buy milk and bread", "Mai họp lúc 9 giờ, nhớ mang tài liệu")
+        /// As the app itself makes it.
+        func note(_ t: String, _ result: BadgeNote.Result = .none) -> BadgeNote {
+            let found = CopySecret.suspects(t)
+            var n = ClipController.copyNote(t, decoded: SelectionDecode.decode(t, disabled: [])?.kind, found, target: target)
+            if result != .none { n.result = result }
+            if let blanks = CopySecret.blanks(t, found) { n.warn = blanks }
+            n.edit = nothing
+            return n
+        }
+        let result = L("The meeting has moved to Thursday afternoon.", "Cuộc họp đã dời sang chiều thứ Năm, vui lòng báo cho những người khác.")
+        let json = "{\n  \"name\": \"made up\",\n  \"list\": [1, 2, 3]\n}"
+        let long = L("La réunion commence à neuf heures dans la grande salle. ", "The meeting starts at nine in the big room on the second floor. ") + String(repeating: L("Merci d'apporter vos notes. ", "Please bring your notes. "), count: 14) + L("Le compte rendu suivra vendredi.", "The minutes will follow on Friday.")
+        // Made-up secrets, cut in two so that no scanner takes this file for a leak.
+        let fake = "sk-" + "a1FAKE" + String(repeating: "fake0", count: 8) + "9fQ2", block = "-----BEGIN " + "PRIVATE KEY-----\n" + String(repeating: "FAKEfake0123\n", count: 20)
+        let trim = BadgePart(icon: BadgePart.symbol("scissors"), title: L("Remove it", "Bỏ đi"), about: "", outcome: "", act: nothing)
+        let last = small.map { var p = $0; p.line = 9; return p }, open = Array(small.dropFirst()), five: [TranslateLang] = [.en, .zh, .ja, .ko, .fr]
+        var changed = note(text, .text(result)), hidden = note(fake)
+        changed.done = L("Changed: ⌘V pastes this", "Đã sửa: ⌘V dán bản này")
+        hidden.edit = nil
+        let all: [([BadgePart], BadgeNote)] = [
+            ([], note("Dev Buddy")),
+            (ClipController.languageParts(five) { _ in }, note(own)),
+            (small, note(text, .text(result))),
+            (ClipController.languageParts(five + [.de, .es, .th, .id, .ru], current: .en) { _ in } + last, note(own, .text(L("牛乳とパンを買う", "Meeting at 9 tomorrow, remember to bring the documents")))),
+            (small, note(long, .text(result))),
+            ([], note("https://docs.example.com/guides/getting-started/install-on-mac?from=mail")),
+            ([], note("git push origin main")),
+            (open, note("1767225600", .rows(SelectionDecode.decode("1767225600", disabled: [])?.rows ?? []))),
+            (open, note(json, .rows([.init(label: L("Formatted", "Đã định dạng"), value: "{ \"list\": [1, 2, 3], \"name\": \"made up\" }")]))),
+            ([press(.send)], BadgeNote(what: .files([URL(fileURLWithPath: "/a"), URL(fileURLWithPath: "/b")]), head: L("Report.pdf, Photo.png", "Báo cáo.pdf, Ảnh.png"))),
+            ([], BadgeNote(what: .picture, head: "1200 × 800")),
+            (small, changed), (ClipController.copiedParts(original: nothing), note(text, .text(result))),
+            ([press(.mask)], note(fake)), (ClipController.maskedParts(real: nothing), hidden), ([trim], note(" Fake!Pass2026\n")),
+            ([press(.mask)], note("OPENAI_API_KEY=\(fake)\nDB=postgres://admin:Fak3Passw0rd@db.example.com/app\nADMIN_PASSWORD=Fake-Pass-12345")),
+            ([press(.mask)], note((1...6).map { "KEY_\($0)_TOKEN=Fake\($0)value\($0)23456789" }.joined(separator: "\n"))),
+            ([press(.mask)], note(block)), ([press(.mask)], note("apple river stone cloud window garden silver tiger ocean paper candle bridge")),
+        ]
+        let two = [BadgePart(icon: BadgePart.symbol("return"), title: L("Save", "Lưu"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Cancel", "Huỷ"), about: "", outcome: "", act: nothing)]
+        let ask = [BadgePart(title: L("Use my text", "Dùng bản sửa"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Keep the new copy", "Giữ thứ mới"), about: "", outcome: "", act: nothing)]
+        let cards: [(SelectionBadge) -> NSView] = all.map { parts, note in { $0.picture(parts, note: note) } }
+               + [{ $0.picture(editing: text, hint: L("Saving drops the formatting", "Lưu sẽ bỏ định dạng"), two) },
+               { $0.picture(editing: text, hint: L("Hidden: press Show to edit it", "Đang che: bấm Hiện để sửa"), two + [BadgePart(icon: BadgePart.symbol("eye"), title: L("Show", "Hiện"), about: "", outcome: "", act: nothing)], hidden: true) },
+               { $0.picture(editing: text, hint: nil, ask, asks: L("Something else was copied meanwhile", "Vừa có thứ khác được chép")) }]
+        for draw in cards {
+            let b = SelectionBadge(), v = draw(b), size = v.frame.size
+            keep.append(b)
+            v.removeFromSuperview(); v.translatesAutoresizingMaskIntoConstraints = false
+            v.widthAnchor.constraint(equalToConstant: size.width).isActive = true
+            v.heightAnchor.constraint(equalToConstant: size.height).isActive = true
+            sheet.addArrangedSubview(v)
+        }
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: sheet.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
+        w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        w.backgroundColor = .windowBackgroundColor; w.contentView = sheet
+        sheet.wantsLayer = true; sheet.layer?.backgroundColor = (dark ? NSColor(white: 0.16, alpha: 1) : NSColor(white: 0.93, alpha: 1)).cgColor
+        sheet.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        let k: CGFloat = 3, s = sheet.bounds.size
+        let r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(s.width * k), pixelsHigh: Int(s.height * k), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                 colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        r.size = s
+        sheet.cacheDisplay(in: sheet.bounds, to: r)
+        try! r.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent("button-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
+    } }
+}
+
+@MainActor func live(_ d: AppDelegate) async {
+    var bad = 0, slowest = 0.0
+    func check(_ ok: Bool, _ what: String) { print(ok ? "ok   " : "FAIL ", what); if !ok { bad += 1 } }
+    func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+    let board = NSPasteboard.general, clip = d.clipController   // its own: the two were exchanged below
+    guard board.name.rawValue == "local.devtools.copy-trial" else { print("this is the real clipboard: stopped"); exit(1) }
+    Permissions.pretend = { _ in .ask }   // nothing is allowed: the button has to work like that
+    @MainActor func badge() -> NSWindow? { NSApp.windows.first { String(describing: type(of: $0)).contains("BadgePanel") && $0.isVisible && $0.alphaValue > 0 } }
+    @MainActor func parts() -> [NSView] {
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        return badge()?.contentView.map(all)?.filter { String(describing: type(of: $0)).contains("PartView") } ?? []
+    }
+    @MainActor func words() -> [String] { parts().flatMap { $0.subviews.flatMap(\.subviews) }.compactMap { ($0 as? NSTextField)?.stringValue } }   // the buttons
+    /// What the card says above its buttons.
+    @MainActor func says() -> [String] {
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        let own = Set(words())
+        return (badge()?.contentView.map(all) ?? []).filter { $0.identifier?.rawValue != "what" }.compactMap { ($0 as? NSTextField)?.stringValue }.filter { !own.contains($0) }
+    }
+    /// The small line above it: what it is and how much.
+    @MainActor func what() -> String {
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        return badge()?.contentView.map(all)?.first { $0.identifier?.rawValue == "what" }.flatMap { ($0 as? NSTextField)?.stringValue } ?? ""
+    }
+    @MainActor func press(_ word: String) -> Bool {
+        parts().first { $0.subviews.flatMap(\.subviews).contains { ($0 as? NSTextField)?.stringValue == word } }?.accessibilityPerformPress() ?? false
+    }
+    @MainActor func close() -> Bool { parts().first { $0.accessibilityLabel() == "Close" }?.accessibilityPerformPress() ?? false }
+    var was: String?   // what the card before said: it may still be up
+    @MainActor func copy(_ s: String, also: String? = nil) {
+        was = says().first
+        board.clearContents(); board.setString(s, forType: .string)
+        if let also { board.setString("", forType: .init(also)) }
+    }
+    @MainActor func gone() async { for _ in 0..<200 where badge() != nil { await wait(0.1) } }
+    /// Waits for the button; nil when none came in the time it would have taken.
+    @MainActor func comes() async -> [String]? {
+        let at = Date()
+        for _ in 0..<14 { await wait(0.1); if badge() != nil, says().first != was { slowest = max(slowest, Date().timeIntervalSince(at)); return words() } }
+        print("       none in \(String(format: "%.1f", Date().timeIntervalSince(at))) s, in front \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"), pointer \(NSEvent.mouseLocation)")
+        return nil
+    }
+
+    /// A copy made while Dev Buddy is in front gets no button.
+    @MainActor func away() async {
+        d.closePopover(reason: "app"); NSApp.hide(nil)
+        for _ in 0..<30 where NSApp.isActive || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() { await wait(0.1) }
+    }
+    /// Clipboard › Settings, open. The page is freed some seconds after the panel closes.
+    @MainActor func settings() async {
+        d.show(via: "launch", home: true)
+        for _ in 0..<50 { await wait(0.1); if d.loaded { break } }
+        await wait(0.5); await page("(setTab('clipset'), clipLoad(), 1)"); await wait(0.6)
+    }
+    @MainActor @discardableResult func page(_ js: String) async -> String {
+        do { return "\(try await d.web.evaluateJavaScript("String(\(js))") ?? "")" } catch { print("       page:", (error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error); return "" }
+    }
+    for _ in 0..<40 where !d.loaded { await wait(0.1) }
+    await wait(1)
+    await away()
+    let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    print("     in front:", NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")
+
+    let english = "The meeting has moved to Thursday afternoon, please tell the others."
+    copy(english)
+    check(await comes() != nil && says().first == english && what().hasPrefix("Copied · English · "), "English: what was copied is there at once, and what it is")
+    for _ in 0..<40 where words().isEmpty { await wait(0.1) }
+    print("     under it:", says().dropFirst(), words())
+    check(words() == ["Listen", "Copy", "More"] && says().count == 2 && says()[1] != english, "its translation under it, nothing pressed")
+    check(badge()?.isKeyWindow == false && badge()?.canBecomeKey == false && NSApp.keyWindow == nil && !NSApp.isActive, "it does not take the keyboard")
+    check(NSWorkspace.shared.frontmostApplication?.processIdentifier == front, "the app in front stays in front (\(front ?? 0) → \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none"), ours \(getpid()))")
+    let from = Date(); await gone(); let stayed = Date().timeIntervalSince(from)
+    check(stayed > 7 && stayed < 14, "left alone it goes by itself (\(String(format: "%.1f", stayed)) s)")
+
+    copy("A second sentence that some other app writes twice for one copy.")
+    check(await comes() != nil, "English again: it shows")
+    await wait(1); let one = badge()?.frame
+    copy("A second sentence that some other app writes twice for one copy."); await wait(0.8)
+    check(badge()?.frame == one, "the same copy written twice: one card, where it was")
+
+    // The result is taken, then the original comes back as it was.
+    let again = "The parcel will arrive on Monday before noon, please stay at home."
+    copy(again); _ = await comes()
+    for _ in 0..<60 where words() != ["Listen", "Copy", "More"] { await wait(0.1) }
+    check(press("Copy"), "pressed"); await wait(0.3)
+    check(board.string(forType: .string) != again && words() == ["Copied", "Copy the original"], "the translation is copied, the way back beside it \(words())")
+    check(press("Copy the original"), "pressed"); await wait(0.3)
+    check(board.string(forType: .string) == again && badge() == nil, "the original is on the clipboard again")
+
+    let secret = "sk-ant-api03-" + String(repeating: "FAKEfake0123", count: 7) + "AA"
+    copy(secret)
+    check(await comes() == ["Mask"] && says() == [CopySecret.ends(secret)] && what() == "Copied · API key · \(secret.count) characters", "a made-up key: its ends and its length, and Mask \(says())")
+    check(press("Mask"), "pressed"); await wait(0.3)
+    let masked = board.string(forType: .string) ?? ""
+    check(!masked.isEmpty && masked != secret && !masked.contains("FAKEfake0123FAKE"), "⌘V now pastes it masked")
+    check(words() == ["Masked", "Use the real one"], "and the way back is beside it")
+    await wait(0.8)
+    let items = (clip.snapshot()["items"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
+    check(items.first == secret && !items.contains(masked), "⌘⇧V keeps the real one, first")
+    check(press("Use the real one"), "pressed"); await wait(0.2)
+    check(board.string(forType: .string) == secret && badge() == nil, "the real one is back")
+
+    copy("{\"name\": \"made up\", \"list\": [1, 2, 3], \"more\": {\"a\": true}}")
+    check(await comes() == ["Copy", "More"] && says().count > 2, "JSON: what is in it, nothing opens by itself")
+    let before = NSApp.windows.filter(\.isVisible).count
+    check(press("More"), "pressed"); await wait(0.5)
+    check(NSApp.windows.filter(\.isVisible).count >= before && NSApp.windows.contains { $0 is TranslatePanelWindow && $0.isVisible }, "the panel opens on it")
+    NSApp.windows.filter { $0 is TranslatePanelWindow }.forEach { $0.orderOut(nil) }; await wait(0.3)
+
+    copy("1767225600")
+    check(await comes() == ["Copy", "More"] && says().contains { $0.contains("2026") }, "a timestamp: its date")
+
+    var sent: [URL] = []
+    clip.canSend = { true }; clip.onSend = { sent = $0 }   // nothing leaves this Mac
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("made up.txt")
+    try? Data("x".utf8).write(to: file)
+    was = says().first; board.clearContents(); board.writeObjects([file as NSURL])
+    check(await comes() == ["Send"] && says() == ["made up.txt"] && what() == "Copied · 1 file", "a file: its name, and Send")
+    check(press("Send") && sent.map(\.lastPathComponent) == ["made up.txt"], "it hands over that file")
+    clip.canSend = { false }; await wait(0.3)
+    was = says().first; board.clearContents(); board.writeObjects([FileManager.default.temporaryDirectory as NSURL])
+    check(await comes() == [] && says().count == 1, "a file with nobody to send to: only its name")
+
+    let own = "Cuộc họp đã dời sang chiều thứ Năm, nhớ báo mọi người nhé."
+    copy(own)
+    let langs = ["English", "Chinese", "Japanese", "Korean", "French"]
+    check(await comes() == langs && says() == [own], "Vietnamese: what was copied, and a button for each language")
+    await wait(0.6); check(says() == [own], "it is not translated by itself")
+    check(press("English"), "pressed")
+    for _ in 0..<60 where words().count != 8 { await wait(0.1) }
+    print("     under it:", says().dropFirst(), words())
+    check(words() == langs + ["Listen", "Copy", "More"] && says().first == own && says().last?.lowercased().contains("meeting") == true, "the English comes in the same card")
+    let first = says().last
+    check(press("Japanese"), "pressed"); await wait(0.1)
+    for _ in 0..<60 where words().count != 8 { await wait(0.1) }
+    print("     under it:", says().dropFirst())
+    check(says().count == 2 && says().last != first && says().last?.unicodeScalars.contains { (0x3040...0x30FF).contains($0.value) } == true, "another language takes its place")
+    check(press("More"), "pressed"); await wait(0.6)
+    check(NSApp.windows.contains { $0 is TranslatePanelWindow && $0.isVisible }, "the panel goes on from there")
+    NSApp.windows.filter { $0 is TranslatePanelWindow }.forEach { $0.orderOut(nil) }; await wait(0.3)
+
+    for (what, text) in [("a name", "Dev Buddy"), ("a command", "git push origin main"), ("one word", "meeting")] {
+        copy(text); check(await comes() == [] && says() == [text], "\(what): only what was copied")
+    }
+    for type in ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"] {
+        copy("The quick brown fox jumps over the lazy dog today.", also: type)
+        check(await comes() == nil, "marked \(type.split(separator: ".").last!): nothing")
+    }
+
+    // A window of the app under the resting pointer, like the buddy or the menu bar icon.
+    let m = NSEvent.mouseLocation, under = NSPanel(contentRect: NSRect(x: m.x - 20, y: m.y - 20, width: 40, height: 40), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    under.isReleasedWhenClosed = false; under.orderFrontRegardless()
+    copy("Con trỏ đang nằm trên buddy"); check(await comes() == langs, "the pointer resting on a window of Dev Buddy: it still shows")
+    under.orderOut(nil)
+    copy("Fake!Pass2026"); check(await comes() == [] && says() == ["Fa\(CopySecret.dots)26"] && what() == "Copied · Could be a password · 13 characters", "a password alone: a guess, with its ends")
+    let picture = NSImage(size: NSSize(width: 40, height: 30), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
+    was = says().first; board.clearContents(); board.writeObjects([picture]); check(await comes() == [] && what() == "Copied · Picture" && says().first?.contains(" × ") == true, "a picture: its size (\(says()))")
+
+    // Correcting the text on the card.
+    @MainActor func field() -> SelectionBadge.EditView? { badge()?.firstResponder as? SelectionBadge.EditView }
+    @MainActor func pencil() -> NSView? { parts().first { $0.accessibilityLabel() == "Edit before pasting" } }
+    @MainActor func key(_ code: UInt16, _ chars: String, _ mods: NSEvent.ModifierFlags = []) {
+        guard let w = badge(), let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber,
+                                                        context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) else { return }
+        if mods.contains(.command) { _ = w.performKeyEquivalent(with: e) } else { w.sendEvent(e) }
+    }
+    @MainActor func rich(_ s: String) { was = says().first; board.clearContents(); board.setString("<b>\(s)</b>", forType: .html); board.setString(s, forType: .string) }
+    @MainActor func history() -> [String] { (clip.snapshot()["items"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String } }
+    let wrong = "The meating has moved\nto Friday morning, please tell everybody about it."
+    let inFront = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    rich(wrong); _ = await comes()
+    check(pencil() != nil && NSApp.keyWindow == nil, "a text has a pencil; the keyboard is not taken")
+    var n = board.changeCount
+    check(pencil()?.accessibilityPerformPress() == true, "pressed"); await wait(0.3)
+    check(field()?.string == wrong && badge()?.isKeyWindow == true, "the whole text is in a field that has the keyboard")
+    check(says().contains("Saving drops the formatting") && words() == ["Save", "Cancel"], "it says that the formatting goes")
+    check(NSWorkspace.shared.frontmostApplication?.processIdentifier == inFront, "the app in front stays there (\(inFront ?? 0) → \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none"), active \(NSApp.isActive))")
+    field()?.setSelectedRange((wrong as NSString).range(of: "meating")); field()?.setMarkedText("mee", selectedRange: NSRange(location: 3, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+    key(36, "\r"); await wait(0.1)
+    check(field() != nil && board.changeCount == n, "Return while an input method composes saves nothing")
+    if field()?.hasMarkedText() == true { field()?.insertText("meeting", replacementRange: NSRange(location: NSNotFound, length: 0)) }
+    check(field()?.string == wrong.replacingOccurrences(of: "meating", with: "meeting"), "the word is corrected (\(field()?.string ?? ""))")
+    field()?.setSelectedRange(NSRange(location: ((field()?.string ?? "") as NSString).length, length: 0))
+    key(36, "\r", .shift); field()?.insertText("Thanks!", replacementRange: NSRange(location: NSNotFound, length: 0))
+    let right = wrong.replacingOccurrences(of: "meating", with: "meeting") + "\nThanks!"
+    check(field()?.string == right, "⇧Return is a new line")
+    await wait(11)
+    check(field() != nil && board.changeCount == n, "it does not go by itself, and nothing is written yet")
+    key(36, "\r"); await wait(0.5)
+    check(board.string(forType: .string) == right && board.string(forType: .html) == nil, "Return: ⌘V pastes the corrected text")
+    check(Array(history().prefix(2)) == [right, wrong], "⌘⇧V has it first and the original under it")
+    check(NSApp.keyWindow == nil && !NSApp.isActive && NSWorkspace.shared.frontmostApplication?.processIdentifier == inFront, "the keyboard is given back")
+    n = board.changeCount
+    for _ in 0..<50 where words().isEmpty { await wait(0.1) }
+    print("     after it:", says())
+    check(says().contains { $0.hasPrefix("Changed: ⌘V pastes this") && $0.contains("without formatting") } && says().last != wrong && words() == ["Listen", "Copy", "More"], "the card says so and translates the new text")
+    check(says().last?.contains("Friday") == false && says().last?.isEmpty == false && board.changeCount == n && Array(history().prefix(2)) == [right, wrong], "its own write is no new copy")
+
+    rich("A sentence with a style that nobody changes in the end."); _ = await comes(); n = board.changeCount
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.2); key(36, "\r"); await wait(0.3)
+    check(field() == nil && board.changeCount == n && board.string(forType: .html) != nil, "saved unchanged: the clipboard is not touched")
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.2); field()?.insertText("no", replacementRange: NSRange(location: 0, length: 1)); key(53, "\u{1b}"); await wait(0.3)
+    check(field() == nil && board.changeCount == n && NSApp.keyWindow == nil && badge() != nil, "Esc: the clipboard as it was, the card is back")
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.2); key(0, "a", .command); key(7, "x", .command); await wait(0.1)
+    check(field()?.string == "" && board.string(forType: .html) == nil, "⌘A and ⌘X work in the field")
+    key(36, "\r"); await wait(0.1); check(field() != nil && says().contains("Nothing to paste yet"), "an empty text is not saved")
+    key(9, "v", .command); check(field()?.string.hasPrefix("A sentence") == true, "⌘V too")
+    key(53, "\u{1b}"); await wait(0.3)
+    check(board.string(forType: .html)?.contains("nobody changes") == true, "Esc after ⌘X: what was copied is back, with its style")
+
+    copy("One more made up sentence that is going to be corrected."); _ = await comes()
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.2); field()?.insertText("Corrected. ", replacementRange: NSRange(location: 0, length: 0))
+    board.clearContents(); board.setString("something newer", forType: .string); await wait(1)
+    check(field() != nil, "copied elsewhere meanwhile: the field stays")
+    key(36, "\r"); await wait(0.1); key(36, "\r"); await wait(0.1)
+    check(board.string(forType: .string) == "something newer" && says().contains("Something else was copied meanwhile") && words() == ["Use my text", "Keep the new copy"], "Return asks, twice too, and writes nothing")
+    check(press("Keep the new copy"), "pressed"); await wait(0.3)
+    check(board.string(forType: .string) == "something newer" && badge() == nil && NSApp.keyWindow == nil, "the newer one is kept")
+    copy("Yet another made up sentence that is going to be corrected."); _ = await comes()
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.2); field()?.insertText("Mine. ", replacementRange: NSRange(location: 0, length: 0))
+    board.clearContents(); board.setString("newer again", forType: .string); await wait(0.6); key(36, "\r"); await wait(0.1)
+    check(press("Use my text"), "pressed"); await wait(0.4)
+    check(board.string(forType: .string)?.hasPrefix("Mine. Yet another") == true && history().contains("newer again"), "or the corrected one is used; the newer stays in ⌘⇧V")
+
+    let long = (1...400).map { "made up line \($0) of a long text" }.joined(separator: "\n")
+    copy(long); _ = await comes(); _ = pencil()?.accessibilityPerformPress(); await wait(0.3)
+    check(field()?.string == long && (badge()?.frame.height ?? 999) < 360, "a long text is whole and scrolls (\(Int(badge()?.frame.height ?? 0)) high)")
+    key(53, "\u{1b}"); await wait(0.2)
+
+    // A secret: hidden in the field until Show, and blanks around it.
+    @MainActor func everything() -> String {   // all that VoiceOver could read, not only what is drawn
+        func all(_ v: NSView) -> [String] { [v.accessibilityLabel(), v.accessibilityValue() as? String, v.toolTip, (v as? NSTextView)?.string].compactMap { $0 } + v.subviews.flatMap(all) }
+        return badge()?.contentView.map(all)?.joined(separator: "|") ?? ""
+    }
+    copy(secret); _ = await comes(); n = board.changeCount
+    check(!everything().contains("0123FAKE"), "nothing of the middle for VoiceOver either")
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.3)
+    check(field() != nil && words() == ["Save", "Cancel", "Show"] && !everything().contains("FAKE"), "the field opens hidden")
+    key(0, "a", .command); key(8, "c", .command); key(9, "v", .command); key(0, "a")
+    check(board.changeCount == n && !everything().contains("FAKE"), "nothing is typed, copied or pasted while it is hidden")
+    check(press("Show"), "pressed"); check(field()?.string == secret && words() == ["Save", "Cancel", "Hide"], "Show: the whole of it")
+    field()?.insertText("X", replacementRange: NSRange(location: (secret as NSString).length, length: 0))
+    check(press("Hide"), "pressed"); check(!everything().contains("FAKE"), "Hide: gone from the field")
+    key(36, "\r"); await wait(0.6)
+    check(board.string(forType: .string) == secret + "X" && says().contains(CopySecret.ends(secret + "X")) && !everything().contains("0123FAKE"), "saved while hidden: corrected, and masked on the card")
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.2); check(press("Show"), "pressed")
+    field()?.string = "now it is only plain words"; key(36, "\r"); await wait(0.6)
+    check(!everything().contains("plain words") && words().allSatisfy { $0 != "Listen" }, "corrected into something else: still not shown or translated")
+
+    copy("Fake!Pass2027\n"); _ = await comes()
+    check(says().contains("There is a line break after it") && words() == ["Remove it"], "a line break after a password is pointed out")
+    check(board.string(forType: .string) == "Fake!Pass2027\n", "not removed by itself")
+    check(press("Remove it"), "pressed"); await wait(0.6)
+    check(board.string(forType: .string) == "Fake!Pass2027" && !says().contains("There is a line break after it") && Array(history().prefix(2)) == ["Fake!Pass2027", "Fake!Pass2027\n"], "one press: gone, the original under it")
+    copy("Fake!Pass2028 "); _ = await comes()
+    board.clearContents(); board.setString("private", forType: .string); board.setString("", forType: .init("org.nspasteboard.ConcealedType")); await wait(0.8)
+    check(what().contains("Could be a password"), "a private copy shows no card")
+    check(press("Remove it"), "pressed"); await wait(0.3)
+    check(board.string(forType: .string) == "private" && says().contains("Something else was copied meanwhile") && !everything().contains("private"), "and is not overwritten by an older card")
+    copy((1...6).map { "KEY_\($0)_TOKEN=Fake\($0)value\($0)23456789" }.joined(separator: "\n")); _ = await comes()
+    check(says().contains("+3 more") && says().filter { $0 == "Token" }.count == 3 && !everything().contains("value"), "six: three and how many more")
+
+
+    for i in 0..<5 { copy("This is made up sentence number \(i) that nobody wants to translate."); check(await comes() != nil, "shown (\(i + 1))"); check(close(), "closed by hand"); await wait(0.2) }
+    copy("This is one more made up sentence that nobody wants to translate.")
+    check(await comes() == [] && says().count == 1, "closed five times: no translation by itself, only what was copied")
+    let state = clip.snapshot()["copyButton"] as? [String: Any], apps = state?["apps"] as? [[String: Any]] ?? []
+    check(apps.contains { ($0["rarer"] as? [String]) == ["Translate"] }, "and the settings say so")
+    await settings()
+    print("       ", apps.map { "\($0["id"] ?? "") \($0["rarer"] ?? "")" })
+    await page("(document.querySelector('[data-copy-lang=de]').click(), document.querySelector('[data-copy-lang=fr]').click(), 1)"); await wait(0.4)
+    let chosen = await page("[...document.querySelectorAll('[data-copy-lang][aria-pressed=true]')].map(b => b.dataset.copyLang)")
+    check(chosen == "en,zh,ja,ko,de", "languages are chosen on the page (\(chosen))")
+    let row = await page("$('#copyCard').textContent")
+    check(row.contains("shows less often"), "on the page too")
+    await page("(document.querySelector('[data-copy-app]').click(), 1)"); await wait(0.5); await away()
+    copy("{\"other\": \"made up\", \"list\": [4, 5]}")
+    check(await comes() == nil, "switched off for the app: nothing")
+    await settings(); await page("(document.querySelector('[data-copy-app]').click(), 1)"); await wait(0.5); await away()
+    copy("{\"third\": \"made up\", \"list\": [6, 7]}")
+    check(await comes() != nil, "switched on again: it shows")
+    await settings(); await page("(document.querySelector('[data-copy-on]').click(), 1)"); await wait(0.5); await away()
+    copy("{\"fourth\": \"made up\", \"list\": [8, 9]}")
+    check(await comes() == nil, "switched off everywhere: nothing")
+
+    // The terminal's shortcut.
+    let wasFront = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    d.toggleTerminal(); await wait(1.2)
+    let term = NSApp.windows.compactMap { $0 as? TermWindow }.first
+    check(term?.isKeyWindow == true && term?.sessions.count == 1 && term?.current?.pty != nil, "the terminal comes up with a shell ready")
+    print("       active \(NSApp.isActive), key \(term?.isKeyWindow ?? false), shown \(term?.isVisible ?? false), screens \(term?.sessions.count ?? -1), idle \(Int(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown))) s")
+    d.toggleTerminal(); await wait(0.8)
+    check(term?.isVisible == false && TermWindow.isOpen && term?.current?.ended == nil, "pressed again it is hidden, its shell runs on")
+    check(NSWorkspace.shared.frontmostApplication?.processIdentifier == wasFront, "and the app before it is in front")
+    d.toggleTerminal(); await wait(0.8)
+    check(term?.isKeyWindow == true && term?.sessions.count == 1, "once more: the same terminal")
+    term?.close(); await wait(0.3)
+    board.releaseGlobally()
+    print("     slowest to show: \(String(format: "%.1f", slowest)) s")
+    print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
+}
+
+/// The translate panel, as it opens on a text and on a decoded value.
+@MainActor func panels(_ dir: URL) {
+    for lang in Lang.allCases { for dark in [false, true] {
+        Lang.override = lang; app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let text = "The meeting has moved to Thursday afternoon. Please tell the others, and bring the printed plan with you."
+        let entry = DictEntry(head: "meeting", ipa: "ˈmiːtɪŋ", groups: [.init(pos: "danh từ", senses: [.init(text: "cuộc họp, cuộc gặp", example: "a meeting of the board"), .init(text: "cuộc mít tinh", example: nil)])], synonyms: "gathering, assembly")
+        let slots = [TranslateSlot(engine: .apple, text: "Cuộc họp đã dời sang chiều thứ Năm. Vui lòng báo cho những người khác và mang theo bản kế hoạch đã in.", terms: [], error: nil, loading: false)]
+        for (name, act) in [("translate", { (p: TranslatePanel) in p.showSlots(source: text, slots: slots, entry: entry, direction: L("English → Vietnamese", "Anh → Việt"), speech: "en-US", notice: nil) }),
+                            ("decode", { p in if let d = SelectionDecode.decode("1767225600", disabled: []) { p.showDecoded(source: "1767225600", d, takeKeys: false) } })] {
+            let p = TranslatePanel(); p.onEngines = { _, _ in }; act(p)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.9))
+            if let v = app.windows.first(where: { $0 is TranslatePanelWindow && $0.isVisible })?.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("panel-\(name)-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
+            }
+            p.close()
+        }
+    } }
+}
+if let i = args.firstIndex(of: "--panels") { MainActor.assumeIsolated { panels(URL(fileURLWithPath: args[i + 1])) }; exit(0) }
+if let i = args.firstIndex(of: "--badges") {
+    MainActor.assumeIsolated { badges(URL(fileURLWithPath: args[i + 1])) }; exit(0)
+}
+if args.contains("--made-up-habits") {
+    let m = CopyMemory(defaults: .standard)
+    m.keep(CopyHabit(ignored: 8), .translate, "com.apple.TextEdit"); m.keep(CopyHabit(), .translate, "com.apple.Safari"); m.set("com.apple.Notes", on: false)
+    UserDefaults.standard.synchronize(); exit(0)
+}
+if args.contains("--live") {   // before the app looks at the clipboard for the first time
+    method_exchangeImplementations(class_getClassMethod(NSPasteboard.self, #selector(getter: NSPasteboard.general))!, class_getClassMethod(NSPasteboard.self, #selector(NSPasteboard.ownBoard))!)
+}
+let delegate = AppDelegate()
+app.delegate = delegate
+if args.contains("--live") { Task { @MainActor in await live(delegate) } }
+app.run()

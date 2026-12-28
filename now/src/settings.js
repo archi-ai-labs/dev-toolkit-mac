@@ -7,7 +7,7 @@ import { writeAtomicSync } from './lib/atomic.js';
 /** Ba danh sách dưới đây phải khớp AppSettings.swift và HotkeyPrefs.swift (test/settings.test.js so). */
 export const THEMES = ['system', 'paper', 'carbon', 'phosphor', 'dusk', 'smoke', 'graphite', 'dial'];
 export const LANGS = ['en', 'vi'];
-export const HOTKEY_IDS = ['open', 'clip', 'translate', 'palette', 'speak', 'send'];
+export const HOTKEY_IDS = ['open', 'terminal', 'clip', 'translate', 'palette', 'speak', 'send'];
 
 export function settingsPath() {
   return process.env.DT_SETTINGS || path.join(os.homedir(), '.now-dashboard', 'settings.json');
@@ -19,6 +19,7 @@ export function defaultHotkeys() {
     open: { keyCode: 17, mods: 6144, code: 'KeyT', label: '⌃⌥T', symbol: '⌃⌥' },
     clip: { keyCode: 9, mods: 768, code: 'KeyV', label: '⌘⇧V', symbol: '⌘⇧' },
     translate: { keyCode: 17, mods: 4608, code: 'KeyT', label: '⌃⇧T T', symbol: '⌃⇧' },
+    terminal: { keyCode: 50, mods: 6144, code: 'Backquote', label: '⌃⌥`', symbol: '⌃⌥' },
     palette: { keyCode: 40, mods: 256, code: 'KeyK', label: '⌘K', symbol: '⌘' },
     speak: { keyCode: 1, mods: 4608, code: 'KeyS', label: '⌃⇧S', symbol: '⌃⇧' },
     send: { keyCode: 3, mods: 4608, code: 'KeyF', label: '⌃⇧F', symbol: '⌃⇧' },

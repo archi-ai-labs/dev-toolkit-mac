@@ -1758,6 +1758,14 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .told-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .told-bar[hidden]{display:none}
 .told-bar .seg{flex-wrap:wrap}
+/* Languages with a button on the card after ⌘C: any number of them, on or off. */
+#copyCard .krow2.lang-row{display:block}
+.lang-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.lang-pick button{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 10px;border:1px solid var(--line);border-radius:var(--r-ctrl);background:none;color:var(--mute);font-size:12.5px;font-weight:500;cursor:pointer}
+.lang-pick button:hover{background:var(--hover)}
+.lang-pick button .i{display:none;width:12px;height:12px}
+.lang-pick button[aria-pressed=true]{border-color:var(--acc);background:var(--acc-soft);color:var(--ink)}
+.lang-pick button[aria-pressed=true] .i{display:block;color:var(--acc)}
 .told-bar .seg .i{width:14px;height:14px}
 .told-do{display:flex;gap:8px;margin-left:auto}
 #set-told .told-day{margin:22px 0 4px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:13.5px;font-weight:650}
@@ -1934,7 +1942,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .ts-pill{margin-left:auto;width:20px;height:9px;border-radius:var(--tbr);background:var(--ta)}
 .ts-ln{height:4px;width:68%;border-radius:2px;background:var(--tl)}
 /* Shortcuts: each row reads as a sentence, keys drawn as keycaps; click the keys to change them. */
-.key-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
+.key-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto 44px;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
 .key-row:first-of-type{border-top:0}
 .kcaps{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:8px}
 .kcaps:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -1948,6 +1956,13 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .kslot{margin-left:10px;display:flex;align-items:center;gap:8px}
 .kslot[hidden]{display:none}
 .kdot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.key-row .tgl{grid-column:4;justify-self:end}
+.key-row[data-off] .kcap{color:var(--mute);background:none;border-bottom-width:1px}
+.key-row[data-off] .kact{color:var(--mute)}
+.key-less{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;background:var(--field);border:1px solid var(--line);border-radius:var(--r-ctrl)}
+.key-less[hidden]{display:none}
+.key-less+.key-row{border-top:0}
+.key-less p{flex:1 1 240px;margin:0}
 .key-row .key-reset{width:30px;padding:0;justify-content:center}
 /* Default gateway: a big port number next to the server state; a changed number shows old → new until restart. */
 .gate-live{display:flex;flex-direction:column}
@@ -2095,6 +2110,9 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 #clipRules .krow2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px}
 #clipRules .krow2 .kfx{grid-row:2;grid-column:1}
 #clipRules .krow2 .tgl{grid-row:1/3;grid-column:2}
+#copyCard .krow2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px}
+#copyCard .krow2 .kfx{grid-row:2;grid-column:1}
+#copyCard .krow2 .tgl{grid-row:1/3;grid-column:2}
 .hero-top .dd-btn{height:28px;font-size:12.5px}
 @media (max-width:640px){.kset{grid-template-columns:minmax(0,1fr)}}
 .vault-line{display:flex;align-items:center;gap:10px}
@@ -2851,6 +2869,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <div class="krow2" id="maskRow" data-no-tr hidden><label class="kt" for="maskOn"></label><span class="kfx"></span><button class="tgl" type="button" role="switch" aria-checked="false" id="maskOn"></button></div>
     </section>
     <section class="card" id="tyNums" aria-labelledby="tyNumsH" data-no-tr hidden></section>
+    <section class="card" id="copyCard" aria-labelledby="ksCopy" data-no-tr></section>
     <section class="card" id="clipRules" aria-labelledby="ksDec" data-no-tr></section>
   </div>
 </main>
@@ -3046,12 +3065,14 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   </section>
   <section class="set-block" id="set-keys" aria-labelledby="setKeysH">
     <h2 id="setKeysH">Shortcuts</h2>
-    <div class="key-row" data-id="open"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">open Dev Buddy</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
+    <div class="key-less" id="keyLess" data-no-tr hidden></div>
+    <div class="key-row" data-id="open"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">open Dev Buddy</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
+    <div class="key-row" data-id="terminal"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">open the terminal; press again to hide it</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
     <div class="key-row" data-id="clip"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">open History; tap again to step back, release to paste</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
-    <div class="key-row" data-id="translate"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">translate the selected text</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
+    <div class="key-row" data-id="translate"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">translate the selected text</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
     <div class="key-row" data-id="palette"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">open the command bar</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
-    <div class="key-row" data-id="speak"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">read the selected text aloud; press again to stop</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
-    <div class="key-row" data-id="send"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">send the files selected in Finder to another buddy</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
+    <div class="key-row" data-id="speak"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">read the selected text aloud; press again to stop</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
+    <div class="key-row" data-id="send"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">send the files selected in Finder to another buddy</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
     <p class="us-note key-note" data-keep>Click the keys to change them. A shortcut needs Command, Option, Control or Shift.</p>
     <p class="set-err" id="setKeyErr" role="alert" hidden></p>
   </section>
@@ -3116,7 +3137,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <button type="button" class="btn sm" id="usClear"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Delete all…</button>
     </div>
     <div id="usBody" aria-live="polite"><p class="us-empty">Loading…</p></div>
-    <p class="us-note">Selections are counted only when Decode on selection is on, Accessibility is allowed, and the text is selected with the mouse (up to 5,000 characters). In Telegram the selection is read with ⌘C and the clipboard is put back.</p>
+    <p class="us-note">Selections are counted only when Decode on selection is on, Dev Buddy may type and click for you (Settings › Permissions), and the text is selected with the mouse (up to 5,000 characters). In Telegram the selection is read with ⌘C and the clipboard is put back.</p>
     <p class="set-err" id="usErr" role="alert" hidden></p>
   </section>
 </main>
@@ -3532,6 +3553,7 @@ const VI_STATIC = {
   "open History; tap again to step back, release to paste": "mở Lịch sử; bấm tiếp để lùi, thả để dán",
   "translate the selected text": "dịch chữ đang bôi đen",
   "open the command bar": "mở thanh lệnh",
+  "open the terminal; press again to hide it": "mở terminal; bấm lần nữa để ẩn",
   "Reset to default": "Đặt lại mặc định",
   "Save and restart": "Lưu và chạy lại",
   "e.g. 4400": "VD: 4400",
@@ -3645,7 +3667,7 @@ const VI_STATIC = {
   "Export CSV": "Xuất CSV",
   "Delete all…": "Xoá hết…",
   "Loading…": "Đang tải…",
-  "Selections are counted only when Decode on selection is on, Accessibility is allowed, and the text is selected with the mouse (up to 5,000 characters). In Telegram the selection is read with ⌘C and the clipboard is put back.": "Chỉ đếm lần bôi đen khi bật Giải mã khi bôi đen, đã cấp quyền Accessibility, và bôi đen bằng chuột (tối đa 5.000 ký tự). Trong Telegram, chữ được đọc bằng ⌘C rồi trả lại clipboard như cũ.",
+  "Selections are counted only when Decode on selection is on, Dev Buddy may type and click for you (Settings › Permissions), and the text is selected with the mouse (up to 5,000 characters). In Telegram the selection is read with ⌘C and the clipboard is put back.": "Chỉ đếm lần bôi đen khi bật Giải mã khi bôi đen, Dev Buddy được phép gõ và bấm hộ (Cài đặt › Quyền), và bôi đen bằng chuột (tối đa 5.000 ký tự). Trong Telegram, chữ được đọc bằng ⌘C rồi trả lại clipboard như cũ.",
   "The AI port and MCP share this number. MCP is at /mcp on the same process. A new port is used after the server starts again.": "Cổng AI và MCP dùng chung một số. MCP nằm ở /mcp trên cùng process. Cổng mới có hiệu lực sau khi server khởi động lại.",
   "Copy MCP address": "Chép địa chỉ MCP",
   "Restart AI port": "Khởi động lại cổng AI",
@@ -4368,6 +4390,8 @@ window.startDid = id => {
 };
 const startNext = () => START_STEPS.find(s => !START.done.has(s)) || null;
 const startKeys = id => window.APP_HOTKEYS?.[id]?.label || ({ clip: '⌘⇧V', translate: '⌃⇧T T', open: '⌃⌥T' })[id];
+/* A shortcut that is switched off is not taught: ⌘C and the button beside the pointer, or the menu bar icon, do the same. */
+const startKeyOn = id => window.APP_HOTKEYS?.[id]?.on !== false;
 function startSteps() {
   const clip = startKeys('clip'), hold = window.APP_HOTKEYS?.clip?.symbol || '⌘⇧', last = clip.replace(hold, '');
   const say = [L('Meeting at 9 tomorrow', 'Mai họp lúc 9 giờ'), L('Buy milk and bread', 'Mua sữa và bánh mì')];
@@ -4376,12 +4400,12 @@ function startSteps() {
       body: `<p>${L(`Copy both lines. Then hold ${kbdKeys(hold)} and press ${kbdKeys(last)}: once for the newest, again for the one before. Let go to choose.`, `Chép cả hai câu. Rồi giữ ${kbdKeys(hold)} và nhấn ${kbdKeys(last)}: một lần là câu mới nhất, thêm lần nữa là câu trước đó. Thả tay để chọn.`)}</p>
         <div class="st-r">${say.map((t, i) => { const ok = START.copied.has(i); return `<button type="button" class="btn" data-copy-line="${i}"${ok ? ' data-ok' : ''}><svg class="i" aria-hidden="true"><use href="#${ok ? 'i-check' : 'i-copy'}"/></svg>${esc(t)}</button>` }).join('')}
         <input class="inp" id="startBox" aria-label="${esc(L('Paste here', 'Dán vào đây'))}" placeholder="${esc(L('Paste here', 'Dán vào đây'))}" autocomplete="off" spellcheck="false"></div>`, lines: say },
-    translate: { name: L('Translate text in any app', 'Dịch chữ ở bất kỳ app nào'), keys: startKeys('translate'),
-      body: `<p>${L(`Click the sentence to select it, then press ${kbdKeys(startKeys('translate'))}.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys(startKeys('translate'))}.`)}</p><p class="st-q" lang="${LANG === 'vi' ? 'en' : 'fr'}">${LANG === 'vi' ? 'The meeting has moved to Thursday afternoon.' : 'La réunion est reportée à jeudi après-midi.'}</p>` },
+    translate: { name: L('Translate text in any app', 'Dịch chữ ở bất kỳ app nào'), keys: startKeyOn('translate') ? startKeys('translate') : '⌘C',
+      body: `<p>${!startKeyOn('translate') ? L(`Click the sentence to select it, then press ${kbdKeys('⌘C')}. The translation shows beside the pointer.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys('⌘C')}. Bản dịch hiện ngay cạnh con trỏ.`) : L(`Click the sentence to select it, then press ${kbdKeys(startKeys('translate'))}.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys(startKeys('translate'))}.`)}</p><p class="st-q" lang="${LANG === 'vi' ? 'en' : 'fr'}">${LANG === 'vi' ? 'The meeting has moved to Thursday afternoon.' : 'La réunion est reportée à jeudi après-midi.'}</p>` },
     mac: { name: L('See how your Mac is doing', 'Xem máy đang thế nào'),
       body: `<dl class="st-m" id="startMac"></dl><button type="button" class="btn" data-start-go="mac">${esc(L('See more', 'Xem kỹ hơn'))}</button>` },
-    open: { name: L('Open Dev Buddy from anywhere', 'Mở Dev Buddy từ bất kỳ đâu'), keys: startKeys('open'),
-      body: `<p style="margin:0">${L(`Press ${kbdKeys(startKeys('open'))} to close this window, and again to bring it back. The icon in the menu bar does the same.`, `Nhấn ${kbdKeys(startKeys('open'))} để đóng cửa sổ này, nhấn lần nữa để mở lại. Biểu tượng trên thanh menu cũng vậy.`)}</p>` },
+    open: { name: L('Open Dev Buddy from anywhere', 'Mở Dev Buddy từ bất kỳ đâu'), keys: startKeyOn('open') ? startKeys('open') : '',
+      body: `<p style="margin:0">${!startKeyOn('open') ? L('Click the Dev Buddy icon in the menu bar to close this window, and again to bring it back.', 'Bấm biểu tượng Dev Buddy trên thanh menu để đóng cửa sổ này, bấm lần nữa để mở lại.') : L(`Press ${kbdKeys(startKeys('open'))} to close this window, and again to bring it back. The icon in the menu bar does the same.`, `Nhấn ${kbdKeys(startKeys('open'))} để đóng cửa sổ này, nhấn lần nữa để mở lại. Biểu tượng trên thanh menu cũng vậy.`)}</p>` },
   };
 }
 function startPaint() {
@@ -4422,6 +4446,8 @@ $('#start').addEventListener('click', async e => {
   if (b.dataset.startGo === 'all') startAll();
   if (b.dataset.startGo === 'home') goTab('home');
 });
+// Dev Buddy's own copies get no button; the start's sentence is the exception, so that it can be tried here.
+$('#start').addEventListener('copy', e => { const q = e.target.closest?.('.st-q') || getSelection().anchorNode?.parentElement?.closest('.st-q'); if (q) clipSend({ tryCopy: q.textContent }) });
 $('#startSimple').onclick = () => { startSimple(!START.simple); setTab('set') };
 $('#startAgain').onclick = () => { START.open = null; goTab('start') };
 
@@ -4524,7 +4550,7 @@ function clipPaint() {
   if (st.paused) warn.push(L('Paused: anything you copy now is not recorded.', 'Đang tạm dừng: những gì bạn chép lúc này không được ghi.'));
   if (st.hotKeyMissing) warn.push(L(`${esc(st.shortcut)} is taken by another app, so you can only pick clips here.`, `${esc(st.shortcut)} đang bị app khác chiếm, chỉ chọn được ở đây.`));
   if (st.clipboardDenied) warn.push(L('macOS is blocking clipboard access: System Settings › Privacy &amp; Security.', 'macOS đang chặn đọc clipboard: Cài đặt › Quyền riêng tư &amp; Bảo mật.'));
-  if (st.autoPaste && st.needsAccessibility) warn.push(L('Accessibility permission is needed to auto-paste and translate selected text. <button class="btn sm" type="button" data-clip="grant">Grant permission</button>', 'Cần quyền Trợ năng để tự dán và dịch chữ đang bôi đen. <button class="btn sm" type="button" data-clip="grant">Cấp quyền</button>'));
+  if (st.autoPaste && st.needsAccessibility) warn.push(L('Dev Buddy may not paste and translate selected text for you yet. <button class="btn sm" type="button" data-clip="grant">Grant permission</button>', 'Dev Buddy chưa được phép tự dán và dịch chữ đang bôi đen. <button class="btn sm" type="button" data-clip="grant">Cấp quyền</button>'));
   $('#clipWarn').innerHTML = warn.map(w => `<div class="clip-warn">${w}</div>`).join('');
   clipRail(st);
   const paste = st.autoPaste && !st.needsAccessibility;
@@ -4535,7 +4561,7 @@ function clipPaint() {
     : `<li class="clip-empty" role="presentation">${st.items.length ? L('No items match the filter.', 'Không mục nào khớp bộ lọc.')
       : `<b>${L('Nothing here yet', 'Chưa có mục nào')}</b><span>${L(`Copy something (${kbdKeys('⌘C')}) in any app and it shows here.`, `Chép gì đó (${kbdKeys('⌘C')}) ở bất kỳ app nào, nó sẽ hiện ở đây.`)}</span>
         <span>${L(`Hold ${kbdKeys(st.shortcut)} in any app to open this list quickly.`, `Giữ ${kbdKeys(st.shortcut)} ở bất kỳ app nào để mở nhanh danh sách này.`)}</span>
-        <span>${L(`Select English text and press ${kbdKeys(st.translateShortcut)} to translate it.`, `Bôi đen chữ tiếng Anh rồi bấm ${kbdKeys(st.translateShortcut)} để dịch.`)}</span>`}</li>`;
+        <span>${!st.translateShortcut ? L('Copy foreign text and its translation shows beside the pointer.', 'Chép chữ tiếng nước ngoài, bản dịch sẽ hiện cạnh con trỏ.') : L(`Select English text and press ${kbdKeys(st.translateShortcut)} to translate it.`, `Bôi đen chữ tiếng Anh rồi bấm ${kbdKeys(st.translateShortcut)} để dịch.`)}</span>`}</li>`;
   const c = st.items[clipSel] && items.length ? { ...st.items[clipSel], n: clipSel + 1 } : null;
   $('#clipPv').innerHTML = c ? `<div class="clip-pv-h"><span class="kd">${clipKindMark(c)}${esc(c.kind)}</span>
       <span>${L(`${c.text.length.toLocaleString(LOC)} ${plural(c.text.length, 'character')} · ${clipWords(c.text).toLocaleString(LOC)} ${plural(clipWords(c.text), 'word')}${clipLines(c.text) > 1 ? ` · ${clipLines(c.text)} lines` : ''}`, `${c.text.length.toLocaleString(LOC)} ký tự · ${clipWords(c.text).toLocaleString(LOC)} từ${clipLines(c.text) > 1 ? ` · ${clipLines(c.text)} dòng` : ''}`)}</span><span class="sp"></span><span>${c.n === 1 ? L('Newest', 'Mới nhất') : L(`#${c.n} from the top`, `Thứ ${c.n} từ trên`)}</span></div>
@@ -4553,10 +4579,11 @@ function clipPaint() {
   $('#clipLock').setAttribute('aria-checked', String(!!st.clearOnLock));
   const rules = st.decodeRules || [];
   $('#clipRules').hidden = !rules.length;
-  $('#clipRules').innerHTML = `<h2 class="card-h" id="ksDec">${esc(L('Decode', 'Giải mã'))}<kbd>${esc(st.translateShortcut)}</kbd></h2>`
+  $('#clipRules').innerHTML = `<h2 class="card-h" id="ksDec">${esc(L('Decode', 'Giải mã'))}${st.translateShortcut ? `<kbd>${esc(st.translateShortcut)}</kbd>` : ''}</h2>`
     + `<div class="krow2"><label class="kt" for="clipAutoDecode">${esc(L('Show when text is selected', 'Tự hiện khi bôi đen'))}</label><span class="kfx">${esc(L('a small button next to the pointer, no shortcut needed', 'nút nhỏ cạnh chuột, không cần bấm phím tắt'))}</span><button class="tgl" type="button" role="switch" aria-checked="${!!st.autoDecode}" id="clipAutoDecode" data-auto-decode></button></div>`
     + rules.map((r, i) =>
     `<div class="krow2"><label class="kt" for="clipRule${i}">${esc(r.name)}</label><span class="kfx">${esc(r.detail)}</span><button class="tgl" type="button" role="switch" aria-checked="${!!r.on}" id="clipRule${i}" data-rule="${esc(r.id)}"></button></div>`).join('');
+  copyPaint(st.copyButton);
   const langName = id => (st.langs || []).find(l => l.id === id)?.name || id;
   const from = st.sourceLang || 'auto', to = st.targetLang || 'vi';
   $('#clipFromW').textContent = L('Translate from', 'Dịch từ');
@@ -4566,8 +4593,8 @@ function clipPaint() {
   const swap = $('#clipSwap');
   swap.setAttribute('aria-disabled', String(from === 'auto'));
   swap.dataset.tip = from === 'auto' ? L('Pick a source language to swap.\nDetect only works as the source.', 'Chọn ngôn ngữ nguồn để đảo.\nTự nhận chỉ dùng được ở bên nguồn.') : L('Swap languages', 'Đảo chiều');
-  $('#clipLangLabel').innerHTML = esc(L('Select text, then press', 'Bôi đen chữ rồi bấm')) + ' <kbd></kbd>';
-  $('#clipLangLabel kbd').textContent = st.translateShortcut;
+  $('#clipLangLabel').innerHTML = st.translateShortcut ? `${esc(L('Select text, then press', 'Bôi đen chữ rồi bấm'))} <kbd>${esc(st.translateShortcut)}</kbd>`
+    : esc(st.copyButton?.on ? L('Copy text and the translation shows beside the pointer', 'Chép chữ là bản dịch hiện cạnh con trỏ') : L('The shortcut is off: Settings › Shortcuts', 'Phím tắt đang tắt: Cài đặt › Phím tắt'));
   const engines = st.engines && st.engines.length ? st.engines : [st.engine];
   const short = { apple: 'Apple', haiku: 'Haiku', openrouter: 'OpenRouter' };
   const names = engines.map(e => short[e] || e).join(' + ');
@@ -4643,6 +4670,24 @@ $('#kbCard').addEventListener('change', e => { const app = e.target.closest('[da
 $('#maskOn').onclick = () => tySend({ mask: !tyState.mask }).then(clipLoad);
 $('#tyNums').addEventListener('click', e => { if (e.target.closest('#tyCount')) tySend({ count: !tyState.count }) });
 
+/* The small card after a plain ⌘C (Clip/CopyOffer.swift). An app is listed once the button has shown there. */
+function copyPaint(c) {
+  const box = $('#copyCard'); box.hidden = !c; if (!c) return;
+  const at = box.contains(document.activeElement) ? document.activeElement.id : '';
+  const row = (id, name, note, on, more) => `<div class="krow2"><label class="kt" for="${id}">${esc(name)}</label>${note ? `<span class="kfx">${esc(note)}</span>` : ''}<button class="tgl" type="button" role="switch" aria-checked="${on}" id="${id}" ${more}></button></div>`;
+  box.innerHTML = `<h2 class="card-h" id="ksCopy">${esc(L('After you copy', 'Sau khi chép'))}<kbd>⌘C</kbd></h2>`
+    + row('copyOn', L('Show what was copied', 'Hiện thứ vừa chép'), L('with its translation or decoding below; secrets are hidden', 'kèm bản dịch hoặc giải mã ngay bên dưới; bí mật thì che'), c.on, 'data-copy-on')
+    + (c.on && c.langs?.length ? `<div class="krow2 lang-row"><span class="kt" id="copyLangW">${esc(L('Buttons to translate into', 'Nút dịch sang'))}</span><div class="lang-pick" role="group" aria-labelledby="copyLangW">${c.langs.map(l => `<button type="button" id="copyLang-${l.id}" data-copy-lang="${l.id}" aria-pressed="${l.on}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${esc(l.name)}</button>`).join('')}</div></div>` : '')
+    + (c.on ? c.apps.map((a, i) => row('copyApp' + i, a.name, !a.on ? L('off here', 'đang tắt ở app này') : a.rarer.length ? L(`shows less often, because you close it: ${a.rarer.join(', ')}`, `tự hiện thưa hơn vì bạn hay đóng: ${a.rarer.join(', ')}`) : '', a.on, `data-copy-app="${esc(a.id)}"`)).join('') : '');
+  if (at) document.getElementById(at)?.focus({ preventScroll: true });
+}
+$('#copyCard').onclick = e => {
+  const lang = e.target.closest('[data-copy-lang]');
+  if (lang) return clipSend({ copyLang: lang.dataset.copyLang, on: lang.getAttribute('aria-pressed') !== 'true' });
+  const t = e.target.closest('[role=switch]'); if (!t) return;
+  const on = t.getAttribute('aria-checked') !== 'true';
+  clipSend(t.dataset.copyApp ? { copyApp: t.dataset.copyApp, on } : { copyButton: on });
+};
 function clipMove(d) {
   const items = clipShown(); if (!items.length) return;
   const k = Math.max(0, Math.min(items.length - 1, items.findIndex(c => c.i === clipSel) + d));
@@ -10569,12 +10614,13 @@ palList.addEventListener('mousedown', e => e.preventDefault());
 palList.addEventListener('click', e => { const li = e.target.closest('[role=option]'); if (li) palRun(+li.dataset.i) });
 $('#palBack').onclick = () => palClose();
 $('#palBtn').onclick = palOpen;
-/* Settings: language, theme, and the four chords. Global chords are registered by the app;
+/* Settings: language, theme, and the chords. Global chords are registered by the app;
    in a plain browser only the command bar changes, and the choice is remembered in localStorage. */
 const MOD = { cmd: 256, shift: 512, opt: 2048, ctrl: 4096 };
 const VK = { KeyA:0,KeyS:1,KeyD:2,KeyF:3,KeyH:4,KeyG:5,KeyZ:6,KeyX:7,KeyC:8,KeyV:9,KeyB:11,KeyQ:12,KeyW:13,KeyE:14,KeyR:15,KeyY:16,KeyT:17,Digit1:18,Digit2:19,Digit3:20,Digit4:21,Digit6:22,Digit5:23,Equal:24,Digit9:25,Digit7:26,Minus:27,Digit8:28,Digit0:29,BracketRight:30,KeyO:31,KeyU:32,BracketLeft:33,KeyI:34,KeyP:35,Enter:36,KeyL:37,KeyJ:38,Quote:39,KeyK:40,Semicolon:41,Backslash:42,Comma:43,Slash:44,KeyN:45,KeyM:46,Period:47,Space:49,Backquote:50 };
 const HOT_DEFAULT = {
   open: { keyCode: 17, mods: MOD.ctrl | MOD.opt, code: 'KeyT', label: '⌃⌥T', symbol: '⌃⌥' },
+  terminal: { keyCode: 50, mods: MOD.ctrl | MOD.opt, code: 'Backquote', label: '⌃⌥`', symbol: '⌃⌥' },
   clip: { keyCode: 9, mods: MOD.cmd | MOD.shift, code: 'KeyV', label: '⌘⇧V', symbol: '⌘⇧' },
   translate: { keyCode: 17, mods: MOD.ctrl | MOD.shift, code: 'KeyT', label: '⌃⇧T T', symbol: '⌃⇧' },
   palette: { keyCode: 40, mods: MOD.cmd, code: 'KeyK', label: '⌘K', symbol: '⌘' },
@@ -10685,6 +10731,8 @@ function usagePaint(u) {
   const since = u.since ? new Date(u.since).toLocaleDateString(LOC) : '';
   heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), big: nInt(u.events), unit: L('events', 'sự kiện'),
     subs: [[L('Selections', 'Bôi đen'), nInt(sel.total)], [L('Opened Dev Buddy', 'Mở Dev Buddy'), nInt(p.opens)]], ctx: since && L('Since ' + since, 'Từ ' + since) });
+  const c = u.copy, copyRows = (rows, name) => usTable([['', 0], [L('Shown', 'Hiện'), 1], [L('Used', 'Dùng'), 1], [L('Closed', 'Đóng tay'), 1]], rows.map(r => [name(r.key), nInt(r.shown), nInt(r.used), nInt(r.closed)]));
+  const copyKind = k => ({ translate: L('Translate', 'Dịch'), mask: L('Mask', 'Che'), send: L('Send', 'Gửi'), decode: L('Decode', 'Giải mã'), reverse: L('Other languages', 'Dịch sang tiếng khác'), plain: L('Only shown', 'Chỉ hiện') })[k] || k, hot = id => HOT[id]?.label || HOT_DEFAULT[id].label;
   const insight = usInsight(u);
   const kpi = (label, value, note) => `<div class="us-kpi"><small>${esc(label)}</small><b>${esc(value)}</b><em>${esc(note || '')}</em></div>`;
   const outcomes = ['decode', 'translate', 'timeout', 'dismissed'].map(k => ({ key: k, n: b[k] || 0 })).filter(r => r.n);
@@ -10709,6 +10757,10 @@ function usagePaint(u) {
       <div class="us-sec"><h3>${esc(L('⌃⇧T presses', 'Lần bấm ⌃⇧T'))}</h3>
         <p class="help">${esc(L('A single press that never became a double may mean the double tap is hard to hit.', 'Bấm một lần mà không thành bấm đúp có thể là do bấm đúp khó.'))}</p>
         ${usBars([{ key: 'double', n: h.translateDouble }, { key: 'single', n: h.translateSingle }].filter(r => r.n), k => k === 'double' ? L('Double (opened)', 'Bấm đúp (mở panel)') : L('Single only', 'Chỉ một lần'))}</div>
+      <div class="us-sec"><h3>${esc(L('Card after ⌘C', 'Thẻ sau ⌘C'))}</h3>
+        <p class="help">${esc(L(`Kept quiet ${nInt(c.quiet)} times where it is usually closed.`, `Tự nhường ${nInt(c.quiet)} lần ở nơi hay bị đóng.`))}</p>${copyRows(c.kinds, copyKind)}</div>
+      <div class="us-sec"><h3>${esc(L('Card after ⌘C, per app', 'Thẻ sau ⌘C, theo app'))}</h3>${copyRows(c.apps, k => k)}</div>
+      <div class="us-sec"><h3>${esc(L('Shortcut presses', 'Lần bấm phím tắt'))}</h3>${usBars([['clip', h.clip], ['translate', h.translateDouble], ['open', h.open], ['speak', h.speak], ['send', h.send], ['palette', h.palette], ['terminal', h.terminal || 0]].map(([key, n]) => ({ key, n })), hot, 0, true)}</div>
       <div class="us-sec"><h3>${esc(L('⌘⇧V panel', 'Bảng ⌘⇧V'))}</h3>${usBars(h.clipOutcomes, usLabel)}</div>
       <div class="us-sec"><h3>${esc(L('Decoded kinds', 'Loại giải mã'))}</h3>${usBars(sel.kinds.slice(0, 8), k => k, 0, true)}</div>
     </div>
@@ -11093,7 +11145,7 @@ function labPaint() {
   }
   if (s.buddyPicks !== labPicks) { labPicks = s.buddyPicks; labSend({ looks: true }) }
   // One line here; the asking itself happens on Settings › Permissions.
-  const lack = [!s.screen && L('Screen Recording', 'Ghi màn hình'), !s.accessibility && L('Accessibility', 'Trợ năng')].filter(Boolean);
+  const lack = [!s.screen && L('Screen Recording', 'Ghi màn hình'), !s.accessibility && ((s.perms || []).flatMap(g => g.rows).find(p => p.id === 'accessibility')?.name || L('Accessibility', 'Trợ năng'))].filter(Boolean);
   $('#labPerm').hidden = !tasks || !lack.length;
   $('#labPermFx').textContent = '! ' + L('Needs ', 'Cần ') + lack.join(' · ');
 }
@@ -11132,7 +11184,7 @@ function permPaint() {
   const word = p => p.state === 'on' ? ['on', '✓', L('Granted', 'Đã cấp')]
     : p.id === 'keys' ? ['need', '!', L('Locked', 'Đang khoá')]
     // Accessibility and Screen Recording have no "no" button: off there only means not switched on yet.
-    : lacks(p) ? ['need', '!', p.state === 'off' && !['accessibility', 'screen'].includes(p.id) ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')]
+    : lacks(p) ? ['need', '!', p.few ? L('A few apps only', 'Mới vài app') : p.state === 'off' && !['accessibility', 'screen'].includes(p.id) ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')]
     : p.state === 'off' ? ['', '✕', L('Refused', 'Đã từ chối')] : ['', '◷', L('Asked on first use', 'Hỏi khi dùng')];
   const line = p => !p.uses.length ? L('No feature uses it now', 'Chưa tính năng nào đang dùng')
     : (p.state === 'off' || lacks(p) ? L('Not working: ', 'Chưa chạy được: ') : L('Used by: ', 'Dùng cho: ')) + p.uses.join(', ');
@@ -11645,6 +11697,7 @@ function keyCaps(id, b) {
     + `<span class="kcj">${id === 'clip' ? L('hold +', 'giữ +') : '+'}</span><span class="kcap">${esc(key)}</span>`
     + (id === 'translate' ? '<span class="kcj">× 2</span>' : '');
 }
+const HOT_OPTIONAL = ['open', 'translate', 'speak', 'send'];
 function paintKeys() {
   document.querySelectorAll('.key-row').forEach(row => {
     const id = row.dataset.id, b = HOT[id] || HOT_DEFAULT[id], d = HOT_DEFAULT[id];
@@ -11652,8 +11705,15 @@ function paintKeys() {
     btn.classList.remove('listen');
     btn.innerHTML = keyCaps(id, b);
     btn.setAttribute('aria-label', L('Change shortcut', 'Đổi phím tắt') + ': ' + b.label);
+    const on = b.on !== false, t = row.querySelector('.tgl');
+    row.toggleAttribute('data-off', !on);
+    if (t) { t.setAttribute('aria-checked', String(on)); t.setAttribute('aria-label', L('Use this shortcut', 'Dùng phím tắt này') + ': ' + b.label) }
     row.querySelector('.kslot').hidden = (b.keyCode | 0) === d.keyCode && (b.mods | 0) === d.mods;
   });
+  // Offered to somebody who had them all; their shortcuts change only on their press.
+  const less = $('#keyLess');
+  less.hidden = !HOT_OPTIONAL.every(id => (HOT[id] || {}).on !== false) || LS.get('dt.hotkeys.keep') === '1';
+  less.innerHTML = less.hidden ? '' : `<p>${esc(L('The card after ⌘C now does most of this. Switch off the four extra shortcuts? ⌘⇧V stays.', 'Thẻ sau ⌘C giờ làm được phần lớn việc này. Tắt bốn phím tắt phụ? ⌘⇧V vẫn giữ.'))}</p><button type="button" class="btn sm pri" data-less="off">${esc(L('Switch off four', 'Tắt bốn phím'))}</button><button type="button" class="btn sm" data-less="keep">${esc(L('Keep them', 'Giữ lại'))}</button>`;
   const pal = HOT.palette || HOT_DEFAULT.palette;
   $('#palHot').textContent = pal.label;
   $('#palBtn').setAttribute('aria-label', L('Command bar', 'Thanh lệnh') + ' (' + pal.label + ')');
@@ -11672,7 +11732,7 @@ function chordFromEvent(e, id) {
   if (e.altKey) { mods |= MOD.opt; symbol += '⌥' }
   if (e.shiftKey) { mods |= MOD.shift; symbol += '⇧' }
   if (e.metaKey) { mods |= MOD.cmd; symbol += '⌘' }
-  const glyph = e.key.length === 1 ? e.key.toUpperCase() : (e.code === 'Space' ? 'Space' : e.code.replace(/^Key/, ''));
+  const glyph = e.code === 'Backquote' ? '`' : e.key.length === 1 ? e.key.toUpperCase() : (e.code === 'Space' ? 'Space' : e.code.replace(/^Key/, ''));
   const label = id === 'translate' ? symbol + glyph + ' ' + glyph : symbol + glyph;
   return { id, keyCode, mods, code: e.code, label, symbol };
 }
@@ -11681,14 +11741,15 @@ async function saveHot(body) {
   const app = window.webkit?.messageHandlers?.prefs;
   if (!app) {
     const id = body.reset || body.id;
-    HOT = { ...HOT, [id]: body.reset ? HOT_DEFAULT[id] : body };
+    if (body.quiet) HOT_OPTIONAL.forEach(k => { HOT = { ...HOT, [k]: { ...HOT[k], on: false } } });
+    else HOT = { ...HOT, [id]: body.reset ? HOT_DEFAULT[id] : { ...HOT[id], on: true, ...body } };
     LS.set('dt.hotkeys', JSON.stringify(HOT));
     paintKeys(); keyErr('');
     return;
   }
   let res;
   try { res = await app.postMessage(body) } catch { keyErr(L("That shortcut is taken by another app.", 'App khác đang chiếm phím tắt đó.')); return }
-  if (res && res.hotkeys) HOT = res.hotkeys;
+  if (res && res.hotkeys) HOT = window.APP_HOTKEYS = res.hotkeys;
   paintKeys();
   if (!res || res.ok) { keyErr(''); return }
   keyErr(res.reason === 'same'
@@ -11727,7 +11788,15 @@ $('#setThemes').addEventListener('keydown', e => {
 document.querySelectorAll('.key-row').forEach(row => {
   row.querySelector('.key-change').onclick = () => armKey(row);
   row.querySelector('.key-reset').onclick = () => { keyCapture = null; saveHot({ reset: row.dataset.id }) };
+  const t = row.querySelector('.tgl');
+  if (t) t.onclick = () => { keyCapture = null; saveHot({ id: row.dataset.id, on: t.getAttribute('aria-checked') !== 'true' }) };
 });
+$('#keyLess').onclick = async e => {
+  const b = e.target.closest('[data-less]'); if (!b) return;
+  if (b.dataset.less === 'keep') { LS.set('dt.hotkeys.keep', '1'); return paintKeys() }
+  await saveHot({ quiet: true });
+  toast(L('Four shortcuts are off. Each can be switched on again here.', 'Đã tắt bốn phím tắt. Muốn dùng lại thì bật từng cái ở đây.'));
+};
 paintKeys();
 function gateErr(msg) {
   const el = $('#gateErr');
@@ -11817,7 +11886,7 @@ window.addEventListener('keydown', e => {
 }, true);
 document.addEventListener('keydown', e => {
   if (keyCapture) return;
-  if (matchHot(e, 'palette')) { e.preventDefault(); palEl.hidden ? palOpen() : palClose() }
+  if (matchHot(e, 'palette')) { e.preventDefault(); if (palEl.hidden) usageBridge()?.postMessage({ palette: true }).catch(() => {}); palEl.hidden ? palOpen() : palClose() }
 });
 
 /* The app drops this page a few minutes after the panel closes, to free its memory, and loads it again on the next open.

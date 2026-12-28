@@ -11,12 +11,13 @@
 **Dev Buddy** is one macOS menu bar app for everyday developer chores:
 
 - **Status item:** CPU, RAM and your Claude quota at a glance, or what you pick in **Personal › Menu bar**; right-click for the dashboard.
-- **Tools page** (⌃⌥T): JSON, timestamps, encode/decode (Base64, URL, JWT), generators, open ports, system info, a ⌘K command palette and a local vault.
+- **Tools page**: JSON, timestamps, encode/decode (Base64, URL, JWT), generators, open ports, system info, a ⌘K command palette and a local vault.
 - **Clipboard stack** (⌘⇧V): hold ⌘⇧ and press V to walk back through what you copied, release to paste.
-- **Selection panel** (⌃⇧T T): select text anywhere, then translate it (Apple Translation offline, or Claude Haiku) or decode it.
+- **After ⌘C**: a small card beside the pointer shows what you copied, with its translation or decoding right under it. Click the text to correct it before you paste. Secrets show only their ends and length, and can be masked. No permission needed.
+- **Selection panel** (⌃⇧T T, off at first): select text anywhere, then translate it (Apple Translation offline, or Claude Haiku) or decode it.
 - **Keyboard and secrets** (Clip › Settings): brings back the keyboard you last used in each app, off until you switch it on. Pasting a key or password from ⌘⇧V into a chat pastes it masked; `M` gives the real one. Plain ⌘V is not covered by itself.
 - **NOW tab:** your NOW boards, open Claude sessions and quota for Claude, Cursor and Antigravity, served by the local NOW server in [`now/`](now/README.md).
-- **Terminal** (Dev › Terminal): a light native terminal for this Mac and the servers in your `~/.ssh/config`, made for watching heavy logs. Up to 16 screens in a tab, placed by dragging, with typing in all of them at once. Copy files to and from a server by dragging (SFTP, with keys or ssh-agent). Save servers, groups of screens and the commands you use often.
+- **Terminal** (Dev › Terminal, or ⌃⌥` from any app): a light native terminal for this Mac and the servers in your `~/.ssh/config`, made for watching heavy logs. Up to 16 screens in a tab, placed by dragging, with typing in all of them at once. Copy files to and from a server by dragging (SFTP, with keys or ssh-agent). Save servers, groups of screens and the commands you use often.
 - **Desktop widget** with CPU and RAM.
 
 ## Install
@@ -70,7 +71,7 @@ The panel opens by itself, on **Start**: four things to try, with only the basic
 
 No permission is asked at launch. A card asks when you press something that needs one, and says what works without it:
 
-- **Accessibility:** paste for you and read the text you select.
+- **Accessibility:** paste for you and read the text you select. macOS 27.0 to 27.2 calls it “Device Control and Data Access”, 27.3 and later “System & App Protection Override”. From 27.3 on you add Dev Buddy with **+** and macOS shows a red warning, because the permission covers the whole Mac; the card leads you through it. “Choose Apps” is not enough to paste. A permission you gave earlier goes on working.
 - **Screen Recording:** only if you switch on tasks for the [floating buddy](#floating-buddy-experimental). Nothing else uses it.
 - **Microphone and Speech Recognition:** only when you talk to the floating buddy, asked the first time you click its microphone, hold its key, or start talking back and forth. Voice calls use the microphone too.
 - **Automation (Finder):** which files you selected, when you press the send-file shortcut. Asked the first time.
@@ -86,7 +87,7 @@ Until they are granted, the Settings button shows how many are missing.
 | To | Do this |
 |---|---|
 | Open it again after quitting | ⌘Space, type Dev Buddy, press Return |
-| Show the panel while it is running | ⌃⌥T, or click the menu bar icon |
+| Show the panel while it is running | Click the menu bar icon |
 | Quit | Settings › General › Quit Dev Buddy, or right-click the icon. The NOW server and Mac Health readings keep running. |
 | Remove it | Settings › About › Remove Dev Buddy…. The app goes to the Trash and its services are removed; your data and keys stay. |
 | Turn everything off | Settings › General › Turn off completely…. This also stops NOW and Mac Health, and they stay off after a restart until you open Dev Buddy again. |
@@ -95,10 +96,11 @@ Until they are granted, the Settings button shows how many are missing.
 
 | Keys | What it does |
 |---|---|
-| ⌃⌥T | Open Dev Buddy |
+| ⌃⌥T | Open Dev Buddy (off at first: Settings › Shortcuts) |
 | ⌘K | Command palette (inside Dev Buddy) |
 | ⌘⇧V | Clipboard stack: hold ⌘⇧, press V to go back, release to paste |
-| ⌃⇧T T | Translate or decode the selected text |
+| ⌘C | Copy; a small card beside the pointer shows it, with its translation or decoding |
+| ⌃⇧T T | Translate or decode the selected text (off at first: Settings › Shortcuts) |
 
 ## Update
 

@@ -14,7 +14,8 @@ enum TermAside: String, CaseIterable {
         get { UserDefaults.standard.string(forKey: key).flatMap(TermAside.init) ?? .commands }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
     }
-    static var isOpen: Bool { get { UserDefaults.standard.bool(forKey: openKey) } set { UserDefaults.standard.set(newValue, forKey: openKey) } }
+    /// As the person left it. Nil until they press the button: then it is open on a server and shut on this Mac.
+    static var isOpen: Bool? { get { UserDefaults.standard.object(forKey: openKey) as? Bool } set { UserDefaults.standard.set(newValue, forKey: openKey) } }
     /// The commands: the latest saved first, or by name.
     static var newestFirst: Bool { get { UserDefaults.standard.bool(forKey: sortKey) } set { UserDefaults.standard.set(newValue, forKey: sortKey) } }
     /// The history: of every server, or of the one in front.
