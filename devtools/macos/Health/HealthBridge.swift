@@ -43,7 +43,7 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// The agent runs in the background, where macOS cannot ask "Allow notifications?". The menu bar app asks
     /// instead, when readings are switched on and only if macOS never asked; the alerts then show as Dev Buddy.
     static func askNotifications() {
-        if Permissions.state(.notifications) == .ask { Permissions.request(.notifications) }
+        DispatchQueue.main.async { PermissionCard.shared.need(.notices) { _ in } }
     }
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,

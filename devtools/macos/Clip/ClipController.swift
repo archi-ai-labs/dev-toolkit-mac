@@ -171,12 +171,12 @@ final class ClipController: NSObject {
         let clip = HotkeyPrefs.binding(HotkeyPrefs.clip)
         hotKey = nil
         hotKey = HotKey(id: 1, keyCode: clip.keyCode, modifiers: clip.carbonMods) { [weak self] in
-            self?.bezel.trigger()
+            self?.onShortcut?(); self?.bezel.trigger()
         }
         let translate = HotkeyPrefs.binding(HotkeyPrefs.translate)
         translateHotKey = nil
         translateHotKey = HotKey(id: 2, keyCode: translate.keyCode, modifiers: translate.carbonMods) { [weak self] in
-            self?.translatePressed()
+            self?.onShortcut?(); self?.translatePressed()
         }
         let speak = HotkeyPrefs.binding(HotkeyPrefs.speak)
         speakHotKey = nil
@@ -309,9 +309,21 @@ final class ClipController: NSObject {
     private func choose(_ text: String) {
         store.push(text)
         watcher.write(text)
-        guard canAutoPaste else { return }
+        onDid?(.clip)
+        guard autoPaste else { return }
+        guard Paster.hasPermission else { return PermissionCard.shared.couldNotPaste() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { Paster.sendCommandV() }
     }
+
+    /// `use` with the newest text in the history, for the card's second button; nil when nothing was copied yet.
+    private func lastCopied(_ use: @escaping (String) -> Void) -> (() -> Void)? {
+        store.items.first.map { text in { use(text) } }
+    }
+
+    /// The person used one of the shortcuts for real; the start page ticks it off.
+    var onShortcut: (() -> Void)?
+    enum Did: String { case clip, translate, speak }
+    var onDid: ((Did) -> Void)?
 
     // MARK: Read aloud (⌃⇧S)
 
@@ -319,12 +331,16 @@ final class ClipController: NSObject {
     /// downloaded (Settings › Voice), anything else the macOS voice. The text goes nowhere but this Mac.
     private func speakPressed() {
         if NowSpeaker.shared.owner == "selection" { NowSpeaker.shared.stop(); return }
+        guard Paster.hasPermission else {
+            return PermissionCard.shared.need(.speak, instead: lastCopied { NowSpeaker.shared.speak($0, owner: "selection") }) { _ in }
+        }
         Task {
             let source: String
             do { source = try await grabber.grab() } catch {
                 translatePanel.showError((error as? TranslateError)?.message ?? "\(error)")
                 return
             }
+            onDid?(.speak)
             UsageLog.shared.log("hotkey.speak", ["len": UsageText.lengthBucket(source)])
             NowSpeaker.shared.speak(source, owner: "selection")
         }
@@ -349,6 +365,13 @@ final class ClipController: NSObject {
 
     private func translateSelection() async {
         guard !isTranslating else { return }
+        guard Paster.hasPermission else {
+            UsageLog.shared.log("hotkey.translate", ["press": "double", "result": "permission"])
+            return PermissionCard.shared.need(.translate, instead: lastCopied { [weak self] text in
+                self?.onDid?(.translate)
+                Task { await self?.translate(text) }
+            }) { _ in }
+        }
         isTranslating = true
         defer { isTranslating = false }
         let started = UsageClock.now()
@@ -368,6 +391,7 @@ final class ClipController: NSObject {
             return
         }
         logPress("translate")
+        onDid?(.translate)
         await translate(source)
     }
 
@@ -533,7 +557,7 @@ final class ClipController: NSObject {
     }
     @objc private func toggleAutoPaste() {
         autoPaste.toggle()
-        if autoPaste && !Paster.hasPermission { grantAccessibility() }
+        if autoPaste && !Paster.hasPermission { PermissionCard.shared.want(.paste) }
     }
     @objc private func grantAccessibility() { Permissions.request(.accessibility) }
     @objc private func toggleClearOnLock() { clearOnLock.toggle() }

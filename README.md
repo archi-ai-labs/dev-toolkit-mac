@@ -31,7 +31,7 @@ You need a Mac with Apple silicon (M1 or later) and macOS 26 or later. Check in 
 
    It downloads the newest release, checks it, puts **Dev Buddy** in `~/Applications` and opens it. No Xcode, no password. When it is done, Terminal says `Done. Dev Buddy … is open in the menu bar`.
 3. **Find the icon:** top right of the screen, in the menu bar. The Dev Buddy panel opens by itself.
-4. **Grant Accessibility:** the first time, the panel opens at **Settings › General**. Click **Grant…** (or **Open System Settings…**), then switch on **Dev Buddy** in the macOS window that opens. It lets Dev Buddy paste for you and read the text you select.
+4. **Try four things:** the first time, the panel opens on **Start**. When something needs a permission, a small card says which and why, with one button. **Show everything** brings out the other pages.
 5. **Switch on the floating buddy** (optional): **Settings › Experimental**.
 
 If the command fails, read its last line:
@@ -65,7 +65,9 @@ Once a day the downloaded app asks GitHub for the list of releases, to offer an 
 
 ## First run
 
-The panel opens by itself. The first time, it opens on **Settings › General**, where you grant the permissions and can turn on "Open when the Mac starts".
+The panel opens by itself, on **Start**: four things to try, with only the basic pages beside it. **Show everything** at the bottom of the column brings out the rest; Settings › General has both the switch and the start again. "Open when the Mac starts" is there too.
+
+No permission is asked at launch. A card asks when you press something that needs one, and says what works without it:
 
 - **Accessibility:** paste for you and read the text you select.
 - **Screen Recording:** only if you switch on tasks for the [floating buddy](#floating-buddy-experimental). Nothing else uses it.
@@ -76,7 +78,7 @@ The panel opens by itself. The first time, it opens on **Settings › General**,
 Until they are granted, the Settings button shows how many are missing.
 
 - **Translate with Claude Haiku** needs your Anthropic API key. Enter it in Dev Buddy › Clip › Settings; it is stored in the macOS Keychain, never in a file. Only the text you select is sent to Anthropic. The Apple Translation engine works offline and needs no key.
-- **Language:** English by default; switch to Vietnamese in Settings › Language.
+- **Language:** Vietnamese when your Mac is set to it, otherwise English; change it on the start page or in Settings › Language.
 
 ## Open, quit, turn off
 
