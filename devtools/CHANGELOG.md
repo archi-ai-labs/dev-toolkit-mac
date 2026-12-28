@@ -10,6 +10,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+
+- **The right keyboard in each app.** Dev Buddy can bring back the keyboard you last used in an app when you return to it, such
+  as Vietnamese in Chrome and English in Terminal, with whatever keyboards macOS has. Terminal and code editors start in
+  English. A change you make yourself wins at once, password fields are left alone, and each app can have one keyboard always, or
+  be left alone. It needs no permission. Off until you switch it on, in Clipboard › Settings.
+- **Secrets are masked when pasted from ⌘⇧V.** Keys, tokens, private keys, passwords in `NAME=value` lines and connection
+  strings, and wallet recovery phrases show masked in the stack and in the history. Into a chat or AI app the masked text is
+  pasted; into a terminal, a browser or anything else, the real one. The box says which, and `M` or a click changes it. After a
+  masked paste a small line says so, with the real one a click away. Plain ⌘V is macOS's own and is not covered by itself.
+- **A Vietnamese keyboard of our own, to try** (Clipboard › Settings › Try it). Telex, simple Telex and VNI in one box of the
+  app; it does not type into other apps. Marks show only while the letters can be a Vietnamese word, so `text`, `user` and
+  `feature` stay as typed, and Esc gives back the letters. Nothing typed there is kept.
+- **Thirty days in three numbers**: keyboards switched for you, how often you changed one back, masked pastes; and one
+  suggestion when you keep changing the same app to the same keyboard. Counted on this Mac only, never what you type or copy.
 - **The original can be copied again after a translation**: "Copy original" on its card in the translate panel, all of it even
   when the card shows only the beginning; and on the card after ⌘C, the way back once the translation was copied.
 

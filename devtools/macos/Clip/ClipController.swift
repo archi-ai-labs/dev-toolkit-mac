@@ -40,6 +40,10 @@ final class ClipController: NSObject {
 
     private let store = ClipStore()
     private let watcher = PasteboardWatcher()
+    private let secrets = SecretMemo()
+    /// The app a clip picked in the panel goes to: the last one in front that is not Dev Buddy.
+    /// Known from the first moment: opened by hand, the app itself is soon in front, and nobody "came to front" before it.
+    private var lastFront = NSWorkspace.shared.frontmostApplication.flatMap { $0.processIdentifier == getpid() ? nil : $0 }
     private var bezel: BezelController!
     /// Set by the app once the vault exists: a name chosen in the bezel, and whether to type it.
     var onVaultUse: ((String, Bool) -> Void)?
@@ -111,7 +115,10 @@ final class ClipController: NSObject {
         }
         let clip = HotkeyPrefs.binding(HotkeyPrefs.clip)
         bezel = BezelController(store: store, holdModifiers: clip.nsMods,
-                                holdSymbol: clip.symbol) { [weak self] text in self?.choose(text) }
+                                holdSymbol: clip.symbol) { [weak self] text, masked in self?.choose(text, masked: masked) }
+        bezel.onDelete = { [weak self] in self?.forgetOldMasks() }
+        bezel.maskFor = { [weak self] text in self?.mask(text) }
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(cameToFront(_:)), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         bezel.willAutoPaste = { [weak self] in self?.canAutoPaste ?? false }
         bezel.vaultRows = {
             let starred = VaultFavorites.names()
@@ -125,7 +132,7 @@ final class ClipController: NSObject {
         bezel.onOpenVault = { [weak self] in self?.onOpenVault?() }
         bezel.hasVault = { !VaultStore.catalogSnapshot().isEmpty }
 
-        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?() }
+        watcher.onText = { [weak self] text in self?.store.push(text); self?.secrets.prepare(text); self?.forgetOldMasks(); self?.onChange?() }
         watcher.onCopy = { [weak self] types, text, count in self?.copied(types, text, count) }
         watcher.isPaused = defaults.bool(forKey: Pref.paused)
         watcher.start()
@@ -237,7 +244,9 @@ final class ClipController: NSObject {
         return [
             "items": store.items.map { text -> [String: Any] in
                 let kind = ClipKind.of(text)
-                return ["text": text, "kind": kind.label, "k": "\(kind)", "sub": ClipFormat.menuSubtitle(text, kind: kind)]
+                var row: [String: Any] = ["text": text, "kind": kind.label, "k": "\(kind)", "sub": ClipFormat.menuSubtitle(text, kind: kind)]
+                if let mask = mask(text) { row["masked"] = mask.masked; row["secret"] = mask.what }
+                return row
             },
             "capacity": store.capacity, "paused": watcher.isPaused,
             "autoPaste": autoPaste, "needsAccessibility": !Paster.hasPermission, "clearOnLock": clearOnLock,
@@ -269,12 +278,15 @@ final class ClipController: NSObject {
     func handle(_ body: [String: Any]) {
         if let text = body["pick"] as? String {
             onPickFromPage?()
-            choose(text)
+            choose(text, masked: mask(text).map { PasteMask.masksFirst($0.place) } ?? false)
+        } else if let text = body["copyMasked"] as? String, let mask = mask(text) {
+            watcher.write(mask.masked)
+            TypingPrefs.log("paste.secret", ["place": "copy", "masked": true])
         } else if let text = body["copy"] as? String {
             store.push(text); watcher.write(text)
         } else if let text = body["remove"] as? String, let i = store.items.firstIndex(of: text) {
             store.remove(at: i)
-        } else if body["clear"] != nil { store.clear() }
+        } else if body["clear"] != nil { store.clear(); forgetOldMasks() }
         else if body["pause"] != nil { togglePause() }
         else if body["autoPaste"] != nil { toggleAutoPaste() }
         else if body["clearOnLock"] != nil { toggleClearOnLock() }
@@ -315,20 +327,55 @@ final class ClipController: NSObject {
         }
         else if body["enterKey"] != nil { enterAPIKey() }
         else if body["deleteKey"] != nil { deleteAPIKey() }
+        if body["remove"] != nil { forgetOldMasks() }
         onChange?()
     }
 
     // MARK: Choosing a clip
 
     /// Chooses by content, not index: the stack can shift while the menu/bezel is open.
-    private func choose(_ text: String) {
+    /// With `masked`, the clipboard gets the masked text, so a later ⌘V pastes that too: the real one never comes back by surprise.
+    /// The stack keeps the real one.
+    private func choose(_ text: String, masked: Bool) {
         store.push(text)
-        watcher.write(text)
+        let mask = mask(text)
+        watcher.write(masked ? mask?.masked ?? text : text)
+        if let mask {
+            TypingPrefs.log("paste.secret", ["place": mask.place.rawValue, "masked": masked])
+            if masked { MaskNotice.shared.show(mask, pasted: canAutoPaste) { [weak self] in self?.watcher.write(text) } }
+        }
         onDid?(.clip)
         guard autoPaste else { return }
         guard Paster.hasPermission else { return PermissionCard.shared.couldNotPaste() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { Paster.sendCommandV() }
     }
+
+    /// The masked side of a clip, for the app being pasted into; nil when it holds no secret or masking is off.
+    private func mask(_ text: String) -> ClipMask? {
+        guard TypingPrefs.mask else { return nil }
+        let found = secrets.findings(text)
+        guard !found.isEmpty else { return nil }
+        let (place, name) = pasteTarget()
+        return ClipMask(masked: SecretScan.masked(text, found), kinds: found.map(\.kind), count: found.count, place: place, appName: name)
+    }
+
+    /// Where a paste would go now: our own chat or terminal while one has the keyboard, else the app in front, or the one before us.
+    func pasteTarget() -> (PasteMask.Place, String) {
+        switch NSApp.keyWindow {
+        case is ChatPanel: return (.chat, "Dev Buddy")
+        case is TermWindow: return (.terminal, "")
+        default:
+            let front = NSWorkspace.shared.frontmostApplication
+            let app = front?.processIdentifier == getpid() ? lastFront : front
+            return (PasteMask.place(app?.bundleIdentifier ?? ""), app?.localizedName ?? "")
+        }
+    }
+
+    @objc private func cameToFront(_ n: Notification) {
+        guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app.processIdentifier != getpid() else { return }
+        lastFront = app
+    }
+    private func forgetOldMasks() { secrets.keep(only: store.items) }
 
     /// `use` with the newest text in the history, for the card's second button; nil when nothing was copied yet.
     private func lastCopied(_ use: @escaping (String) -> Void) -> (() -> Void)? {
@@ -1021,6 +1068,7 @@ final class ClipController: NSObject {
         while let index = store.items.firstIndex(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == secret }) {
             store.remove(at: index)
         }
+        forgetOldMasks()
         let pasteboard = NSPasteboard.general
         if pasteboard.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) == secret {
             pasteboard.clearContents()
@@ -1043,6 +1091,7 @@ final class ClipController: NSObject {
         badge.hide()
         bezel.cancel()
         store.clear()
+        forgetOldMasks()
     }
 }
 

@@ -15,6 +15,7 @@
 - **Kho bộ nhớ tạm** (⌘⇧V): giữ ⌘⇧ rồi bấm V để lùi về những gì đã chép, thả tay để dán.
 - **Sau ⌘C**: một thẻ nhỏ cạnh con trỏ hiện thứ vừa chép, bản dịch hoặc giải mã ngay bên dưới. Bấm vào chữ để sửa trước khi dán. Bí mật chỉ hiện đầu, cuối và độ dài. Không cần quyền nào.
 - **Bảng vùng chọn** (⌃⇧T T, ban đầu tắt): bôi đen chữ ở bất kỳ đâu rồi dịch (Apple Translation chạy offline, hoặc Claude Haiku) hay giải mã.
+- **Bộ gõ và secret** (Kho › Cài đặt): mở app nào thì về bộ gõ bạn dùng ở đó, tắt sẵn cho tới khi bạn bật. Dán key hay mật khẩu từ ⌘⇧V vào khung chat thì dán bản che; bấm `M` để lấy bản thật. ⌘V thường không tự che.
 - **Tab NOW:** các bảng NOW, phiên Claude đang mở, hạn mức Claude, Cursor và Antigravity, lấy từ server NOW chạy trên máy trong [`now/`](now/README.vi.md).
 - **Terminal** (Dev › Terminal, hoặc ⌃⌥` từ app bất kỳ): terminal nhẹ cho máy này và các server trong `~/.ssh/config`, hợp để xem log chạy nhiều. Một tab chia tới 16 màn, kéo thả để xếp, gõ một lần cho mọi màn. Kéo thả để chép file với server (SFTP, dùng key hoặc ssh-agent). Lưu được server riêng, nhóm màn và lệnh hay dùng.
 - **Widget màn hình nền** hiện CPU và RAM.
