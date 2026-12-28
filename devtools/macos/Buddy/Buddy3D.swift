@@ -1,4 +1,5 @@
 import AppKit
+import IOSurface
 import Metal
 import SceneKit
 import simd
@@ -62,6 +63,8 @@ class Buddy3D {
     private var turn: CGFloat?, armShown: [[V]] = [[], []]
     private var target: (color: MTLTexture, smooth: MTLTexture, depth: MTLTexture)?
     private var skin: (texture: MTLTexture, context: CGContext, density: CGFloat, turn: CGFloat, coat: Data)?
+    /// The face that is painted on the head now.
+    private var worn: (who: BuddyCharacter, mood: Mood, params: FaceParams, gaze: [CGVector], blink: Double)?
     private static let far: CGFloat = 620, eyeHeight: CGFloat = 14
 
     init?(_ form: Form) {
@@ -287,22 +290,7 @@ class Buddy3D {
 
     private func picture(_ pen: BuddyPen, _ set: (CGFloat) -> Bool) -> Bool {
         let c = pen.c, w = c.width, h = c.height, m = c.ctm
-        guard w > 0, h > 0, let to = targets(w, h) else { return false }
-        SCNTransaction.begin(); SCNTransaction.disableActions = true
-        if pen.turn != turn { turn = pen.turn; dye(pen.turn) }
-        // What the bitmap shows of the canvas.
-        let seen = CGRect(x: 0, y: 0, width: w, height: h).applying(m.inverted())
-        look(at: seen)
-        guard set(max(1, min(6, m.a * 1.4))) else { SCNTransaction.commit(); return false }
-        SCNTransaction.commit()
-
-        let pass = MTLRenderPassDescriptor(), color = pass.colorAttachments[0]!
-        color.texture = to.smooth; color.resolveTexture = to.color; color.loadAction = .clear; color.storeAction = .multisampleResolve; color.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-        pass.depthAttachment.texture = to.depth; pass.depthAttachment.loadAction = .clear; pass.depthAttachment.storeAction = .dontCare; pass.depthAttachment.clearDepth = 1
-        guard let buffer = queue.makeCommandBuffer() else { return false }
-        renderer.render(atTime: 0, viewport: CGRect(x: 0, y: 0, width: w, height: h), commandBuffer: buffer, passDescriptor: pass)
-        buffer.commit(); buffer.waitUntilCompleted()
-        guard buffer.status == .completed else { return false }
+        guard let to = render(w, h, m, pen.turn, set, then: { _, _ in true }) else { return false }
         var data = Data(count: w * h * 4)
         data.withUnsafeMutableBytes { to.color.getBytes($0.baseAddress!, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0) }
         // The edges are mixed as light, not as sRGB numbers: put them the way a CGImage expects, or they shine.
@@ -320,6 +308,111 @@ class Buddy3D {
         return true
     }
 
+    /// Has the graphics processor draw `w` x `h` pixels of the canvas as `m` places it, and `then` whatever comes after in the same go.
+    private func render(_ w: Int, _ h: Int, _ m: CGAffineTransform, _ hue: CGFloat, _ set: (CGFloat) -> Bool, then: (MTLCommandBuffer, MTLTexture) -> Bool) -> (color: MTLTexture, smooth: MTLTexture, depth: MTLTexture)? {
+        guard w > 0, h > 0, let to = targets(w, h) else { return nil }
+        SCNTransaction.begin(); SCNTransaction.disableActions = true
+        if hue != turn { turn = hue; dye(hue) }
+        // What the bitmap shows of the canvas.
+        let seen = CGRect(x: 0, y: 0, width: w, height: h).applying(m.inverted())
+        look(at: seen)
+        guard set(max(1, min(6, m.a * 1.4))) else { SCNTransaction.commit(); return nil }
+        SCNTransaction.commit()
+
+        let pass = MTLRenderPassDescriptor(), color = pass.colorAttachments[0]!
+        color.texture = to.smooth; color.resolveTexture = to.color; color.loadAction = .clear; color.storeAction = .multisampleResolve; color.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        pass.depthAttachment.texture = to.depth; pass.depthAttachment.loadAction = .clear; pass.depthAttachment.storeAction = .dontCare; pass.depthAttachment.clearDepth = 1
+        guard let buffer = queue.makeCommandBuffer() else { return nil }
+        renderer.render(atTime: 0, viewport: CGRect(x: 0, y: 0, width: w, height: h), commandBuffer: buffer, passDescriptor: pass)
+        guard then(buffer, to.color) else { return nil }
+        buffer.commit(); buffer.waitUntilCompleted()
+        guard buffer.status == .completed else { return nil }
+        return to
+    }
+
+    // MARK: A picture for the screen
+
+    /// The pictures of one character on the screen, by turns: the window server may still be reading the last one.
+    final class Film {
+        fileprivate var frames: [(surface: IOSurface, texture: MTLTexture)] = [], next = 0, soft: MTLTexture?
+    }
+    /// The same picture as `BuddyArt.picture` with a shadow, but it never leaves the graphics processor. There it was copied four times,
+    /// its shadow blurred and its colours matched to the display by the processor, which took more than drawing the character.
+    /// `at`: from the canvas to the pixels. nil when it cannot be made: draw it the other way then.
+    func film(_ film: Film, _ w: Int, _ h: Int, at m: CGAffineTransform, scale: CGFloat, turn: CGFloat, _ who: BuddyCharacter, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double, _ beat: Double) -> IOSurface? {
+        guard w > 0, h > 0, let finish = finishing(), let frame = blank(film, w, h), let soft = film.soft else { return nil }
+        // As CGContext.setShadow(offset: 1.5 down, blur: 5, black 0.28), in points.
+        var shade = SIMD4<Float>(Float(2.5 * scale), Float(1.5 * scale), 0.28, 0)
+        let done = render(w, h, m, turn, { density in
+            guard wear(density, turn, who, mood, p, gaze, blink) else { return false }
+            pose(who, mood, p, gaze.first ?? .zero, beat)
+            return true
+        }, then: { buffer, color in
+            guard let e = buffer.makeComputeCommandEncoder() else { return false }
+            let size = MTLSize(width: w, height: h, depth: 1), group = MTLSize(width: 16, height: 16, depth: 1)
+            e.setBytes(&shade, length: MemoryLayout.size(ofValue: shade), index: 0)
+            e.setTexture(color, index: 0); e.setTexture(soft, index: 1)
+            e.setComputePipelineState(finish.blur); e.dispatchThreads(size, threadsPerThreadgroup: group)
+            e.setTexture(frame.texture, index: 2)
+            e.setComputePipelineState(finish.lay); e.dispatchThreads(size, threadsPerThreadgroup: group)
+            e.endEncoding()
+            return true
+        })
+        return done == nil ? nil : frame.surface
+    }
+
+    private func blank(_ film: Film, _ w: Int, _ h: Int) -> (surface: IOSurface, texture: MTLTexture)? {
+        if film.frames.first.map({ $0.texture.width != w || $0.texture.height != h }) ?? true {
+            film.frames = []; film.next = 0
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Float, width: w, height: h, mipmapped: false)
+            d.usage = [.shaderRead, .shaderWrite]; d.storageMode = .private
+            film.soft = device.makeTexture(descriptor: d)
+            for _ in 0..<3 {
+                guard let s = IOSurface(properties: [.width: w, .height: h, .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA]) else { film.frames = []; return nil }
+                if let sRGB = CGColorSpace(name: CGColorSpace.sRGB)?.copyPropertyList() { IOSurfaceSetValue(s, kIOSurfaceColorSpace, sRGB) }
+                let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
+                d.usage = .shaderWrite; d.storageMode = .shared
+                guard let t = device.makeTexture(descriptor: d, iosurface: s, plane: 0) else { film.frames = []; return nil }
+                film.frames.append((s, t))
+            }
+        }
+        // The oldest one, or another when the window server still holds it.
+        let order = (0..<film.frames.count).map { (film.next + $0) % film.frames.count }
+        let last = (film.next + film.frames.count - 1) % film.frames.count
+        let i = order.first { $0 != last && !film.frames[$0].surface.isInUse } ?? film.next
+        film.next = (i + 1) % film.frames.count
+        return film.frames[i]
+    }
+
+    private var finisher: (blur: MTLComputePipelineState, lay: MTLComputePipelineState)?, unfinished = false
+    private func finishing() -> (blur: MTLComputePipelineState, lay: MTLComputePipelineState)? {
+        if finisher != nil || unfinished { return finisher }
+        if let l = try? device.makeLibrary(source: Self.finish, options: nil), let a = l.makeFunction(name: "blur"), let b = l.makeFunction(name: "lay"),
+           let blur = try? device.makeComputePipelineState(function: a), let lay = try? device.makeComputePipelineState(function: b) { finisher = (blur, lay) }
+        unfinished = finisher == nil
+        return finisher
+    }
+    /// The shadow, blurred sideways and then down, under the character. Its edges are mixed as light, not as sRGB numbers: they are put
+    /// the way the screen expects them, or they shine.
+    private static let finish = """
+    #include <metal_stdlib>
+    using namespace metal;
+    constexpr sampler s(coord::pixel, address::clamp_to_zero, filter::linear);
+    static float bell(int i, float r) { return exp(-0.5 * i * i / (r * r)); }
+    kernel void blur(texture2d<float> from [[texture(0)]], texture2d<float, access::write> to [[texture(1)]], constant float4 &k [[buffer(0)]], uint2 at [[thread_position_in_grid]]) {
+        int n = ceil(k.x * 3); float sum = 0, all = 0;
+        for (int i = -n; i <= n; i++) { float b = bell(i, k.x); all += b; sum += b * from.sample(s, float2(at) + float2(i + 0.5, 0.5)).a; }
+        to.write(float4(sum / all), at);
+    }
+    kernel void lay(texture2d<float> from [[texture(0)]], texture2d<float> soft [[texture(1)]], texture2d<float, access::write> to [[texture(2)]], constant float4 &k [[buffer(0)]], uint2 at [[thread_position_in_grid]]) {
+        int n = ceil(k.x * 3); float sum = 0, all = 0;
+        for (int i = -n; i <= n; i++) { float b = bell(i, k.x); all += b; sum += b * soft.sample(s, float2(at) + float2(0.5, i + 0.5 - k.y)).r; }
+        float4 c = from.read(at);
+        float3 l = c.a > 0 ? min(c.rgb / c.a, 1.0) : 0, g = select(1.055 * pow(l, 1 / 2.4) - 0.055, 12.92 * l, l <= 0.0031308);
+        to.write(float4(g * c.a, c.a + (1 - c.a) * k.z * sum / all), at);
+    }
+    """
+
     /// A long lens in front of the canvas: `r` of it fills the picture.
     private func look(at r: CGRect) {
         let l = r.minX - 100, rr = r.maxX - 100, t = 100 - r.minY - Self.eyeHeight, b = 100 - r.maxY - Self.eyeHeight, d = Self.far, n: CGFloat = 300, f: CGFloat = 1000
@@ -333,7 +426,7 @@ class Buddy3D {
         if let t = target, t.color.width == w, t.color.height == h { return t }
         func make(_ f: MTLPixelFormat, many: Bool) -> MTLTexture? {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: w, height: h, mipmapped: false)
-            d.usage = .renderTarget; d.storageMode = many ? .private : .shared
+            d.usage = many ? .renderTarget : [.renderTarget, .shaderRead]; d.storageMode = many ? .private : .shared
             if many { d.textureType = .type2DMultisample; d.sampleCount = 4; if device.supportsFamily(.apple1) { d.storageMode = .memoryless } }
             return device.makeTexture(descriptor: d)
         }
@@ -351,12 +444,15 @@ class Buddy3D {
             guard let t = device.makeTexture(descriptor: d) else { return false }
             coat(BuddyPen(c: c, turn: turn))
             guard let made = c.data else { return false }
-            skin = (t, c, density, turn, Data(bytes: made, count: c.bytesPerRow * c.height)); face.diffuse.contents = t
+            skin = (t, c, density, turn, Data(bytes: made, count: c.bytesPerRow * c.height)); face.diffuse.contents = t; worn = nil
         }
         guard let s = skin, let bytes = s.context.data else { return false }
+        var q = p; q.rest = 0   // the Zs are not on its face
+        // Only its body moved.
+        if let w = worn, w == (who, mood, q, gaze, blink) { return true }
+        worn = (who, mood, q, gaze, blink)
         let pen = BuddyPen(c: s.context, turn: turn)
         s.coat.copyBytes(to: bytes.assumingMemoryBound(to: UInt8.self), count: s.coat.count)   // a clean coat, already painted
-        var q = p; q.rest = 0   // the Zs are not on its face
         who.drawFace(pen, mood, q, gaze, blink)
         s.texture.replace(region: MTLRegionMake2D(0, 0, s.context.width, s.context.height), mipmapLevel: 0, withBytes: bytes, bytesPerRow: s.context.bytesPerRow)
         return true

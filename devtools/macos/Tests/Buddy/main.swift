@@ -88,12 +88,16 @@ do {   // Archi: its face, its own small movements while it stands about, and a 
     }
     check(Buddy3D.model(who) != nil && !green(.bored).isEmpty && green(.sulking).isEmpty && green(.sleepy).isEmpty, "Archi: mắt sáng khi thức, quay lưng hay ngủ thì không")
     check((green(.bored, CGVector(dx: 7.5, dy: 0)).first ?? 0) - (green(.bored, CGVector(dx: -7.5, dy: 0)).first ?? 0) > 8, "Archi: đầu quay theo con trỏ")
-    let start = Beat.idleEvery - Beat.idleFor
-    check((0..<Beat.idleActs).allSatisfy { k in let t = Double(k) * Beat.idleEvery + start + 0.9, b = who.beat(.bored, t); return Beat.act(b)?.0 == k && image(.bored, b) != image(.bored) }, "Archi: năm cử động riêng, lần lượt")
-    check(stride(from: 0, to: start, by: 0.1).allSatisfy { who.beat(.bored, $0) == 0 && who.beat(.curious, $0 + 3 * Beat.idleEvery) == 0 }, "Archi: giữa hai cử động thì đứng yên hẳn")
+    let start = Beat.idleStart(0)
+    check((0..<Beat.idleActs).allSatisfy { k in let t = Beat.idleStart(k) + 0.9, b = who.beat(.bored, t); return Beat.act(b)?.0 == k && image(.bored, b) != image(.bored) }, "Archi: năm cử động riêng, lần lượt")
+    check(stride(from: 0, to: start, by: 0.1).allSatisfy { who.beat(.bored, $0) == 0 && who.beat(.curious, $0 + Beat.idleStart(2) + Beat.idleFor) == 0 }, "Archi: giữa hai cử động thì đứng yên hẳn")
     check((0..<400).allSatisfy { who.beat(.bored, Double($0) / 7, quiet: true) == 0 && BuddyCharacter.cat3d.beat(.bored, Double($0) / 7) == 0 }, "Archi: chế độ yên tĩnh thì không cử động, mèo 3D vẫn như cũ")
+    let rests = (1..<40).map { Beat.idleStart($0) - Beat.idleStart($0 - 1) - Beat.idleFor }, long = 3600.0
+    let moving = stride(from: 0, to: long, by: 0.1).filter { Beat.idle($0) > 0 }.count
+    check(rests.allSatisfy { $0 >= 12 } && zip(rests, rests.dropFirst()).allSatisfy { $0 != $1 } && Double(moving) / 10 < long * 0.2, "Archi: quãng nghỉ dài ngắn khác nhau, cử động chưa tới một phần năm thời gian")
+    check((0..<40).allSatisfy { k in let a = Beat.idleStart(k); return Beat.act(Beat.idle(a + 0.04)).map { $0.0 == k % Beat.idleActs && $0.1 < 0.02 } == true && Beat.act(Beat.idle(a + Beat.idleFor - 0.01)).map { $0.0 == k % Beat.idleActs && $0.1 > 0.98 } == true && Beat.idle(a + Beat.idleFor + 0.01) == 0 }, "Archi: cử động nào cũng trọn từ đầu tới cuối")
     func far(_ a: Data, _ b: Data) -> Int { zip(a, b).filter { abs(Int($0) - Int($1)) > 24 }.count }
-    check((0..<Beat.idleActs).allSatisfy { k in far(image(.bored, who.beat(.bored, Double(k) * Beat.idleEvery + start + 0.034)), image(.bored)) < 60 }, "Archi: cử động bắt đầu êm, không giật")
+    check((0..<Beat.idleActs).allSatisfy { k in far(image(.bored, who.beat(.bored, Beat.idleStart(k) + 0.034)), image(.bored)) < 60 }, "Archi: cử động bắt đầu êm, không giật")
     let fire = image(.bored, who.beat(.bored, start + 2)), quietNow = image(.bored)
     check(far(fire, quietNow) > 4000 && image(.bored) == quietNow, "Archi: ngọn lửa bùng trên tay, rồi tắt hẳn")
     check(who.face(.carried).mouthCurve < 0 && who.face(.carried).browTilt < 0 && BuddyCharacter.cat3d.face(.carried) == FaceParams.of(.carried), "Archi: bị nhấc lên thì cau có, không cười; các bạn khác như cũ")
@@ -109,6 +113,24 @@ do {   // Archi: its face, its own small movements while it stands about, and a 
     let flat = Mood.allCases.map { image($0) }
     check(Set(flat).count == flat.count && flat[0] != { Buddy3D.off = false; return image(Mood.allCases[0]) }(), "Archi: máy không có GPU thì vẽ phẳng, đủ tâm trạng")
     Buddy3D.off = false
+}
+// On the screen a solid character is finished by the graphics processor: the same picture as the one with CoreGraphics' shadow.
+for who in [BuddyCharacter.archi, .cat3d] {
+    let film = Buddy3D.Film(), look = BuddyLook(character: who, tint: 1), g = [CGVector(dx: 3, dy: -2), CGVector(dx: 3, dy: -2)]
+    for (scale, mood, beat) in [(CGFloat(1.5), Mood.bored, 0.0), (2, .bored, Beat.idleStart(0) + 2), (2, .pullUp, 1.2), (1.5, .reading, 1.3)] {
+        let p = who.face(mood).alive(mood, beat), part = CGRect(x: 0, y: 0, width: BuddyArt.size.width, height: BuddyArt.size.height + (p.bar > 0 ? 16 : 0))
+        guard let a = BuddyArt.picture(scale: scale, look, shadow: true, part: part, { who.drawWhole($0, mood, p, g, 0, beat) }), let data = a.dataProvider?.data as Data?,
+              let b = BuddyArt.film(film, scale: scale, look, part: part, mood, p, g, 0, beat), b.width == a.width, b.height == a.height else { check(false, "\(who) \(mood): có hình cho màn hình"); continue }
+        b.lock(options: .readOnly, seed: nil); defer { b.unlock(options: .readOnly, seed: nil) }
+        var worst = 0, off = 0
+        for y in 0..<a.height { for x in 0..<a.width * 4 {
+            let d = abs(Int(data[y * a.bytesPerRow + x]) - Int(b.baseAddress.load(fromByteOffset: y * b.bytesPerRow + x, as: UInt8.self)))
+            worst = max(worst, d); off += d
+        } }
+        check(worst <= 8 && Double(off) / Double(a.width * a.height * 4) < 0.2, "\(who) \(mood): hình trên màn hình như hình vẽ kèm bóng (lệch nhất \(worst))")
+    }
+    let p = who.face(.bored), shots = (0..<4).compactMap { BuddyArt.film(film, scale: 2, look, part: CGRect(origin: .zero, size: BuddyArt.size), .bored, p, Array(repeating: CGVector(dx: Double($0), dy: 0), count: 2), 0, 0) }
+    check(shots.count == 4 && zip(shots, shots.dropFirst()).allSatisfy { $0 !== $1 }, "\(who): không vẽ đè lên hình đang hiện")
 }
 check(BuddyPen.turned(0x123456, by: 0) == 0x123456 && BuddyPen.turned(0xFFFFFF, by: 90) == 0xFFFFFF, "xoay màu giữ nguyên màu gốc và màu trắng")
 var blinker = Blinker(now: 0, random: { $0.lowerBound == 0 ? 1 : 3 }), shut = 0.0, at3 = 0.0
@@ -2521,6 +2543,8 @@ do {
 do {
     check(Pace.next(.bored, stillFor: 1, moving: false) == Pace.still && Pace.next(.sleepy, stillFor: 1, moving: false) == Pace.still, "đứng yên hay ngủ: nhìn quanh thưa hơn")
     check(Pace.next(.bored, stillFor: 0.2, moving: false) == Pace.full && Pace.next(.bored, stillFor: 9, moving: true) == Pace.full, "vừa động đậy, hay đang bị xách: đủ nhịp")
+    check(Pace.next(.bored, stillFor: 0, moving: false, acting: 20) == 1.0 / 20 && Pace.next(.bored, stillFor: 0, moving: false, acting: 30) == Pace.full && Pace.next(.bored, stillFor: 0, moving: false, acting: 20, followed: true) == Pace.full
+        && Pace.next(.bored, stillFor: 0, moving: true, acting: 20) == Pace.full && Pace.next(.bored, stillFor: 0.2, moving: false, ease: .less, acting: 20) == Pace.eased, "cử động chậm thì thưa hình hơn; con trỏ động hay bị xách là đủ nhịp ngay")
     check(Mood.allCases.filter { !Pace.restful.contains($0) }.allSatisfy { Pace.next($0, stillFor: 9, moving: false) == Pace.full }, "đang nói, đọc, tập: giữ đủ nhịp")
     check(Pace.next(.bored, stillFor: 0.2, moving: false, ease: .less) == Pace.eased && Pace.next(.bored, stillFor: 1, moving: false, ease: .less) == Pace.still
         && Pace.next(.bored, stillFor: 0.2, moving: true, ease: .least) == Pace.full && Pace.next(.happy, stillFor: 0.2, moving: false, ease: .less) == Pace.full, "máy nặng: chỉ mắt nhìn theo là thưa hơn, xách hay nói vẫn đủ nhịp")

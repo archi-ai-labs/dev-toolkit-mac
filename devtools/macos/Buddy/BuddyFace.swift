@@ -195,18 +195,31 @@ enum Beat {
         default: at(mood, t)
         }
     }
-    /// A solid character with a manner of its own (Archi) moves a little now and then while it stands about: one act of
-    /// `idleFor` seconds in every `idleEvery`, each time the next of `idleActs`. In between it is as still as the others.
-    static let idleEvery = 14.0, idleFor = 4.0, idleActs = 5
+    /// A solid character with a manner of its own (Archi) moves a little now and then while it stands about: an act of `idleFor`
+    /// seconds, each time the next of `idleActs`, after a rest that is never the same twice running. In a rest it is as still as the others.
+    static let idleRests = [12.0, 23, 17, 29, 19, 26, 15], idleFor = 4.0, idleActs = 5
+    /// Pictures a second of each act: the breath, the watch and the fists on the hips are slow.
+    static let idleRates = [30.0, 20, 20, 30, 20]
+    /// When act number `turn` (0...) begins.
+    static func idleStart(_ turn: Int) -> Double {
+        let n = idleRests.count, round = idleRests.reduce(0, +) + idleFor * Double(n)
+        return Double(turn / n) * round + idleRests[...(turn % n)].reduce(0, +) + idleFor * Double(turn % n)
+    }
+    /// The last act that has begun by `t`, or nil in the first rest.
+    private static func idleTurn(_ t: Double) -> Int? {
+        let n = idleRests.count, round = idleRests.reduce(0, +) + idleFor * Double(n)
+        let from = max(0, Int(t / round)) * n
+        return (max(0, from - 1)..<(from + n)).last { idleStart($0) <= t }
+    }
     static func idle(_ t: Double) -> Double {
-        let into = t.truncatingRemainder(dividingBy: idleEvery) - (idleEvery - idleFor)
-        return into > 0 ? ((t - into) * 1000 + (into * 30).rounded(.down) / 30 * 1000).rounded() / 1000 : 0
+        guard let turn = idleTurn(t) else { return 0 }
+        let start = idleStart(turn), into = t - start, rate = idleRates[turn % idleActs]
+        return into > 0 && into < idleFor ? ((start + (into * rate).rounded(.down) / rate) * 1000).rounded() / 1000 : 0
     }
     /// Which act that is, and how far along (0...1).
     static func act(_ beat: Double) -> (Int, Double)? {
-        guard beat > 0 else { return nil }
-        let turn = (beat / idleEvery).rounded(.down), into = beat - turn * idleEvery - (idleEvery - idleFor)
-        return (Int(turn) % idleActs, min(1, max(0, into / idleFor)))
+        guard beat > 0, let turn = idleTurn(beat + 0.001) else { return nil }
+        return (turn % idleActs, min(1, max(0, (beat - idleStart(turn)) / idleFor)))
     }
     /// How far the mouth is open while speaking: syllables of different sizes, with a short breath now and then.
     static func mouth(_ beat: Double) -> Double {
@@ -359,8 +372,10 @@ enum Pace {
     static let restful: Set<Mood> = [.bored, .sleepy, .curious, .lonely]
     /// Following the pointer while the Mac is in trouble.
     static let eased = 1.0 / 15
-    static func next(_ mood: Mood, stillFor: Double, moving: Bool, ease: Ease = .full) -> Double {
+    /// `acting`: pictures a second of the little act it is in the middle of, if any. `followed`: the pointer moves, which its eyes follow.
+    static func next(_ mood: Mood, stillFor: Double, moving: Bool, ease: Ease = .full, acting: Double? = nil, followed: Bool = false) -> Double {
         guard !moving, restful.contains(mood) else { return full }
+        if let acting, !followed, ease == .full { return max(full, 1 / acting) }
         return stillFor >= settle ? still : ease > .full ? eased : full
     }
     /// A turn of the eyes smaller than this, in canvas units, is under a third of a pixel: not worth a new picture.
