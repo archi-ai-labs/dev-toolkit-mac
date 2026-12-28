@@ -7,7 +7,7 @@ import simd
 struct Golem {
     typealias Piece = Creature.Piece
     /// The middle of the knob from the middle of the golem: how far aside, and how high above the ground.
-    static let reach = SIMD2<Float>(25, 13)
+    static let reach = SIMD2<Float>(22, 13)
     /// Smaller than the work it is given.
     static let size: Float = 0.74
     /// How far the knob goes in one shove, how high it vaults, and how wide the vault is in time.
@@ -58,7 +58,7 @@ struct Golem {
         guard wayTo != 0 else { return }
         way = wayTo > way ? min(wayTo, way + 2 * dt / Self.turn) : max(wayTo, way - 2 * dt / Self.turn)
         // It walks as the knob goes; its hands are there already.
-        let goal = knob + SIMD2(-way * Self.reach.x, Self.reach.y), was = ground
+        let goal = knob + SIMD2(-way * (Self.reach.x + 6 * toil), Self.reach.y), was = ground
         ground += (goal - ground) * (1 - exp(-32 * dt)); let late = goal - ground, m = simd_length(late); if m > 9 { ground = goal - late * (9 / m) }
         let fast = abs(way) < 1 ? 0 : simd_distance(ground, was) / dt
         step = eased(step, min(fast / 90, 1), 14); phase += min(fast * 0.13, 17) * dt
@@ -108,10 +108,41 @@ struct Golem {
 
         // A low, quiet fire behind its head, highest in the middle, and a smaller one on each shoulder.
         for (x, z, side, wide, tall, n) in [(-10.5, 37, -0.9, 4, 13, 1), (10.5, 37, 0.9, 4, 13, 2), (-6.5, 42, -0.6, 4.6, 15, 3), (7, 42, 0.65, 4.4, 13.5, 4), (0.8, 44, 0.4, 5.6, 18, 5),
-                                            (-15.5, 27, -0.5, 2.8, 9.5, 6), (-12, 28, 0.3, 2.2, 7, 7), (15.5, 27, 0.5, 2.8, 9.5, 8), (12, 28, -0.3, 2.2, 7, 9)] as [(Float, Float, Float, Float, Float, Float)] { lick(up(x, z), side, wide, tall, n) }
+                                            (-11, 25, -0.8, 2.8, 9.5, 6), (-8, 27, -0.6, 2.4, 9, 7), (13.5, 26.5, 0.5, 2.6, 9, 8)] as [(Float, Float, Float, Float, Float, Float)] { lick(up(x, z), side, wide, tall, n) }
         for (tone, (r, hex)) in [(Float(12.4), fire), (11.5, 0x8FEF35), (10.6, 0xEBFF7C)].enumerated() { out.append(Piece([up(0, 38.6), up(0, 38.6)], r * k, hex, line: tone == 0 ? 0.05 : 0)); out += flames[tone]
             if tone == 0 { out += flames[0].map { var p = $0; p.more.w = 0; p.place.w = 0; return p } }   // once more without the line that gives them the white edge
         }
+
+        // Its arms, both as long: an upper arm, fire at the elbow, a forearm like a boulder that grows towards the hand, bent as far as the way to
+        // the knob asks for. It stands half turned to its work, so the far arm is behind the trunk and the near one before it.
+        func arm(_ shoulder: SIMD2<Float>, _ hand: SIMD2<Float>, _ part: Float) {
+            let way_ = hand - shoulder, far = max(simd_length(way_), 0.01), e = way_ / far, down = e.x >= 0 ? SIMD2(-e.y, e.x) : SIMD2(e.y, -e.x)
+            let much = max(1, far / (21.5 * k)), a = 10 * k * much, b = 12 * k * much, along = min(max((a * a - b * b + far * far) / (2 * far), -a), a)
+            let elbow = shoulder + e * along + down * sqrt(max(a * a - along * along, 0)) * 0.8
+            let d = (hand - elbow) / max(simd_length(hand - elbow), 0.01), n = SIMD2(-d.y, d.x) * way, wrist = elbow + d * 2.6 * k
+            out += [Piece([shoulder, elbow], 3.3 * k, dim, line: line * k, part: part), Piece([elbow - n * 2.6 * k, elbow + n * 2.6 * k], 1.4 * k, hot),
+                    Piece([wrist - n * 1.7 * k, hand - n * 3.4 * k, hand + d * 1.4 * k, hand + n * 3.4 * k, wrist + n * 1.7 * k], 2.3 * k, rock, line: line * k, part: part + 2),
+                    Piece([wrist - n * 1.6 * k, hand - n * 3.4 * k, hand - n * 1 * k], 0.9 * k, light), Piece([wrist + n * 2 * k, hand + n * 3.8 * k], 0.9 * k, dim)]
+        }
+        func finger(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ c: SIMD2<Float>) {   // a joint of rock, then the claw
+            out += [Piece([b, c], 2 * k, to: 0.5 * k, fire, line: 0.7 * k), Piece([b, b + (c - b) * 0.65], 1.25 * k, to: 0.5 * k, hot), Piece([a, b], 2.3 * k, to: 2 * k, rock, line: 0.7 * k)]
+        }
+        /// One hand at the knob, `place` from its middle, the fingers along `d` and closing with every shove.
+        func reach(_ shoulder: SIMD2<Float>, _ place: SIMD2<Float>, _ d: SIMD2<Float>, _ part: Float) {
+            let hold = 0.6 * heave, hand = shoulder + (knob + place - shoulder) * risen, n = SIMD2(-d.y * way, abs(d.x))
+            for t: Float in [1, -1, 0] {
+                let root = hand + (d * 2.4 + n * t * 3.5) * k, joint = root + (d * (3.2 + (t == 0 ? 0.8 : 0)) + n * t * 0.9) * k
+                finger(root, joint, joint + (d * (5.4 - hold) + n * (1 - t * (1.4 + hold))) * k)
+            }
+            arm(shoulder, hand, part)
+        }
+        /// A boulder on a shoulder, with flat faces that catch the light.
+        func boulder(_ x: Float, _ z: Float, _ big: Float, _ part: Float) {
+            func round(_ p: [(Float, Float)]) -> [(Float, Float)] { p.map { (x + $0.0 * big, z + $0.1 * big) } }
+            stone(round([(-3, 4.2), (2, 4), (4, 0), (2.4, -3.4), (-2.2, -3.4), (-4, 0.4)]), 2.8 * big, rock, line, part: part)
+            stone(round([(-2.6, 4.6), (1.4, 4.4), (0.6, 1.6), (-2, 1.4)]), 0.9, light); stone(round([(3.8, -1), (2.2, -3.6)]), 1.1, dim)
+        }
+        reach(up(9, 21), SIMD2(-way * 5, -9), SIMD2(way * 0.84, 0.54), 56); boulder(11.5, 23.5, 0.85, 60)
 
         // Thick legs: a thigh, fire at the knee, a boot of rock with three toes.
         for s: Float in [-1, 1] {
@@ -122,41 +153,14 @@ struct Golem {
             for t: Float in [-1, 0, 1] { let c = foot + SIMD2(t * 3.3, 1 + (t == 0 ? 0.5 : 0)) * k; out.append(Piece([c, c], 1.75 * k, rock, line: 0.5 * k)) }
         }
 
-        // The trunk is fire, and the plates of rock lie on it: hips, belly, two on the chest.
-        stone([(-8, 24), (8, 24), (5, 12), (-5, 12)], 3.6, fire, line, part: 54)
-        stone([(-7, 24), (7, 24), (4.5, 13), (-4.5, 13)], 2.6 * glow, hot)
-        stone([(-5, 10.8), (5, 10.8), (1.6, 8.6), (-1.6, 8.6)], 1.6, rock, 0.45); stone([(-3, 16.8), (3, 16.8), (2, 14.8), (-2, 14.8)], 1.8, rock, 0.45)
-        for s: Float in [-1, 1] {
-            stone([(s * 3.4, 25.5), (s * 8.4, 25.5), (s * 8.8, 22.2), (s * 6, 20.8), (s * 3.4, 22)], 1.7, rock, 0.45)
-            stone([(s * 3.8, 23.6), (s * 7, 23.6), (s * 5.6, 21.6)], 0.8, light); stone([(s * 8.4, 18), (s * 7, 14.6)], 1.7, dim, 0.45)
-        }
+        // The trunk is fire, and the plates of rock lie on it: hips, belly, two on the chest. Half turned to the knob.
+        stone([(-7.5, 24), (8, 24), (5, 12), (-5, 12)], 3.6, fire, line, part: 54)
+        stone([(-6.5, 24), (7, 24), (4.5, 13), (-4.5, 13)], 2.6 * glow, hot)
+        stone([(-4.6, 10.8), (5.2, 10.8), (2.4, 8.6), (-1, 8.6)], 1.6, rock, 0.45); stone([(0, 16.6), (5, 16.6), (4, 14.6), (0.6, 14.6)], 1.7, rock, 0.45); stone([(-5, 17.4), (-4.4, 14.4)], 2, dim, 0.45)
+        stone([(-6.4, 25.5), (0.2, 25.5), (0.4, 22), (-2.4, 20.6), (-6.8, 22)], 1.7, rock, 0.45); stone([(6, 25.5), (9, 25.5), (9.4, 22), (7.4, 20.8), (6, 22)], 1.6, rock, 0.45)
 
-        // The boulders on its shoulders, with flat faces that catch the light.
-        for s: Float in [-1, 1] {
-            stone([(s * 11.5, 28), (s * 16, 27), (s * 17.5, 23), (s * 15, 20), (s * 11, 21.5)], 2.8, rock, line, part: s > 0 ? 60 : 61)
-            stone([(s * 12.5, 28.6), (s * 15.6, 27.8), (s * 14.6, 25.2), (s * 12.5, 25.6)], 0.9, light); stone([(s * 17.4, 22.2), (s * 15.2, 19.8)], 1.1, dim)
-        }
-
-        // Its arms: an upper arm, fire at the elbow, a forearm like a boulder that grows towards the hand. Both hands are at the knob, the
-        // far one across the belly. The knob is the app's own, right under the pointer.
-        func arm(_ shoulder: SIMD2<Float>, _ hand: SIMD2<Float>, _ part: Float) {
-            let whole = simd_length(hand - shoulder), elbow = shoulder + (hand - shoulder) * max(0.34, 1 - 13 * k / max(whole, 1)) + SIMD2(0, 2.5) * k, d = (hand - elbow) / max(simd_length(hand - elbow), 0.01), n = SIMD2(-d.y, d.x) * way, wrist = elbow + d * 2.4 * k
-            out += [Piece([shoulder, elbow], 3.2 * k, dim, line: line * k, part: part), Piece([elbow - n * 2.6 * k, elbow + n * 2.6 * k], 1.4 * k, hot),
-                    Piece([wrist - n * 1.7 * k, hand - n * 3.6 * k, hand + d * 1.6 * k, hand + n * 3.6 * k, wrist + n * 1.7 * k], 2.4 * k, rock, line: line * k, part: part + 2),
-                    Piece([wrist - n * 1.6 * k, hand - n * 3.6 * k, hand - n * 1 * k], 0.9 * k, light), Piece([wrist + n * 2 * k, hand + n * 4 * k], 0.9 * k, dim)]
-        }
-        func finger(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ c: SIMD2<Float>) {   // a joint of rock, then the claw
-            out += [Piece([b, c], 2 * k, to: 0.5 * k, fire, line: 0.7 * k), Piece([b, b + (c - b) * 0.65], 1.25 * k, to: 0.5 * k, hot), Piece([a, b], 2.3 * k, to: 2 * k, rock, line: 0.7 * k)]
-        }
-        let hold = 0.6 * heave
-        for (shoulder, place, d, part) in [(up(-12, 20), SIMD2(-way * 7, 5), SIMD2(way * 0.97, 0.24), 56), (up(14.5, 21), SIMD2(-way * 6, -5.5), SIMD2(way * 0.9, 0.44), 57)] as [(SIMD2<Float>, SIMD2<Float>, SIMD2<Float>, Float)] {
-            let hand = shoulder + (knob + place - shoulder) * risen, n = SIMD2(-d.y * way, abs(d.x))
-            for t: Float in [1, -1, 0] {   // three fingers over the knob, closing with every shove
-                let root = hand + (d * 2.4 + n * t * 3.7) * k, joint = root + (d * (3.4 + (t == 0 ? 0.8 : 0)) + n * t * 0.9) * k
-                finger(root, joint, joint + (d * (5.6 - hold) + n * (1 - t * (1.4 + hold))) * k)
-            }
-            arm(shoulder, hand, part)
-        }
+        // The near arm over the trunk, its boulder over the joint.
+        reach(up(-3.5, 21), SIMD2(-way * 7, 2.5), SIMD2(way * 0.98, 0.18), 57); boulder(-4.5, 23, 1, 61)
 
         // The head: round, bald and too big for it.
         let to = knob - up(1, 37), look = to / max(simd_length(to), 1) * 1.1 * k
@@ -165,16 +169,16 @@ struct Golem {
         for p in [[(-9, 42), (-6.8, 45), (-5.6, 41.8)], [(4.6, 46.4), (8, 43.6), (5.4, 42.6)]] as [[(Float, Float)]] { stone(p, 0.7, 0x6E6968) }
         for p in [[(9.4, 40.6), (10.4, 37), (8.4, 38.6)], [(-10, 33), (-7.6, 29.4), (-6.6, 31)], [(6, 28.6), (9, 31), (7.4, 31.4)]] as [[(Float, Float)]] { stone(p, 0.6, 0x4A4645) }
         for s: Float in [-1, 1] {   // eyes full of fire under heavy brows
-            let c = up(1 + s * 5.4, 35.8)
+            let c = up(2.6 + s * 5.1, 35.8)
             if shut { out.append(Piece([c - SIMD2(2.6, 0) * k, c + SIMD2(2.6, 0) * k], 0.8 * k, dark)) }
             else { out += [Piece([c - SIMD2(0.5, 0) * k, c + SIMD2(0.5, 0) * k], 3.5 * k, dark), Piece([c - SIMD2(0.4, 0) * k, c + SIMD2(0.4, 0) * k], 2.8 * k, fire), Piece([c + look * 0.5, c + look * 0.5], 2.2 * glow * k, hot), Piece([c + look + SIMD2(-0.8, -0.9) * k, c + look + SIMD2(-0.8, -0.9) * k], 0.95 * k, white)] }
             let low = 38.3 - 1.3 * heave * toil
-            stone([(1 + s * 2, low), (1 + s * 9, low + 2.3)], 1.55, rock, 0.5); stone([(1 + s * 3.4, low + 1), (1 + s * 7.6, low + 2.4)], 0.5, light)
+            stone([(2.6 + s * 2, low), (2.6 + s * 8.4, low + 2.3)], 1.55, rock, 0.5); stone([(2.6 + s * 3.4, low + 1), (2.6 + s * 7.2, low + 2.4)], 0.5, light)
         }
         if toil > 0.25 {   // gritted teeth
-            stone([(-2, 30.6), (4.2, 30.6), (3.8, 28.8), (-1.6, 28.8)], 0.9, dark); stone([(-1.8, 30.5), (4, 30.5), (3.6, 28.9), (-1.4, 28.9)], 0.35, white)
-            stone([(-1.8, 29.7), (3.9, 29.7)], 0.22, dark); for x: Float in [-0.2, 1.1, 2.4] { stone([(x, 30.6), (x, 28.8)], 0.22, dark) }
-        } else { let mouth = [up(-2, 30.2), up(1, 30.6), up(4, 30.2)]; for (a, b) in zip(mouth, mouth.dropFirst()) { out.append(Piece([a, b], 0.6 * k, dark)) } }
+            stone([(-0.2, 30.6), (6, 30.6), (5.6, 28.8), (0.2, 28.8)], 0.9, dark); stone([(0, 30.5), (5.8, 30.5), (5.4, 28.9), (0.4, 28.9)], 0.35, white)
+            stone([(0, 29.7), (5.7, 29.7)], 0.22, dark); for x: Float in [1.6, 2.9, 4.2] { stone([(x, 30.6), (x, 28.8)], 0.22, dark) }
+        } else { let mouth = [up(-0.2, 30.2), up(2.8, 30.6), up(5.8, 30.2)]; for (a, b) in zip(mouth, mouth.dropFirst()) { out.append(Piece([a, b], 0.6 * k, dark)) } }
         for i in 0..<3 {   // sweat
             let v = time * 1.3 + Float(i) / 3, u = v - floor(v), x: Float = i == 1 ? 9 : -9 - Float(i), size = 2.3 * k * toil * min(1, u * 6) * min(1, (1 - u) * 3)
             if size > 0.25 { let q = up(x * (1 + 0.75 * u), 42 + 12 * u - 20 * u * u); out += [Piece([q + SIMD2(0, -2.6) * k, q], size * 0.35, to: size, 0x7FD4FF, line: 0.5 * k), Piece([q, q], size * 0.4, 0xE8FAFF)] }
