@@ -11,11 +11,12 @@
 **Dev Buddy** là một app thanh menu macOS gom các việc vặt hằng ngày của dân lập trình:
 
 - **Icon thanh menu:** xem nhanh CPU, RAM và hạn mức Claude; chuột phải để mở bảng điều khiển.
-- **Trang công cụ** (⌃⌥T): JSON, timestamp, mã hoá/giải mã (Base64, URL, JWT), sinh dữ liệu, cổng đang mở, thông tin máy, bảng lệnh ⌘K và két cục bộ.
+- **Trang công cụ**: JSON, timestamp, mã hoá/giải mã (Base64, URL, JWT), sinh dữ liệu, cổng đang mở, thông tin máy, bảng lệnh ⌘K và két cục bộ.
 - **Kho bộ nhớ tạm** (⌘⇧V): giữ ⌘⇧ rồi bấm V để lùi về những gì đã chép, thả tay để dán.
-- **Bảng vùng chọn** (⌃⇧T T): bôi đen chữ ở bất kỳ đâu rồi dịch (Apple Translation chạy offline, hoặc Claude Haiku) hay giải mã.
+- **Sau ⌘C**: một thẻ nhỏ cạnh con trỏ hiện thứ vừa chép, bản dịch hoặc giải mã ngay bên dưới. Bấm vào chữ để sửa trước khi dán. Bí mật chỉ hiện đầu, cuối và độ dài. Không cần quyền nào.
+- **Bảng vùng chọn** (⌃⇧T T, ban đầu tắt): bôi đen chữ ở bất kỳ đâu rồi dịch (Apple Translation chạy offline, hoặc Claude Haiku) hay giải mã.
 - **Tab NOW:** các bảng NOW, phiên Claude đang mở, hạn mức Claude, Cursor và Antigravity, lấy từ server NOW chạy trên máy trong [`now/`](now/README.vi.md).
-- **Terminal** (Dev › Terminal): terminal nhẹ cho máy này và các server trong `~/.ssh/config`, hợp để xem log chạy nhiều. Một tab chia tới 16 màn, kéo thả để xếp, gõ một lần cho mọi màn. Kéo thả để chép file với server (SFTP, dùng key hoặc ssh-agent). Lưu được server riêng, nhóm màn và lệnh hay dùng.
+- **Terminal** (Dev › Terminal, hoặc ⌃⌥` từ app bất kỳ): terminal nhẹ cho máy này và các server trong `~/.ssh/config`, hợp để xem log chạy nhiều. Một tab chia tới 16 màn, kéo thả để xếp, gõ một lần cho mọi màn. Kéo thả để chép file với server (SFTP, dùng key hoặc ssh-agent). Lưu được server riêng, nhóm màn và lệnh hay dùng.
 - **Widget màn hình nền** hiện CPU và RAM.
 
 ## Cài đặt
@@ -69,7 +70,7 @@ Bảng tự mở ở **Bắt đầu**: bốn việc để thử, bên cạnh ch�
 
 Lúc mở app không hỏi quyền nào. Bấm vào thứ cần quyền thì mới có thẻ hỏi, và thẻ nói rõ chưa cho phép thì vẫn làm được gì:
 
-- **Trợ năng:** tự dán và đọc chữ đang bôi đen.
+- **Trợ năng:** tự dán và đọc chữ đang bôi đen. macOS 27.0 đến 27.2 gọi là “Điều khiển thiết bị và truy cập dữ liệu”, từ 27.3 là “Ghi đè biện pháp bảo vệ hệ thống & ứng dụng”. Từ 27.3 bạn tự thêm Dev Buddy bằng nút **+** và macOS hiện cảnh báo đỏ, vì quyền này bao trùm cả máy; thẻ chỉ từng bước. “Chọn ứng dụng” thì chưa đủ để dán. Quyền bạn cho từ trước vẫn dùng được.
 - **Ghi màn hình:** chỉ khi bạn bật giao việc cho [nhân vật nổi](#nhân-vật-nổi-thử-nghiệm). Không phần nào khác dùng quyền này.
 - **Micro và Nhận dạng giọng nói:** chỉ khi bạn nói với nhân vật nổi, hỏi lần đầu bạn bấm nút micro, giữ phím nói hoặc bật nói chuyện qua lại. Gọi thoại cũng dùng Micro.
 - **Tự động hoá (Finder):** biết bạn đang chọn file nào khi bấm phím tắt gửi file, hỏi lần đầu bạn dùng.
@@ -85,7 +86,7 @@ Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
 | Muốn | Làm |
 |---|---|
 | Mở lại sau khi thoát | ⌘Space, gõ Dev Buddy, bấm Return |
-| Hiện bảng khi app đang chạy | ⌃⌥T, hoặc bấm icon trên thanh menu |
+| Hiện bảng khi app đang chạy | Bấm icon trên thanh menu |
 | Thoát | Cài đặt › Chung › Thoát Dev Buddy, hoặc chuột phải icon. Server NOW và phần đo sức khoẻ máy vẫn chạy. |
 | Gỡ khỏi máy | Cài đặt › Giới thiệu › Gỡ Dev Buddy…. App vào Thùng rác, các dịch vụ bị gỡ; dữ liệu và khoá được giữ lại. |
 | Tắt hẳn mọi thứ | Cài đặt › Chung › Tắt hẳn…. NOW và phần đo sức khoẻ cũng dừng, khởi động lại máy cũng không tự chạy, cho tới khi bạn mở lại Dev Buddy. |
@@ -94,10 +95,11 @@ Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
 
 | Phím | Tác dụng |
 |---|---|
-| ⌃⌥T | Mở Dev Buddy |
+| ⌃⌥T | Mở Dev Buddy (ban đầu tắt: Cài đặt › Phím tắt) |
 | ⌘K | Bảng lệnh (trong Dev Buddy) |
 | ⌘⇧V | Kho bộ nhớ tạm: giữ ⌘⇧, bấm V để lùi, thả tay để dán |
-| ⌃⇧T T | Dịch hoặc giải mã đoạn chữ đang bôi đen |
+| ⌘C | Chép; một thẻ nhỏ cạnh con trỏ hiện thứ vừa chép, kèm bản dịch hoặc giải mã |
+| ⌃⇧T T | Dịch hoặc giải mã đoạn chữ đang bôi đen (ban đầu tắt: Cài đặt › Phím tắt) |
 
 ## Cập nhật
 

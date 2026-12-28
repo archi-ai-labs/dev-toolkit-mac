@@ -17,6 +17,10 @@ import SwiftUI
     @Published fileprivate(set) var flow = PermFlow(.paste) { _ in .on }
     @Published fileprivate(set) var face = Face.card
     @Published fileprivate(set) var hasInstead = false
+    /// macOS 27.3: the steps in System Settings, and the one shown. Empty where macOS has a question or a switch.
+    @Published fileprivate(set) var steps: [PermStep] = []
+    @Published fileprivate(set) var step = 0
+    private var offered = Date.distantPast
 
     /// The panel is in the way of System Settings: it closes while macOS is asked.
     var onWait: () -> Void = {}
@@ -59,6 +63,12 @@ import SwiftUI
     /// Asked for on purpose, by a switch in the settings: an earlier "not now" no longer counts.
     func want(_ use: PermUse, done: @escaping (Outcome) -> Void = { _ in }) { Self.later.remove(use); need(use, done: done) }
 
+    /// "Grant…" in the settings. Where the way through System Settings has several steps, the card shows them.
+    func grant(_ kind: PermKind, done: @escaping () -> Void = {}) {
+        guard kind == .accessibility, AxPane.current == .override else { return Permissions.request(kind, done: done) }
+        need(.hands) { _ in done() }
+    }
+
     /// Something was put on the clipboard, and could not be pasted for the person who asked for that.
     func couldNotPaste(_ use: PermUse = .paste) { need(use) { _ in } }
 
@@ -86,6 +96,7 @@ import SwiftUI
     }
 
     private func ask(_ row: PermFlow.Row) {
+        steps = row.kind == .accessibility ? PermStep.list(.current, row.how) : []; step = 0; offered = Date()
         onWait()
         present(keys: false, aside: true)
         startReading()
@@ -97,7 +108,7 @@ import SwiftUI
                 self.after(more)
             }
         }
-        row.how == .stale ? Permissions.startOver(done: answered) : Permissions.request(kind, done: answered)
+        row.how == .stale && steps.isEmpty ? Permissions.startOver(done: answered) : Permissions.request(kind, done: answered)
     }
 
     private func after(_ more: PermFlow.Row?) {
@@ -106,6 +117,15 @@ import SwiftUI
         if flow.stage == .ask { stopReading(); present(keys: false) }
         else { window?.fit() }
     }
+
+    func turn(_ by: Int) {
+        step = min(max(step + by, 0), steps.count - 1)
+        window?.fit()
+        if steps.indices.contains(step) { say(steps[step].title(.mac) + ". " + steps[step].text(.mac)) }
+    }
+
+    /// Dev Buddy is not under +: macOS lists it for some minutes only.
+    func offerAgain() { offered = Date(); Permissions.offerUnderPlus(); Permissions.openSettings(.accessibility) }
 
     /// The switch looks on in System Settings and does nothing: clear the old line and ask afresh.
     func startOver() { Permissions.startOver {} }
@@ -147,6 +167,7 @@ import SwiftUI
             MainActor.assumeIsolated {
                 guard let self, self.window?.isVisible == true else { self?.stopReading(); return }
                 if self.flow.rows.contains(where: { $0.kind == .notifications }) { Permissions.refresh() }
+                if !self.steps.isEmpty, Date().timeIntervalSince(self.offered) > 240 { self.offered = Date(); Permissions.offerUnderPlus() }
                 self.after(self.flow.read(Permissions.how))
             }
         }
@@ -155,12 +176,12 @@ import SwiftUI
 
     // MARK: Showing
 
-    /// The feature's shortcut as the person set it.
+    /// The feature's shortcut as the person set it; empty when it is switched off.
     var key: String {
         switch flow.use {
         case .paste, .vaultPaste: HotkeyPrefs.binding(HotkeyPrefs.clip).label
-        case .translate: HotkeyPrefs.binding(HotkeyPrefs.translate).label
-        case .speak: HotkeyPrefs.binding(HotkeyPrefs.speak).label
+        case .translate: HotkeyPrefs.isOn(HotkeyPrefs.translate) ? HotkeyPrefs.binding(HotkeyPrefs.translate).label : ""
+        case .speak: HotkeyPrefs.isOn(HotkeyPrefs.speak) ? HotkeyPrefs.binding(HotkeyPrefs.speak).label : ""
         case .voice: "⌃⌥V"
         default: ""
         }
@@ -211,8 +232,9 @@ import SwiftUI
     }
 
     /// Pictures only: the card as it looks at `flow`, drawn without a window on the screen.
-    static func picture(_ flow: PermFlow, quiet: Bool = false, instead: Bool = false, look: FormLook) -> NSView {
+    static func picture(_ flow: PermFlow, quiet: Bool = false, instead: Bool = false, steps: [PermStep] = [], step: Int = 0, look: FormLook) -> NSView {
         let c = PermissionCard()
+        c.steps = steps; c.step = step
         c.flow = flow; c.face = quiet ? .quiet : .card; c.hasInstead = instead
         return CardHost(rootView: PermissionCardView(card: c, look: look))
     }
@@ -312,12 +334,27 @@ struct PermissionCardView: View {
                 Button { card.notNow() } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle()) }
                     .buttonStyle(.plain).foregroundStyle(quiet).help(L("Close", "Đóng")).accessibilityLabel(L("Close", "Đóng"))
             }
+            if let guide { Text(L("Step \(card.step + 1) of \(card.steps.count)", "Bước \(card.step + 1) trên \(card.steps.count)")).font(font(12, .medium)).foregroundStyle(quiet).padding(.top, 6).id(guide) }
             Text(words).font(font(13)).foregroundStyle(quiet).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
             if card.flow.stage != .ready {
                 rows.padding(.top, 14)
                 if card.flow.stage == .ask {
+                    if warns {
+                        HStack(alignment: .firstTextBaseline, spacing: 7) {
+                            Image(systemName: "exclamationmark.triangle").font(.system(size: 12, weight: .medium)).accessibilityHidden(true)
+                            Text(L("macOS shows a red warning here: the permission covers the whole Mac.", "Ở bước này macOS hiện cảnh báo đỏ: quyền này bao trùm cả máy."))
+                                .font(font(13)).fixedSize(horizontal: false, vertical: true)
+                        }.padding(.top, 14)
+                    }
                     Text(use.still).font(font(13)).fixedSize(horizontal: false, vertical: true).padding(.top, 14)
                     buttons.padding(.top, 16)
+                } else if let guide {
+                    HStack(spacing: 8) {
+                        if guide == .add { Button(L("I don’t see Dev Buddy", "Không thấy Dev Buddy")) { card.offerAgain() }.buttonStyle(CardLink(look: look)) }
+                        Spacer(minLength: 0)
+                        if card.step > 0 { Button(L("Back", "Quay lại")) { card.turn(-1) }.buttonStyle(CardButton(look: look, main: false)) }
+                        if card.step < card.steps.count - 1 { Button(L("Next", "Tiếp")) { card.turn(1) }.buttonStyle(CardButton(look: look, main: true)) }
+                    }.padding(.top, 14)
                 } else if stuck {
                     Button(L("It is on already, but nothing happens", "Đã bật rồi mà chưa được")) { card.startOver() }
                         .buttonStyle(CardLink(look: look)).padding(.top, 10)
@@ -331,10 +368,14 @@ struct PermissionCardView: View {
     /// The green of "done", from the theme's own pages.
     private var ok: NSColor { FormLook.colour(look.dark ? "#5CC487" : "#237040") }
     private var waiting: PermFlow.Row? { if case .waiting(let k) = card.flow.stage { card.flow.rows.first { $0.kind == k } } else { nil } }
+    /// The step in System Settings, when there are steps.
+    private var guide: PermStep? { waiting?.kind == .accessibility && card.steps.indices.contains(card.step) ? card.steps[card.step] : nil }
+    private var warns: Bool { AxPane.current == .override && card.flow.rows.contains { $0.kind == .accessibility && $0.how != .on } }
     private var stuck: Bool { waiting?.kind == .accessibility }
 
     private var heading: String {
-        switch card.flow.stage {
+        if let guide { return guide.title(.mac) }
+        return switch card.flow.stage {
         case .ask: use.title
         case .ready: L("Allowed", "Đã cho phép")
         case .waiting(let k): k == .accessibility || k == .screen || waiting?.how == .settings
@@ -343,6 +384,7 @@ struct PermissionCardView: View {
     }
 
     private var words: String {
+        if let guide { return guide.text(.mac) }
         switch card.flow.stage {
         case .ready: return use.ready(card.key)
         case .waiting(let k):
@@ -352,6 +394,7 @@ struct PermissionCardView: View {
         case .ask:
             switch card.flow.next?.how {
             case .stale: return L("You allowed it before, but this is a newer Dev Buddy and macOS wants to hear it again.", "Trước đây bạn đã cho phép, nhưng Dev Buddy đã đổi bản nên macOS cần bạn đồng ý lại.")
+            case .few: return L("You allowed Dev Buddy in a few apps only. That does not let it press ⌘V and ⌘C.", "Bạn mới cho phép Dev Buddy ở vài app. Như vậy nó chưa bấm hộ ⌘V và ⌘C được.")
             default: return use.why
             }
         }
@@ -364,11 +407,11 @@ struct PermissionCardView: View {
                 if i > 0 { Rectangle().fill(line).frame(height: 1).padding(.leading, 12) }
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(r.kind.name).font(font(13, .medium))
+                        Text(adds(r) ? PaneWords.mac.pane : r.kind.name).font(font(13, .medium)).fixedSize(horizontal: false, vertical: true)
                         Text(note(r)).font(font(12)).foregroundStyle(quiet)
                     }
                     Spacer(minLength: 8)
-                    PermSwitch(on: r.how == .on, pulse: waiting?.kind == r.kind, accent: Color(nsColor: ok), off: line, edge: quiet)
+                    if !adds(r) || r.how == .on { PermSwitch(on: r.how == .on, pulse: waiting?.kind == r.kind, accent: Color(nsColor: ok), off: line, edge: quiet) }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 9)
                 .accessibilityElement(children: .combine)
@@ -378,8 +421,13 @@ struct PermissionCardView: View {
         .overlay(RoundedRectangle(cornerRadius: min(look.corner, 10)).strokeBorder(line))
     }
 
+    /// No switch there to draw: the app is added to a list.
+    private func adds(_ r: PermFlow.Row) -> Bool { r.kind == .accessibility && AxPane.current == .override }
+
     private func note(_ r: PermFlow.Row) -> String {
         switch r.how {
+        case .settings where adds(r): L("Not allowed yet", "Chưa cho phép")
+        case .few: L("A few apps only", "Mới cho phép vài app")
         case .on: L("Allowed", "Đã cho phép")
         case .ask: L("Not allowed yet", "Chưa cho phép")
         case .settings: L("Off in System Settings", "Đang tắt trong Cài đặt hệ thống")

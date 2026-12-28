@@ -36,13 +36,34 @@ enum HotkeyPrefs {
     static let speak = "speak"
     /// Sends the files selected in Finder to another Dev Buddy (while the buddy is on).
     static let send = "send"
-    static let ids = [open, clip, translate, palette, speak, send]
+    /// Dev Buddy's own terminal, from any app.
+    static let terminal = "terminal"
+    static let ids = [open, terminal, clip, translate, palette, speak, send]
+
+    /// Tests put their own store here.
+    nonisolated(unsafe) static var defaults = UserDefaults.standard
+    /// The ones that can be switched off. Off for somebody new: the button after ⌘C does their work, and nobody remembers four
+    /// chords. For somebody who had Dev Buddy before, they stay on until switched off.
+    static let optional = [open, translate, speak, send]
+    /// All with a switch. The terminal has nothing to do with the card, so "switch off four" leaves it alone.
+    static let switchable = optional + [terminal]
+    static let offKey = "dt.hotkeys.off"
+    static func isOn(_ id: String) -> Bool { !switchable.contains(id) || !(defaults.stringArray(forKey: offKey) ?? []).contains(id) }
+    static func set(_ id: String, on: Bool) {
+        guard switchable.contains(id) else { return }
+        var off = Set(defaults.stringArray(forKey: offKey) ?? [])
+        if on { off.remove(id) } else { off.insert(id) }
+        defaults.set(off.sorted(), forKey: offKey)
+    }
+    /// The very first launch.
+    static func startQuiet() { defaults.set(switchable.sorted(), forKey: offKey) }
 
     static let openDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_T), carbonMods: UInt32(controlKey | optionKey), code: "KeyT", label: "⌃⌥T", symbol: "⌃⌥")
     static let clipDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_V), carbonMods: UInt32(cmdKey | shiftKey), code: "KeyV", label: "⌘⇧V", symbol: "⌘⇧")
     static let translateDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_T), carbonMods: UInt32(controlKey | shiftKey), code: "KeyT", label: "⌃⇧T T", symbol: "⌃⇧")
     static let speakDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_S), carbonMods: UInt32(controlKey | shiftKey), code: "KeyS", label: "⌃⇧S", symbol: "⌃⇧")
     static let sendDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_F), carbonMods: UInt32(controlKey | shiftKey), code: "KeyF", label: "⌃⇧F", symbol: "⌃⇧")
+    static let terminalDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_Grave), carbonMods: UInt32(controlKey | optionKey), code: "Backquote", label: "⌃⌥`", symbol: "⌃⌥")
     static let paletteDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_K), carbonMods: UInt32(cmdKey), code: "KeyK", label: "⌘K", symbol: "⌘")
 
     static func fallback(_ id: String) -> HotkeyBinding {
@@ -52,19 +73,20 @@ enum HotkeyPrefs {
         case palette: paletteDefault
         case speak: speakDefault
         case send: sendDefault
+        case terminal: terminalDefault
         default: openDefault
         }
     }
 
     static func binding(_ id: String) -> HotkeyBinding {
-        let all = UserDefaults.standard.dictionary(forKey: storageKey) ?? [:]
+        let all = defaults.dictionary(forKey: storageKey) ?? [:]
         return parse(all[id]) ?? fallback(id)
     }
 
     static func save(_ id: String, _ binding: HotkeyBinding) {
-        var all = UserDefaults.standard.dictionary(forKey: storageKey) ?? [:]
+        var all = defaults.dictionary(forKey: storageKey) ?? [:]
         all[id] = binding.json()
-        UserDefaults.standard.set(all, forKey: storageKey)
+        defaults.set(all, forKey: storageKey)
     }
 
     static func conflicts(_ id: String, _ binding: HotkeyBinding) -> Bool {
@@ -76,7 +98,7 @@ enum HotkeyPrefs {
     }
 
     static func snapshot() -> [String: [String: Any]] {
-        Dictionary(uniqueKeysWithValues: ids.map { ($0, binding($0).json()) })
+        Dictionary(uniqueKeysWithValues: ids.map { id in (id, binding(id).json().merging(["on": isOn(id)]) { $1 }) })
     }
 
     static func parse(_ raw: Any?) -> HotkeyBinding? {

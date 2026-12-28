@@ -204,7 +204,7 @@ final class TermDeck: NSView {
     private var saved: [TermCommand] = [], folds = TermFolds()
 
     /// `says`: what a click does, with a command of the person's own and with a ready one.
-    /// `aside`: on the panel, where the library's subjects are folders under the person's own.
+    /// `aside`: on the panel, which has the person's own commands only; the library turns up there when something is searched for.
     init(_ look: FormLook, says: (mine: String, ready: String), aside: Bool = false) {
         self.look = look; self.says = says; self.aside = aside
         super.init(frame: .zero)
@@ -264,20 +264,6 @@ final class TermDeck: NSView {
         }
         if searching {
             for g in TermRecipe.groups(words) { head(g.name, TermRecipe.icon(g.name)); put(g.list.map(card)) }
-        } else if aside {
-            if saved.isEmpty {
-                let t = NSTextField(wrappingLabelWithString: L("Nothing saved yet. Add a command, or take some from below with ☆.", "Chưa lưu lệnh nào. Thêm lệnh mới, hoặc bấm ☆ ở lệnh bên dưới."))
-                t.font = look.font(12.5); t.textColor = look.quiet; t.isSelectable = false; t.frame.size = NSSize(width: 250, height: 36)
-                blocks.append(.head(t)); list.addSubview(t)
-            }
-            head(TermShelf.library.name, TermShelf.library.icon)
-            for g in TermRecipe.groups() {
-                let key = TermFolds.library + g.name, open = TermFolds.saved().isOpen(key)
-                let h = TermFoldHead(g.name, key: key, says: Self.count(g.list.count), open: open, look) { [weak self] in self?.fold(key) }
-                h.identifier = .init("head " + key)
-                blocks.append(.head(h)); list.addSubview(h)
-                if open { put(g.list.map(card), inset: 12) }
-            }
         } else if library {
             let all = TermRecipe.groups()
             if let g = all.first(where: { $0.name == group }) {
@@ -291,7 +277,9 @@ final class TermDeck: NSView {
             }
         }
         none.isHidden = !blocks.isEmpty
-        none.stringValue = searching ? L("No command like that.", "Không có lệnh nào như vậy.") : L("Nothing saved yet. Add a command, or take some from the library with ☆.", "Chưa lưu lệnh nào. Thêm mới, hoặc bấm ☆ ở lệnh trong thư viện.")
+        none.stringValue = searching ? L("No command like that.", "Không có lệnh nào như vậy.") :
+            aside ? L("Nothing saved yet. Add a command, or save one from the history.", "Chưa lưu lệnh nào. Thêm lệnh mới, hoặc lưu từ lịch sử.")
+                : L("Nothing saved yet. Add a command, or take some from the library with ☆.", "Chưa lưu lệnh nào. Thêm mới, hoặc bấm ☆ ở lệnh trong thư viện.")
         needsLayout = true
     }
     private static func count(_ n: Int) -> String { L(n == 1 ? "1 command" : "\(n) commands", "\(n) lệnh") }

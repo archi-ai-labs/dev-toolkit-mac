@@ -8,8 +8,8 @@
 # Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.33.0
-build=68
+version=1.34.0
+build=69
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -118,6 +118,9 @@ suite "$tmp/run-spend-tests" -- -target $app_target "$here"/Tools/SupportFolder.
 # Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.
 suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
 
+# The button after a plain ⌘C (Clip/CopyOffer.swift): when it shows, how it gets rarer, where it stands, which shortcuts are on; made-up text.
+suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here/Tests/Copy/main.swift"
+
 # Mac Health rules (Health/HealthModel.swift, HealthRules.swift) and the SMART parser: made-up samples, no live system.
 suite "$tmp/run-health-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthSuggest.swift "$here"/Health/HealthStore.swift "$here"/Health/HealthNative.swift "$here/Tests/Health/main.swift"
 
@@ -153,7 +156,7 @@ suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target
 suite "$tmp/run-agent-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/HabitCore.swift "$here"/Habits/HabitStore.swift "$here"/Clip/SavedCharacter.swift "$here"/Agent/AgentSocket.swift "$here"/Agent/AgentCore.swift "$here"/Agent/AgentLog.swift "$here"/Agent/AgentHabits.swift "$here"/Agent/AgentMac.swift "$here"/Agent/AgentFollows.swift "$here"/Agent/AgentCharacters.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthRules.swift "$here/Tests/Agent/main.swift" -framework JavaScriptCore
 
 # The cat, robot or Archi beside the pointer (Pointer/): what is kept, changed and given back, with a pretend system, and how it moves.
-pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArchi,CreatureArt}.swift)
+pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArchi,CreatureGolem,CreatureArt}.swift)
 suite "$tmp/run-pointer-tests" -- -target $app_target "${pointer_core[@]}" "$here/Tests/Pointer/main.swift"
 
 # The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved, the log commands, whole and cut
@@ -177,7 +180,7 @@ enum NowConfig {
 }
 SWIFT
 swiftc -O -j8 -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
-  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$here"/Agent/*.swift "$here"/AgentHost/*.swift "$here"/Term/*.swift "$here"/Pointer/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
+  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Typing/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$here"/Agent/*.swift "$here"/AgentHost/*.swift "$here"/Term/*.swift "$here"/Pointer/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
   -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
 

@@ -2,7 +2,7 @@ import simd
 
 /// Archi beside the pointer (Buddy/BuddyArchi.swift, flat and small). It follows as the cat does but has manners of its
 /// own: it runs heavily, stands guard with its arms crossed, lets a green flame burn in its palm, sleeps on a throne that rises under it, strikes with a
-/// small red bolt where you click, sweats at a heavy chain while you scroll, and when the hand goes round and round it roars and strikes
+/// small red bolt where you click, sweats at a heavy chain while you scroll, orders a little golem to push the sliders you drag (CreatureGolem.swift), and when the hand goes round and round it roars and strikes
 /// the pointer with lightning.
 extension Creature {
     /// 0...1 for some seconds of its watch, while it plays with the flame.
@@ -13,11 +13,13 @@ extension Creature {
         typealias Joint = SIMD3<Float>   // f, s, z, as in Creature.swift
         func mix(_ a: Joint, _ b: Joint, _ t: Float) -> Joint { a + (b - a) * t }
         func smooth(_ t: Float) -> Float { let u = min(max(t, 0), 1); return u * u * (3 - 2 * u) }
-        let hurry = min(max(length - 1, 0) / 0.5, 1), step = self.step, rage = max(dizzy, call), pound = roll, flame = smooth(self.flame)
+        let hurry = min(max(length - 1, 0) / 0.5, 1), step = self.step, rage = max(dizzy, call), pound = roll, orders = smooth(self.orders), flame = smooth(self.flame)
         let seat = smooth(lie), strike = reeling > 0 ? smooth(min((Self.strikeAt + 0.3 - reeling) / 0.25, reeling / 0.35)) : 0
+        // With its back to the viewer a hand before its chest cannot be seen: it points past its body instead, or the bolt would leave its back.
+        let unseen = smooth((-sin(chest) - 0.1) / 0.3) * pat * (1 - carry) * (1 - roll)
         // The chain moves in heaves: slow while a hand takes hold, quick in the middle of the pull.
         let chainSide = -side, turned = spin * side, haul = turned - 0.35 * sin(2 * turned), heave = abs(sin(haul)) * pound
-        let guards = max(sit, wait) * (1 - lie) * (1 - flame) * (1 - rage) * (1 - pound) * (1 - pat) * (1 - carry)
+        let guards = max(sit, wait) * (1 - lie) * (1 - flame) * (1 - rage) * (1 - pound) * (1 - orders) * (1 - pat) * (1 - carry)
         let shake = sin(time * 47) * 0.5 * rage, breath = sin(time * 1.7) * 0.3 * (1 - lie) + belly * 1.2, bob = abs(sin(phase)) * 1.7 * step
         let square = Frame(chest), chestFrame = Frame(chest + 0.85 * chainSide * pound) /* turns its chest to the chain, so that both arms reach it */, hipsFrame = Frame(hips), look = head + glance * cos(head) + sin(time * 0.75) * 0.55 * sit * (1 - lie) * (1 - flame), headFrame = Frame(look)
         func ground(_ frame: Frame, _ j: Joint) -> SIMD2<Float> { frame.f * j.x + frame.s * j.y }
@@ -26,7 +28,7 @@ extension Creature {
 
         let line: Float = 0.9, skin = 0x6F8AD2, light = 0x92ABEA, dim = 0x5670B8, leather = 0x74493A, gold = 0xE2A93F, hoof = 0x55464E, ink = 0x232B52, claw = 0x2A2E48
         // Leans into its run, and back when it hauls something.
-        let lean = 5.5 * hurry + 1.6 * step - 2.5 * carry - 2.4 * seat, low = 1.2 * guards + 1.5 * hurry - bob + 2 * seat + (2 + 2.6 * heave) * pound
+        let lean = 5.5 * hurry + 1.6 * step - 2.5 * carry * (1 - orders) - 2.4 * seat, low = 1.2 * guards + 1.5 * hurry - bob + 2 * seat + (2 + 2.6 * heave) * pound
         let off = -chainSide * (1 + 3.6 * heave) * pound   // throws its weight away from the chain
         let thrown = square.s * off, away = SIMD2(simd_dot(thrown, chestFrame.f), simd_dot(thrown, chestFrame.s))
         let pelvis: Joint = [0, off * 0.5, 13.4 - low], breast: Joint = [lean * 0.6 + away.x, away.y, 21 - low + breath], skull: Joint = [lean + 1.2 + away.x * 1.4, away.y * 1.4 + 1.6 * seat, 33.4 - low * 1.2 + breath * 0.8 - 2.2 * lie - 2 * hurry]
@@ -55,11 +57,17 @@ extension Creature {
             let turn = haul + (s > 0 ? 0 : .pi), free = max(0, -sin(turn))
             let link = ground(square, [chainAt.x - 2 * free, chainAt.y - chainSide * 3 * free, 0])
             palm = mix(palm, [simd_dot(link, chestFrame.f), simd_dot(link, chestFrame.s), chainAt.z + 6.5 * cos(turn)], pound)
+            // Sends the golem to work: one arm stretched out to it with fire in the palm, the other fist on its hip.
+            let sends = s == -ordersWay
+            palm = mix(palm, sends ? [breast.x + 5, s * 19, breast.z + 2 + 1.4 * sin(time * 7)] : [breast.x + 2, s * 9.5, pelvis.z + 1.4], orders); out_ = mix(out_, sends ? [0, s * 0.5, -1.4] : [-1.5, s * 6, 0.4], orders)
             palm = mix(palm, [breast.x + 4, s * 14.8, breast.z - 5 + 3 * call], rage)
             // On its throne: one fist under its chin, the other hand on the arm of the seat.
             palm = mix(palm, s > 0 ? [skull.x + 7, 8, skull.z - 9.6] : [7.5, -13.4, 16], seat)
             var hold = ground(chestFrame, palm), pz = palm.z
-            let taps = max(carry, pat * min(max(0.5 + s * chestFrame.s.y * 2 + s * simd_dot(hand, chestFrame.s) * 0.06, 0), 1)) * (1 - pound), mark = Self.foot + (was.at - body) - picture(shoulder, sz), aims = mark / max(simd_length(mark), 1), points = strike * min(max(0.5 + s * chestFrame.s.x * aims.x * 2, 0), 1)
+            let taps = max(carry, pat * min(max(0.5 + s * chestFrame.s.y * 2 + s * simd_dot(hand, chestFrame.s) * 0.06, 0), 1)) * (1 - pound) * (1 - orders), mark = Self.foot + (was.at - body) - picture(shoulder, sz)
+            // One arm, held a little away from the body when the pointer is right above or below.
+            var aims = mark / max(simd_length(mark), 1); aims = simd_normalize(aims + SIMD2(arm * 1.2 * (1 - abs(aims.x)), 0))
+            let points = max(strike, unseen) * min(max(0.5 + s * chestFrame.s.x * arm * 3, 0), 1)
             let holds = taps * (1 - points)
             if holds > 0.001 {
                 let d = hand + chestFrame.s * s * 3 * carry - shoulder, m = max(simd_length(d), 0.01)
@@ -81,11 +89,12 @@ extension Creature {
                        Piece([r, r], 3.1, skin, line: line, part: s > 0 ? 14 : 15)]
             let out2 = simd_distance(r, q) > 0.1 ? simd_normalize(r - q) : SIMD2(0, 1), side = SIMD2(-out2.y, out2.x)
             for k: Float in [-1, 0, 1] { arm.append(Piece([r + out2 * 2.5 + side * k * 1.7, r + out2 * 3.2 + side * k * 1.8], 0.75, to: 0.4, claw)) }
-            if flame > 0.05, s > 0 {   // a green flame that flickers over its palm
+            let burns = max(s > 0 ? flame : 0, sends ? orders * 0.7 : 0)
+            if burns > 0.05 {   // a green flame that flickers over its palm
                 for (n, (hex, wide)) in [(0x3FCB3A, 3.5), (0x9DFF6E, 2.3), (0xF0FFD8, 1.1)].enumerated() as EnumeratedSequence<[(Int, Float)]> {
-                    let tall = (12 - Float(n) * 3) * (0.85 + 0.15 * sin(time * 13)) * flame, sway = sin(time * 8 - Float(n)) * 1.3
+                    let tall = (12 - Float(n) * 3) * (0.85 + 0.15 * sin(time * 13)) * burns, sway = sin(time * 8 - Float(n)) * 1.3
                     let foot = r + SIMD2(0, -3.4), bend = foot + SIMD2(sway * 0.5, -tall * 0.45), tip = foot + SIMD2(sway * 1.4, -tall)
-                    arm += [Piece([foot, bend], wide * flame, to: wide * 0.8 * flame, hex, line: n == 0 ? 0.05 : 0, part: 41), Piece([bend, tip], wide * 0.8 * flame, to: 0.3, hex, line: n == 0 ? 0.05 : 0, part: 42)]
+                    arm += [Piece([foot, bend], wide * burns, to: wide * 0.8 * burns, hex, line: n == 0 ? 0.05 : 0, part: 41), Piece([bend, tip], wide * 0.8 * burns, to: 0.3, hex, line: n == 0 ? 0.05 : 0, part: 42)]
                 }
             }
             // The armour on its shoulder, with three thorns.
@@ -95,7 +104,7 @@ extension Creature {
             armour += [Piece([mid, mid], 4.3, leather, line: line, part: s > 0 ? 16 : 17), Piece([mid, mid], 3, gold), Piece([mid, mid], 1.9, 0xB57A2A), Piece([mid + SIMD2(0.3, -0.2), mid + SIMD2(0.3, -0.2)], 1, gold)]
             // Pointed at the pointer: a small red bolt for the click.
             if points > 0.4 || out.muzzle == .zero { out.muzzle = r + out2 * 3 }
-            if pat > 0.35, holds > 0.45, strike == 0, !carries, clicks > 0 {
+            if pat > 0.35, holds > 0.45 && unseen < 0.5 || points > 0.5, strike == 0, !carries, clicks > 0 {
                 var to = Self.foot + (was.at - body); to = simd_clamp(to, SIMD2(repeating: 12), SIMD2(repeating: Float(Self.side) - 12))
                 let from = r + out2 * 3, way = to - from, over = SIMD2(-way.y, way.x) * 0.13, n = floor(time * 16)
                 let bolt = [from] + (1...3).map { i in from + way * Float(i) / 4 + over * (i % 2 == 0 ? 1 : -1) * (0.7 + 0.5 * sin(n * 5 + Float(i) * 2)) } + [to]

@@ -25,6 +25,9 @@ enum TranslateLang: String, CaseIterable {
         }
     }
 
+    /// On a button, where the row of them says the rest: "Nhật", not "Tiếng Nhật".
+    var shortName: String { name.replacingOccurrences(of: "Tiếng ", with: "") }
+
     var englishName: String {
         switch self {
         case .auto: return "the source language"

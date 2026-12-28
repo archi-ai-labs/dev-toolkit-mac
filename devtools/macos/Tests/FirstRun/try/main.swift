@@ -31,6 +31,7 @@ if let look = UserDefaults.standard.string(forKey: "look") { app.appearance = NS
 @MainActor func cards(_ dir: URL) {
     for lang in Lang.allCases {
         Lang.override = lang
+        AxPane.current = .accessibility; PaneWords.mac = lang == .vi ? .vi : .en
         for dark in [false, true] {
             let look = FormLook(.of(theme: nil), dark: dark)
             func put(_ name: String, _ f: PermFlow, quiet: Bool = false, instead: Bool = false) {
@@ -42,6 +43,22 @@ if let look = UserDefaults.standard.string(forKey: "look") { app.appearance = NS
             var f = PermFlow(.paste) { _ in .ask }; _ = f.press(); put("waiting", f)
             var v = PermFlow(.voice) { _ in .ask }; _ = v.press(); put("asking", v)
             _ = f.read { _ in .on }; put("allowed", f)
+            // The same card on each macOS: 26 and earlier (above), 27.0 to 27.2, 27.3 and later.
+            for (id, pane) in [("26", AxPane.accessibility), ("27.0", .device), ("27.3", .override)] {
+                AxPane.current = pane
+                put("mac\(id)-ask", PermFlow(.paste) { _ in .ask })
+                for how in [PermHow.settings, .few] where how == .settings || pane == .override {
+                    var g = PermFlow(.paste) { _ in how }
+                    if how == .few { put("mac\(id)-few", g) }
+                    _ = g.press()
+                    let steps = PermStep.list(pane, how)
+                    if steps.isEmpty { put("mac\(id)-waiting", g) }
+                    for i in steps.indices where how == .settings || i == 0 {
+                        save(PermissionCard.picture(g, steps: steps, step: i, look: look), dark: dark, dir.appendingPathComponent("card-mac\(id)-\(how == .few ? "few-" : "")step\(i + 1)-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
+                    }
+                }
+            }
+            AxPane.current = .accessibility
             put("later", PermFlow(.paste) { _ in .ask }, quiet: true)
         }
     }
@@ -103,6 +120,25 @@ if let look = UserDefaults.standard.string(forKey: "look") { app.appearance = NS
     check(answer == .without && waited == 99, "send file: the other button picks by hand")
     waited = 0; card.need(.sendFile, instead: { waited = 99 }) { answer = $0 }
     check(waited == 99 && up() == nil, "and from then on straight away")
+    // The three ways macOS has it.
+    for (pane, steps) in [(AxPane.accessibility, 0), (.device, 0), (.override, 4)] {
+        AxPane.current = pane; state = [:]; answer = nil
+        await wait(0.6)   // right after a "not now" the same card does not come back
+        card.need(.translate) { answer = $0 }; card.allow(); await wait(0.3)
+        check(card.steps.count == steps && card.flow.stage == .waiting(.accessibility), "\(pane): \(steps) steps")
+        if steps > 0 {
+            for _ in 0..<9 { card.turn(1) }
+            check(card.step == 3 && up() != nil, "the last step stays, the card too")
+            card.turn(-1); check(card.step == 2, "one back")
+        }
+        state[.accessibility] = .on; await wait(0.9)
+        check(answer == .granted && card.flow.stage == .ready, "\(pane): noticed, whichever step it is at")
+        card.notNow()
+    }
+    state = [:]; card.grant(.accessibility); await wait(0.2)
+    check(card.flow.use == .hands && up() != nil, "27.3, Grant in the settings: the card leads the way")
+    card.notNow()
+    AxPane.current = .device; card.grant(.accessibility); check(up() == nil, "before that: as it was")
     UserDefaults.standard.removeObject(forKey: "permissions.later")
     print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
 }
@@ -133,6 +169,8 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     if known {
         check(tab == "home" && !FirstRun.simple, "known already: the Overview, as before")
         check(n == "8" && l == "6", "every button and page is there")
+        check(HotkeyPrefs.optional.allSatisfy { HotkeyPrefs.isOn($0) }, "and every shortcut works as before")
+        check(await page("!$('#keyLess').hidden") == "true", "the settings offer to switch four off")
         _ = await page("(setSec = 'app', goTab('set'), $('#startAgain').click())"); await wait(0.3)
         check(await page("document.body.dataset.tab") == "start", "the start can be seen from Settings")
         check(await page(rail) == "8", "and hides nothing")
@@ -156,12 +194,24 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     trusted = .on; await wait(1.2)
     check(PermissionCard.shared.flow.stage == .ready && !d.popover.isShown, "granted: the card says so, Settings does not open over it")
     PermissionCard.shared.notNow(); trusted = .ask
+    check(HotkeyPrefs.optional.allSatisfy { !HotkeyPrefs.isOn($0) }, "new: the four extra shortcuts are off")
+    d.show(via: "launch"); await wait(0.6)
+    _ = await page("(document.querySelector('.st-q').dispatchEvent(new ClipboardEvent('copy', { bubbles: true })), 1)"); await wait(0.6)
+    check(NSApp.windows.contains { String(describing: type(of: $0)).contains("BadgePanel") && $0.isVisible }, "the start's sentence copied: the button shows")
+    d.closePopover(reason: "app"); await wait(0.3)
+    press(0x434C_5354, 2); await wait(0.1); press(0x434C_5354, 2); await wait(0.6)
+    check(card() == nil, "and pressing one does nothing")
+    for id in ["translate", "open"] {
+        _ = await page("(document.querySelector('.key-row[data-id=\(id)] .tgl').click(), 1)"); await wait(0.4)
+        check(HotkeyPrefs.isOn(id), "\(id): switched on in the settings")
+    }
     press(0x434C_5354, 2); await wait(0.1); press(0x434C_5354, 2); await wait(0.6)
     check(card()?.isKeyWindow == true && PermissionCard.shared.flow.use == .translate, "⌃⇧T T without permission: the card, with the keyboard")
     PermissionCard.shared.notNow()
     press(0x4445_5654, 1); await wait(1)
     check(await page("document.body.dataset.tab + START.done.has('open')") == "starttrue", "⌃⌥T opens on the start and is ticked")
-    check(await page("START.open") == "translate", "the next thing to try is open")
+    // The sentence was translated by itself when it was copied (where Apple has the language), so that step is done.
+    check(await page("START.open") == (await page("START.done.has('translate')") == "true" ? "mac" : "translate"), "the next thing to try is open")
     _ = await page("(palOpen(), goTab('habits'))"); await wait(0.3)
     check(await page(links) == "2", "a page opened by name stays in the column")
     _ = await page("$('#startAll').click()"); await wait(0.5)

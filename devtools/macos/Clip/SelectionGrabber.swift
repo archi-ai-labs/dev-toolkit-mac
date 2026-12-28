@@ -16,19 +16,19 @@ final class SelectionGrabber {
 
     func grab() async throws -> String {
         guard Paster.hasPermission else {
-            throw TranslateError(message: L("Accessibility permission is needed to read the selected text: Settings › Permissions.", "Cần quyền Trợ năng để lấy chữ đang chọn: Cài đặt › Quyền."))
+            throw TranslateError(message: L("Dev Buddy is not allowed to read the selected text yet: Settings › Permissions.", "Dev Buddy chưa được phép lấy chữ đang chọn: Cài đặt › Quyền."))
         }
         // Still-held ⌃⇧ from the hotkey would turn our ⌘C into ⌃⇧⌘C: wait until ⌃, ⌘ and ⇧ are all up.
         guard await waitForModifiersReleased(timeout: 1.5) else {
             throw TranslateError(message: L("Release ⌃⇧ after pressing ⌃⇧T T.", "Hãy thả phím ⌃⇧ sau khi bấm ⌃⇧T T."))
         }
 
-        let snapshot = snapshotPasteboard()
+        let snapshot = watcher.snapshot()
         let before = pasteboard.changeCount
         let wasPaused = watcher.isPaused
         watcher.isPaused = true
         defer {
-            restore(snapshot, onlyIfChangedSince: before)
+            if !watcher.isStill(before) { watcher.restore(snapshot) }   // else nothing was copied
             watcher.resync()
             watcher.isPaused = wasPaused
         }
@@ -63,29 +63,5 @@ final class SelectionGrabber {
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
         return true
-    }
-
-    private typealias Snapshot = [[NSPasteboard.PasteboardType: Data]]
-
-    private func snapshotPasteboard() -> Snapshot {
-        (pasteboard.pasteboardItems ?? []).map { item in
-            var entry: [NSPasteboard.PasteboardType: Data] = [:]
-            for type in item.types {
-                if let data = item.data(forType: type) { entry[type] = data }
-            }
-            return entry
-        }
-    }
-
-    private func restore(_ snapshot: Snapshot, onlyIfChangedSince changeCount: Int) {
-        guard pasteboard.changeCount != changeCount else { return } // nothing was copied
-        pasteboard.clearContents()
-        guard !snapshot.isEmpty else { return }
-        let items: [NSPasteboardItem] = snapshot.map { entry in
-            let item = NSPasteboardItem()
-            for (type, data) in entry { item.setData(data, forType: type) }
-            return item
-        }
-        pasteboard.writeObjects(items)
     }
 }

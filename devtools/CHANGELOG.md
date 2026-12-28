@@ -9,6 +9,76 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.34.0] — 2026-12-28
+
+A small card after ⌘C that shows what you copied, lets you correct it before you paste, and hides secrets; the right steps for
+the permission to paste on macOS 27.3; and a terminal that holds still while you copy.
+
+### Added
+
+- **Copy as usual, and a small card beside the pointer shows what you copied**, with its translation or what it decodes to right
+  under it, without a press. Secrets are hidden. Ordinary text shows for five seconds; a result stays long enough to read. The
+  card stays while you click and type elsewhere, waits while the pointer is on it, never takes the keyboard, and needs no permission. ⌘C itself is untouched.
+- Text already in your language gets **a button for each language**: English, Chinese, Japanese, Korean and French, or any of ten picked in
+  Clipboard › Settings. Press one and it comes in the same card; press another to change it.
+- The translation that comes by itself is Apple's, made on this Mac. Claude Haiku and OpenRouter get a copied text only when you
+  press. **Listen**, **Copy** and **More** are under the result; copied files have **Send**.
+- **Correct a copied text before you paste it.** Click the text on the card, or the pencil, and the whole of it can be edited.
+  Return saves, ⇧Return adds a line, Esc leaves the clipboard as it was. ⌘V then pastes your text, and ⌘⇧V has the original right
+  under it. Saving a change drops the formatting, and the card says so. If something else was copied meanwhile, you choose which
+  one stays. A secret opens hidden until you press Show. Files and pictures have no pencil.
+- **What was copied is the clearest thing on the card**, whatever came of it; the translation or the decoded value stands under it, apart
+  and quieter. A small line says what it is and how much: "Copied · English · 62 characters", "Copied · Link", "Copied · JSON · 14 lines".
+  A long text shows its beginning and its end, where a wrong selection shows; of a link the site and the last part stand out.
+- **Check a copied password or key by its ends**: `sk-a••••••9fQ2 · 51 characters`. A short one shows less, under 12 characters only
+  its length; a key file and a recovery phrase never show any of it. Several are listed by what they look like, and a guess says so.
+  A space or a line break around a password is pointed out and goes with one press. Copies a password manager marks as private are
+  still not looked at.
+- **Mask**, for a secret, puts a masked copy on the clipboard, so ⌘V pastes it hidden. **Use the real one** beside it brings the
+  real value back, and ⌘⇧V still has it.
+- Close the card by hand again and again in one app and it gets rarer there; Clipboard › Settings says where it did. A right click
+  on it switches it off for that app or everywhere; the settings have both too. Copies marked private, copies from password
+  managers and Dev Buddy's own copies never show it.
+- **⌃⌥` opens Dev Buddy's terminal from any app**, with a shell ready to type in. Press it again to hide it and go back to where
+  you were; what runs in it keeps running. The keys can be changed or switched off in Settings › Shortcuts.
+- Each of ⌃⌥T, ⌃⇧T T, ⌃⇧S and ⌃⇧F has a switch in Settings › Shortcuts.
+- Usage counts the card (shown, used, closed, per kind and per app; never what was copied), and ⌃⇧F and ⌘K.
+- **Archi has a helper for sliders.** Drag a slider or a scroll bar with Archi beside the pointer, and he stays where he is and calls a
+  little golem out of the ground: dark boulders with green fire between them, a stern brow and glowing claws. It stands behind
+  the knob and pushes, teeth gritted, vaults over it when you turn back, and sinks away when you let go. It needs the permission
+  Dev Buddy has for pasting, to see that it is a slider and where its knob is; nothing else is asked for.
+
+### Changed
+
+- For somebody new, those four shortcuts start switched off, and the start teaches ⌘C and the menu bar icon instead. If you had
+  Dev Buddy before, they keep working; the settings offer to switch all four off, and change nothing until you press.
+- The badge after a selection and the card after a copy are drawn by the same code now. It takes the first click, stays on the
+  screen near an edge, and waits while the pointer is on it.
+- **The permission to paste and read selected text, as each macOS has it.** macOS 27.0 to 27.2 calls it "Device Control and
+  Data Access", 27.3 "System & App Protection Override". On 27.3 macOS asks nothing and has no switch, so the card leads
+  through System Settings one step at a time, with the buttons named as they are on that Mac. It says before you start that
+  macOS shows a red warning, what Dev Buddy uses the permission for, and that Cancel is an answer. A permission you gave
+  earlier goes on working.
+- The permission to read selected text is counted as needed only while a shortcut or a feature that uses it is on, and a shortcut that is
+  switched off is no longer named.
+- Settings › Permissions leads to the same steps on 27.3.
+- **The companion beside the pointer sleeps quietly.** Its z's stand beside its head and no longer rise. While the Mac is busy it
+  holds quite still instead of moving a few times a second.
+- **Terminal:** the panel at the right shows only your own commands and the history. The library stays at the Station, and turns
+  up on the panel only when you search. The panel is open by itself on a server; shut it once and it stays shut.
+
+### Fixed
+
+- On macOS 27.3, "Choose Apps" looked like a full permission although Dev Buddy could then not paste. The card and the
+  settings now say that it covers a few apps only.
+- On macOS 27.3 Dev Buddy no longer clears an old permission by itself: macOS does not ask again there. The card shows how to
+  take it off the list and add it again.
+- The companion beside the pointer no longer stutters in its sleep: it was drawn 20 times a second, and 8 while the Mac was busy.
+- Archi beside the pointer: with its back to you, or with the pointer right above or below it, the lightning came out of its
+  body. It now lifts one arm, and the lightning leaves that hand.
+- **Terminal:** the text no longer blinks while you select it, and the view stands still while you select and copy, however much
+  a log writes meanwhile.
+
 ## [1.33.0] — 2026-12-28
 
 A simple start for somebody new, one clear card when a permission is missing, a menu bar item that closes the panel with one
