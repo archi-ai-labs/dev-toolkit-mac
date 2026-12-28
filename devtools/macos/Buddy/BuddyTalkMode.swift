@@ -22,7 +22,7 @@ import Combine
     var makeScribe: () -> TalkScribe = { AppleScribe() }
     var voice: @MainActor (String) async -> [Int16]? = TalkVoice.make
     /// Asks macOS. Set by the chat.
-    var allowed: (PermKind, @escaping @MainActor (Bool) -> Void) -> Void = Permissions.allowed
+    var allowed: (PermKind, @escaping @MainActor (Bool) -> Void) -> Void = PermissionCard.shared.allowing(.talk)
     /// A call is on: the microphone is taken.
     var busyElsewhere: () -> Bool = { false }
     var onLap: (TalkLap) -> Void = { _ in }

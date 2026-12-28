@@ -928,11 +928,12 @@ private struct TaskCard: View {
                     }
                     .hint(L("While I work I take screenshots and send them to Anthropic. At most \(AgentRun.maxActions) actions and \(AgentRun.maxMinutes) minutes. Stop me any time with the Stop button or Esc.", "Khi làm, tôi chụp màn hình và gửi ảnh cho Anthropic. Tối đa \(AgentRun.maxActions) thao tác và \(AgentRun.maxMinutes) phút. Dừng lúc nào cũng được bằng nút Dừng hoặc phím Esc."))
                 } else {
-                    missing
+                    // The button asks for them, on the shared card.
+                    fact("hand.raised", L("Approving also asks for macOS's permission", "Bấm duyệt sẽ xin quyền của macOS"))
                 }
                 HStack {
-                    Choice(L("Approve and run", "Duyệt và chạy"), main: true) { chat.approve() }.disabled(!(chat.granted.screen && chat.granted.control))
-                    Choice(L("Twin", "Phân thân")) { chat.approve(twin: true) }.disabled(!(chat.granted.screen && chat.granted.control))
+                    Choice(L("Approve and run", "Duyệt và chạy"), main: true) { chat.approve() }
+                    Choice(L("Twin", "Phân thân")) { chat.approve(twin: true) }
                         .hint(L("A tiny buddy does it in the background. You keep using the Mac.", "Một buddy tí hon làm ở nền, bạn vẫn dùng máy."))
                     Choice(L("Not now", "Bỏ qua")) { run.stop() }
                 }
@@ -996,15 +997,6 @@ private struct TaskCard: View {
             Choice(yes, main: true) { run.answer(.yes) }
             if run.remembers { Choice(L("Always allow", "Luôn cho phép")) { run.answer(.always) }.hint(L("I won't ask about this again.", "Lần sau không hỏi lại việc này.")) }
             Choice(no) { run.answer(.no) }; Spacer(); Choice(L("Stop the task", "Dừng việc")) { run.stop() }
-        }
-    }
-
-    private var missing: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(L("I still need a macOS permission for this:", "Để làm việc này, macOS cần bạn cấp quyền:"), systemImage: "exclamationmark.triangle").foregroundStyle(Tone.warn)
-            if !chat.granted.screen { HStack { Text(L("Screen Recording", "Ghi màn hình")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { Permissions.request(.screen) } } }
-            if !chat.granted.control { HStack { Text(L("Accessibility", "Trợ năng")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { Permissions.request(.accessibility) } } }
-            HStack { quiet(L("macOS may ask to reopen Dev Buddy.", "macOS có thể yêu cầu mở lại Dev Buddy.")); Spacer(); Choice(L("Check again", "Kiểm tra lại")) { chat.checkAccess() } }
         }
     }
 

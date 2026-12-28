@@ -33,14 +33,6 @@ enum AppControl {
         return e.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue != OSType(keyAELaunchedAsLogInItem)
     }
 
-    /// The first open without Accessibility lands on Settings › General. Once: someone who declines is not sent there again.
-    static func takeSetupTurn() -> Bool {
-        let defaults = UserDefaults.standard
-        guard !defaults.bool(forKey: setupSeenKey) else { return false }
-        defaults.set(true, forKey: setupSeenKey)
-        return !Paster.hasPermission
-    }
-
     /// Undoes `turnOff`. Runs before the NOW server is asked for: a disabled launchd job cannot be started.
     static func resume(then done: @escaping () -> Void) {
         guard !isTestCopy, let off = UserDefaults.standard.stringArray(forKey: offKey) else { return done() }
@@ -235,6 +227,7 @@ enum AppControl {
 /// `{part: "panel" | "health", on: Bool}` (Settings › Usage) answer with the memory of each part instead. `{use: true}` and
 /// `{tiles: true, faces?: look, weather?: true}` answer the Overview's own tiles (OwnTiles.swift), `{menubar: true, dark: Bool, set? | icon? | look?, part?: id, style?: id}` answers Personal › Menu bar. Every other reply is the fresh snapshot, plus `error` when something failed.
 final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
+    var onStart: () -> Void = {}
     var onNotice: (NoticeKind?, Bool) -> Void = { _, _ in }
     var onNoticeOpen: (NoticeLog.Entry) -> Void = { _ in }
     var onServer: (Bool, @escaping (Bool) -> Void) -> Void = { $1(false) }
@@ -315,10 +308,8 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             onNotice(NoticeKind(rawValue: kind), on)
             // Switching one on is the moment to ask macOS, if it was never asked. Declined earlier: the row above says so.
             guard on else { return reply() }
-            // Only macOS's own question here; after a refusal the Permissions page says so and opens System Settings.
-            guard Permissions.state(.notifications) == .ask else { return reply() }
-            Permissions.request(.notifications) { reply() }
-            return
+            reply()
+            return MainActor.assumeIsolated { PermissionCard.shared.need(.notices) { _ in } }
         }
         if body["noticeList"] != nil {
             let kinds = NoticeLog.rows(NoticeLog.shared.entries()).map { r -> [String: Any] in
@@ -364,9 +355,13 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             return replyHandler(BuddyCatalog.page().merging(["busy": !done]) { $1 }, nil)
         }
         if let on = body["login"] as? Bool { return reply(error: AppControl.setLogin(on)) }
+        if let start = body["start"] as? [String: Any] { FirstRun.take(start); onStart(); return reply() }
         // Every "Grant…" button of every page lands here, and goes to the one place that asks.
         if body["grant"] as? String == "keys" { Permissions.unlockKeys(); return reply() }
-        if let kind = (body["grant"] as? String).flatMap(PermKind.init) { return Permissions.request(kind) { reply() } }
+        if let kind = (body["grant"] as? String).flatMap(PermKind.init) {
+            if Permissions.how(kind) == .stale { return Permissions.startOver { reply() } }
+            return Permissions.request(kind) { reply() }
+        }
         reply()
     }
 }

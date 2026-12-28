@@ -258,7 +258,7 @@ enum BuddySettings {
 
     init(voice: BuddyVoice? = nil) {
         self.voice = voice ?? BuddyVoice()
-        self.voice.allowed = Permissions.allowed
+        self.voice.allowed = PermissionCard.shared.allowing(.voice)
         Effort.now = effort
         if BuddySettings.keepChat, let s = SavedChat.load(SavedChat.place) { restore(s) }
         self.voice.onStart = { [weak self] in
@@ -1411,9 +1411,10 @@ enum BuddySettings {
 
     /// The single approval.
     func approve(twin on: Bool = false) {
-        guard let run, run.state == .ready else { return }
+        guard let run, run.state == .ready, agentOn else { return }
         checkAccess()
-        guard granted.screen, granted.control, agentOn else { return }
+        // After the grant it is pressed again: a task never starts by itself.
+        guard granted.screen, granted.control else { return PermissionCard.shared.need(.tasks) { [weak self] _ in self?.checkAccess() } }
         if on { twin.reset(); run.use(twin) }
         twinRun = on
         onTask(true)

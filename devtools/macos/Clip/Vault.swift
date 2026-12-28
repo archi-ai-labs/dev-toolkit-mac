@@ -299,8 +299,15 @@ final class VaultController {
             let count = self.writeConcealed(value)
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.clearAfter) { [weak self] in self?.clearIfUnchanged(count) }
             if paste { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Paster.sendCommandV() } }
+            else if usage.source == "bezel" { Self.sayWhyNotPasted() }
             self.onNotice(L("Copied \(name). The clipboard clears itself in \(Int(Self.clearAfter)) s.", "Đã chép \(name). Clipboard tự xoá sau \(Int(Self.clearAfter)) giây."))
         }
+    }
+
+    /// Chosen in the ⌘⇧V box, where a clip would have been pasted: the value is on the clipboard, and the card says so.
+    private static func sayWhyNotPasted() {
+        guard UserDefaults.standard.bool(forKey: "clip.autoPaste"), !Paster.hasPermission else { return }
+        PermissionCard.shared.couldNotPaste(.vaultPaste)
     }
 
     /// A public value: no unlock and no timed clear. Marked seen so it doesn't land in the Kho history.
@@ -311,6 +318,7 @@ final class VaultController {
         clip.markPasteboardSeen()
         UsageLog.shared.log("vault.use", ["source": source, "paste": paste, "unlock": false, "ok": true, "public": true, "ms": 0])
         if paste { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Paster.sendCommandV() } }
+        else if source == "bezel" { Self.sayWhyNotPasted() }
         onNotice(L("Copied \(entry.name).", "Đã chép \(entry.name)."))
     }
 

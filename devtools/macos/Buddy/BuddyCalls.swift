@@ -118,7 +118,7 @@ import SwiftUI
         guard let messages, let peer = messages.peer(id) else { return }
         begin(peer, .connecting)
         let mine = turn
-        Permissions.allowed(.microphone) { [weak self] ok in
+        PermissionCard.shared.allowing(.call)(.microphone) { [weak self] ok in
             guard let self, self.turn == mine, self.model.stage == .connecting else { return }
             guard ok else { return self.over(CallWords.noMic) }
             guard let to = messages.reach(id) else { return self.missed(CallWords.away(self.model.name)) }
@@ -307,7 +307,7 @@ import SwiftUI
 
     // MARK: The microphone
 
-    func openMicSettings() { Permissions.openSettings(.microphone); close() }
+    func openMicSettings() { close(); PermissionCard.shared.want(.call) }
 
     private static func announce(_ s: String) {
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,

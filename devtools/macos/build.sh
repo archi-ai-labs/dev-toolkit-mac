@@ -125,7 +125,10 @@ suite "$tmp/run-health-tests" -- -target $app_target "$here/Lang.swift" "$here"/
 suite "$tmp/run-work-tests" -- -target $app_target "$here"/Tools/WorkMode.swift "$here/Tests/WorkMode/main.swift"
 
 # Permissions (Tools/PermissionRules.swift): which switched-on feature needs which permission, the count, what a click does.
-suite "$tmp/run-perm-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/PermissionRules.swift "$here/Tests/Permissions/main.swift"
+suite "$tmp/run-perm-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/PermissionRules.swift "$here"/Tools/PermissionAsk.swift "$here/Tests/Permissions/main.swift"
+
+# Who is new to Dev Buddy, and the language they start in (Tools/FirstRun.swift). To see it: Tests/FirstRun/run.sh.
+suite "$tmp/run-firstrun-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Tools/FirstRun.swift "$here/Tests/FirstRun/main.swift"
 
 # Buddy to buddy (Buddy/ShareWire.swift, ShareTalk.swift): pairing, keys, sealed frames, file names and attacks, over a pipe.
 suite "$tmp/run-share-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here"/Buddy/ShareCall.swift "$here"/Buddy/CallAudio.swift "$here"/Buddy/ShareChat.swift "$here"/Buddy/BuddyStorage.swift "$here/Tests/Share/main.swift"
