@@ -219,18 +219,12 @@ struct Headline: Codable, Equatable {
     /// The paper's own site, when the feed names it: Google News does.
     var site: String? = nil
 
-    private static let latin: [String: String] = {
-        let names = "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml"
-        var out = Dictionary(uniqueKeysWithValues: names.split(separator: " ").enumerated().map { (String($1), String(UnicodeScalar(UInt8(160 + $0)))) })
-        for (n, c) in [("ndash", "–"), ("mdash", "—"), ("lsquo", "‘"), ("rsquo", "’"), ("ldquo", "“"), ("rdquo", "”"), ("hellip", "…"), ("bull", "•"), ("euro", "€"), ("trade", "™")] { out[n] = c }
-        return out
-    }()
     /// One line of plain text: entities decoded, tags and invisible characters gone.
     static func clean(_ s: String, _ most: Int = 200) -> String {
         var t = s
         for (a, b) in [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&apos;", "'"), ("&nbsp;", " ")] { t = t.replacingOccurrences(of: a, with: b) }
         // Some papers write "qu&acirc;n" for "quân".
-        t = t.replacing(#/&([A-Za-z]{2,8}\d{0,2});/#) { m in latin[String(m.1)] ?? String(m.0) }
+        t = t.replacing(#/&([A-Za-z]{2,8}\d{0,2});/#) { m in WebText.latin[String(m.1)] ?? String(m.0) }
         t = t.replacing(#/&#(x[0-9a-fA-F]{1,6}|\d{1,7});/#) { m in
             let n = m.1.hasPrefix("x") ? UInt32(m.1.dropFirst(), radix: 16) : UInt32(m.1)
             return n.flatMap(Unicode.Scalar.init).map { String(Character($0)) } ?? ""
@@ -241,10 +235,7 @@ struct Headline: Codable, Equatable {
         return t.count > most ? String(t.prefix(most - 1)) + "…" : t
     }
     /// Only web addresses are ever opened.
-    static func web(_ s: String) -> URL? {
-        guard let u = URL(string: s.trimmingCharacters(in: .whitespacesAndNewlines)), let k = u.scheme?.lowercased(), k == "https" || k == "http", u.host?.isEmpty == false, u.user == nil else { return nil }
-        return u
-    }
+    static func web(_ s: String) -> URL? { WebText.link(s) }
 
     /// A picture's address, always over https.
     static func picture(_ s: String) -> String? {
@@ -255,22 +246,7 @@ struct Headline: Codable, Equatable {
     /// Two titles that are the same story have the same key.
     var key: String { Fold.words(title).joined(separator: " ") }
 
-    static func date(_ s: String) -> Double? {
-        var t = s.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Thanh Niên writes the year as "26", VTV the zone as "+07".
-        t.replace(#/^(\w{3}, \d{1,2} \w{3}) (\d\d) (\d\d:)/#) { "\($0.1) 20\($0.2) \($0.3)" }
-        t.replace(#/ ([+-]\d\d)$/#) { " \($0.1)00" }
-        if t.isEmpty { return nil }
-        if t.contains("T"), let d = (try? Date(t, strategy: .iso8601)) ?? (try? Date(t, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) { return d.timeIntervalSince1970 }
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX")
-        // Tuổi Trẻ writes "12/22/2026 10:29:00 PM", in Vietnam's time.
-        f.timeZone = TimeZone(secondsFromGMT: 7 * 3600)
-        for p in ["EEE, dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm:ss zzz", "dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm Z", "M/d/yyyy h:mm:ss a"] {
-            f.dateFormat = p
-            if let d = f.date(from: t) { return d.timeIntervalSince1970 }
-        }
-        return nil
-    }
+    static func date(_ s: String) -> Double? { WebText.date(s) }
     /// "12 phút trước".
     static func ago(_ t: Double, _ now: Double) -> String { now - t < 60 ? age(t, now) : L("\(age(t, now)) ago", "\(age(t, now)) trước") }
     /// "12 phút".
@@ -296,15 +272,13 @@ struct Headline: Codable, Equatable {
 enum PictureSize: Int {
     case small = 160, large = 720
     private var box: (w: Int, h: Int) { self == .small ? (160, 120) : (720, 296) }
-    /// The papers whose picture server cuts to any size asked for: /zoom/WIDTH_HEIGHT/.
-    private static let zooms = ["tuoitre.vn", "thanhnien.vn", "vtv.vn", "mediacdn.vn", "cafefcdn.com", "cafebizcdn.vn", "kenh14cdn.com"]
 
     /// The addresses to try, best first. The feed's own is always the last. Others (VnExpress, Dân trí, VnEconomy) sign
     /// their addresses, and another size is refused.
     func tries(_ url: String) -> [String] {
         guard var c = URLComponents(string: url), let host = c.host else { return [url] }
         var sized: String?
-        if Self.zooms.contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
+        if WebText.zooms(host) {
             let p = c.percentEncodedPath.replacing(#/^\/(?:thumb_w\/\d+|zoom\/\d+_\d+)\/(?=[0-9a-f]{10,}\/)/#) { _ in "/zoom/\(box.w)_\(box.h)/" }
             if p != c.percentEncodedPath { c.percentEncodedPath = p; sized = c.string }
         } else if host == "ichef.bbci.co.uk" {

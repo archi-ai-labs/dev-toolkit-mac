@@ -46,6 +46,9 @@ import SwiftUI
     /// Another city, or something followed or dropped.
     var onChange: () -> Void = {}
     var close: () -> Void = {}
+    /// Opens the reader; false when it is for the browser. Set by the controller.
+    var openHere: (Headline, [Headline]) -> Bool = { _, _ in false }
+    @Published var readsHere = ReadHere.on { didSet { ReadHere.on = readsHere } }
     /// From the lines in the chat to the tab.
     var openTab: (OutsidePart) -> Void = { _ in }
 
@@ -192,8 +195,9 @@ import SwiftUI
         BuddyOutside.ownPapers.removeAll { $0 == s.id }; sync()
     }
 
-    func read(_ h: Headline, of f: Follow? = nil) {
-        if let u = Headline.web(h.link) { NSWorkspace.shared.open(u) }
+    /// Read here or in the browser. `all`: the list it stands in, in the order shown.
+    func read(_ h: Headline, of f: Follow? = nil, in all: [Headline] = []) {
+        if !openHere(h, all), let u = Headline.web(h.link) { NSWorkspace.shared.open(u) }
         if let f { outside?.looked(f.url); sync() }
     }
 
@@ -291,6 +295,13 @@ import SwiftUI
         keepTime()
     }
     func close() { tab?.orderOut(nil); keepTime() }
+    /// Back from the reader: the list as it was left, at the same place.
+    func resume() {
+        guard let tab else { return open() }
+        model.sync(); place(); onOpen()
+        tab.makeKeyAndOrderFront(nil)
+        keepTime()
+    }
 
     /// The AI chat came up, with the lines at its top: what is kept shows at once, what is old is read again behind it.
     func glance() {
