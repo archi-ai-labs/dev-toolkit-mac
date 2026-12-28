@@ -233,6 +233,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     d.toggleTerminal(); await wait(1.2)
     let term = NSApp.windows.compactMap { $0 as? TermWindow }.first
     check(term?.isKeyWindow == true && term?.sessions.count == 1 && term?.current?.pty != nil, "the terminal comes up with a shell ready")
+    print("       active \(NSApp.isActive), key \(term?.isKeyWindow ?? false), shown \(term?.isVisible ?? false), screens \(term?.sessions.count ?? -1), idle \(Int(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown))) s")
     d.toggleTerminal(); await wait(0.8)
     check(term?.isVisible == false && TermWindow.isOpen && term?.current?.ended == nil, "pressed again it is hidden, its shell runs on")
     check(NSWorkspace.shared.frontmostApplication?.processIdentifier == wasFront, "and the app before it is in front")

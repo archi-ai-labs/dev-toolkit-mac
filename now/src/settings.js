@@ -19,6 +19,7 @@ export function defaultHotkeys() {
     open: { keyCode: 17, mods: 6144, code: 'KeyT', label: '⌃⌥T', symbol: '⌃⌥' },
     clip: { keyCode: 9, mods: 768, code: 'KeyV', label: '⌘⇧V', symbol: '⌘⇧' },
     translate: { keyCode: 17, mods: 4608, code: 'KeyT', label: '⌃⇧T T', symbol: '⌃⇧' },
+    terminal: { keyCode: 50, mods: 6144, code: 'Backquote', label: '⌃⌥`', symbol: '⌃⌥' },
     palette: { keyCode: 40, mods: 256, code: 'KeyK', label: '⌘K', symbol: '⌘' },
     speak: { keyCode: 1, mods: 4608, code: 'KeyS', label: '⌃⇧S', symbol: '⌃⇧' },
     send: { keyCode: 3, mods: 4608, code: 'KeyF', label: '⌃⇧F', symbol: '⌃⇧' },
