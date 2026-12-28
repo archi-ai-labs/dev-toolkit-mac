@@ -118,6 +118,9 @@ suite "$tmp/run-spend-tests" -- -target $app_target "$here"/Tools/SupportFolder.
 # Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.
 suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
 
+# Typing (Typing/): secrets in a text and where they are masked, the keyboard language per app, the counts; made-up secrets, no live system.
+suite "$tmp/run-typing-tests" -- -target $app_target "$here"/Lang.swift "$here"/Typing/SecretScan.swift "$here"/Typing/PasteMask.swift "$here"/Typing/AppLanguage.swift "$here"/Typing/TypingNumbers.swift "$here/Tests/Typing/main.swift"
+
 # Mac Health rules (Health/HealthModel.swift, HealthRules.swift) and the SMART parser: made-up samples, no live system.
 suite "$tmp/run-health-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthSuggest.swift "$here"/Health/HealthStore.swift "$here"/Health/HealthNative.swift "$here/Tests/Health/main.swift"
 
@@ -177,7 +180,7 @@ enum NowConfig {
 }
 SWIFT
 swiftc -O -j8 -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
-  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$here"/Agent/*.swift "$here"/AgentHost/*.swift "$here"/Term/*.swift "$here"/Pointer/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
+  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Typing/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$here"/Agent/*.swift "$here"/AgentHost/*.swift "$here"/Term/*.swift "$here"/Pointer/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
   -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
 
