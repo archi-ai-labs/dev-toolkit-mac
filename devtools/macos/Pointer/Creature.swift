@@ -48,8 +48,8 @@ struct Creature {
     /// 0...1: how much it sweats from hauling the chain; dries slowly.
     private(set) var sweat: Float = 0
     /// The golem Archi calls to pull a slider: how far out of the ground it is (0...1), on which side the pointer is, how far
-    /// it has shoved, and whether it pushes (1) or pulls (-1).
-    private(set) var golem: Float = 0, golemWay: Float = 1, tug: Float = 0, push: Float = 0
+    /// it has shoved, whether it pushes (1) or pulls (-1), and how hard the work is (0...1).
+    private(set) var golem: Float = 0, golemWay: Float = 1, tug: Float = 0, push: Float = 0, toil: Float = 0
     private var golemFor: Float = 0, tugTo: Float = 0
     private var wound: Float = 0, handWay = SIMD2<Float>.zero, handWas: SIMD2<Float>?
     static let turnsToReel: Float = 3, reelTime: Float = 3.2
@@ -139,7 +139,8 @@ struct Creature {
                 golemFor = 0.25
             } else { golemFor = max(0, golemFor - dt) }
             golem = golemFor > 0 ? min(1, golem + dt / 0.35) : max(0, golem - dt / 0.3)
-            push = eased(push, works ? min(max(handWay.x * golemWay / 160, -1), 1) : 0, 9, dt)
+            push = eased(push, works ? min(max(handWay.x * golemWay / 70, -1), 1) : 0, 9, dt)
+            toil = eased(toil, works ? min(simd_length(handWay) / 70, 1) : 0, 9, dt)
             if golem > 0 {
                 let d = at - (handWas ?? at); if works { tugTo += (abs(d.x) > abs(d.y) ? d.x : d.y) * .pi / Self.shove }
                 tugTo = min(max(tugTo, tug - 2.5), tug + 2.5); tug += min(max((tugTo - tug) * (1 - exp(-14 * dt)), -13 * dt), 13 * dt)
@@ -182,7 +183,7 @@ struct Creature {
         let far = 1 / simd_length(way / room), clear = abs(home.x) > 18 || home.y * rollWay > 0
         shift = eased(shift, rolling > 0 && clear ? rollWay * 30 : 0, 5, dt)
         var goal = roll > 0.05 ? at + home + SIMD2(0, shift) : at - way * far + SIMD2(sin(time * 3.7), 0.4 * cos(time * 2.9)) * 9 * (kind == .archi ? 0 : dizzy)   // rolls some way up or down beside the pointer
-        if golem > 0 {   // room for the golem between itself and the pointer, which is between the golem's hands
+        if golem > 0 {   // room for the golem between itself and the pointer, which is in the golem's hands
             let low = min(Self.golemReach.y, (was.screen?.y ?? .infinity) - at.y - 8), u = golem * golem * (3 - 2 * golem)
             goal += (at + SIMD2(-golemWay * Self.golemReach.x, low) - goal) * u
         }
