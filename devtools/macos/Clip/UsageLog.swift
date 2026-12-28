@@ -226,7 +226,7 @@ enum UsageSummary {
             case "badge.outcome" where ["decode", "translate"].contains(str(e, "outcome")): field = "badgeClicks"
             case "popover.open": field = "popovers"
             case "vault.use": field = "vault"
-            case "hotkey.translate", "hotkey.clip", "hotkey.speak", "hotkey.send", "hotkey.palette": field = "hotkeys"
+            case "hotkey.translate", "hotkey.clip", "hotkey.speak", "hotkey.send", "hotkey.palette", "hotkey.terminal": field = "hotkeys"
             default: continue
             }
             series[key, default: [:]][field, default: 0] += 1
@@ -289,6 +289,7 @@ enum UsageSummary {
                 "speak": ev("hotkey.speak").count,
                 "send": ev("hotkey.send").count,
                 "palette": ev("hotkey.palette").count,
+                "terminal": ev("hotkey.terminal").count,
                 "clipOutcomes": count(ev("hotkey.clip").map { str($0, "outcome") }),
                 "clipP50": percentile(ev("hotkey.clip").compactMap { int($0, "ms") }.sorted(), 0.5) ?? 0,
             ],

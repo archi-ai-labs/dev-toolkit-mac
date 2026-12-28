@@ -123,7 +123,8 @@ HotkeyPrefs.defaults = d
 check(HotkeyPrefs.ids.allSatisfy(HotkeyPrefs.isOn), "somebody who has the app: every shortcut works")
 HotkeyPrefs.startQuiet()
 check(HotkeyPrefs.isOn("clip") && HotkeyPrefs.isOn("palette"), "new: ⌘⇧V and ⌘K are on")
-check(["open", "translate", "speak", "send"].allSatisfy { !HotkeyPrefs.isOn($0) }, "new: the other four are off")
+check(["open", "translate", "speak", "send", "terminal"].allSatisfy { !HotkeyPrefs.isOn($0) }, "new: the others are off")
+for (i, a) in HotkeyPrefs.ids.enumerated() { check(!HotkeyPrefs.conflicts(a, HotkeyPrefs.fallback(a)), "\(HotkeyPrefs.ids[i]): its default keys are its own") }
 HotkeyPrefs.set("translate", on: true)
 check(HotkeyPrefs.isOn("translate") && !HotkeyPrefs.isOn("speak"), "one switched on by hand")
 HotkeyPrefs.set("clip", on: false)

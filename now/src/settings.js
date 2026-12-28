@@ -7,7 +7,7 @@ import { writeAtomicSync } from './lib/atomic.js';
 /** Ba danh sách dưới đây phải khớp AppSettings.swift và HotkeyPrefs.swift (test/settings.test.js so). */
 export const THEMES = ['system', 'paper', 'carbon', 'phosphor', 'dusk', 'smoke', 'graphite', 'dial'];
 export const LANGS = ['en', 'vi'];
-export const HOTKEY_IDS = ['open', 'clip', 'translate', 'palette', 'speak', 'send'];
+export const HOTKEY_IDS = ['open', 'terminal', 'clip', 'translate', 'palette', 'speak', 'send'];
 
 export function settingsPath() {
   return process.env.DT_SETTINGS || path.join(os.homedir(), '.now-dashboard', 'settings.json');

@@ -227,6 +227,18 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     await settings(); await page("(document.querySelector('[data-copy-on]').click(), 1)"); await wait(0.5); await away()
     copy("{\"fourth\": \"made up\", \"list\": [8, 9]}")
     check(await comes() == nil, "switched off everywhere: nothing")
+
+    // The terminal's shortcut.
+    let wasFront = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    d.toggleTerminal(); await wait(1.2)
+    let term = NSApp.windows.compactMap { $0 as? TermWindow }.first
+    check(term?.isKeyWindow == true && term?.sessions.count == 1 && term?.current?.pty != nil, "the terminal comes up with a shell ready")
+    d.toggleTerminal(); await wait(0.8)
+    check(term?.isVisible == false && TermWindow.isOpen && term?.current?.ended == nil, "pressed again it is hidden, its shell runs on")
+    check(NSWorkspace.shared.frontmostApplication?.processIdentifier == wasFront, "and the app before it is in front")
+    d.toggleTerminal(); await wait(0.8)
+    check(term?.isKeyWindow == true && term?.sessions.count == 1, "once more: the same terminal")
+    term?.close(); await wait(0.3)
     board.releaseGlobally()
     print("     slowest to show: \(String(format: "%.1f", slowest)) s")
     print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)

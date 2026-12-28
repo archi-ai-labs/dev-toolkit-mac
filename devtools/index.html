@@ -3052,6 +3052,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <h2 id="setKeysH">Shortcuts</h2>
     <div class="key-less" id="keyLess" data-no-tr hidden></div>
     <div class="key-row" data-id="open"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">open Dev Buddy</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
+    <div class="key-row" data-id="terminal"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">open the terminal; press again to hide it</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
     <div class="key-row" data-id="clip"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">open History; tap again to step back, release to paste</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="translate"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">translate the selected text</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
     <div class="key-row" data-id="palette"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">open the command bar</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
@@ -3537,6 +3538,7 @@ const VI_STATIC = {
   "open History; tap again to step back, release to paste": "mở Lịch sử; bấm tiếp để lùi, thả để dán",
   "translate the selected text": "dịch chữ đang bôi đen",
   "open the command bar": "mở thanh lệnh",
+  "open the terminal; press again to hide it": "mở terminal; bấm lần nữa để ẩn",
   "Reset to default": "Đặt lại mặc định",
   "Save and restart": "Lưu và chạy lại",
   "e.g. 4400": "VD: 4400",
@@ -10541,12 +10543,13 @@ palList.addEventListener('mousedown', e => e.preventDefault());
 palList.addEventListener('click', e => { const li = e.target.closest('[role=option]'); if (li) palRun(+li.dataset.i) });
 $('#palBack').onclick = () => palClose();
 $('#palBtn').onclick = palOpen;
-/* Settings: language, theme, and the four chords. Global chords are registered by the app;
+/* Settings: language, theme, and the chords. Global chords are registered by the app;
    in a plain browser only the command bar changes, and the choice is remembered in localStorage. */
 const MOD = { cmd: 256, shift: 512, opt: 2048, ctrl: 4096 };
 const VK = { KeyA:0,KeyS:1,KeyD:2,KeyF:3,KeyH:4,KeyG:5,KeyZ:6,KeyX:7,KeyC:8,KeyV:9,KeyB:11,KeyQ:12,KeyW:13,KeyE:14,KeyR:15,KeyY:16,KeyT:17,Digit1:18,Digit2:19,Digit3:20,Digit4:21,Digit6:22,Digit5:23,Equal:24,Digit9:25,Digit7:26,Minus:27,Digit8:28,Digit0:29,BracketRight:30,KeyO:31,KeyU:32,BracketLeft:33,KeyI:34,KeyP:35,Enter:36,KeyL:37,KeyJ:38,Quote:39,KeyK:40,Semicolon:41,Backslash:42,Comma:43,Slash:44,KeyN:45,KeyM:46,Period:47,Space:49,Backquote:50 };
 const HOT_DEFAULT = {
   open: { keyCode: 17, mods: MOD.ctrl | MOD.opt, code: 'KeyT', label: '⌃⌥T', symbol: '⌃⌥' },
+  terminal: { keyCode: 50, mods: MOD.ctrl | MOD.opt, code: 'Backquote', label: '⌃⌥`', symbol: '⌃⌥' },
   clip: { keyCode: 9, mods: MOD.cmd | MOD.shift, code: 'KeyV', label: '⌘⇧V', symbol: '⌘⇧' },
   translate: { keyCode: 17, mods: MOD.ctrl | MOD.shift, code: 'KeyT', label: '⌃⇧T T', symbol: '⌃⇧' },
   palette: { keyCode: 40, mods: MOD.cmd, code: 'KeyK', label: '⌘K', symbol: '⌘' },
@@ -10686,7 +10689,7 @@ function usagePaint(u) {
       <div class="us-sec"><h3>${esc(L('Card after ⌘C', 'Thẻ sau ⌘C'))}</h3>
         <p class="help">${esc(L(`Kept quiet ${nInt(c.quiet)} times where it is usually closed.`, `Tự nhường ${nInt(c.quiet)} lần ở nơi hay bị đóng.`))}</p>${copyRows(c.kinds, copyKind)}</div>
       <div class="us-sec"><h3>${esc(L('Card after ⌘C, per app', 'Thẻ sau ⌘C, theo app'))}</h3>${copyRows(c.apps, k => k)}</div>
-      <div class="us-sec"><h3>${esc(L('Shortcut presses', 'Lần bấm phím tắt'))}</h3>${usBars([['clip', h.clip], ['translate', h.translateDouble], ['open', h.open], ['speak', h.speak], ['send', h.send], ['palette', h.palette]].map(([key, n]) => ({ key, n })), hot, 0, true)}</div>
+      <div class="us-sec"><h3>${esc(L('Shortcut presses', 'Lần bấm phím tắt'))}</h3>${usBars([['clip', h.clip], ['translate', h.translateDouble], ['open', h.open], ['speak', h.speak], ['send', h.send], ['palette', h.palette], ['terminal', h.terminal || 0]].map(([key, n]) => ({ key, n })), hot, 0, true)}</div>
       <div class="us-sec"><h3>${esc(L('⌘⇧V panel', 'Bảng ⌘⇧V'))}</h3>${usBars(h.clipOutcomes, usLabel)}</div>
       <div class="us-sec"><h3>${esc(L('Decoded kinds', 'Loại giải mã'))}</h3>${usBars(sel.kinds.slice(0, 8), k => k, 0, true)}</div>
     </div>
@@ -11658,7 +11661,7 @@ function chordFromEvent(e, id) {
   if (e.altKey) { mods |= MOD.opt; symbol += '⌥' }
   if (e.shiftKey) { mods |= MOD.shift; symbol += '⇧' }
   if (e.metaKey) { mods |= MOD.cmd; symbol += '⌘' }
-  const glyph = e.key.length === 1 ? e.key.toUpperCase() : (e.code === 'Space' ? 'Space' : e.code.replace(/^Key/, ''));
+  const glyph = e.code === 'Backquote' ? '`' : e.key.length === 1 ? e.key.toUpperCase() : (e.code === 'Space' ? 'Space' : e.code.replace(/^Key/, ''));
   const label = id === 'translate' ? symbol + glyph + ' ' + glyph : symbol + glyph;
   return { id, keyCode, mods, code: e.code, label, symbol };
 }

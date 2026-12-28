@@ -2003,6 +2003,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     @objc func closePopoverFromMenu() { closePopover(reason: "cmdW") }
 
+    private var terminalKey: HotKey?
+
     func registerHotKey() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, event, ctx in
@@ -2016,6 +2018,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
         _ = registerOpen(HotkeyPrefs.binding(HotkeyPrefs.open))
+        _ = bindTerminal()
+    }
+
+    /// The terminal's chord as it is saved now. False: macOS or another app has it.
+    private func bindTerminal() -> Bool {
+        terminalKey = nil
+        guard HotkeyPrefs.isOn(HotkeyPrefs.terminal) else { return true }
+        let b = HotkeyPrefs.binding(HotkeyPrefs.terminal)
+        terminalKey = HotKey(id: 44, keyCode: b.keyCode, modifiers: b.carbonMods) { [weak self] in
+            MainActor.assumeIsolated { self?.toggleTerminal() }
+        }
+        return terminalKey != nil
+    }
+    func toggleTerminal() {
+        UsageLog.shared.log("hotkey.terminal")
+        closePopover(reason: "terminal")
+        TermWindow.toggle()
     }
 
     /// Install the open-panel chord. The caller has already unregistered the previous one.
@@ -2050,7 +2069,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             return ["ok": true, "reason": "ok", "hotkeys": HotkeyPrefs.snapshot()]
         }
         guard HotkeyPrefs.ids.contains(id) else { return ["ok": false, "reason": "bad"] }
-        if let on = body["on"] as? Bool, HotkeyPrefs.optional.contains(id) {
+        if let on = body["on"] as? Bool, HotkeyPrefs.switchable.contains(id) {
             HotkeyPrefs.set(id, on: on)
             let ok = switched(id)
             if !ok { HotkeyPrefs.set(id, on: false) }
@@ -2078,6 +2097,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             updateStatusImage()
             return ok
         case HotkeyPrefs.send: return buddy.rebindSwitchedSend()
+        case HotkeyPrefs.terminal: return bindTerminal()
         default: return clipController.rebindSwitched(id)
         }
     }
@@ -2136,6 +2156,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         case HotkeyPrefs.open: return tryRebindOpen(next)
         case HotkeyPrefs.clip, HotkeyPrefs.translate, HotkeyPrefs.speak: return clipController.tryRebind(id, to: next)
         case HotkeyPrefs.send: return buddy.tryRebindSend(next)
+        case HotkeyPrefs.terminal:
+            let before = HotkeyPrefs.binding(id)
+            HotkeyPrefs.save(id, next)
+            if bindTerminal() { return true }
+            HotkeyPrefs.save(id, before); _ = bindTerminal()
+            return false
         default: HotkeyPrefs.save(id, next); return true   // the command bar's: the page listens for it
         }
     }

@@ -23,6 +23,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Close the card by hand again and again in one app and it gets rarer there; Clipboard › Settings says where it did. A right click
   on it switches it off for that app or everywhere; the settings have both too. Copies marked private, copies from password
   managers and Dev Buddy's own copies never show it.
+- **⌃⌥` opens Dev Buddy's terminal from any app**, with a shell ready to type in. Press it again to hide it and go back to where
+  you were; what runs in it keeps running. The keys can be changed or switched off in Settings › Shortcuts.
 - Each of ⌃⌥T, ⌃⇧T T, ⌃⇧S and ⌃⇧F has a switch in Settings › Shortcuts.
 - Usage counts the card (shown, used, closed, per kind and per app; never what was copied), and ⌃⇧F and ⌘K.
 
