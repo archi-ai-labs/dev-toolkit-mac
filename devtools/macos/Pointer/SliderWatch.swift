@@ -15,14 +15,24 @@ enum SliderWatch {
             DispatchQueue.main.async { MainActor.assumeIsolated { answer(found) } }
         }
     }
-    private static func slider(_ p: CGPoint) -> Bool {
+    static func slider(_ p: CGPoint) -> Bool {
         let system = AXUIElementCreateSystemWide(); AXUIElementSetMessagingTimeout(system, 0.3)
         var hit: AXUIElement?
         guard AXUIElementCopyElementAtPosition(system, Float(p.x), Float(p.y), &hit) == .success, var e = hit else { return false }
-        for _ in 0..<2 {   // the handle itself, or what it belongs to
+        for _ in 0..<2 {   // the knob itself, or what it belongs to
             if let role: String = AX.get(e, kAXRoleAttribute), roles.contains(role) { return true }
-            guard let up: AXUIElement = AX.get(e, kAXParentAttribute) else { return false }
+            guard let up: AXUIElement = AX.get(e, kAXParentAttribute) else { break }
             e = up
+        }
+        // Many apps only name the group round it: looks for one in there that is at this place.
+        var next = [hit!], seen = 0
+        while !next.isEmpty, seen < 80 {
+            let e = next.removeFirst(); seen += 1
+            guard let inside: [AXUIElement] = AX.get(e, kAXChildrenAttribute) else { continue }
+            for c in inside.prefix(40) where AX.frame(c)?.insetBy(dx: -4, dy: -4).contains(p) == true {
+                if let role: String = AX.get(c, kAXRoleAttribute), roles.contains(role) { return true }
+                next.append(c)
+            }
         }
         return false
     }
