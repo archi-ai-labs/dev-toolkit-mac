@@ -2,13 +2,14 @@
 # The card after ⌘C (Clip/CopyOffer.swift, SelectionBadge.swift) in a trial app beside the installed one: Tests/FirstRun/run.sh's
 # build, then its own name and bundle id. Nothing of the installed app is read or changed; nothing is installed.
 #   run.sh build DIR      compile "Dev Buddy Copy Trial.app" into DIR
-#   run.sh try DIR        open it, past the first-launch start; it watches the real clipboard, its ⌘⇧V is ⌃⌘V
+#   run.sh try DIR        open it, past the first-launch start; it watches the real clipboard, its ⌘⇧V is ⌃⌘V. An installed
+#                         Dev Buddy with the card shows its own too: compare with `pictures` instead
 #   run.sh live DIR       made-up copies on a clipboard of its own, the button checked and pressed; it shows for half a minute
 #   run.sh pictures DIR   the button's kinds, the settings and the usage page with made-up counts, into DIR/pictures
 # OPT=-Onone compiles faster.
 set -euo pipefail
 here=${0:A:h}; first=${here:h}/FirstRun/run.sh; do=${1:-}; out=${2:-}
-[[ -n "$out" ]] || { sed -n 2,9p "$0"; exit 2; }
+[[ -n "$out" ]] || { sed -n 2,10p "$0"; exit 2; }
 out=${out:A}; home="$out/home"; app="$out/Dev Buddy Copy Trial.app"; bin="$app/Contents/MacOS/DevBuddyTrial"; id=local.devtools.copy-trial
 # The tests run in a copy with an id of its own: they clear and change settings, and somebody may be using the trial.
 own() {
@@ -58,5 +59,5 @@ PY
     tab=$page; [[ $page == set-* ]] && tab="set' + (setSec = '${page#set-}', '') + '"   # it goes into setTab('…')
     CFFIXED_USER_HOME="$home" "$bin" --probe-tab "$tab" "$out/pictures/$page-$lang-$look.png" -look $look -appLanguage $lang -setupShown YES -start.simple NO > "$out/pictures/$page-$lang-$look.txt" &
   done; done; wait; done ;;   # four at a time
-*) sed -n 2,9p "$0"; exit 2 ;;
+*) sed -n 2,10p "$0"; exit 2 ;;
 esac

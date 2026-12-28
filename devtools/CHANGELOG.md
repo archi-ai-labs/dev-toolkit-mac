@@ -26,6 +26,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Return saves, ⇧Return adds a line, Esc leaves the clipboard as it was. ⌘V then pastes your text, and ⌘⇧V has the original right
   under it. Saving a change drops the formatting, and the card says so. If something else was copied meanwhile, you choose which
   one stays. A secret opens hidden until you press Show. Files and pictures have no pencil.
+- **What was copied is the clearest thing on the card**, whatever came of it; the translation or the decoded value stands under it, apart
+  and quieter. A small line says what it is and how much: "Copied · English · 62 characters", "Copied · Link", "Copied · JSON · 14 lines".
+  A long text shows its beginning and its end, where a wrong selection shows; of a link the site and the last part stand out.
 - **Check a copied password or key by its ends**: `sk-a••••••9fQ2 · 51 characters`. A short one shows less, under 12 characters only
   its length; a key file and a recovery phrase never show any of it. Several are listed by what they look like, and a guess says so.
   A space or a line break around a password is pointed out and goes with one press. Copies a password manager marks as private are
@@ -51,6 +54,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   through System Settings one step at a time, with the buttons named as they are on that Mac. It says before you start that
   macOS shows a red warning, what Dev Buddy uses the permission for, and that Cancel is an answer. A permission you gave
   earlier goes on working.
+- The permission to read selected text is counted as needed only while a shortcut or a feature that uses it is on, and a shortcut that is
+  switched off is no longer named.
 - Settings › Permissions leads to the same steps on 27.3.
 - **The companion beside the pointer sleeps quietly.** Its z's stand beside its head and no longer rise. While the Mac is busy it
   holds quite still instead of moving a few times a second.

@@ -288,7 +288,7 @@ final class ClipController: NSObject {
             copyLangs = copyLangs.filter { $0 != lang } + (on ? [lang] : [])
         }
         else if let text = body["tryCopy"] as? String, text.count < 500 {
-            copySeen += 1; showCopy(.translate, text, [], BadgeNote(symbol: CopyKind.plain.symbol, head: text), nil, CopyFact(count: watcher.count), app: "")
+            copySeen += 1; showCopy(.translate, text, [], Self.copyNote(text, decoded: nil, [], target: targetLang.rawValue), nil, CopyFact(count: watcher.count), app: "")
         }   // the start page's sentence, copied on that page
         else if body["grant"] != nil { grantAccessibility() }
         else if let e = body["engine"] as? String, let picked = TranslateEngine(rawValue: e) {
@@ -520,32 +520,40 @@ final class ClipController: NSObject {
             var kind = CopyRules.offer(text: text, files: files.count, canSend: sendable, decoded: decoded, target: target) ?? .plain
             let found = files.isEmpty ? text.map { CopySecret.suspects($0, known: fact.secret) } ?? [] : []
             if fact.secret, kind != .mask, kind != .decode { kind = .plain }   // nothing of it is read out in a translation
-            let head = !files.isEmpty ? files.prefix(3).map(\.lastPathComponent).joined(separator: ", ") + (files.count > 3 ? " +\(files.count - 3)" : "")
-                : text.map { CopySecret.shown($0, found) } ?? picture.map { L("Picture \($0.0) × \($0.1)", "Ảnh \($0.0) × \($0.1)") } ?? ""
+            let note = !files.isEmpty ? BadgeNote(what: .files(files), head: files.prefix(3).map(\.lastPathComponent).joined(separator: ", ") + (files.count > 3 ? " +\(files.count - 3)" : ""))
+                : text.map { Self.copyNote($0, decoded: decoded?.kind, found, target: target) }
+                ?? BadgeNote(what: .picture, head: picture.map { "\($0.0) × \($0.1)" } ?? "")
             var fact = fact
             fact.long = (text?.utf8.count ?? 0) > CopyRules.maxBytes
             fact.secret = !found.isEmpty
             fact.blanks = text.flatMap { CopySecret.blanks($0, found) }
             DispatchQueue.main.async { [fact, kind] in MainActor.assumeIsolated {
-                guard let self, mine == self.copySeen, !head.isEmpty else { return }   // something newer was copied meanwhile
-                let symbol = !files.isEmpty ? "doc" : picture != nil ? "photo" : !found.isEmpty ? "lock" : CopyKind.plain.symbol
-                var note = BadgeNote(symbol: symbol, head: head)
-                if let text { Self.tell(found, in: text, on: &note, short: kind == .decode) }
+                guard let self, mine == self.copySeen, !note.head.isEmpty else { return }   // something newer was copied meanwhile
                 self.showCopy(kind, text ?? "", files, note, decoded, fact, app: app)
             } }
         }
     }
 
-    /// What looks like a secret, each with its ends. One alone needs no list. `short`: the place under it is taken.
-    static func tell(_ found: [CopySecret.Suspect], in text: String, on note: inout BadgeNote, short: Bool = false) {
-        guard let first = found.first else { return }
-        if found.count == 1, CopySecret.isAlone(first, in: text) {
-            note.head = short ? "\(first.title) · \(first.form)" : first.title
-            if !short { note.result = .text(first.form) }
-        } else if !short {
+    /// A copied text as the card shows it: what it is, then its beginning and its end; of a secret only the ends, and each on a line
+    /// of its own when there is more around it.
+    nonisolated static func copyNote(_ text: String, decoded: String?, _ found: [CopySecret.Suspect], target: String) -> BadgeNote {
+        let what = CopyWhat.text(text, decoded: decoded, found: found, target: target) { code in
+            TranslateLang.allCases.first { $0 != .auto && code.hasPrefix($0.rawValue) }?.name
+        }
+        var note = BadgeNote(what: what, head: "")
+        if let first = found.first, found.count == 1, CopySecret.isAlone(first, in: text) {
+            note.head = first.ends
+            if first.cut { note.warn = L("Its end is missing", "Thiếu đoạn cuối") }
+            return note
+        }
+        let flat = CopySecret.shown(text, found, limit: .max), link = CopyWhat.link(flat)
+        note.head = link.strong.isEmpty ? CopyWhat.short(flat) : link.text
+        note.strong = link.strong
+        if !found.isEmpty, decoded != "JWT" {
             let some = found.prefix(found.count > 4 ? 3 : 4).map { Decoded.Row(label: $0.title, value: $0.form) }
             note.result = .rows(some + (found.count > 4 ? [Decoded.Row(label: L("+\(found.count - 3) more", "+\(found.count - 3) nữa"), value: "")] : []))
         }
+        return note
     }
 
     private func showCopy(_ wanted: CopyKind, _ text: String, _ files: [URL], _ note: BadgeNote, _ decoded: Decoded?, _ fact: CopyFact, app: String) {
@@ -572,7 +580,7 @@ final class ClipController: NSObject {
             case .translate: self?.onDid?(.translate); self?.translateText(text)
             case .decode: self?.openDecoded(text)
             case .send: self?.onSend?(files)
-            case .mask: self?.maskCopied(text, note.head, fact.count)
+            case .mask: self?.maskCopied(text, bare, fact.count)
             case .reverse: break   // a button for each language, below
             case .plain: break
             }
@@ -601,7 +609,7 @@ final class ClipController: NSObject {
                 self.replace(text, with: text.trimmingCharacters(in: .whitespacesAndNewlines), fact, app: app)
             })
         }
-        badge.show(parts, note: note, about: text, stay: parts.isEmpty || kind == .decode ? note.stay : max(SelectionBadge.pressLifetime, note.result == .none ? 0 : note.stay),
+        badge.show(parts, note: note, about: text, stay: parts.isEmpty && !fact.secret || kind == .decode ? note.stay : max(SelectionBadge.pressLifetime, note.result == .none ? 0 : note.stay),
                    menu: { [weak self] in app.isEmpty ? nil : self?.copyMenu(app) }) { [weak self] outcome, ms in
             guard let self else { return }
             UsageLog.shared.log("copy.outcome", ["kind": kind.rawValue, "app": app, "outcome": outcome, "ms": ms])
@@ -776,13 +784,14 @@ final class ClipController: NSObject {
     }
 
     /// The masked text takes the clipboard, so a plain ⌘V pastes it. The history keeps the real one, first in ⌘⇧V.
-    private func maskCopied(_ text: String, _ head: String, _ count: Int) {
-        let note = BadgeNote(symbol: "lock", head: head)
+    private func maskCopied(_ text: String, _ note: BadgeNote, _ count: Int) {
+        var note = note
+        note.result = .none; note.warn = nil
         guard watcher.isStill(count) else { return tooLate(note) }
         guard let masked = CopySecret.masked(text) else { return }
         watcher.write(masked)
         let after = watcher.count
-        badge.show(Self.maskedParts { [weak self] in
+        badge.show(Self.maskedParts { [weak self, note] in
             guard let self else { return }
             guard self.watcher.isStill(after) else { return self.tooLate(note) }
             self.watcher.write(text); UsageLog.shared.log("copy.real")

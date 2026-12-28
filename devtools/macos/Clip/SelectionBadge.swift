@@ -145,9 +145,12 @@ struct BadgePart {
 /// What a card says above its buttons: the thing copied, and under it what came of it, without a press.
 struct BadgeNote {
     enum Result: Equatable { case none, loading(String), text(String), rows([Decoded.Row]) }
-    var symbol: String
-    /// Secrets are hidden in it already.
+    /// What it is and how much, small above it.
+    var what: CopyWhat
+    /// The clearest thing on the card. Secrets are hidden in it already.
     var head: String
+    /// Only these parts of it stand out; empty: all of it.
+    var strong: [NSRange] = []
     var result: Result = .none
     /// Said under it: it was corrected.
     var done: String?
@@ -600,20 +603,17 @@ final class SelectionBadge {
 
     /// The copied thing with its icon and the way to close it; under it the result.
     private func lay(_ note: BadgeNote) {
-        let icon = NSImageView(image: BadgePart.symbol(note.symbol) ?? NSImage())
+        let icon = NSImageView(image: BadgePart.symbol(note.what.symbol) ?? NSImage())
         icon.contentTintColor = TranslatePanel.Palette.quiet
-        icon.symbolConfiguration = .init(pointSize: 14, weight: .medium)
+        icon.symbolConfiguration = .init(pointSize: 13, weight: .medium)
         icon.widthAnchor.constraint(equalToConstant: 20).isActive = true
-        let plain = note.result == .none
-        let head = Self.words(note.head, .systemFont(ofSize: plain ? 16 : 14), plain ? TranslatePanel.Palette.ink : TranslatePanel.Palette.quiet, lines: 3, width: Self.width - (note.edit == nil ? 86 : 138))
-        head.setAccessibilityLabel(L("Copied: \(note.head)", "Vừa chép: \(note.head)"))
+        let about = Self.words(note.what.line, .systemFont(ofSize: 13), TranslatePanel.Palette.quiet, lines: 1, width: Self.width - (note.edit == nil ? 86 : 138))
+        about.identifier = .init("what")
         let close = PartView(BadgePart(icon: BadgePart.symbol("xmark"), title: "", look: .quiet, about: L("Close", "Đóng"), outcome: "closed", act: {}), big: true)
         close.onClick = { [weak self] in self?.finish("closed") }
         close.widthAnchor.constraint(equalToConstant: 42).isActive = true
         close.heightAnchor.constraint(equalToConstant: Self.cardHeight).isActive = true
-        let words = HeadView(head)
-        words.onClick = note.edit
-        var views = [icon, words, NSView(), close]
+        var views = [icon, about, NSView(), close]
         if let edit = note.edit {
             let pencil = PartView(BadgePart(icon: BadgePart.symbol("pencil"), title: "", look: .quiet, about: L("Edit before pasting", "Sửa trước khi dán"), outcome: "used", act: edit), big: true)
             pencil.onClick = edit
@@ -622,12 +622,21 @@ final class SelectionBadge {
         }
         let top = NSStackView(views: views)
         top.orientation = .horizontal; top.spacing = 9; top.alignment = .centerY
-        top.edgeInsets = NSEdgeInsets(top: 6, left: 14, bottom: 6, right: 0)
-        words.topAnchor.constraint(greaterThanOrEqualTo: top.topAnchor, constant: 9).isActive = true   // three lines need room too
-        words.bottomAnchor.constraint(lessThanOrEqualTo: top.bottomAnchor, constant: -8).isActive = true
+        top.edgeInsets = NSEdgeInsets(top: 0, left: 14, bottom: 0, right: 0)
         column.addArrangedSubview(top)
         top.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
-        if note.edit != nil, views.count > 4 { top.setCustomSpacing(0, after: views[3]) }
+        if note.edit != nil { top.setCustomSpacing(0, after: views[3]) }
+
+        // The same whatever came of it: this is what the next ⌘V pastes.
+        let head = Self.words(note.head, .systemFont(ofSize: 17, weight: .medium), TranslatePanel.Palette.ink, lines: 5, width: Self.width - 32)
+        if !note.strong.isEmpty {
+            let link = NSMutableAttributedString(string: note.head, attributes: [.font: NSFont.systemFont(ofSize: 17), .foregroundColor: TranslatePanel.Palette.quiet])
+            for r in note.strong { link.addAttributes([.font: NSFont.systemFont(ofSize: 17, weight: .medium), .foregroundColor: TranslatePanel.Palette.ink], range: r) }
+            head.attributedStringValue = link
+        }
+        let words = HeadView(head)
+        words.onClick = note.edit
+        column.addArrangedSubview(Self.inset(words, left: 16, bottom: 12))
         for (words, symbol, color) in [(note.done, "checkmark", TranslatePanel.Palette.ok), (note.warn, "exclamationmark.triangle", TranslatePanel.Palette.warn)] {
             guard let words else { continue }
             let tick = NSImageView(image: BadgePart.symbol(symbol) ?? NSImage())
@@ -643,7 +652,7 @@ final class SelectionBadge {
         switch note.result {
         case .none: break
         case .loading(let s): under = [Self.words(s, .systemFont(ofSize: 15), TranslatePanel.Palette.quiet, lines: 1, width: Self.width - 32)]
-        case .text(let s): under = [Self.words(s, .systemFont(ofSize: 18, weight: .medium), TranslatePanel.Palette.ink, lines: 12, width: Self.width - 32)]
+        case .text(let s): under = [Self.words(s, .systemFont(ofSize: 15), TranslatePanel.Palette.soft, lines: 12, width: Self.width - 32)]
         case .rows(let rows):
             // "Your time, Asia/Ho_Chi_Minh": the panel has the whole label.
             let small = NSFont.systemFont(ofSize: 13), rows = rows.prefix(4).map { Decoded.Row(label: String($0.label.prefix { $0 != "," }), value: $0.value) }
@@ -651,15 +660,16 @@ final class SelectionBadge {
             under = rows.map { r in
                 let label = Self.words(r.label, small, TranslatePanel.Palette.quiet, lines: 1, width: side)
                 label.widthAnchor.constraint(equalToConstant: side).isActive = true
-                let line = NSStackView(views: [label, Self.words(r.value, .monospacedSystemFont(ofSize: 14, weight: .medium), TranslatePanel.Palette.ink, lines: rows.count == 1 ? 6 : 2, width: Self.width - 42 - side)])
+                let line = NSStackView(views: [label, Self.words(r.value, .monospacedSystemFont(ofSize: 13, weight: .regular), TranslatePanel.Palette.soft, lines: rows.count == 1 ? 6 : 2, width: Self.width - 42 - side)])
                 line.orientation = .horizontal; line.spacing = 8; line.alignment = .firstBaseline
                 return line
             }
         }
         guard !under.isEmpty else { return }
+        addEdge(to: column)
         let box = NSStackView(views: under)
         box.orientation = .vertical; box.alignment = .leading; box.spacing = 6
-        box.edgeInsets = NSEdgeInsets(top: 2, left: 16, bottom: 14, right: 16)
+        box.edgeInsets = NSEdgeInsets(top: 11, left: 16, bottom: 13, right: 16)
         column.addArrangedSubview(box)
         under.forEach { $0.trailingAnchor.constraint(lessThanOrEqualTo: box.trailingAnchor, constant: -16).isActive = true }
     }
@@ -777,7 +787,7 @@ final class SelectionBadge {
 
     /// The field as it is drawn, without showing it.
     func picture(editing text: String, hint: String?, _ parts: [BadgePart], asks: String? = nil, hidden: Bool = false) -> NSView {
-        note = BadgeNote(symbol: "", head: "")
+        note = BadgeNote(what: CopyWhat(name: "", symbol: ""), head: "")
         layEditor(text, asks == nil ? hint : nil, parts, hidden: hidden)
         if let asks { layFoot(asks, TranslatePanel.Palette.warn, parts) }
         card.setFrameSize(NSSize(width: ceil(card.fittingSize.width), height: ceil(card.fittingSize.height)))
