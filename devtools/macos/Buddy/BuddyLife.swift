@@ -116,7 +116,7 @@ import Vision
         due?.invalidate(); due = nil
         let items = book.due(now)
         if !items.isEmpty {
-            save(); onChange()
+            save(); BuddyToday.shared.said(items.map(\.item)); onChange()
             for (r, late) in items {
                 company?.post(.reminder, title: ReminderBook.title(r, late: late),
                               detail: r.what.isEmpty ? L("The time you set has come.", "Đã tới giờ bạn hẹn.") : r.what)
@@ -405,7 +405,7 @@ import Vision
         guard BuddySettings.holidays, HolidaySeason.on(Date()) != nil, let view, let panel, let company, stepper == nil, view.canPlay(asked: true),
               ProcessInfo.processInfo.systemUptime - sceneOver >= HolidayVisit.pause, company.snoozedUntil == nil, company.focusUntil == nil else { return nil }
         let m = company.moment()
-        guard !m.presenting, !m.typing, !m.busy, undisturbed() else { return nil }
+        guard !m.eased, !m.presenting, !m.typing, !m.busy, undisturbed() else { return nil }
         return HolidayRoom.around(panel.frame, area: panel.screen?.visibleFrame ?? panel.frame, avoid: company.stripFrame, zoom: view.zoom).side
     }
     private func surprise() {

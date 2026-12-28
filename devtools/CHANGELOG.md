@@ -9,6 +9,126 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.32.0] — 2026-12-28
+
+A light terminal of its own for servers and logs, two solid characters, a companion that runs after the pointer, notifications you
+can look back at and switch off, and a Dev Buddy that draws less when the Mac is under load.
+
+### Added
+
+- **Fewer effects while the Mac is under load.** When the Mac is hot, short of memory, or busy for about 20 seconds, Dev Buddy
+  draws less by itself, by the same limits that colour its numbers: the buddy no longer strolls or bounces, the pointer
+  companion moves in fewer pictures, and the drawings on the pages come to rest. In serious trouble the buddy and the
+  companion hold still too. One quiet line on System and Health says so, with the app that uses the most and **Turn back on**.
+  Everything returns after three calm minutes. Settings › Experimental › **Effects** has the choice: fewer under load, always
+  all, always few. Warnings, notifications, answers to a click and the terminal are never lowered. Low Power Mode counts too.
+- **Pointer companion** (Settings › Experimental, off at first): the arrow becomes a small dot everywhere on the Mac, and a
+  black cat, a robot or Archi runs after it. It taps where you click, holds what you drag, rolls up while you scroll, gets
+  dizzy when you go round and round, and falls asleep when you leave it. It steps aside and fades when the pointer slows
+  down, so buttons stay readable, and its voice has a switch. The original pointers are kept on disk first and come back when
+  you switch it off, quit, or the app dies; if anything ever looks wrong, logging out and in resets them. With Reduce motion
+  on, only the dot shows. Archi has manners of its own: it stands guard with crossed arms, plays with a green flame, sleeps
+  on a throne of black rock and fire, strikes with a small red bolt where you click, hauls a red-hot chain out of the burning
+  ground while you scroll, in a sweat, and when you go round and round it roars and strikes the pointer with lightning.
+- **What is left today, on a small card beside the chat:** habits and the reminders you set, in the order of the day. Press one
+  and it leaves the list; **Done** at the bottom brings it back. The list button in the chat's header hides the card, and then
+  shows how many are left. The card opens on a lifelike lake under snowy mountains, a 3D view made by code in the
+  light of the hour and the weather outside: the day runs across the sky, and each thing to do hangs at its time.
+- **AI agents on this Mac can work with Dev Buddy**, over the MCP server that was already on port 4400: read and change goals,
+  habits, what you follow and the character library; read this Mac's health, open ports, AI usage and the news. Each change
+  shows at once, with the name the agent gives itself and an Undo. An agent needs the key in the app's support folder. The
+  Vault, keys, the clipboard, chats, the Terminal, settings and deleting for good are not offered.
+- **Talk back and forth with the buddy** (experimental, as the buddy is): the sound wave beside the chat's microphone. You
+  speak, it answers aloud and listens again. Each sentence is sent by itself, to a model on this Mac when there is one, and it
+  says so before the first time. Speak over it to stop it. Approvals still need their button. The microphone button works as
+  before: nothing is sent until you press Return.
+- **Cat 3D**, a thirteenth character for the buddy: the cat as a solid model. Its head, body and tail turn with the pointer, it
+  shows its back when it sulks, and it has every mood and color of the flat cat, which stays as it was. Its arms bend at the
+  elbow: it waves, swings them as it walks, and holds its book and its glass. It takes about 18 MB more memory while it moves.
+  The characters are chosen on two tabs, 2D and 3D, and the button below them always stays in the window.
+- **Archi**, a second solid character on the 3D tab: blue, stern and stocky, with a crest, glowing green eyes, two
+  feelers at the chin, a ringed tail, the hind legs of a horse and leather armour edged with bronze. It never bounces: it
+  breathes, and now and then plays with a green flame in its palm, takes a heavy breath, keeps watch over both shoulders,
+  stamps a hoof or puts its fists on its hips. Picked up, it scowls and struggles. Shaken, thrown or poked until it is angry,
+  it works itself up first, shaking while its eyes turn red, light gathers in its hand, and then red lightning jumps from its
+  finger to the pointer (only a drawing: clicks go through). None of this in quiet mode or with Reduce motion on.
+  It costs more than a flat character: about 17% of one core while it moves, next to nothing while it stands still (M1 Max).
+  Settings › Experimental › Effects › always few stops what it does by itself.
+- **A light terminal of its own**, under Dev › Terminal or ⌘K: tabs, find, and the servers in your `~/.ssh/config` one click
+  away. "View log" writes the command for Docker, pm2, journalctl or a file, with the last 200 lines and only the errors if
+  you like; you press Run. Add servers of your own (address, port, user, which key file, a note) and save the commands you use
+  often: a click types one, or runs it if you say so. Only the place of a key file is kept; keys and passwords stay with
+  macOS's own `ssh`. A tab keeps its last 10,000 lines in memory, never on the disk; the gear raises that to 200,000.
+  The line at the bottom shows lines kept, new lines a second, and the CPU and memory the tabs use.
+  A tab shows up to 16 screens side by side: drag a tab, a server or a screen's bar to where it should go, and the window
+  shows how it will be divided before you let go. "Type in all" sends what you type to every screen of the tab. The New tab
+  page finds a server, opens several at once, and keeps groups of screens; saved commands go in groups too. It is
+  dark or light as the Mac is, until you choose one of the two or Dev Buddy's own colours.
+  "Files" on a server opens this Mac and the server side by side: drag files or folders across, or press the copy button. A
+  long copy shows how far it is and the time left. It asks before replacing or deleting. Works with keys and ssh-agent; a
+  server that wants a password can only be used in the terminal.
+  It opens from the buddy too: Terminal in the right-click panel, or "open terminal" in the chat, which only brings the
+  window up. ⌃⌘F gives it the whole display, and two clicks on its top bar enlarge it as in other apps.
+  It starts at the Station: servers and groups, the SSH keys in `~/.ssh` (by name only), your commands, and a library of 60
+  ready ones for Docker, logs, services, network and more. A click types one and you press Return; the ones that change
+  something are marked. One terminal gets the whole width; the list on the left comes by itself when a tab has two or more
+  screens, to go from one to another and to add one. `⌘\` hides it.
+  The button at the top right, or `⌘J`, opens a panel beside the terminal, and it stays as you left it (in a narrow window it lies over
+  the terminal and leaves when you are done). It has two pages. **Commands**: your folders, and under them the library's subjects;
+  each command on two small lines, its name and what it will type. **History**: what you ran, by day, for this server or all, with
+  search; a click types a command again, and it can be copied or saved as a command. It is read off the screen when you press
+  Return, never from the keys, so a password that is not shown is never there; commands that look like they hold a password, a
+  token or a key are left out. It stays on this Mac, 1,000 commands and 90 days at most, and can be cleared or switched off.
+  Folders of commands fold, and so do the Station's sections; a search still finds what is inside.
+  Keys for what is done often: `⇧⌘T` opens a closed tab again, `⇧⌘D` picks what to add
+  beside a screen, `⇧⌘S` opens the files of its server, and `⌘/` shows all of them on one page. A Shortcuts button is always at
+  the bottom right, and a Terminal menu in the menu bar lists every action with its key.
+- **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
+  and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
+- **Notifications have a page** (Personal › Notifications). **Past** lists what Dev Buddy told you in the last 30 days, by day,
+  with a filter by kind; the same session again on the same day is one row with a count, and a click opens what the
+  notification opens. It is a file on this Mac that only you can read, and **Clear all** empties it. **On and off** has one
+  switch for all and one each for a waiting Claude session, Mac Health, a shared link and a new version. What you had chosen
+  is kept, and a notification has a button that turns its kind off.
+
+### Changed
+
+- With Reduce motion on, the drawing on the System page is drawn once for each reading instead of 15 times a second.
+- **A roomier chat:** the day's list and the lines of weather and news no longer sit over the conversation (news and what you
+  follow are in the **Brief** tab), the header is one line, and the box is one line until you write more. The questions at hand
+  show in an empty chat, or when you type `/`. An empty chat no longer loses its tabs and its box when the list is long.
+- Sharing a port refuses Dev Buddy's own port and says why: it only answers programs on this Mac.
+- Health › Limits: each group in the list has an icon and a title that stands out, with its items indented under it.
+- Health › Limits opens with four main measures instead of fourteen. The rest are under one button; any that is past its
+  limit, changed, switched off or has a suggestion shows by itself.
+- Charts have an axis with round numbers and a faint grid behind them: Limits, the last 30 days in Health, the
+  CPU, GPU, network and disk cards in System, usage per day and AI spend.
+- **Fewer notifications from Claude sessions:** the same session rings at most once in 15 minutes, and all sessions together at
+  most once in 5. Those that waited meanwhile come together in one notification, if they still wait. Mac Health is not held back.
+
+### Removed
+
+- "SITTING 52 min" in the menu bar, new in 1.31.0. The buddy still reminds you to take a break.
+
+### Fixed
+
+- **A notification opens what it is about:** a health alert opens Health at that alert, a waiting Claude session opens the
+  session (or the list of sessions), a shared link opens Ports, and an update opens About. When the panel is closed, the
+  keyboard goes back to the app you were in.
+- **A waiting Claude session opens even when it was archived since.** The link now names the session directly; before, Claude showed
+  a general page for one that was archived, and nothing when some of its own settings were off. What the buddy says opens the
+  same way: a health warning opens Health at that warning. The usage log notes which kind was clicked and what it opened, with no
+  title and no id.
+- **Voice said only that listening stopped by itself** when Dictation is off in macOS, and talking back and forth listened in
+  vain. Both now say so and open the right page of System Settings.
+- **The buddy with a model from Ollama** no longer thinks in silence before it answers: a Qwen model took over a minute, now
+  a second or two.
+- **A habit the buddy offered could go missing**, with the words after it, when the model closed its command with spaces. Words
+  copied from the buddy's own instructions no longer become a habit.
+- **A question drifting by in the chat could not be clicked** when it came up under a pointer that lay still, for example after
+  an answer. The first click now works.
+- **Paper theme:** the red button that confirms a delete shows its words again; they were white on white.
+
 ## [1.31.0] — 2026-12-25
 
 Much less processor time while it stands by, warning limits you set yourself, numbers under the buddy and in the menu bar

@@ -72,7 +72,7 @@ enum Permissions {
         let d = UserDefaults.standard
         return PermFeatures(autoPaste: d.bool(forKey: "clip.autoPaste"), autoDecode: d.bool(forKey: "clip.autoDecode"),
                             buddy: BuddySettings.on, buddyAgent: BuddySettings.agent,
-                            notifyWaiting: d.bool(forKey: AppDelegate.notifyWaitingKey), notifyHealth: AppControl.notifyHealth)
+                            notifyWaiting: NoticeKind.waiting.on(), notifyHealth: NoticeKind.health.on())
     }
 
     /// Locked Vault keys count as one: the AI pages miss them until they are unlocked.

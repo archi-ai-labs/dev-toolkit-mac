@@ -102,25 +102,28 @@ enum CallSound {
 final class CallBuffer: @unchecked Sendable {
     static let start = 960, most = 4800, keep = 1600
     private let lock = NSLock()
-    private var ring = [Int16](repeating: 0, count: CallBuffer.most), head = 0, count = 0, playing = false
+    private var ring: [Int16], head = 0, count = 0, playing = false
+    private let start: Int, most: Int, keep: Int
+    /// `times`: how many times the call's rate it plays at; the times above stay the same.
+    init(times: Int = 1) { start = Self.start * times; most = Self.most * times; keep = Self.keep * times; ring = [Int16](repeating: 0, count: most) }
 
     var waiting: Int { lock.withLock { count } }
     func put(_ s: [Int16]) {
         lock.withLock {
-            for v in s.suffix(Self.most) {
-                if count == Self.most { head = (head + count - Self.keep) % Self.most; count = Self.keep }
-                ring[(head + count) % Self.most] = v; count += 1
+            for v in s.suffix(most) {
+                if count == most { head = (head + count - keep) % most; count = keep }
+                ring[(head + count) % most] = v; count += 1
             }
         }
     }
     /// Fills `n` samples, −1…1. Called on the audio thread: no allocation.
     func take(_ out: UnsafeMutablePointer<Float>, _ n: Int) {
         lock.lock(); defer { lock.unlock() }
-        if !playing, count >= Self.start { playing = true }
+        if !playing, count >= start { playing = true }
         for i in 0..<n {
             guard playing, count > 0 else { playing = false; out[i] = 0; continue }
             out[i] = Float(ring[head]) / 32768
-            head = (head + 1) % Self.most; count -= 1
+            head = (head + 1) % most; count -= 1
         }
     }
     func clear() { lock.withLock { count = 0; playing = false } }

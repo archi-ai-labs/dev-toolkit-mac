@@ -58,8 +58,8 @@ enum HealthCLI {
         let active = HealthRules.alerts(history, t)
         let sent = store.state("alertsSent", as: [String: Double].self) ?? [:]
         let (send, state) = HealthRules.toNotify(active, sent: sent, now: s.ts, repeatHours: t.repeatHours)
-        // Switched off in Settings › General: not noted as sent either, so switching it on reports what is still wrong.
-        guard send.isEmpty || AppControl.notifyHealth else { return 0 }
+        // Switched off in Personal › Notifications: not noted as sent either, so switching it on reports what is still wrong.
+        guard send.isEmpty || NoticeKind.health.on() else { return 0 }
         store.setState("alertsSent", state)
         if !send.isEmpty { notify(send) }
         return 0
@@ -104,7 +104,7 @@ enum HealthCLI {
                 c.subtitle = "Mac Health"
                 if a.level == .bad { c.sound = .default }
                 let done = DispatchSemaphore(value: 0)
-                center.add(UNNotificationRequest(identifier: "mac-health.\(a.key)", content: c, trigger: nil)) { err in
+                NoticeSend.send(.health, id: Notice.health + a.key, c) { err in
                     if let err { log += "mac-health: notification failed: \(err.localizedDescription)\n" }
                     done.signal()
                 }
@@ -113,6 +113,7 @@ enum HealthCLI {
                 let esc = { (s: String) in s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") }
                 _ = HealthCollect.run("/usr/bin/osascript",
                     ["-e", "display notification \"\(esc(a.advice))\" with title \"\(esc(a.title))\" subtitle \"Mac Health\""])
+                NoticeLog.shared.add([NoticeSend.entry(.health, id: Notice.health + a.key, title: a.title, detail: a.advice)])
             }
         }
         return log

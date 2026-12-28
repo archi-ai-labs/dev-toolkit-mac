@@ -218,7 +218,7 @@ test('SSE Anthropic: mảnh cắt giữa chừng vẫn ra chữ', () => {
   assert.match(second.events[0].data, /Xin/);
 });
 
-test('Claude: system tách khỏi messages, phần ảnh bị từ chối', () => {
+test('Claude: system tách khỏi messages, ảnh được dịch', () => {
   const ok = toAnthropicBody({
     model: 'claude-haiku-5-5',
     max_tokens: 100,
@@ -247,7 +247,7 @@ test('Claude: system tách khỏi messages, phần ảnh bị từ chối', () =
   const image = toAnthropicBody({
     messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'http://x' } }] }],
   }, 'claude-haiku-5-5');
-  assert.match(image.error, /chữ/);
+  assert.deepEqual(image.body.messages, [{ role: 'user', content: [{ type: 'image', source: { type: 'url', url: 'http://x' } }] }]);
 });
 
 test('thiếu khóa hoặc model lạ: không gọi upstream', async () => {
@@ -643,7 +643,7 @@ test('nguồn im: 504, process vẫn nhận request sau đó', async () => {
   const gw = await gateway(createHandler({
     load: () => pointed(origin(fake)),
     env: { OPENROUTER_API_KEY: 'k' },
-    timeoutMs: { key: 200, local: 200 },
+    patience: { stream: 200, whole: 200 },
   }));
   try {
     const slow = await call(gw, 'POST', '/v1/chat/completions', {

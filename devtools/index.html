@@ -62,7 +62,7 @@ html[data-theme=paper]{color-scheme:light;
   --r-ctrl:0px;--r-card:0px;--r-nav:0px;--r-rail:2px;--r-kbd:0px;
   --elev:none;--card-shadow:none}
 html[data-theme=paper] body{line-height:1.55}
-html[data-theme=paper] .btn:not(.icon-only):not(.pri){background:transparent;border-width:0 0 1px;box-shadow:none}
+html[data-theme=paper] .btn:not(.icon-only):not(.pri):not(.danger){background:transparent;border-width:0 0 1px;box-shadow:none}
 html[data-theme=paper] :is(.inp,.sel,textarea,.dd-btn){background:transparent;border-width:0 0 1px;box-shadow:none}
 html[data-theme=paper] :is(.tool,.card,.set-block){background:transparent;border:0;border-bottom:1px solid var(--line);box-shadow:none}
 html[data-theme=carbon]{color-scheme:dark;
@@ -143,7 +143,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(.logo,.n
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .ng+.ng{margin:0;padding:0;border:0;width:auto}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav{padding:16px 8px;background:var(--col)}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav-h{font-size:17px;padding:0 10px 12px}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a:not([aria-current=page]){color:var(--mute)}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav :is(a,button):not([aria-current=page]){color:var(--mute)}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a .cnt .pv{color:#16181B}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .hero{background:none}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(.subtabs .ind,.slide-ind,.lang-seg .seg-thumb){background:var(--chip);box-shadow:none}
@@ -189,13 +189,14 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .subnav{display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 8px;background:var(--surface);border-right:1px solid var(--line);min-height:0;overflow:hidden auto;white-space:nowrap}
 /* The group's name as the column's title (F5, 15/12): sentence case, ink, bold; it says which group you are in. */
 .subnav-h{font:650 15px/1.3 var(--sans);letter-spacing:-.01em;color:var(--ink);padding:0 8px 10px}
-.subnav a{display:flex;align-items:center;gap:9px;height:34px;padding:0 9px;border-radius:var(--r-nav);color:var(--ink);text-decoration:none;font:500 13px var(--sans)}
-.subnav a svg{width:16px;height:16px;flex:none;color:var(--mute)}
-.subnav a:hover{background:var(--chip)}
+.subnav button{border:0;background:none;text-align:left;cursor:pointer}
+.subnav :is(a,button){display:flex;align-items:center;gap:9px;height:34px;padding:0 9px;border-radius:var(--r-nav);color:var(--ink);text-decoration:none;font:500 13px var(--sans)}
+.subnav :is(a,button) svg{width:16px;height:16px;flex:none;color:var(--mute)}
+.subnav :is(a,button):hover{background:var(--chip)}
 .subnav a[aria-current=page]{background:var(--chip);color:var(--ink);font-weight:600}
 .subnav a[aria-current=page] svg{color:var(--ink)}
 /* Opens another app, not a page here: ↗ at the end says so. */
-.subnav a .ext{margin-left:auto;color:var(--mute);font-size:12px}
+.subnav :is(a,button) .ext{margin-left:auto;color:var(--mute);font-size:12px}
 /* A count on a column link stands at the row's end: on the icon it ran into the words. */
 .subnav a{position:relative}
 .subnav a .cnt{margin-left:auto;display:flex}
@@ -203,7 +204,12 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .subnav a .cnt .pv.review{background:var(--warn);color:var(--surface)}
 .subnav a .cnt .pv.live{background:var(--acc);color:var(--acc-ink)}.subnav a .cnt .pv.wait{background:var(--warn);color:var(--surface)}
 /* A group's name inside the column: a heading, not one more item. Bold ink over lighter items, a line and space above it. */
-.subnav-sep{font:650 13.5px/1.3 var(--sans);color:var(--ink);margin:10px 10px 0;padding:12px 0 5px;border-top:1px solid var(--line)}
+/* The title of a group, in every list with groups (settings column, Health › Limits; grpTitle() draws it): ink, bold, larger than
+   its items, with a line and room above. The items under it are lighter and quieter, and start where its words start (.grp-in). */
+.subnav-sep,.grp-t{font:650 13.5px/1.3 var(--sans);color:var(--ink);margin:10px 10px 0;padding:12px 0 5px;border-top:1px solid var(--line)}
+.grp-t{display:flex;align-items:center;gap:8px}
+.grp-t .i{width:16px;height:16px;color:var(--ink)}
+.grp-in{font-weight:450;color:var(--mute)}
 .subnav a[data-sec]{height:32px;font-weight:450}
 .subnav a[data-sec]:not([aria-current=page]){color:var(--mute)}
 .subnav a[data-sec][aria-current=page]{font-weight:600}
@@ -243,8 +249,8 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
   --img-info:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='3' fill='%23949DA9'/%3E%3C/svg%3E");
 }}
 
-#sys,#ports,#health,#clipset,#set,#aiport{padding:16px 20px 32px}
-body[data-tab=sys] #sys,body[data-tab=ports] #ports,body[data-tab=health] #health,body[data-tab=clipset] #clipset,body[data-tab=set] #set,body[data-tab=aiport] #aiport{display:block}
+#sys,#ports,#health,#clipset,#set,#aiport,#notice{padding:16px 20px 32px}
+body[data-tab=sys] #sys,body[data-tab=ports] #ports,body[data-tab=health] #health,body[data-tab=clipset] #clipset,body[data-tab=set] #set,body[data-tab=aiport] #aiport,body[data-tab=notice] #notice{display:block}
 /* ---------- Clip (clipboard stack, history from the app, RAM only) ----------
    Two panes that fit the 600 px panel: a compact list (only it scrolls) and the chosen clip in full. */
 body[data-tab=clip] #clip{display:flex}
@@ -319,6 +325,13 @@ body[data-tab=cast] #cast{display:block}
 .cast-acts{display:flex;align-items:center;gap:6px;margin-top:auto}
 .cast-acts .n{margin-right:auto;padding-left:6px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
 .cast-none{grid-column:1/-1;padding:40px 16px;text-align:center;color:var(--mute)}
+/* What agents changed here, small under the list (devtools/macos/Agent). */
+#castAgents{margin-top:16px;font-size:12px;color:var(--mute)}
+#castAgents summary{cursor:pointer;min-height:28px;line-height:28px}
+#castAgents ul{list-style:none;margin:0;padding:0}
+#castAgents li{display:flex;align-items:center;gap:12px;padding:6px 0;border-top:1px solid var(--rule)}
+#castAgents li>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#castAgents li b{display:block;font-weight:500;color:var(--ink)}
 .cast-none p{margin:0 0 12px}
 #castUndo{position:sticky;bottom:12px;width:fit-content;margin:12px auto 0;padding:8px 8px 8px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--card-shadow)}
 /* ---------- Vault: names from the keychain, values never reach the page ---------- */
@@ -405,8 +418,19 @@ button.big.warn{color:var(--warn)}button.big.bad{color:var(--bad)}
 [data-m]:hover .qm{opacity:1;color:var(--acc)}
 .big.mx{color:var(--ink);font:650 26px/1 var(--mono);letter-spacing:-.04em;margin:-4px -6px -4px auto;padding:4px 6px}
 
-.spark{width:100%;height:46px;display:block;overflow:visible}
-.spark.sm{height:34px}
+/* The frame of a full-size chart (gxGrid): an axis at the left and below, a few round numbers with their unit above them, and faint
+   lines behind the data. .gx-p holds the drawing, .gx-x is the time under it. Not for tiles, the menu bar or the buddy: too small. */
+:root{--gx-line:color-mix(in srgb,var(--ink) 9%,transparent);--gx-axis:color-mix(in srgb,var(--ink) 40%,transparent)}
+.gx-p{--gx-w:34px;position:relative;margin:26px 0 0 var(--gx-w)}
+.gx-p svg{position:relative;display:block;width:100%}
+.gx{position:absolute;inset:0;border:solid var(--gx-axis);border-width:0 0 1px 1px;pointer-events:none;font:11px/14px var(--sans);font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.gx i{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--gx-line);font-style:normal}
+.gx i[data-lo]{border-color:transparent}
+.gx b{position:absolute;right:100%;margin:-7px 6px 0 0;font-weight:400}
+.gx small{position:absolute;bottom:100%;left:calc(-1*var(--gx-w));margin-bottom:8px;font-size:inherit}
+.gx-x{display:flex;justify-content:space-between;gap:8px;margin:4px 0 0 34px;font-size:11px;line-height:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.card>.gx-x{margin-top:-4px}
+.spark{width:100%;height:56px;display:block;overflow:visible}
 .meter{display:flex;height:7px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .meter i{display:block;height:100%;transition:width var(--dur-data) var(--ease-std)}   /* data moving to its new value */
 .meter i + i{box-shadow:-1px 0 0 var(--surface)}
@@ -795,7 +819,7 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 .cn-r.hd{min-height:22px;border-top:1px solid var(--rule);padding-top:10px;color:var(--mute);font-size:12px}.cn-r.hd .n{font-weight:500}
 .cn-f{display:flex;align-items:end;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}.cn-f p{flex:1;margin:0;font-size:12px;line-height:18px;color:var(--mute)}.cn-f div{display:flex;gap:8px}
 .cn-sum{display:flex;gap:34px;margin:12px 0 14px}.cn-sum .cn-big{margin:0;font-size:28px}
-.cn-days{display:block;width:100%;height:58px;margin-bottom:12px}.cn-days text{font:11px var(--sans);fill:var(--mute)}
+.cn-days svg{height:56px}.cn-days+.gx-x{margin-bottom:12px}
 .cn-src{display:grid;grid-template-columns:minmax(0,1fr) 64px 92px;gap:0 8px;padding:8px 0;border-top:1px solid var(--rule);font-size:13px;line-height:19px;font-variant-numeric:tabular-nums}
 .cn-src small{display:block;font-size:12px;color:var(--mute)}.cn-src>span{text-align:right;font-weight:600}.cn-src>.m{font-weight:500;color:var(--mute)}
 /* Dev Buddy, small and wide */
@@ -936,10 +960,10 @@ button.dev-ans:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;bo
 .dev-ans .k{display:inline-flex;align-items:center;gap:5px;color:var(--mute);font-size:12px}
 .dev-ans .k .i{width:13px;height:13px}.dev-ans .k.go .i{transform:rotate(-90deg)}
 /* Dev and its tools have one header line: the name and the tabs. No big number, no pattern: the box is the page. */
-html body :is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero{display:flex;align-items:center;gap:16px;height:auto;min-height:52px;padding:8px 20px;box-sizing:border-box}
-:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero :is(.hero-top,.hero-big,.hero-sub,[data-hl]){display:none}
-:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero h1{flex:none;gap:6px;font-size:0}
-:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero h1 b{font-size:15px}
+html body :is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt,#notice)>.hero{display:flex;align-items:center;gap:16px;height:auto;min-height:52px;padding:8px 20px;box-sizing:border-box}
+:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt,#notice)>.hero :is(.hero-top,.hero-big,.hero-sub,[data-hl]){display:none}
+:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt,#notice)>.hero h1{flex:none;gap:6px;font-size:0}
+:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt,#notice)>.hero h1 b{font-size:15px}
 .hero :is(.subtabs,.jtabs){min-width:0}
 /* a card alone on its tab is already named by the tab */
 :is(#ts,#json,#enc,#chain,#gen,#cmd,#yt) .tool.solo>h2{display:none}
@@ -992,7 +1016,7 @@ html body :is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero{display:flex;align
 #h-set h1 b{display:none}
 #h-set h1 [data-hl]{font-size:15px;font-weight:650;color:var(--ink)}
 #set:not([data-sec=perm],[data-sec=usage]) .hero-big{display:none}
-#sys>.hero.pg,#ports>.hero.pg,#health>.hero.pg,#clipset>.hero.pg,#set>.hero.pg,#aiport>.hero.pg{margin:-16px -20px 16px}
+#sys>.hero.pg,#ports>.hero.pg,#health>.hero.pg,#clipset>.hero.pg,#set>.hero.pg,#aiport>.hero.pg,#notice>.hero.pg{margin:-16px -20px 16px}
 .ai-d{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
 .ai-scene-box{position:relative;height:max(380px,calc(100vh - var(--hero-h) - 32px));border:1px solid var(--rule);border-radius:var(--r-card);background:radial-gradient(120% 90% at 40% 30%,color-mix(in srgb,var(--surface) 70%,var(--bg)),var(--bg));overflow:hidden}
 .ai-scene{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -1158,14 +1182,22 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lim-bar{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;margin:0 20px 8px;padding:7px 8px 7px 14px;border-radius:var(--r-card);background:var(--surface);box-shadow:0 0 0 1px var(--line)}
 .lim-bar[data-lv=bad]{background:var(--bad-bg)}
 .lim-bar p{flex:1;margin:0;min-width:0}.lim-bar small{margin-left:8px;font-size:12px;color:var(--mute)}
-.lim-two{flex:1;min-height:0;display:grid;grid-template-columns:262px minmax(0,1fr)}
+.lim-two{flex:1;min-height:0;display:grid;grid-template-columns:var(--lim-l,296px) minmax(0,1fr)}
+/* Letters of one width (Carbon, Phosphor) need more room. */
+html:is([data-theme=carbon],[data-theme=phosphor]) .lim{--lim-l:312px}
+html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .lim-l{overflow:auto;overscroll-behavior:contain;padding:0 8px 12px 12px}
-.lim-l p{margin:0;padding:8px 10px 3px;font-size:12px;font-weight:600;color:var(--mute)}
-.lim-l button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 10px;border-radius:var(--r-ctrl);cursor:pointer}
-.lim-l button:hover{background:var(--hover)}
-.lim-l [aria-current=true]{background:var(--chip);font-weight:600}
-.lim-l .i{flex:none;width:14px;height:14px;color:var(--acc)}
-.lim-l .v{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* All 14 rows, three titles and the button: the whole list in a 600 px window. */
+.lim-l .grp-t{margin-top:6px;padding:8px 0 4px}.lim-l>:first-child .grp-t{margin-top:0;padding-top:3px;border:0}
+.lim-l button{position:relative;display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 10px 0 34px;border:0;background:none;text-align:left;border-radius:var(--r-ctrl);cursor:pointer}
+.lim-l[data-all] button{height:28px}
+.lim-l button:not([aria-current=true]):hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.lim-l button>:first-child{white-space:nowrap}
+.lim-l [aria-current=true]{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);font-weight:600}
+.lim-l button .i{position:absolute;left:11px;width:14px;height:14px;color:var(--acc)}   /* a suggestion: under the icon of the group */
+.lim-l .lim-more{margin-top:8px;color:var(--mute);font-weight:500}.lim-l .lim-more:hover{color:var(--ink)}
+.lim-l .lim-more .i{color:inherit}.lim-l [aria-expanded=true] .i{transform:rotate(180deg)}
+.lim-l .v{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.lim-l .v.ok{color:var(--ink)}
 .lim .off{color:var(--mute);font-weight:400}
 .lim .warn{color:var(--warn)}.lim .bad{display:inline-flex;color:var(--bad)}
 .lim .bad::before{content:none}
@@ -1177,7 +1209,8 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lim-d header .tgl{margin-left:auto}
 .lim-n{display:flex;align-items:baseline;gap:8px;margin:0;font:600 34px/40px var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .lim-n small{font-size:13px;font-weight:400;letter-spacing:0;color:var(--mute)}
-.lim-p{position:relative;flex:1;min-height:110px;max-height:340px;margin:14px 84px 0 0;border-bottom:1px solid var(--line);touch-action:none}
+.lim-p{position:relative;flex:1;min-height:110px;max-height:340px;--gx-w:42px;margin:26px 84px 0 var(--gx-w);touch-action:none}
+.lim-p .gx{font-size:12px}
 .lim-p svg{position:absolute;inset:0;width:100%;height:100%}
 .lim-p .none{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute)}
 .lim-ln{position:absolute;left:0;right:-84px;height:28px;margin-top:-14px;display:flex;align-items:center;cursor:grab}
@@ -1187,7 +1220,8 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lim-ln span::before{content:"";width:7px;height:4px;box-sizing:content-box;border:solid currentColor;border-width:1px 0;opacity:.8}
 .lim-gh{position:absolute;left:0;right:0;border-top:2px dashed var(--c);pointer-events:none}
 .lim-ax+.lim-fs{margin-top:16px}
-.lim-ax{display:flex;justify-content:space-between;margin:4px 84px 0 0;font-size:12px;color:var(--mute)}
+.lim-ax{position:relative;height:18px;margin:4px 84px 0 42px;font-size:12px;line-height:18px;color:var(--mute);font-variant-numeric:tabular-nums}
+.lim-ax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .lim-ln:focus-visible{outline:none}.lim-ln:focus-visible span{outline:2px solid var(--acc);outline-offset:2px}
 .lim-dim{opacity:.45}.lim-dim .lim-ln{pointer-events:none}
 .lim-fs{flex:none;display:flex;align-items:flex-end;gap:20px;margin-top:8px}
@@ -1218,7 +1252,7 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lim-who small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
 .lim-dlg summary{margin-top:10px;font-size:12.500px;color:var(--mute);cursor:pointer}
 .lim-dlg pre{max-height:150px;overflow:auto;margin:8px 0 0;padding:9px 11px;border-radius:10px;background:var(--hover);font:11px/16px var(--mono);white-space:pre}
-@media (max-width:760px){.lim-say{top:auto;bottom:14px;right:20px}.lim{height:auto}.lim-two{grid-template-columns:minmax(0,1fr)}.lim-l{max-height:190px}.lim-p{flex:none;height:180px}.lim-d{padding-top:12px}.lim-fs{flex-wrap:wrap}.lim-bar{flex-wrap:wrap}}
+@media (max-width:760px){.lim-say{top:auto;bottom:14px;right:20px}.lim{height:auto}.lim-two{grid-template-columns:minmax(0,1fr)}.lim-l[data-all]{max-height:340px}.lim-p{flex:none;height:180px}.lim-ax [data-odd]{display:none}.lim-d{padding-top:12px}.lim-fs{flex-wrap:wrap}.lim-bar{flex-wrap:wrap}}
 /* ---------- Máy › Cổng › Chia sẻ ra internet (Tools/Tunnel.swift) ---------- */
 .tun .hl-alert{margin-bottom:10px}
 .tun-acts{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
@@ -1241,15 +1275,13 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .hl-chart{margin:0;position:relative}
 .hl-chart figcaption{display:flex;align-items:baseline;gap:8px;font-size:12.5px;font-weight:600;color:var(--mute)}
 .hl-chart figcaption b{margin-left:auto;font:650 13px var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
-.hl-chart svg{display:block;width:100%;height:92px;margin-top:8px;overflow:visible}
+.hl-chart svg{height:92px;overflow:visible}
 .hl-chart .bar{fill:var(--acc)}.hl-chart .bar.over{fill:var(--warn)}
 .hl-chart .hov{fill:var(--hover);opacity:0}.hl-chart .hov.on{opacity:1}
 .hl-chart .lim{stroke:var(--warn);stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
-.hl-chart .base{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
 .hl-chart .ln{fill:none;stroke:var(--acc);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.hl-axis{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:11px;color:var(--faint)}
-.hl-axis .lim-l{color:var(--warn)}
-.hl-empty{display:grid;place-items:center;height:92px;margin-top:8px;border:1px dashed var(--line);border-radius:8px;color:var(--faint);font-size:12px;text-align:center;padding:0 12px}
+.hl-chart .lim-t{color:var(--warn)}
+.hl-empty{display:grid;place-items:center;height:92px;margin-top:26px;border:1px dashed var(--line);border-radius:8px;color:var(--faint);font-size:12px;text-align:center;padding:0 12px}
 .hl-tip{position:absolute;z-index:5;pointer-events:none;background:var(--ink);color:var(--surface);font-size:11.5px;padding:4px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-100%)}
 :is(.hl-procs,.ap) table{width:100%;border-collapse:collapse;font-size:12.5px}
 :is(.hl-procs,.ap) td{padding:4px 0;border-top:1px solid var(--rule);vertical-align:baseline}
@@ -1659,8 +1691,8 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .us-sec{margin:0 0 14px}
 .us-sec h3{margin:0 0 6px;font-size:13px;font-weight:650}
 .us-sec .help{margin:0 0 8px;font-size:12px}
-.us-chart{display:block;width:100%;height:150px}
-.us-chart text{fill:var(--mute);font:11px var(--sans)}
+.us-chart{height:130px}
+.us-x{position:relative;height:14px}.us-x span{position:absolute}
 .us-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px;font-size:12px;color:var(--mute)}
 .us-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .us-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
@@ -1675,6 +1707,43 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .us-tbl .n{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}
 .us-empty{padding:18px 4px;color:var(--mute)}
 .us-note{margin:8px 0 0;font-size:12px;color:var(--mute)}
+/* One quiet line: the Mac is in trouble, so less moves (easePaint). It opens and closes in place; nothing below jumps. */
+.ease-l{display:grid;grid-template-rows:0fr;visibility:hidden;font-size:13px;color:var(--mute);transition:grid-template-rows var(--dur-data) var(--ease-std),visibility var(--dur-data)}
+.ease-l.on{grid-template-rows:1fr;visibility:visible}
+.ease-l>div{overflow:hidden;min-height:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px}
+.ease-l button{all:unset;cursor:pointer;font-weight:600;color:var(--acc);padding:4px 2px}
+.ease-l>div>*{margin:0 0 10px}
+.ease-l button:hover{text-decoration:underline}.ease-l button:focus-visible{outline:2px solid var(--acc);outline-offset:-1px;border-radius:4px}
+/* Personal › Notifications: what was sent, and the switches. */
+#notice[data-side=told] #set-notice,#notice[data-side=set] #set-told{display:none}
+#set-notice .krow2[hidden],#set-notice .kfx[hidden]{display:none}
+#set-notice .krow2>.i{flex:none;width:16px;height:16px;color:var(--mute)}
+#set-notice .krow2 h2{margin:0}
+#set-notice .krow2 h2 label{flex:1;cursor:pointer}
+#set-notice .nt-ask .kfx{flex:1;color:var(--ink)}
+#set-notice .nt-ask .i{color:var(--warn)}
+.tgl[aria-disabled=true]{opacity:.45;cursor:default}
+.told-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.told-bar[hidden]{display:none}
+.told-bar .seg{flex-wrap:wrap}
+.told-bar .seg .i{width:14px;height:14px}
+.told-do{display:flex;gap:8px;margin-left:auto}
+#set-told .told-day{margin:22px 0 4px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:13.5px;font-weight:650}
+.told-r{display:grid;grid-template-columns:44px 104px minmax(0,1fr) auto 12px;align-items:center;gap:12px;width:100%;min-height:40px;padding:6px 4px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.told-r:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.told-r:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.told-r time,.told-r .told-n{font:12.5px var(--num);font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.told-k{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.told-k .i{flex:none;width:14px;height:14px}
+.told-t{min-width:0}
+.told-t b,.told-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.told-t b{font-weight:550}
+.told-t small{font-size:12px;color:var(--mute)}
+.told-more{margin:12px auto 0;display:block}
+.told-none{display:grid;justify-items:center;gap:8px;padding:48px 20px;text-align:center;color:var(--mute)}
+.told-none .i{width:28px;height:28px}
+.told-none b{color:var(--ink);font-size:15px}
+@media (max-width:600px){.told-r{grid-template-columns:44px minmax(0,1fr) auto;gap:2px 10px}.told-k{grid-column:2;grid-row:1}.told-t{grid-column:2/4;grid-row:2}.told-r .told-n{grid-column:3;grid-row:1}.told-r .lab-ch{display:none}}
 /* Settings › Work mode: two switches, the Remote display, then what the Mac reports now. */
 #set-work .work-warn{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--warn)}
 #set-work [hidden]{display:none}
@@ -1779,6 +1848,7 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 #set-lab .looks .tn,#set-lab .models .tn{border-top:0;font-size:13px;padding-top:4px}
 #set-lab .models{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 #set-lab .models .tn{overflow-wrap:anywhere}
+#set-lab #petTips{margin-top:12px}
 #set-lab .us-note{margin:0 0 12px;max-width:66ch;font-size:13px}
 .lab-port{max-width:240px}
 .lab-code{display:flex;align-items:center;gap:8px;margin:0 0 12px;flex-wrap:wrap}
@@ -2133,6 +2203,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <a href="#generate" data-tab="gen" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Generate</a>
   <a href="#commands" data-tab="cmd" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Commands</a>
   <a href="#youtube" data-tab="yt" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>YouTube</a>
+  <button type="button" data-g="dev" data-ext="terminal" title="Open the terminal in its own window" hidden><svg class="i" aria-hidden="true"><use href="#i-server"/></svg>Terminal<span class="ext" aria-hidden="true">↗</span></button>
   <a href="#now" data-tab="now" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>Overview</a>
   <a href="#sessions" data-tab="nowsess" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Sessions<span class="cnt" id="sessNav"></span></a>
   <a href="#ai-port" data-tab="aiport" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>AI port</a>
@@ -2147,6 +2218,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <a href="#today" data-tab="habittoday" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Today<span class="cnt" id="todayNav"></span></a>
   <a href="#habits" data-tab="habits" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Habits</a>
   <a href="#week" data-tab="habitweek" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>This week</a>
+  <a href="#notices" data-tab="notice" data-g="me" id="navNotice" hidden><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>Notifications</a>
   <a href="#menubar" data-tab="menubar" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-menubar"/></svg>Menu bar</a>
   <a href="#characters" data-tab="cast" data-g="clip" id="navCast" hidden><svg class="i" aria-hidden="true"><use href="#i-me"/></svg>Character library</a>
   <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
@@ -2454,6 +2526,28 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 </main>
 
 <!-- ================= PERSONAL › HABITS (Habits/, drawn by the app's own view over this) ================= -->
+<main id="notice" class="view page" data-side="told" aria-labelledby="noticeH">
+  <section class="hero pg" id="h-notice"><h1 id="noticeH"><b>Notifications</b></h1><div class="subtabs own" id="noticeTabs" role="tablist" aria-label="Notifications"><span class="ind" aria-hidden="true"></span>
+    <button type="button" role="tab" id="ntTabTold" data-side="told" aria-controls="set-told"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Past</button>
+    <button type="button" role="tab" id="ntTabSet" data-side="set" aria-controls="set-notice"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>On and off</button></div></section>
+  <section class="set-block" id="set-notice" role="tabpanel" aria-labelledby="ntTabSet">
+    <div class="kblk">
+      <div class="krow2"><h2 class="kt" id="setNoticeH"><label for="ntAll">All notifications</label></h2><button class="tgl" type="button" role="switch" aria-checked="true" id="ntAll"></button></div>
+      <div class="krow2 nt-ask" id="ntAsk" hidden><span class="kfx"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg><span>macOS does not let Dev Buddy show notifications yet</span></span><button type="button" class="btn sm" id="ntAskGo">Open Permissions</button></div>
+    </div>
+    <div class="kblk" id="ntKinds" role="group" aria-labelledby="ntKindsH">
+      <h2 id="ntKindsH">Notify me when</h2>
+      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg><label class="kt" for="ntWaiting"><span class="tipped" tabindex="0" data-tip="Each session at most once in 15 minutes.&#10;All sessions together at most once in 5 minutes.&#10;One that is still waiting is told after that.">A Claude session waits for me</span></label><span class="kfx" id="ntWaitingFx" hidden>needs the NOW server</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntWaiting"></button></div>
+      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg><label class="kt" for="ntHealth">Mac Health finds a problem</label><span class="kfx" id="ntHealthFx" hidden>automatic readings are off</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntHealth"></button></div>
+      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg><label class="kt" for="ntLink">The link to a shared port is open</label><button class="tgl" type="button" role="switch" aria-checked="false" id="ntLink"></button></div>
+      <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><label class="kt" for="ntUpdate">A new Dev Buddy is out</label><button class="tgl" type="button" role="switch" aria-checked="false" id="ntUpdate"></button></div>
+    </div>
+  </section>
+  <section class="set-block" id="set-told" role="tabpanel" aria-labelledby="ntTabTold">
+    <div class="told-bar"><div class="seg" id="toldKind" role="group" aria-label="Kind" data-no-tr></div><span class="told-do"><button type="button" class="btn sm" id="toldClear">Clear all…</button></span></div>
+    <div id="toldList" data-no-tr></div>
+  </section>
+</main>
 <main id="habits" class="view">
   <div class="now-state" id="habitState" role="status" hidden><p id="habitMsg">Habits are not available in this copy of Dev Buddy.</p></div>
 </main>
@@ -2681,6 +2775,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <input class="inp" id="castQ" type="search" placeholder="Search by name, job or prompt" aria-label="Search the characters" autocomplete="off" spellcheck="false" hidden>
   <ul class="cast-grid" id="castList" aria-label="Character library" data-no-tr></ul>
   <p id="castUndo" role="status" data-no-tr hidden></p>
+  <details id="castAgents" data-no-tr hidden><summary></summary><ul></ul><p role="status" hidden></p></details>
 </main>
 <main id="clipset" class="view page">
   <section class="hero pg" id="h-clipset"><div class="hero-top"></div><h1><b>Clipboard settings</b> · <span data-hl></span></h1><span class="hero-big" data-big></span><div class="hero-sub"><span data-sub></span></div></section>
@@ -2713,18 +2808,14 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   </section>
   <section class="set-block" id="set-app" aria-labelledby="setAppH">
     <div class="kblk">
-      <h2 id="setAppH">Notify me when</h2>
-      <div class="krow2"><label class="kt" for="ntWait">A Claude session waits for me</label><span class="kfx" id="ntWaitFx">needs the NOW server</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntWait"></button></div>
-      <div class="krow2"><label class="kt" for="ntHealth">Mac Health finds a problem</label><span class="kfx" id="ntHealthFx">automatic readings are off</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntHealth"></button></div>
-    </div>
-    <div class="kblk">
-      <h2>Turning on and off</h2>
+      <h2 id="setAppH">Turning on and off</h2>
       <div class="krow2"><label class="kt" for="appServer"><span class="tipped" tabindex="0" data-tip="Runs the AI tab, the AI port and MCP.&#10;Claude Haiku and OpenRouter translate through it.&#10;Apple Translation works without it.">NOW server</span></label><span class="kfx" id="appServerFx" role="status"></span><button class="tgl" type="button" role="switch" aria-checked="false" id="appServer"></button></div>
       <p class="set-err" id="appErr" role="alert" hidden></p>
       <div class="krow2"><label class="kt" for="appLogin">Open when the Mac starts</label><span class="kfx" id="appLoginFx" hidden>waiting for your OK in System Settings</span><button class="tgl" type="button" role="switch" aria-checked="false" id="appLogin"></button></div>
       <div class="krow2"><span class="kt">Open again after quitting</span><span class="kfx"><kbd data-no-tr>⌘</kbd><kbd data-no-tr>Space</kbd><span>then type</span><b data-no-tr>Dev Buddy</b></span></div>
       <div class="krow2"><span class="kt"><span class="tipped" tabindex="0" data-tip="Quit closes the menu bar app.&#10;The NOW server and Mac Health readings keep running.&#10;Turn off completely stops those too.">Quit</span></span><button type="button" class="btn sm" id="appQuit">Quit Dev Buddy</button><button type="button" class="btn sm" id="appOff">Turn off completely…</button></div>
     </div>
+    <div class="kblk"><button type="button" class="lab-go" id="appNotices"><span class="kt">Notifications</span><span class="kfx">Personal</span><span class="lab-ch" aria-hidden="true">›</span></button></div>
   </section>
   <section class="set-block" id="set-work" aria-labelledby="setWorkH">
     <div class="kblk">
@@ -2767,6 +2858,23 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <button type="button" class="lab-more" id="labAIMore" aria-expanded="false" data-no-tr hidden></button>
       <div id="labAIRest" role="list" data-no-tr hidden></div>
       <p class="set-err" id="labModelErr" role="alert" hidden></p>
+    </div>
+    <div class="kblk" id="labPetBlk">
+      <h2>Pointer companion</h2>
+      <p class="us-note">The arrow becomes a small dot, everywhere on this Mac, and a cat, a robot or Archi follows it. Your own pointer comes back when you switch this off or quit Dev Buddy. No permission needed.</p>
+      <div class="krow2"><label class="kt" for="petOn">Follow my pointer</label><span class="kfx" id="petStill" hidden>only the dot, because Reduce motion is on</span><button class="tgl" type="button" role="switch" aria-checked="false" id="petOn"></button></div>
+      <p class="set-err" id="petErr" role="alert" data-no-tr hidden></p>
+      <div id="labPet" hidden>
+        <div class="krow2"><span class="kt" id="petKindsH">Companion</span><div class="set-choice" id="petKinds" role="radiogroup" aria-labelledby="petKindsH" data-no-tr></div></div>
+        <div class="krow2"><label class="kt" for="petYields">Make room for buttons</label><span class="kfx">steps aside and fades when the pointer slows down</span><button class="tgl" type="button" role="switch" aria-checked="false" id="petYields"></button></div>
+        <div class="krow2"><label class="kt" for="petSounds">Let it be heard</label><button type="button" class="btn sm" id="petHear">Listen</button><button class="tgl" type="button" role="switch" aria-checked="false" id="petSounds"></button></div>
+        <p class="us-note" id="petTips">Move quickly to and fro to stroke it, go round a few times to make it dizzy, leave it alone and it falls asleep.</p>
+      </div>
+    </div>
+    <div class="kblk" id="labEaseBlk">
+      <h2 id="labEaseH">Effects</h2>
+      <p class="us-note">What moves by itself: the buddy, the pointer companion and the drawings on the pages. Warnings and answers to your clicks stay as they are.</p>
+      <div class="set-choice" id="labEase" role="radiogroup" aria-labelledby="labEaseH" data-no-tr></div>
     </div>
     <div class="kblk" data-lab="look">
       <h2 id="labLooksH">Character</h2>
@@ -2954,6 +3062,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 </main>
 <main id="sys" class="view page">
   <section class="hero pg" id="h-sys"><div class="hero-top"><button class="pill" id="sysAll" hidden></button></div><h1><b>System</b></h1><div class="hero-sub"><span class="hc" id="sysHost"></span></div></section>
+  <div class="ease-l" role="status" data-no-tr><div></div></div>
   <section class="xray" aria-label="Your Mac, drawn from live measurements">
     <p id="xm"></p>
     <div id="xb"><div class="xm-c"></div><svg id="xr" viewBox="196 -4 372 314" role="img" aria-label="The Mac's CPU, memory, disk and Wi-Fi"></svg><div class="xm-c"></div></div>
@@ -2961,7 +3070,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <div class="sys-grid">
     <section class="card" id="cCpu"><button class="card-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
       <div class="card-h"><svg class="i"><use href="#i-chip"/></svg>CPU<button class="pill" data-pill></button><button class="big mx" data-m="cpu" data-big></button></div>
-      <svg class="spark" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="gx-p"><svg class="spark" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="gx-x" aria-hidden="true"><span>2 min ago</span><span>Now</span></div>
       <div class="meter"></div>
       <div class="legend"></div>
       <div class="note chip-n"><button class="mx" data-m="load" data-load></button><button class="mx" data-heat data-m="chipt" hidden></button><button class="mx" data-slow data-m="thermal" hidden></button></div>
@@ -2969,7 +3078,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     </section>
     <section class="card" id="cGpu"><button class="card-x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
       <div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>GPU<button class="pill" data-pill></button><b class="big" data-big></b></div>
-      <svg class="spark" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="gx-p"><svg class="spark" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="gx-x" aria-hidden="true"><span>2 min ago</span><span>Now</span></div>
       <div class="note chip-n"><button class="mx" data-heat data-m="gput" hidden></button><button class="mx" data-slow data-m="thermal" hidden></button><span data-note></span></div>
       <div class="ap"><h2>Using the most<small class="ap-t" data-apps-t="gpu"></small></h2><div data-apps="gpu"></div></div>
     </section>
@@ -2985,7 +3094,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
         <div><small><i style="background:var(--acc)"></i>Receiving</small><b data-rx></b></div>
         <div><small><i style="background:var(--m)"></i>Sending<span class="qm" style="margin-left:auto">?</span></small><b data-tx></b></div>
       </div>
-      <svg class="spark sm" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="gx-p"><svg class="spark" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="gx-x" aria-hidden="true"><span>2 min ago</span><span>Now</span></div>
       <div class="tiles" data-tiles></div>
       <div class="kv" data-kv></div>
     </section>
@@ -2998,7 +3107,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
         <div><small><i style="background:var(--k)"></i>Read</small><b data-rd></b></div>
         <div><small><i style="background:var(--sys)"></i>Write<span class="qm" style="margin-left:auto">?</span></small><b data-wr></b></div>
       </div>
-      <svg class="spark sm" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="gx-p"><svg class="spark" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="gx-x" aria-hidden="true"><span>2 min ago</span><span>Now</span></div>
     </section>
     <section class="card" id="cBat"><button class="card-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
       <div class="card-h"><svg viewBox="0 0 16 16"><rect x="1.75" y="4.5" width="11" height="7" rx="1.5"/><path d="M14.25 7v2"/></svg>Battery<button class="pill" data-pill></button><button class="big mx" data-m="batt" data-big></button></div>
@@ -3046,6 +3155,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <button type="button" class="btn sm" id="healthNow"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Measure now</button></div><h1><b>Mac health</b> · <span data-hl>Battery, SSD and memory</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div id="healthBox">
     <div id="hlAlerts"></div>
+    <div class="ease-l" role="status" data-no-tr><div></div></div>
     <div class="hl-grid">
       <section class="card" id="hlBat"><div class="card-h"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="4.5" width="11" height="7" rx="1.5"/><path d="M14.25 7v2"/></svg>Battery<button type="button" class="hl-det" data-det="bat" aria-haspopup="dialog" aria-label="Battery details" title="Battery details"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button></div><div class="hl-body"></div></section>
       <section class="card" id="hlSsd"><div class="card-h"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="3.5" width="12.5" height="9" rx="1.5"/><path d="M1.75 9.5h12.5M11.5 11h.01"/></svg>SSD<button type="button" class="hl-det" data-det="ssd" aria-haspopup="dialog" aria-label="SSD details" title="SSD details"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button></div><div class="hl-body"></div></section>
@@ -3260,6 +3370,8 @@ const VI_STATIC = {
   "Who started something decides. What you asked for (a finished command, your reminders, the focus timer, something you drop on it) comes at every level, and so does what needs you (a waiting Claude session, memory almost full, a watched port). The level decides only the rest. It waits while you type, are away, on a call or showing slides; and what you close three times in a row stays quiet for a day.": "Ai bắt đầu thì quyết định. Việc bạn nhờ (lệnh chạy xong, lời hẹn, hẹn giờ tập trung, thứ bạn thả lên nhân vật) đến ở mọi mức, việc cần bạn (phiên Claude chờ, máy sắp hết bộ nhớ, cổng đang canh) cũng vậy. Mức năng nổ chỉ quyết phần còn lại. Nhân vật chờ khi bạn đang gõ, vắng mặt, đang gọi hay trình chiếu; thứ gì bạn đóng ba lần liền thì im một ngày.",
   "Sit on the window I work in": "Ngồi trên cửa sổ đang dùng",
   "Lively only": "Chỉ ở mức Năng nổ",
+  "Effects": "Hiệu ứng",
+  "What moves by itself: the buddy, the pointer companion and the drawings on the pages. Warnings and answers to your clicks stay as they are.": "Những thứ tự chuyển động: nhân vật, con vật cạnh con trỏ và hình vẽ trên các trang. Cảnh báo và phản hồi khi bạn bấm vẫn giữ nguyên.",
   "Ports to watch": "Cổng cần canh",
   "e.g. 3000, 5173": "VD: 3000, 5173",
   "It says when a server on one of these starts or stops. Up to 8, separated by commas.": "Nhân vật báo khi server ở một trong các cổng này bật hay tắt. Tối đa 8 cổng, cách nhau bằng dấu phẩy.",
@@ -3304,6 +3416,15 @@ const VI_STATIC = {
   "readings, instructions, memory": "số liệu máy, lời dặn, ghi nhớ",
   "Tasks on this Mac": "Giao việc trên máy",
   "mouse and keyboard, after you approve": "dùng chuột và bàn phím, sau khi bạn duyệt",
+  "Pointer companion": "Bạn đi theo chuột",
+  "The arrow becomes a small dot, everywhere on this Mac, and a cat, a robot or Archi follows it. Your own pointer comes back when you switch this off or quit Dev Buddy. No permission needed.": "Mũi tên thành một chấm nhỏ trên cả máy, và một con mèo, robot hoặc Archi đi theo. Chuột gốc trở lại khi bạn tắt mục này hoặc thoát Dev Buddy. Không cần quyền nào.",
+  "Follow my pointer": "Đi theo chuột",
+  "only the dot, because Reduce motion is on": "chỉ có chấm nhỏ, vì máy đang bật Giảm chuyển động",
+  "Companion": "Nhân vật",
+  "Make room for buttons": "Nhường chỗ cho nút",
+  "steps aside and fades when the pointer slows down": "né ra và mờ đi khi chuột chậm lại",
+  "Let it be heard": "Kêu thành tiếng",
+  "Move quickly to and fro to stroke it, go round a few times to make it dizzy, leave it alone and it falls asleep.": "Lắc nhanh chuột qua lại để nựng, xoay vài vòng cho nó chóng mặt, để yên thì nó ngủ.",
   "Show the buddy on screen": "Hiện nhân vật trên màn hình",
   "its eyes follow the pointer; click it to chat": "mắt nhìn theo chuột; bấm vào để trò chuyện",
   "no permission; to chat, an API key you pick from the Vault; to talk to it, Microphone and Speech Recognition, asked for the first time": "không cần quyền nào; muốn trò chuyện thì chọn một khoá API trong Két; muốn nói với nó thì cần quyền Micro và Nhận dạng giọng nói, hỏi lần đầu dùng",
@@ -3320,6 +3441,15 @@ const VI_STATIC = {
   "Notifications": "Thông báo",
   "needed for the kinds switched on below": "cần cho các loại đang bật bên dưới",
   "Notify me when": "Báo cho tôi khi",
+  "All notifications": "Tất cả thông báo",
+  "Past": "Lịch sử",
+  "macOS does not let Dev Buddy show notifications yet": "macOS chưa cho Dev Buddy hiện thông báo",
+  "Open Permissions": "Mở trang Quyền",
+  "The link to a shared port is open": "Link cổng đang chia sẻ đã mở được",
+  "A new Dev Buddy is out": "Có bản Dev Buddy mới",
+  "Each session at most once in 15 minutes.\nAll sessions together at most once in 5 minutes.\nOne that is still waiting is told after that.": "Mỗi phiên báo tối đa 15 phút một lần.\nMọi phiên gộp lại tối đa 5 phút một lần.\nPhiên nào vẫn đang chờ thì hết khoảng đó sẽ được báo.",
+  "On and off": "Bật tắt",
+  "Clear all…": "Xoá tất cả…",
   "A Claude session waits for me": "Phiên Claude chờ tôi",
   "needs the NOW server": "cần bật server NOW",
   "Mac Health finds a problem": "Sức khoẻ máy có vấn đề",
@@ -3684,6 +3814,7 @@ const VI_STATIC = {
   "Using the most GPU": "Dùng GPU nhiều nhất",
   "Open macOS Activity Monitor": "Mở Activity Monitor của macOS",
   "Open the System tab": "Mở tab Hệ thống",
+  "Open the terminal in its own window": "Mở terminal ở cửa sổ riêng",
   "Opening NOW…": "Đang mở NOW…",
   "Overview": "Tổng quan",
   "Parse URL": "Phân tích URL",
@@ -3692,7 +3823,7 @@ const VI_STATIC = {
   "RAM": "RAM",
   "Random secret string": "Chuỗi bí mật ngẫu nhiên",
   "Read": "Đọc",
-  "Receiving": "Đang nhận",
+  "2 min ago": "2 phút trước", "Now": "Bây giờ", "Receiving": "Đang nhận",
   "Reference": "Bảng tra",
   "Refresh": "Làm mới",
   "Regex": "Regex",
@@ -3950,6 +4081,48 @@ function parseTs(raw) {
    enter: fade in (sub-tab cards, JSON modes). leave: short exit, then `done` hides or removes the element.
    An exit that is cancelled (the thing reopened) never runs `done`. Reduced motion: no movement, done at once. */
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)');
+/* What moves by itself asks this: macOS' Reduce Motion, or the Mac is in trouble and the app draws less
+   (macos/Stats/EaseOff.swift). What answers a click asks REDUCE alone. */
+const stirs = () => !REDUCE.matches && !document.body.dataset.ease;
+let EASE = null;
+function setEase(e) {
+  const was = stirs(), b = document.body;
+  EASE = e || null;
+  if (e && e.level !== 'full') b.dataset.ease = e.level; else delete b.dataset.ease;
+  easePaint();
+  if (stirs() !== was) { aiScene.wake(); if (b.dataset.tab === 'vault') vaultHint(true) }
+}
+/* Why less is drawn, which app to look at, and the way back; empty when the person chose it. */
+function easeText(e, app) {
+  if (!e?.cause) return null;
+  const power = e.cause === 'power', mem = e.cause === 'memory';
+  return {
+    say: e.calming ? L('Better now. All effects return in a few minutes.', 'Máy đã đỡ, vài phút nữa hiệu ứng trở lại đủ.')
+      : power ? L('Low Power Mode is on, so there are fewer effects.', 'Đang bật Chế độ nguồn điện thấp nên đã giảm hiệu ứng.')
+      : L('The Mac is under load, so there are fewer effects.', 'Máy đang nặng, đã giảm hiệu ứng.'),
+    app: e.calming || power ? '' : mem ? L('Apps using the most memory', 'App tốn bộ nhớ nhất') : app ? L(`${app} uses the most`, `${app} dùng nhiều nhất`) : L('Apps using the most', 'App dùng nhiều nhất'),
+    to: mem ? 'ram' : 'cpu',
+  };
+}
+function easePaint() {
+  const x = easeText(EASE, APPS?.cpu?.[0]?.app);
+  document.querySelectorAll('.ease-l').forEach(el => {
+    el.classList.toggle('on', !!x); if (!x) return;   // the words stay while it closes
+    const html = `<span>${esc(x.say)}</span>${x.app ? `<button type="button" data-ease-to="${x.to}">${esc(x.app)}</button>` : ''}<button type="button" data-ease-back>${esc(L('Turn back on', 'Bật lại'))}</button>`;
+    if (el._h === html) return;
+    const had = el.contains(document.activeElement) && [...el.querySelectorAll('button')].indexOf(document.activeElement);
+    el._h = html; el.firstElementChild.innerHTML = html;
+    if (had !== false) el.querySelectorAll('button')[Math.max(0, had)]?.focus();
+  });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-ease-back],[data-ease-to]'); if (!b) return;
+  if (b.dataset.easeTo == null) return appSend({ effectsBack: true });
+  const behavior = REDUCE.matches ? 'auto' : 'smooth';
+  if (b.dataset.easeTo === 'cpu' && document.body.dataset.tab === 'sys') { if (SYS.card !== 'cCpu') showCard('cCpu'); else $('#cCpu').scrollIntoView({ behavior, block: 'nearest' }); return }
+  if (document.body.dataset.tab !== 'health') setTab('health');
+  (b.dataset.easeTo === 'ram' ? $('#hlRam') : $('#health [data-apps=cpu]')).closest('.card').scrollIntoView({ behavior, block: 'start' });
+});
 const cssMs = v => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) * 1000;
 const cssVar = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 function enter(el) {
@@ -4123,6 +4296,7 @@ function setTab(t) {
   if (t !== 'home') cnClose();
   if (t === 'habittoday' || t === 'habitweek') ntLoad();
   if (t === 'menubar') mbLoad();
+  if (t === 'notice') { noticePaint(); toldLoad(); appLoad() }
   if (grp === 'sys') portsLoad();
   if (t === 'health') healthLoad();
   if (t === 'sys' || t === 'health') appsShow()
@@ -4590,10 +4764,10 @@ let vaultHintTimer = 0;
 function vaultHint(on) {
   clearTimeout(vaultHintTimer);
   const q = $('#vaultQ');
-  if (!on || REDUCE.matches) { q.placeholder = L('GITHUB_TOKEN, password…', 'GITHUB_TOKEN, mật khẩu…'); return }
+  if (!on || !stirs()) { q.placeholder = L('GITHUB_TOKEN, password…', 'GITHUB_TOKEN, mật khẩu…'); return }
   let w = 0, i = 0, del = false;
   const step = () => {
-    if (document.body.dataset.tab !== 'vault') return vaultHint(false);
+    if (document.body.dataset.tab !== 'vault' || !stirs()) return vaultHint(false);
     if (q.value) { q.placeholder = L('Search the vault', 'Tìm trong Két'); vaultHintTimer = setTimeout(step, 600); return }
     const hints = vaultSide === 'public' ? VAULT_PUB_HINTS : VAULT_HINTS, word = hints[w % hints.length];
     i += del ? -1 : 1;
@@ -4771,6 +4945,7 @@ function appsPaint() {
     const n = Math.round(APPS?.seconds || 0), when = !n || !rows ? '' : L(`last ${n} s`, `${n} giây qua`) + (k === 'cpu' ? L(' · % of the whole Mac', ' · % của cả máy') : '');
     document.querySelectorAll(`[data-apps-t=${k}]`).forEach(el => put(el, when));
   }
+  easePaint();
 }
 setInterval(appsLoad, 5000);
 async function healthLoad(msg = 'summary') {
@@ -4787,17 +4962,31 @@ async function healthLoad(msg = 'summary') {
 let hlAlertsHtml = '', hlAlertsN = null;   // what is painted now; hlAlertsN: how many are behind, serious ones among them
 function hlAlertsPaint(alerts) {
   const al = [...alerts].sort((a, b) => (b.level === 'bad') - (a.level === 'bad')), [top, ...rest] = al;
-  const card = (a, cls = '', role = '') => `<div class="hl-alert${cls}"${role} data-lv="${a.level}"><span class="ic" aria-hidden="true">${a.level === 'bad' ? '‼' : '!'}</span><span class="t">${a.level === 'bad' ? `<span class="vh">${L('Serious:', 'Nghiêm trọng:')} </span>` : ''}${hlE(a.title)}</span><span class="a">${hlE(a.advice)}</span></div>`;
+  const card = (a, cls = '', role = '') => `<div class="hl-alert${cls}"${role} data-lv="${a.level}" data-key="${hlE(a.key)}"><span class="ic" aria-hidden="true">${a.level === 'bad' ? '‼' : '!'}</span><span class="t">${a.level === 'bad' ? `<span class="vh">${L('Serious:', 'Nghiêm trọng:')} </span>` : ''}${hlE(a.title)}</span><span class="a">${hlE(a.advice)}</span></div>`;
   const html = !top ? '' : !rest.length ? card(top) : `<div class="hl-stack">${card(top, ' hl-top')}
     <button type="button" class="hl-fold" data-lv="${rest[0].level}" aria-controls="hlRest"><span></span><svg class="i chev" aria-hidden="true"><use href="#i-expand"/></svg></button>${rest[1] ? `<div class="hl-edge" data-lv="${rest[1].level}"></div>` : ''}</div>
     <div class="hl-rest" id="hlRest"><div role="list">${rest.map(a => card(a, '', ' role="listitem"')).join('')}</div></div>`;
   if (!rest.length) HL_OPEN.delete('alerts');
-  if (html === hlAlertsHtml) return;   // the same warnings: keep the focus, a selection and a running motion
+  if (html === hlAlertsHtml) return hlAlertPoint();   // the same warnings: keep the focus, a selection and a running motion
   const box = $('#hlAlerts'), had = box.contains(document.activeElement);
   hlAlertsHtml = html; hlAlertsN = [rest.length, rest.filter(a => a.level === 'bad').length];
   box.innerHTML = html;
   hlFold(HL_OPEN.has('alerts'), false);
   if (had && top) { const to = box.querySelector('.hl-fold') || box.querySelector('.hl-alert'); if (to.tagName !== 'BUTTON') to.tabIndex = -1; to.focus({ preventScroll: true }) }
+  hlAlertPoint();
+}
+/* A notification was clicked: the page opens at its warning, as soon as the warnings are there. */
+let hlWanted = null;
+window.openHealthAlert = key => { hlWanted = key; if (setTab('health') !== false && HEALTH?.alerts) hlAlertPoint(false) };
+function hlAlertPoint(done = true) {
+  const box = $('#hlAlerts'), card = hlWanted && [...box.querySelectorAll('.hl-alert')].find(e => e.dataset.key === hlWanted);
+  if (!card) { if (done) hlWanted = null; return }   // no longer wrong: the page alone
+  hlWanted = null;
+  if (card.closest('#hlRest')) hlFold(true, false);
+  requestAnimationFrame(() => {
+    card.tabIndex = -1; card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'center', behavior: REDUCE.matches ? 'auto' : 'smooth' });
+  });
 }
 function hlFold(open, move = true) {
   const btn = $('#hlAlerts .hl-fold'), rest = $('#hlRest'); if (!btn) return;
@@ -5215,6 +5404,26 @@ $('#hlUse').addEventListener('change', e => {
 });
 $('#hlUse').value = HL_USE; $('#hlUse')._ddPaint?.();
 
+/* The title of a group in a list, the one way to draw it: an icon (#i-…) and the name. Its rows carry class grp-in. */
+const grpTitle = (icon, name, id = '') => `<h2 class="grp-t"${id ? ` id="${id}"` : ''}><svg class="i" aria-hidden="true"><use href="#i-${icon}"/></svg>${esc(name)}</h2>`;
+
+/* ---- The axis and grid behind every full-size chart (.gx) ---- */
+/** The round step nearest to n parts of what is shown: 1, 2 or 5 and tens of them, or 25, 250… */
+function gxStep(span, n = 4) {
+  const raw = span / n, p = 10 ** Math.floor(Math.log10(raw)), far = x => Math.abs(Math.log(x * p / raw));
+  return p * [1, 2, 5, 10].concat(p >= 10 ? 2.5 : []).sort((a, b) => far(a) - far(b))[0];
+}
+/** The round numbers from lo to hi. */
+function gxTicks(lo, hi, n) {
+  const st = gxStep(hi - lo, n), from = Math.ceil(lo / st - 1e-9);
+  return Array.from({ length: Math.floor(hi / st + 1e-9) - from + 1 }, (_, i) => +((from + i) * st).toPrecision(12));
+}
+/** The top of a chart from 0 that ends on a round number, and still holds v. */
+const gxTop = (v, n) => { const st = gxStep(v, n); return +(Math.ceil(v / st - 1e-9) * st).toPrecision(12) };
+/** The lines and numbers as HTML, so letters keep their shape under a stretched drawing. It goes before the svg, inside .gx-p. */
+const gxGrid = (ticks, lo, hi, unit, fmt = v => hlN(v, 2)) => `<div class="gx" aria-hidden="true"><small>${esc(unit)}</small>${ticks.map(v => `<i${v === lo ? ' data-lo' : ''} style="bottom:${((v - lo) / (hi - lo) * 100).toFixed(2)}%"><b>${esc(fmt(v))}</b></i>`).join('')}</div>`;
+const gxDay = ago => { const d = new Date(); d.setDate(d.getDate() - ago); return d.toLocaleDateString(LOC, { day: 'numeric', month: 'numeric' }) };
+
 /* Four small single-series charts over the last 30 calendar days (days without a reading stay empty).
    Bars for daily amounts, a line for the slow percentages; the dashed line is the alert limit. */
 function healthCharts(x) {
@@ -5224,8 +5433,8 @@ function healthCharts(x) {
   const specs = [
     { id: 'swap', title: L('Swap, daily peak', 'Swap cao nhất mỗi ngày'), key: 'swapMax', kind: 'bar', unit: 'GB', fmt: v => hlGB(v), limit: t.swapUsedGB },
     { id: 'written', title: L('SSD written per day', 'SSD ghi mỗi ngày'), key: 'written', kind: 'bar', unit: 'GB', fmt: v => hlGB(v, 0), limit: t.ssdWriteGBPerDay },
-    { id: 'used', title: L('SSD wear (Percentage Used)', 'Độ mòn SSD (Percentage Used)'), key: 'used', kind: 'line', fmt: v => `${v}%` },
-    { id: 'cap', title: L('Battery capacity (Maximum Capacity)', 'Dung lượng pin (Maximum Capacity)'), key: 'cap', kind: 'line', fmt: v => `${v}%`, limit: t.batteryCapacityPercent },
+    { id: 'used', title: L('SSD wear (Percentage Used)', 'Độ mòn SSD (Percentage Used)'), key: 'used', kind: 'line', unit: '%', fmt: v => `${v}%` },
+    { id: 'cap', title: L('Battery capacity (Maximum Capacity)', 'Dung lượng pin (Maximum Capacity)'), key: 'cap', kind: 'line', unit: '%', fmt: v => `${v}%`, limit: t.batteryCapacityPercent },
   ];
   const label = k => new Date(k + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'numeric' });
   $('#hlCharts').innerHTML = specs.map(c => {
@@ -5236,7 +5445,7 @@ function healthCharts(x) {
     if (have.length < need) return `<figure class="hl-chart">${head}<div class="hl-empty">${(c.key === 'written' || c.key === 'used') && !x.sample.ssd ? L('SSD unreadable', 'Không đọc được SSD') : L('Not enough data yet', 'Chưa đủ dữ liệu')}</div></figure>`;
     const W = 300, H = 92, n = slots.length, step = W / n;
     let lo, hi;
-    if (c.kind === 'bar') { lo = 0; hi = Math.max(...have, c.limit ?? 0) * 1.1 || 1 }
+    if (c.kind === 'bar') { lo = 0; hi = gxTop(Math.max(...have, c.limit ?? 0) || 1, 3) }
     else { lo = Math.min(...have, c.limit ?? Infinity) - 2; hi = Math.max(...have) + 2 }
     const y = v => H - (v - lo) / (hi - lo) * H;
     let marks = '';
@@ -5247,8 +5456,8 @@ function healthCharts(x) {
     }
     const lim = c.limit != null && c.limit <= hi && c.limit >= lo ? `<line class="lim" x1="0" x2="${W}" y1="${y(c.limit).toFixed(1)}" y2="${y(c.limit).toFixed(1)}"/>` : '';
     const hov = vals.map((v, i) => `<rect class="hov" data-i="${i}" x="${(i * step).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}"/>`).join('');
-    const axis = `<div class="hl-axis"><span>${label(slots[0])}</span>${c.limit != null ? `<span class="lim-l">┄ ${L('limit', 'ngưỡng')} ${c.fmt(c.limit)}</span>` : `<span>${c.fmt(Math.round(lo + 2))} – ${c.fmt(Math.round(hi - 2))}</span>`}<span>${L('today', 'hôm nay')}</span></div>`;
-    return `<figure class="hl-chart" data-c="${c.id}">${head}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${hlE(c.title)}">${hov}<line class="base" x1="0" x2="${W}" y1="${H}" y2="${H}"/>${lim}${marks}</svg>${axis}</figure>`;
+    const axis = `<div class="gx-x"><span>${label(slots[0])}</span>${c.limit != null ? `<span class="lim-t">┄ ${L('limit', 'ngưỡng')} ${c.fmt(c.limit)}</span>` : ''}<span>${L('today', 'hôm nay')}</span></div>`;
+    return `<figure class="hl-chart" data-c="${c.id}">${head}<div class="gx-p">${gxGrid(gxTicks(lo, hi, 3), lo, hi, c.unit)}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${hlE(c.title)}">${hov}${lim}${marks}</svg></div>${axis}</figure>`;
   }).join('');
   // Hover: one tooltip per chart, the day and its value.
   $('#hlCharts').querySelectorAll('.hl-chart[data-c]').forEach(fig => {
@@ -5279,8 +5488,8 @@ function healthCharts(x) {
    Each measure over its own days, with two limits: needs attention, and serious. Every change saves itself (HealthBridge
    {setLimits}, the one file the alerts read) and can be taken back. Suggestions come from this Mac's own days, from the
    buddy's AI or worked out on this Mac; none is used until it is accepted. */
-const LIM = { on: false, data: null, m: null, sug: null, by: '', busy: false, fail: null, err: null, undo: null, opener: null, saving: Promise.resolve(), frozen: null };
-const LIM_G = [['bat', () => L('Battery', 'Pin')], ['ssd', () => L('Disk', 'Ổ đĩa')], ['mem', () => L('Memory and CPU', 'Bộ nhớ và CPU')]];
+const LIM = { on: false, data: null, m: null, sug: null, by: '', busy: false, fail: null, err: null, undo: null, opener: null, saving: Promise.resolve(), frozen: null, all: false, keep: new Set() };
+const LIM_G = [['bat', 'batt', () => L('Battery', 'Pin')], ['ssd', 'disk', () => L('Disk', 'Ổ đĩa')], ['mem', 'chip', () => L('Memory and CPU', 'Bộ nhớ và CPU')]];
 const LIM_N = {
   'bat.capacity': [() => L('Battery capacity', 'Dung lượng pin'), () => '%'], 'bat.temp': [() => L('Battery temperature', 'Nhiệt độ pin'), () => '°C'],
   'bat.limit': [() => L('Charge, plugged in', 'Mức sạc khi cắm lâu'), () => '%'], 'ssd.write': [() => L('Written to the SSD', 'Ghi vào SSD'), () => L('GB/day', 'GB/ngày')],
@@ -5340,7 +5549,7 @@ const limBtn = (act, text, o = {}) => `<button type="button" class="btn sm${o.pr
 
 async function limOpen(opener) {
   if (!healthBridge()) return;
-  LIM.on = true; LIM.opener = opener; LIM.err = LIM.fail = null;
+  LIM.on = true; LIM.all = false; LIM.keep.clear(); LIM.opener = opener; LIM.err = LIM.fail = null;
   $('#health').dataset.lim = ''; $('#content').scrollTop = 0;
   limPaint(); limFocus('back');
   await limLoad();
@@ -5364,18 +5573,25 @@ function limBar() {
   const n = LIM.sug.length;
   return `<div class="lim-bar"><p><b>${L(`${n} ${plural(n, 'limit')} suggested`, `${n} ngưỡng được gợi ý`)}</b><small>${LIM.by === 'ai' ? esc(LIM.data.ai.name) : L('No AI', 'Không dùng AI')} · ${L(`from this Mac's own ${LIM.data.days} days`, `theo ${LIM.data.days} ngày của chính máy này`)}</small></p>${limBtn('none', L('Dismiss all', 'Bỏ hết'))}${limBtn('all', n > 1 ? L(`Use all ${n}`, `Dùng cả ${n}`) : L('Use it', 'Dùng'), { pri: true })}</div>`;
 }
+/* A few measures at first, so the page is not a wall of numbers. The rest wait under one button, except those with something to
+   say: past a limit now, changed or switched off by the user, with a suggestion, or open. A row once shown stays for the visit. */
+const LIM_MAIN = ['bat.capacity', 'disk.used', 'mem.used', 'swap.used'];
+const limShown = (m, all, keep, open, sug) => all || LIM_MAIN.includes(m.id) || keep.has(m.id) || m.id === open || !!sug || !m.on || m.warn !== m.warn0 || m.bad !== m.bad0 || ['warn', 'bad'].includes(limLevel(m));
 const limIn = id => /^bat\./.test(id) ? 'bat' : /^(ssd|disk)\./.test(id) ? 'ssd' : 'mem';
 function limList() {
-  return LIM_G.map(([g, name]) => {
-    const ms = LIM.data.measures.filter(m => limIn(m.id) === g);
-    return !ms.length ? '' : `<p>${name()}</p>` + ms.map(m => { const lv = limLevel(m);
-      return `<button type="button" data-lim-act="pick" data-id="${m.id}" data-f="pick-${m.id}" aria-current="${m.id === LIM.m}"><span${m.on ? '' : ' class="off"'}>${limName(m)}</span>${limSug(m) ? `${limIc('spark')}<span class="vh">${L('has a suggestion', 'có gợi ý')}</span>` : ''}<span class="v ${lv}">${m.on ? limMk(lv) + (m.now == null ? '–' : limVal(m, m.now)) : L('Off', 'Tắt')}</span></button>` }).join('');
-  }).join('');
+  const all = LIM.data.measures, shown = all.filter(m => limShown(m, LIM.all, LIM.keep, LIM.m, limSug(m)));
+  if (!LIM.all) shown.forEach(m => LIM.keep.add(m.id));
+  const more = LIM.all ? L('Show fewer', 'Thu gọn') : all.length > shown.length ? L(`${all.length - shown.length} more`, `Thêm ${all.length - shown.length} chỉ số`) : '';
+  return LIM_G.map(([g, icon, name]) => {
+    const ms = shown.filter(m => limIn(m.id) === g);
+    return !ms.length ? '' : `<div role="group" aria-labelledby="limG-${g}">${grpTitle(icon, name(), `limG-${g}`)}` + ms.map(m => { const lv = limLevel(m);
+      return `<button type="button" class="grp-in" data-lim-act="pick" data-id="${m.id}" data-f="pick-${m.id}" aria-current="${m.id === LIM.m}"><span${m.on ? '' : ' class="off"'}>${limName(m)}</span>${limSug(m) ? `${limIc('spark')}<span class="vh">${L('has a suggestion', 'có gợi ý')}</span>` : ''}<span class="v ${lv}">${m.on ? limMk(lv) + (m.now == null ? '–' : limVal(m, m.now)) : L('Off', 'Tắt')}</span></button>` }).join('') + '</div>';
+  }).join('') + (more && `<button type="button" class="lim-more" data-lim-act="more" data-f="more" aria-expanded="${LIM.all}">${limIc('expand')}<span>${more}</span></button>`);
 }
 function limDetail() {
   const m = limBy(LIM.m), s = limSug(m), [lo, hi] = LIM.frozen || limScale(m, s), at = v => Math.min(100, Math.max(0, (v - lo) / (hi - lo) * 100)), W = 100 / 30;
   const byDay = Object.fromEntries(m.days), slots = Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 29 + i); return byDay[hlDayKey(d)] ?? null });
-  const color = l => l === 'bad' ? 'var(--bad)' : l === 'warn' ? 'var(--warn)' : 'color-mix(in srgb,var(--ok) 55%,transparent)';
+  const color = l => l === 'bad' ? 'var(--bad)' : l === 'warn' ? 'var(--warn)' : 'color-mix(in srgb,var(--ok) 55%,var(--bg))';   // solid, so the grid stays behind it
   // Bars start at 0. A measure that lives far from 0 is a line instead.
   const marks = lo > 0 ? `<polyline points="${slots.map((v, i) => v == null ? '' : `${((i + .5) * W).toFixed(1)},${(100 - at(v)).toFixed(1)}`).filter(Boolean).join(' ')}" fill="none" stroke="var(--ok)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
     : slots.map((v, i) => v == null ? '' : `<rect x="${(i * W + .4).toFixed(2)}" y="${(100 - Math.max(1, at(v))).toFixed(1)}" width="${(W - .8).toFixed(2)}" height="${Math.max(1, at(v)).toFixed(1)}" style="fill:${color(limLevel(m, v))}"/>`).join('');
@@ -5384,10 +5600,10 @@ function limDetail() {
   const field = k => `<label><span>${limMk(k)}${limLv(k)}</span><span class="lim-f"${LIM.err?.k === k ? ' data-err' : ''}><input inputmode="decimal" autocomplete="off" data-k="${k}" data-f="n-${k}" value="${esc(LIM.err?.k === k ? LIM.err.text : String(m[k]).replace('.', LANG === 'vi' ? ',' : '.'))}" aria-label="${limName(m)}, ${limLv(k)}"${LIM.err?.k === k ? ' aria-invalid="true" aria-describedby="limErr"' : ''}${m.on ? '' : ' disabled'}><span>${limUnit(m)}</span></span></label>`;
   return `<header><h2>${limName(m)}</h2>${moved ? `<button type="button" class="lim-ic" data-lim-act="default" data-id="${m.id}" data-f="default-${m.id}" title="${L('Back to', 'Về mặc định')} ${limShort(m, m.warn0)} / ${limShort(m, m.bad0)}" aria-label="${L('Back to the default', 'Về mặc định')}: ${limShort(m, m.warn0)} / ${limShort(m, m.bad0)}">${limIc('undo')}</button>` : ''}<button type="button" class="tgl" role="switch" aria-checked="${m.on}" data-lim-act="switch" data-id="${m.id}" data-f="switch" aria-label="${L('Warn about', 'Cảnh báo')}: ${limName(m)}"></button></header>
     <p class="lim-n">${m.now == null ? '–' : hlN(m.now) + (limUnit(m)[0] === '%' ? '' : ' ') + limUnit(m)}<small>${L('now', 'hiện tại')}</small></p>
-    <div class="lim-p${m.on ? '' : ' lim-dim'}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L(`The worst of each day, ${n} days`, `Mức xấu nhất mỗi ngày, ${n} ngày`)}">${marks}</svg>${n ? '' : `<p class="none">${m.id === 'cpu.busy' ? L('No daily history is kept for the CPU', 'CPU không có lịch sử theo ngày') : L('No full day of readings yet', 'Chưa có ngày nào đủ số đo')}</p>`}
+    <div class="lim-p${m.on ? '' : ' lim-dim'}">${gxGrid(gxTicks(lo, hi), lo, hi, limUnit(m))}<svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L(`The worst of each day, ${n} days`, `Mức xấu nhất mỗi ngày, ${n} ngày`)}">${marks}</svg>${n ? '' : `<p class="none">${m.id === 'cpu.busy' ? L('No daily history is kept for the CPU', 'CPU không có lịch sử theo ngày') : L('No full day of readings yet', 'Chưa có ngày nào đủ số đo')}</p>`}
       ${s ? ['warn', 'bad'].map(k => `<div class="lim-gh" data-k="${k}" style="bottom:${at(s[k])}%"></div>`).join('') : ''}
       ${['bad', 'warn'].map(k => `<div ${slide(k)} data-at="${100 - at(m[k])}" style="top:${100 - at(m[k])}%"><span>${limShort(m, m[k])}</span></div>`).join('')}</div>
-    <div class="lim-ax"><span>${L('30 days ago', '30 ngày trước')}</span><span>${L('Today', 'Hôm nay')}</span></div>
+    <div class="lim-ax" aria-hidden="true">${[1, 8, 15, 22, 29].map(i => `<span${i % 14 === 8 ? ' data-odd' : ''} style="left:${((i + .5) * W).toFixed(1)}%">${i === 29 ? L('Today', 'Hôm nay') : gxDay(29 - i)}</span>`).join('')}</div>
     <div class="lim-fs">${field('warn')}${field('bad')}<p>${!m.on ? L('No warnings for this', 'Không cảnh báo mục này') : !n ? '' : L(`With these limits: <b>${nW} of ${n} days</b>${nB ? `, ${nB} serious` : ''}`, `Với mức này: báo <b>${nW}/${n} ngày</b>${nB ? `, ${nB} ngày nghiêm trọng` : ''}`)}</p></div>
     ${LIM.err ? `<p class="lim-e" id="limErr" role="alert">${LIM.err.why}</p>` : ''}
     ${s ? `<div class="lim-s">${limIc('spark')}<p><b>${limShort(m, s.warn)} ${L('and', 'và')} ${limShort(m, s.bad)}</b> · ${L(`warns ${limDays(m, s.warn)} of ${n} days`, `báo ${limDays(m, s.warn)}/${n} ngày`)}<small>${limWhy(m)}</small></p>${limBtn('skip', L('Dismiss', 'Bỏ'), { id: m.id })}${limBtn('use', L('Use', 'Dùng'), { id: m.id })}</div>`
@@ -5397,7 +5613,7 @@ function limPaint() {
   const box = $('#hlLim'), f = box.contains(document.activeElement) ? document.activeElement.dataset.f : null, sc = box.querySelector('.lim-l')?.scrollTop;
   const top = `<div class="lim-h"><button type="button" class="lim-ic" data-lim-act="back" data-f="back" aria-label="${L('Back to Mac health', 'Về Sức khoẻ máy')}" title="${L('Back', 'Quay lại')}"><svg class="i" aria-hidden="true" style="transform:rotate(90deg)"><use href="#i-expand"/></svg></button><h1>${L('Warning limits', 'Ngưỡng cảnh báo')}</h1>${!LIM.data || LIM.busy || LIM.sug ? '' : limBtn('ask', L('Suggest limits…', 'Gợi ý ngưỡng…'), { ic: 'spark' })}</div>`;
   box.innerHTML = top + (!LIM.data ? `<div class="lim-bar" role="status"><p>${LIM.fail ? L('Could not read the Mac.', 'Chưa đọc được máy.') : L('Reading the days of this Mac…', 'Đang đọc lịch sử của máy…')}</p>${LIM.fail ? limBtn('reload', L('Try again', 'Thử lại')) : ''}</div>`
-    : `${limBar()}<div class="lim-two"><nav class="lim-l" aria-label="${L('Measures', 'Các chỉ số')}">${limList()}</nav><section class="lim-d">${limDetail()}</section></div>`);
+    : `${limBar()}<div class="lim-two"><nav class="lim-l"${LIM.all ? ' data-all' : ''} aria-label="${L('Measures', 'Các chỉ số')}">${limList()}</nav><section class="lim-d">${limDetail()}</section></div>`);
   if (sc) box.querySelector('.lim-l').scrollTop = sc;
   // Two close limits: their tags step apart, the lines stay where they are.
   const p = box.querySelector('.lim-p');
@@ -5461,6 +5677,7 @@ const limAskClose = () => { $('#limBack').hidden = true };
 
 const LIM_ACT = {
   back: limClose, reload: limLoad, pick: id => { LIM.m = id; LIM.err = null; limPaint() },
+  more: () => { LIM.all = !LIM.all; limPaint() },
   // The bar shows again what can be sent: days and limits may have moved since the page was opened.
   ask: async () => { LIM.fail = null; await limLoad(); if (LIM.on && LIM.data) limAsk() },
   close: () => { limAskClose(); limFocus('ask') }, ai: () => limSuggest('ai'), here: () => limSuggest('here'),
@@ -5915,6 +6132,7 @@ function nowPanelShown(on) {
   on && document.body.dataset.tab === 'habits' ? habitWake() : habitSleep();
   if (on && document.body.dataset.tab === 'home') homeLoad();
   else if (on && document.body.dataset.tab === 'menubar') mbLoad();
+  else if (on && document.body.dataset.tab === 'notice') toldLoad();
   else if (on && TAB_GRP[document.body.dataset.tab] === 'me') ntLoad();
   tickArm();
   // on open, refresh what the rail badges count even for sections not on screen
@@ -6373,7 +6591,9 @@ const aiScene = (() => {
   /* Signal on the wires: while the page is on screen, a light runs from the port down each cable,
      one cable after another. It stops when the popover hides or the tab changes; reduced motion: none. */
   const SIGNAL_MS = 2600;
-  const signalOn = () => !REDUCE.matches && !document.hidden && document.body.dataset.tab === 'aiport'
+  /* How strong it is: it fades in and out when less is to be drawn, and the loop ends once it is gone. */
+  let amp = stirs() ? 1 : 0;
+  const signalOn = () => (amp > 0 || stirs()) && !document.hidden && document.body.dataset.tab === 'aiport'
     && !!svg() && nodes.some(n => n.plugged && n.ready && cable[n.id] >= 1);
   function kick() { if (!raf && (anims.length || signalOn())) raf = requestAnimationFrame(loop) }
   function tween(dur, delay, ease, fn, done) {
@@ -6392,6 +6612,7 @@ const aiScene = (() => {
       return true;
     });
     doneFns.forEach(f => f());
+    amp = REDUCE.matches ? 0 : Math.max(0, Math.min(1, amp + (stirs() ? 1 : -1) * Math.min(100, now - clock) / 600));
     clock = now;
     draw();
     kick();
@@ -6481,13 +6702,13 @@ const aiScene = (() => {
     return new Map(live.map((n, i) => [n.id, ((clock / SIGNAL_MS) + i / Math.max(live.length, 1)) % 1]));
   }
   /* blink: rises from 0 and falls back to 0 inside the window (sin²), so a lamp never jumps on or off */
-  const blink = (ph, from, len) => ph == null || ph < from || ph > from + len ? 0 : Math.sin(Math.PI * (ph - from) / len) ** 2;
+  const blink = (ph, from, len) => ph == null || ph < from || ph > from + len ? 0 : amp * Math.sin(Math.PI * (ph - from) / len) ** 2;
   /* breath: slow, even swell for the lamps of running nodes, 0…1 */
-  const breath = off => .5 - .5 * Math.cos(2 * Math.PI * (clock / 2400 + off));
+  const breath = off => .5 - .5 * amp * Math.cos(2 * Math.PI * (clock / 2400 + off));
   /* one light per cable per cycle, staggered so the lights leave the port in turn */
   function signalSvg() {
     const ph = phases(); if (!ph) return '';
-    return nodes.filter(n => ph.has(n.id)).map(n => {
+    return `<g opacity="${f1(amp)}">` + nodes.filter(n => ph.has(n.id)).map(n => {
       const phase = ph.get(n.id);
       if (phase > .6) {
         /* arrival: a ring opens on the node's top and fades */
@@ -6503,7 +6724,7 @@ const aiScene = (() => {
       }).join('');
       const [hx, hy] = cablePt(n, t);
       return `<circle cx="${f1(hx)}" cy="${f1(hy)}" r="12" style="fill:${aiBrand(n.id)}" opacity=".3"/><circle cx="${f1(hx)}" cy="${f1(hy)}" r="7" fill="#fff" opacity=".22"/>` + dots;
-    }).join('');
+    }).join('') + '</g>';
   }
   function cableSvg(n) {
     const k = cable[n.id]; if (!(k > 0)) return '';
@@ -6617,7 +6838,7 @@ const aiScene = (() => {
     }
     if (!anims.length) draw();
   }
-  return { update, select, setHover, redraw: draw };
+  return { update, select, setHover, redraw: draw, wake: kick };
 })();
 
 let aiSel = null;
@@ -7434,12 +7655,12 @@ $('#ytSum').onclick = async () => {
 };
 $('#ytSumCopy').onclick = () => copy($('#ytSumText').textContent, L('summary', 'bản tóm tắt'));
 $('#ytSumSave').onclick = () => ytSave(`# ${YT?.title || ''}\n\n${$('#ytSumText').textContent}\n`, 'md');
-const HASH_TAB = { '#dev': 'dev', '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#characters': 'cast', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#corner': 'home', '#home': 'home', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#menubar': 'menubar', '#settings': 'set' };
-const TAB_GRP = { dev: 'dev', ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', cast: 'clip', clipset: 'clip', home: 'me', habittoday: 'me', habits: 'me', habitweek: 'me', menubar: 'me', set: 'set' };
+const HASH_TAB = { '#dev': 'dev', '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#characters': 'cast', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#corner': 'home', '#home': 'home', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#notices': 'notice', '#menubar': 'menubar', '#settings': 'set' };
+const TAB_GRP = { dev: 'dev', ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', cast: 'clip', clipset: 'clip', home: 'me', habittoday: 'me', habits: 'me', habitweek: 'me', notice: 'me', menubar: 'me', set: 'set' };
 /* '#corner' was a page of its own for a day; its links land on the Overview. TAB_HASH keeps the last name of a tab. */
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
- L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], me: [L('Personal', 'Cá nhân'), L('Personal: overview, today, habits and menu bar', 'Cá nhân: tổng quan, hôm nay, thói quen và thanh menu')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
+ L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], me: [L('Personal', 'Cá nhân'), L('Personal: overview, today, habits, notifications and menu bar', 'Cá nhân: tổng quan, hôm nay, thói quen, thông báo và thanh menu')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
 const appCtl = () => window.webkit?.messageHandlers?.app;
 let setSec = appCtl() ? 'app' : 'lang';   // General needs the app: permissions, login item, quit
 // Every section opens on its first page: nothing remembers where the user was.
@@ -7449,11 +7670,17 @@ const tabFromHash = () => (location.hash === '#ai-node' || location.hash === '#a
    A rail button opens the first page of its group. */
 function goTab(t) { if (setTab(t) === false) return; history.replaceState(null, '', TAB_HASH[t] || '#') }
 document.querySelectorAll('.nav a[data-grp]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); goTab(firstOf(a.dataset.grp)) }));
+/* The terminal is a window of the app: a plain browser has none. */
+const hasTerminal = !!window.webkit?.messageHandlers?.sys;
+const openTerminal = () => window.webkit.messageHandlers.sys.postMessage('terminal');
+if (!hasTerminal) $('#subnav [data-ext=terminal]').remove();
 $('#subnav').addEventListener('click', e => {
-  const a = e.target.closest('a'); if (!a) return;
+  const a = e.target.closest('a,button'); if (!a) return;
   e.preventDefault();
+  if (a.dataset.ext === 'terminal') { openTerminal(); return }
   if (a.dataset.ext === 'activity') { window.webkit?.messageHandlers?.sys?.postMessage('activityMonitor'); return }
   if (a.dataset.sec) { setSec = a.dataset.sec; goTab('set'); return }
+  if (a.dataset.tab === 'notice') noticeSide = 'told';
   goTab(a.dataset.tab);
 });
 $('#devBtn').onclick = () => goTab('dev');
@@ -9202,12 +9429,17 @@ function meter(el, parts) {
 function pill(el, level, key, text) {
   el.className = 'pill lv-' + level; el.textContent = text ?? LV[level]; el.dataset.m = key;
 }
-// Area sparklines, newest sample at the right edge. series: [[values, color], …]; max: fixed (100) or auto.
+/* The last two minutes in an open card, newest at the right edge. series: [[values, color], …]; no max: bytes a second.
+   Only the lines are drawn at each reading. The grid is drawn once, and again when its scale moves to another round number. */
 function spark(svg, series, max) {
-  const [, , W, H] = svg.getAttribute('viewBox').split(' ').map(Number);
-  const top = max ?? Math.max(1, ...series.flatMap(([v]) => v)) * 1.15;
-  svg.innerHTML = `<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" style="stroke:var(--rule);stroke-width:1;vector-effect:non-scaling-stroke"/>` +
-    series.map(([v, color]) => {
+  const [, , W, H] = svg.getAttribute('viewBox').split(' ').map(Number), most = Math.max(1000, ...series.flatMap(([v]) => v));
+  const k = most >= 1e9 ? 3 : most >= 1e6 ? 2 : 1, top = max ?? gxTop(most / 1e3 ** k, 2) * 1e3 ** k, key = `${top} ${k}`;
+  if (svg.dataset.top !== key) {
+    svg.dataset.top = key; svg.parentElement.querySelector('.gx')?.remove();
+    const u = max ? 1 : 1e3 ** k, hi = top / u;
+    svg.insertAdjacentHTML('beforebegin', gxGrid(gxTicks(0, hi, 2), 0, hi, max ? '%' : ['', 'KB/s', 'MB/s', 'GB/s'][k]));
+  }
+  svg.innerHTML = series.map(([v, color]) => {
       if (v.length < 2) return '';
       const cap = Math.max(v.length, 60), step = W / (cap - 1), x0 = W - step * (v.length - 1);
       const pts = v.map((y, i) => `${(x0 + step * i).toFixed(2)},${(H - (H - 1) * Math.min(y / top, 1)).toFixed(2)}`);
@@ -9331,7 +9563,7 @@ $('#content').addEventListener('scroll', () => SYS.open && placeTip(), { passive
    download (router → Mac) and upload (Mac → router) · battery cells = charge, breathing while charging ·
    small tiles on the die = GPU load · fans = their rpm, slowed down · pins = temperatures where they are measured.
    Its numbers are in the tiles around it. Clicking a part or its tile shows the detail card under the drawing. */
-const XR = { built: false, S: null, raf: 0, last: 0, t: 0, off: { ssd: 0, rf: 0 }, pk: [], sw: [] };
+const XR = { built: false, S: null, raf: 0, last: 0, t: 0, amp: 1, off: { ssd: 0, rf: 0 }, pk: [], sw: [] };
 const XNS = 'http://www.w3.org/2000/svg';
 const xel = (tag, attrs = {}, parent) => { const e = document.createElementNS(XNS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e };
@@ -9573,7 +9805,8 @@ function xmPut(box, tiles) {
   box.querySelectorAll('.xm-t').forEach((el, i) => { const t = tiles[i]; el.innerHTML = t.html; el.setAttribute('aria-label', t.say); el.title = t.why });
 }
 
-/* One animation loop for everything; it stops while the System tab is hidden or the panel is closed. */
+/* One animation loop for everything; it stops while the System tab is hidden or the panel is closed. When nothing is to
+   move by itself (stirs) it slows to rest and ends; each new reading then draws one picture. */
 const xrVisible = () => XR.built && document.body.dataset.tab === 'sys' && !document.hidden;
 function xrLoop() { if (!XR.raf && xrVisible()) { XR.last = performance.now(); XR.raf = requestAnimationFrame(xrFrame) } }
 document.addEventListener('visibilitychange', xrLoop);
@@ -9583,30 +9816,32 @@ function xrFrame(now) {
   XR.raf = 0;
   if (!xrVisible()) return;
   const s = XR.S, dt = Math.min(.1, (now - XR.last) / 1000); XR.last = now;
-  const still = REDUCE.matches; if (!still) XR.t += dt;
+  // amp: 1 moving, 0 at rest. Every place below goes from its resting look `a` to its moving look `b` by it.
+  XR.amp = REDUCE.matches ? 0 : Math.max(0, Math.min(1, XR.amp + (stirs() ? 1 : -1) * dt / .6));
+  const amp = XR.amp, mix = (a, b) => a + (b - a) * amp; XR.t += dt * amp;
   const t = XR.t, cpu = s.cpu.total;
 
   // package pulse (faster, brighter with load) + per-core tiles
   const period = 2.6 - cpu / 50, ph = (t % period) / period;
-  XR.glow.setAttribute('opacity', (still ? .3 + cpu / 160 : (.3 + cpu / 160) * (.72 + .28 * Math.cos(ph * 2 * Math.PI))).toFixed(3));
+  XR.glow.setAttribute('opacity', ((.3 + cpu / 160) * mix(1, .72 + .28 * Math.cos(ph * 2 * Math.PI))).toFixed(3));
   const loads = s.coreLoads && s.coreLoads.length === XR.cores.length ? s.coreLoads : XR.cores.map(() => cpu);
-  XR.cores.forEach((r, i) => r.setAttribute('opacity', (.14 + .82 * loads[i] / 100 + (still ? 0 : .05 * Math.sin(t * 6 + i))).toFixed(3)));
+  XR.cores.forEach((r, i) => r.setAttribute('opacity', (.14 + .82 * loads[i] / 100 + amp * .05 * Math.sin(t * 6 + i)).toFixed(3)));
 
   // fans: 200 times slower than the real ones, or the blades would seem to flicker backwards
-  if (!still) XR.fans.forEach(f => { if (f.rpm >= 1) { f.a = (f.a + dt * f.rpm * .03) % 360; f.g.setAttribute('transform', `rotate(${f.a.toFixed(1)} ${f.cx} 170)`) } });
+  if (amp) XR.fans.forEach(f => { if (f.rpm >= 1) { f.a = (f.a + dt * amp * f.rpm * .03) % 360; f.g.setAttribute('transform', `rotate(${f.a.toFixed(1)} ${f.cx} 170)`) } });
 
   // board traces
   const io = s.disk ? s.disk.read + s.disk.write : 0, n = s.net, nb = n ? n.rx + n.tx : 0;
-  if (!still) { XR.off.ssd -= dt * (3 + 60 * rateSpeed(io, 50000)); XR.off.rf -= dt * (3 + 50 * rateSpeed(nb)) }
+  if (amp) { XR.off.ssd -= dt * amp * (3 + 60 * rateSpeed(io, 50000)); XR.off.rf -= dt * amp * (3 + 50 * rateSpeed(nb)) }
   XR.trSsd.setAttribute('stroke-dashoffset', XR.off.ssd.toFixed(1)); XR.trRf.setAttribute('stroke-dashoffset', XR.off.rf.toFixed(1));
 
   // SSD LEDs
-  const blink = (led, bps) => { const sp = rateSpeed(bps, 20000); led.setAttribute('opacity', sp === 0 ? .18 : still ? .9 : (Math.sin(t * (4 + sp * 30)) > 0 ? 1 : .3)) };
+  const blink = (led, bps) => { const sp = rateSpeed(bps, 20000); led.setAttribute('opacity', sp === 0 ? .18 : mix(.9, Math.sin(t * (4 + sp * 30)) > 0 ? 1 : .3).toFixed(2)) };
   if (s.disk) { blink(XR.ledR, s.disk.read); blink(XR.ledW, s.disk.write) }
 
   // Wi-Fi arcs ripple outward
   XR.arcs.forEach((a, i) => { const on = i < XR.arcN, p = (((t / 1.8) - i * .22) % 1 + 1) % 1;
-    a.setAttribute('opacity', !on ? .12 : still ? .9 : (.35 + .65 * (1 - p)).toFixed(2)) });
+    a.setAttribute('opacity', !on ? .12 : mix(.9, .35 + .65 * (1 - p)).toFixed(2)) });
 
   // packets: download dots ride the upper path into the antenna, upload dots the lower path out of it
   const live = n && n.kind !== 'Offline';
@@ -9620,7 +9855,7 @@ function xrFrame(now) {
   const Ld = XR.pDown.getTotalLength(), Lu = XR.pUp.getTotalLength();
   XR.pk.forEach(p => {
     const bps = p.kind === 'rx' ? n.rx : n.tx, v = .12 + rateSpeed(bps) * .9;
-    if (!still) p.u = (p.u + dt * v) % 1;
+    p.u = (p.u + dt * amp * v) % 1;
     const pt = p.kind === 'rx' ? XR.pDown.getPointAtLength(p.u * Ld) : XR.pUp.getPointAtLength(p.u * Lu);
     p.c.setAttribute('cx', pt.x.toFixed(1)); p.c.setAttribute('cy', pt.y.toFixed(1));
     p.c.setAttribute('opacity', (Math.sin(p.u * Math.PI) * .9 + .1).toFixed(2));
@@ -9630,13 +9865,14 @@ function xrFrame(now) {
   const swOn = s.swap && s.swap.used > 1073741824, SL = XR.swapPath.getTotalLength(), swL = levelOf('swap', s), swC = swL === 'warn' || swL === 'bad' ? XC(swL) : 'var(--x-a)';
   while (XR.sw.length < (swOn ? 3 : 0)) XR.sw.push({ r: xel('rect', { width: 7, height: 7, rx: 1.5 }, XR.swLayer), u: XR.sw.length / 3 });
   while (XR.sw.length > (swOn ? 3 : 0)) XR.sw.pop().r.remove();
-  XR.sw.forEach(b => { if (!still) b.u = (b.u + dt / 2.2) % 1; const pt = XR.swapPath.getPointAtLength(b.u * SL);
+  XR.sw.forEach(b => { b.u = (b.u + dt * amp / 2.2) % 1; const pt = XR.swapPath.getPointAtLength(b.u * SL);
     b.r.setAttribute('x', (pt.x - 3.5).toFixed(1)); b.r.setAttribute('y', (pt.y - 3.5).toFixed(1)); b.r.setAttribute('fill', swC);
     b.r.setAttribute('opacity', (Math.sin(b.u * Math.PI) * .85 + .15).toFixed(2)) });
 
   // battery: gentle breathing while charging
-  XR.batFill.setAttribute('opacity', s.battery?.charging && !still ? (.8 + .2 * Math.sin(t * 2.4)).toFixed(2) : 1);
+  XR.batFill.setAttribute('opacity', s.battery?.charging ? mix(1, .8 + .2 * Math.sin(t * 2.4)).toFixed(2) : 1);
 
+  if (!amp && !stirs()) return;   // at rest
   XR.raf = setTimeout(requestAnimationFrame, 60, xrFrame)   /* about 15 frames a second: every frame redraws the whole Mac, and the page is often left open */;
 }
 
@@ -9653,6 +9889,7 @@ function expirePublicIP(s) {
 }
 
 window.setStats = s => {
+  setEase(s.ease);
   const was = SYS.last && memLv(SYS.last);
   SYS.last = s; expirePublicIP(s);
   if (HEALTH && was !== memLv(s) && document.body.dataset.tab === 'health') healthPaint(HEALTH);   // the two pages never disagree on memory
@@ -9925,7 +10162,7 @@ const palGo = (title, sub, icon, fn, words) => ({ title, sub, icon, key: L('Open
    a few words people use for what is on them. */
 const VI_EN = Object.fromEntries(Object.entries(VI_STATIC).map(([en, vi]) => [vi, en]));
 const PAL_ALSO = { sys: 'cpu gpu ram memory bộ nhớ nhiệt độ temperature mạng network wifi máy chậm slow', ports: 'port ports cổng localhost tunnel', health: 'battery pin ssd swap disk ổ cứng', clip: 'clipboard lịch sử chép copy',
-  vault: 'password secret mật khẩu', ts: 'timestamp date ngày giờ', nowsess: 'claude session phiên', menubar: 'menubar icon biểu tượng', keys: 'hotkey keyboard bàn phím', theme: 'dark light tối sáng', work: 'remote từ xa', now: 'quota claude' };
+  vault: 'password secret mật khẩu', ts: 'timestamp date ngày giờ', nowsess: 'claude session phiên', menubar: 'menubar icon biểu tượng', notice: 'notification history log alerts lịch sử thông báo bật tắt', keys: 'hotkey keyboard bàn phím', theme: 'dark light tối sáng', work: 'remote từ xa', now: 'quota claude' };
 const PAL_GRP = { dev: 'Dev developer tools công cụ', ai: 'AI', sys: 'Mac Máy', clip: 'Clip Kho clipboard', me: 'Personal Cá nhân', set: 'Settings Cài đặt' };
 const palBoth = t => [t, VI_STATIC[t], VI_EN[t]].filter(Boolean).join(' ');
 /* −1: the one word people use for the page (PAL_ALSO) · 0: every word starts a word of the name · 1: of anything said about it · 2: is somewhere inside · none: no match. */
@@ -9955,11 +10192,13 @@ function palTools() {
       list.push(palGo(sec.dataset.glabel, title, ic, () => { goTab(t); setGroup(t, sec.dataset.group) }, [palBoth(sec.dataset.glabel), palBoth(title)]));
     }
   }
+  if (hasTerminal) list.push(palGo('Terminal', GRP_HEAD.dev[0], 'i-server', openTerminal, ['Terminal', PAL_GRP.dev, 'ssh server shell log dòng lệnh']));
   if (appCtl()) {
     const general = L('General', 'Chung');
     list.push(palGo(L('Permissions: what Dev Buddy may do', 'Quyền: Dev Buddy được làm gì'), general, 'i-lock', () => { setSec = 'perm'; goTab('set') }, ['Permissions: what Dev Buddy may do' + ' ' + 'Quyền: Dev Buddy được làm gì', 'Settings Cài đặt']),
-      palGo(L('Notifications and startup', 'Thông báo và khởi động'), general, 'i-laptop', () => { setSec = 'app'; goTab('set') }, ['Notifications and startup' + ' ' + 'Thông báo và khởi động', 'Settings Cài đặt']),
+      palGo(L('Startup and the NOW server', 'Khởi động và server NOW'), general, 'i-laptop', () => { setSec = 'app'; goTab('set') }, ['Startup and the NOW server' + ' ' + 'Khởi động và server NOW', 'Settings Cài đặt']),
       palGo(L('Floating buddy (experimental)', 'Nhân vật nổi (thử nghiệm)'), L('Settings', 'Cài đặt'), 'i-star', () => { setSec = 'lab'; goTab('set') }, ['Floating buddy (experimental)' + ' ' + 'Nhân vật nổi (thử nghiệm)', 'Settings Cài đặt']),
+      palGo(L('Pointer companion: a cat, a robot or Archi', 'Bạn đi theo chuột: mèo, robot hoặc Archi'), L('Settings', 'Cài đặt'), 'i-cursor', () => { setSec = 'lab'; goTab('set') }, ['Pointer companion: a cat, a robot or Archi' + ' ' + 'Bạn đi theo chuột: mèo, robot hoặc Archi', 'Settings Cài đặt mouse']),
       palGo(L('Work mode: Normal, Remote or Custom', 'Chế độ làm việc: Bình thường, Từ xa, Tuỳ chỉnh'), L('Settings', 'Cài đặt'), 'i-mac', () => { setSec = 'work'; goTab('set') }, ['Work mode: Normal, Remote or Custom' + ' ' + 'Chế độ làm việc: Bình thường, Từ xa, Tuỳ chỉnh', 'Settings Cài đặt']),
       palGo(L('About Dev Buddy: what it put on this Mac', 'Giới thiệu Dev Buddy: đã cài gì lên máy'), L('Settings', 'Cài đặt'), 'i-info', () => { setSec = 'about'; goTab('set') }, ['About Dev Buddy: what it put on this Mac' + ' ' + 'Giới thiệu Dev Buddy: đã cài gì lên máy', 'Settings Cài đặt']),
       palGo(L('Quit Dev Buddy', 'Thoát Dev Buddy'), general, 'i-x', () => appSend({ quit: true }), ['Quit Dev Buddy' + ' ' + 'Thoát Dev Buddy', 'Settings Cài đặt']),
@@ -10145,7 +10384,7 @@ const US_LABEL = {
   icon: () => L('Menu bar icon', 'Biểu tượng menu bar'), hotkey: () => L('Shortcut', 'Phím tắt'), menu: () => L('Menu', 'Menu'),
   vault: () => L('Vault from ⌘⇧V', 'Két từ ⌘⇧V'), url: () => L('Widget or link', 'Widget hoặc link'), reopen: () => L('Dock', 'Dock'),
   decodePanel: () => L('Decode panel', 'Panel giải mã'), other: () => L('Other', 'Khác'), outside: () => L('Click outside or Esc', 'Click ra ngoài hoặc Esc'), pick: () => L('Picked a clip', 'Chọn một clip'),
-  link: () => L('Opened a link', 'Mở link'), activityMonitor: () => L('Opened Activity Monitor', 'Mở Activity Monitor'), cmdW: () => L('⌘W', '⌘W'),
+  link: () => L('Opened a link', 'Mở link'), activityMonitor: () => L('Opened Activity Monitor', 'Mở Activity Monitor'), terminal: () => L('Opened the terminal', 'Mở terminal'), cmdW: () => L('⌘W', '⌘W'),
   app: () => L('Closed by the app', 'App tự đóng'),
   clip: () => L('Pasted a clip', 'Dán một clip'), cancel: () => L('Cancelled', 'Huỷ'), empty: () => L('Nothing to show', 'Không có gì để hiện'),
   openVault: () => L('Opened the Vault page', 'Mở trang Két'), held: () => L('Held', 'Giữ phím'), sticky: () => L('Tapped', 'Bấm nhả'),
@@ -10173,15 +10412,13 @@ const US_SERIES = [
   ['vault', '--k', () => L('Vault', 'Két')],
 ];
 function usChart(daily) {
-  const W = 600, H = 150, top = 8, bottom = 20, left = 28;
+  const W = 600, H = 130;
   const tot = daily.map(d => US_SERIES.reduce((a, [k]) => a + (d[k] || 0), 0));
-  const max = Math.max(1, ...tot), step = (W - left) / daily.length, bw = Math.max(1, Math.min(18, step * .7));
-  const y = v => H - bottom - v / max * (H - top - bottom);
-  let out = `<line x1="${left}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="${cssVar('--line')}"/>`;
-  out += `<text x="${left - 4}" y="${y(max) + 4}" text-anchor="end">${nInt(max)}</text><text x="${left - 4}" y="${y(0) + 4}" text-anchor="end">0</text>`;
-  const labelEvery = Math.ceil(daily.length / 8);
+  const max = gxTop(Math.max(4, ...tot)), step = W / daily.length, bw = Math.max(1, Math.min(18, step * .7));
+  const y = v => H - v / max * H, labelEvery = Math.ceil(daily.length / 8);
+  let out = '', days = '';
   daily.forEach((d, i) => {
-    const x = left + i * step + (step - bw) / 2;
+    const x = i * step + (step - bw) / 2;
     let base = 0;
     const title = `${d.day}: ` + US_SERIES.map(([k, , n]) => `${n()} ${nInt(d[k] || 0)}`).join(', ');
     out += `<g><title>${esc(title)}</title>`;
@@ -10190,11 +10427,11 @@ function usChart(daily) {
       out += `<rect x="${x.toFixed(1)}" y="${y(base + v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(base) - y(base + v)).toFixed(1)}" fill="${cssVar(c)}"/>`;
       base += v;
     }
-    out += `<rect x="${(left + i * step).toFixed(1)}" y="${top}" width="${step.toFixed(1)}" height="${H - top - bottom}" fill="transparent"/></g>`;
+    out += `<rect x="${(i * step).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}" fill="transparent"/></g>`;
     const last = i === daily.length - 1;
-    if ((i % labelEvery === 0 && (last || daily.length - 1 - i >= labelEvery / 2 + .5)) || last) out += `<text x="${(last ? W : x + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="${last ? 'end' : 'middle'}">${esc(d.day.slice(5).split('-').reverse().join('/'))}</text>`;
+    if ((i % labelEvery === 0 && (last || daily.length - 1 - i >= labelEvery / 2 + .5)) || last) days += `<span style="${last ? 'right:0' : `left:${((x + bw / 2) / W * 100).toFixed(1)}%;transform:translateX(-50%)`}">${esc(d.day.slice(5).split('-').reverse().join('/'))}</span>`;
   });
-  return `<svg class="us-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(L('Interactions per day', 'Tương tác theo ngày'))}">${out}</svg>
+  return `<div class="gx-p">${gxGrid(gxTicks(0, max), 0, max, L('times', 'lần'), nInt)}<svg class="us-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(L('Interactions per day', 'Tương tác theo ngày'))}">${out}</svg></div><div class="gx-x us-x" aria-hidden="true">${days}</div>
     <div class="us-legend">${US_SERIES.map(([k, c, n]) => `<span><i style="background:var(${c})"></i>${esc(n())} ${nInt(daily.reduce((a, d) => a + (d[k] || 0), 0))}</span>`).join('')}</div>`;
 }
 /* One sentence worth knowing, only when there is enough data to say it (analytics-order). */
@@ -10421,6 +10658,7 @@ async function appServer(on) {
 }
 window.appLoad = appLoad;
 function appPaint() {
+  if (document.body.dataset.tab === 'notice') return noticePaint();
   if (document.body.dataset.tab !== 'set') return;
   gatePaint();
   if (setSec === 'about') return aboutPaint();
@@ -10433,11 +10671,94 @@ function appPaint() {
   $('#appLogin').setAttribute('aria-checked', String(s.login === 'on'));
   $('#appLoginFx').hidden = s.login !== 'approve';
   const sw = (id, on) => $(id).setAttribute('aria-checked', String(!!on));
-  sw('#ntWait', s.notifyWaiting); sw('#ntHealth', s.notifyHealth); sw('#appServer', serverBusy ? !s.server : s.server);
-  $('#ntWaitFx').hidden = s.server; $('#ntHealthFx').hidden = s.healthReadings;
+  sw('#appServer', serverBusy ? !s.server : s.server);
   $('#appServer').setAttribute('aria-disabled', String(serverBusy));
   $('#appServerFx').textContent = serverBusy ? (s.server ? L('turning off…', 'đang tắt…') : L('turning on…', 'đang bật…')) : L(`port ${s.port}`, `cổng ${s.port}`);
 }
+/* Personal › Notifications: the switches (NoticeKind in Tools/Notice.swift) and what was sent (Tools/NoticeLog.swift). */
+const NOTICES = {
+  waiting: ['i-ai', L('Claude', 'Claude'), '#ntWaiting'], health: ['i-pulse', L('Mac Health', 'Sức khoẻ'), '#ntHealth'],
+  link: ['i-link', L('Shared link', 'Link chia sẻ'), '#ntLink'], update: ['i-refresh', L('New version', 'Bản mới'), '#ntUpdate'],
+};
+let noticeSide = 'told';   // 'told': the past ones, 'set': the switches. The app sets it before goTab('notice')
+function noticeTab(side, focus) { noticeSide = side; noticePaint(); if (side === 'told') toldLoad(); if (focus) $(`#noticeTabs [data-side=${side}]`).focus() }
+$('#noticeTabs').onclick = e => { const b = e.target.closest('[data-side]'); if (b) noticeTab(b.dataset.side) };
+$('#noticeTabs').onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); noticeTab(noticeSide === 'told' ? 'set' : 'told', true) } };
+function noticePaint() {
+  const s = appState;
+  $('#notice').dataset.side = noticeSide;
+  $('#noticeTabs').querySelectorAll('[data-side]').forEach(b => { const on = b.dataset.side === noticeSide; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1 });
+  placeInd({ bar: $('#noticeTabs'), ind: $('#noticeTabs .ind') });
+  if (!s?.notices) return;
+  const kinds = Object.entries(NOTICES), all = s.notices.all, n = kinds.filter(([k]) => s.notices[k]).length;
+  $('#ntAll').setAttribute('aria-checked', String(all));
+  for (const [k, [, , id]] of kinds) {
+    $(id).setAttribute('aria-checked', String(!!s.notices[k]));
+    $(id).setAttribute('aria-disabled', String(!all));
+  }
+  $('#ntWaitingFx').hidden = s.server; $('#ntHealthFx').hidden = s.healthReadings;
+  $('#ntAsk').hidden = s.notifications === 'on' || !all || !n;
+}
+$('#ntAll').onclick = () => appSend({ notify: 'all', on: !appState?.notices?.all });
+for (const [k, [, , id]] of Object.entries(NOTICES)) $(id).onclick = () => {
+  if (!appState?.notices?.all) return toast(L('Switch on All notifications first', 'Bật Tất cả thông báo trước đã'));
+  appSend({ notify: k, on: !appState.notices[k] });
+};
+$('#appNotices').onclick = () => { noticeSide = 'set'; goTab('notice') };
+$('#ntAskGo').onclick = () => { setSec = 'perm'; goTab('set') };
+const TOLD_STEP = 50;
+let toldRows = null, toldPick = '', toldMost = TOLD_STEP;
+async function toldAsk(body) {
+  try { const a = await appCtl()?.postMessage(body); if (a?.rows) toldRows = a.rows } catch {}
+  toldPaint();
+}
+const toldLoad = () => toldAsk({ noticeList: true });
+const toldDay = t => {
+  const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
+  return days === 0 ? L('Today', 'Hôm nay') : days === 1 ? L('Yesterday', 'Hôm qua') : d.toLocaleDateString(LOC, { weekday: 'long', day: '2-digit', month: '2-digit' });
+};
+function toldPaint() {
+  if (document.body.dataset.tab !== 'notice') return;
+  const box = $('#toldList');
+  if (!toldRows) return;
+  const total = toldRows.length;
+  $('#set-told .told-bar').hidden = !total;
+  if (!total) {
+    box.innerHTML = `<div class="told-none"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><b>${L('No notifications yet', 'Chưa có thông báo nào')}</b><span>${L('They are kept here for 30 days, on this Mac only.', 'Thông báo được giữ ở đây 30 ngày, chỉ trên máy này.')}</span><button type="button" class="btn sm" data-told="set">${L('Choose what to be told about', 'Chọn loại muốn nhận')}</button></div>`;
+    return;
+  }
+  const at = document.activeElement?.closest('#toldList [data-i]')?.dataset.i;
+  const kinds = [['', 'i-bell', L('All', 'Tất cả')], ...Object.entries(NOTICES).map(([k, [icon, name]]) => [k, icon, name])];
+  const segs = $('#toldKind');
+  if (!segs.querySelector('button')) segs.innerHTML = kinds.map(([k, icon, name]) => `<button type="button" data-v="${k}"><svg class="i" aria-hidden="true"><use href="#${icon}"/></svg>${name}</button>`).join('');
+  segs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === toldPick)));
+  placeInds();
+  const rows = toldRows.map((r, i) => ({ ...r, i })).filter(r => !toldPick || r.kind === toldPick);
+  let day = '', html = '';
+  for (const r of rows.slice(0, toldMost)) {
+    const d = toldDay(r.at), k = NOTICES[r.kind] || ['i-bell', L('Other', 'Khác')];
+    if (d !== day) html += `<h2 class="told-day">${esc(day = d)}</h2>`;
+    html += `<button type="button" class="told-r" data-i="${r.i}"><time>${new Date(r.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</time><span class="told-k"><svg class="i" aria-hidden="true"><use href="#${k[0]}"/></svg>${k[1]}</span><span class="told-t" title="${esc(r.title)}"><b>${esc(r.title)}</b>${r.detail ? `<small>${esc(r.detail)}</small>` : ''}</span><span class="told-n">${r.count > 1 ? L(`${r.count} times`, `${r.count} lần`) : ''}</span><span class="lab-ch" aria-hidden="true">›</span></button>`;
+  }
+  if (!rows.length) html = `<div class="told-none"><b>${L('None of this kind', 'Không có thông báo loại này')}</b><button type="button" class="btn sm" data-told="all">${L('Show all', 'Xem tất cả')}</button></div>`;
+  if (rows.length > toldMost) html += `<button type="button" class="btn sm told-more" data-told="more">${L('Show more', 'Xem thêm')}</button>`;
+  box.innerHTML = html;
+  if (at != null) box.querySelector(`[data-i="${at}"]`)?.focus();
+}
+$('#toldKind').onclick = e => { const b = e.target.closest('button'); if (b) { toldPick = b.dataset.v; toldMost = TOLD_STEP; toldPaint() } };
+$('#toldList').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.told === 'set') return noticeTab('set', true);
+  if (b.dataset.told === 'all') { toldPick = ''; toldPaint(); return $('#toldKind button').focus() }
+  if (b.dataset.told === 'more') { const n = toldMost; toldMost += TOLD_STEP; toldPaint(); return document.querySelectorAll('.told-r')[n]?.focus() }
+  const r = toldRows[b.dataset.i]; if (r) appCtl()?.postMessage({ noticeOpen: r.id, at: r.at });
+};
+$('#toldClear').onclick = () => aiAsk({
+  title: L('Clear the notification log?', 'Xoá lịch sử thông báo?'),
+  body: L('Every row on this page is deleted from this Mac and cannot be brought back.', 'Mọi dòng trên trang này bị xoá khỏi máy và không lấy lại được.'),
+  go: L('Clear all', 'Xoá tất cả'), stay: L('Cancel', 'Huỷ'), danger: true, back: $('#toldClear'),
+  run: async () => { toldPick = ''; await toldAsk({ noticeClear: true }); ($('#toldList button') || $('#toldClear')).focus() },
+});
 /* Settings › Work mode (Tools/WorkModeSystem.swift). A switch replies at once with busy; the app calls workLoad(true)
    when it is done, so the page shows what the Mac reports after it, not what was asked. */
 const workCtl = () => window.webkit?.messageHandlers?.work;
@@ -10521,6 +10842,7 @@ function labPaint() {
   $('#buddyAgent').setAttribute('aria-disabled', String(!s.buddy));
   $('#buddyAgentFx').hidden = !!s.buddy && !tasks;
   $('#buddyAgentFx').textContent = tasks ? L('just say it in the chat, e.g. “Open Downloads”', 'cứ nói trong chat, vd. “Mở thư mục Tải về”') : L('switch the buddy on first', 'bật nhân vật trước đã');
+  petPaint(s.pet); labEasePaint(s.effects);
   const x = s.buddyExtras, info = s.buddy && x?.info, news = s.buddy && x?.news;
   for (const [id, on] of [['#buddyInfo', info], ['#buddyNews', news]]) {
     $(id).setAttribute('aria-checked', String(!!on)); $(id).setAttribute('aria-disabled', String(!s.buddy)); $(id + 'Fx').hidden = !!s.buddy;
@@ -10549,6 +10871,24 @@ function labPaint() {
   const lack = [!s.screen && L('Screen Recording', 'Ghi màn hình'), !s.accessibility && L('Accessibility', 'Trợ năng')].filter(Boolean);
   $('#labPerm').hidden = !tasks || !lack.length;
   $('#labPermFx').textContent = '! ' + L('Needs ', 'Cần ') + lack.join(' · ');
+}
+/* The cat, robot or Archi beside the pointer (Pointer/PointerPet.swift). `on` is what the Mac shows, not what was asked for. */
+function petPaint(p) {
+  $('#labPetBlk').hidden = !p; if (!p) return;
+  for (const [id, on] of [['#petOn', p.on], ['#petYields', p.yields], ['#petSounds', p.sounds]]) $(id).setAttribute('aria-checked', String(!!on));
+  $('#labPet').hidden = !p.on; $('#petStill').hidden = !p.on || !p.still; $('#petTips').hidden = !!p.still;
+  $('#petErr').hidden = !p.problem; $('#petErr').textContent = p.problem || '';
+  const held = $('#petKinds').contains(document.activeElement);
+  $('#petKinds').innerHTML = p.kinds.map(o => `<button type="button" role="radio" aria-checked="${o.id === p.kind}" tabindex="${o.id === p.kind ? 0 : -1}" data-id="${esc(o.id)}">${o.id === p.kind ? '✓ ' : ''}${esc(o.name)}</button>`).join('');
+  if (held) $('#petKinds [aria-checked=true]')?.focus();
+}
+/* How much moves by itself (macos/Stats/EaseOff.swift). */
+const EASE_KINDS = () => [['auto', L('Fewer when the Mac is under load', 'Tự giảm khi máy nặng')], ['full', L('Always all', 'Luôn đủ')], ['less', L('Always few', 'Luôn ít')]];
+function labEasePaint(now) {
+  $('#labEaseBlk').hidden = !now; if (!now) return;
+  const held = $('#labEase').contains(document.activeElement);
+  $('#labEase').innerHTML = EASE_KINDS().map(([id, n]) => `<button type="button" role="radio" aria-checked="${id === now}" tabindex="${id === now ? 0 : -1}" data-id="${id}">${id === now ? '✓ ' : ''}${esc(n)}</button>`).join('');
+  if (held) $('#labEase [aria-checked=true]')?.focus();
 }
 /* Settings › Permissions: grouped by what Dev Buddy may do for you, each permission once. Groups, names and who needs
    what come from Tools/PermissionRules.swift. The app decides what a click does (macOS's question the first time,
@@ -10645,7 +10985,17 @@ function castPaint() {
     || (q ? `<li class="cast-none"><p>${esc(L('No matches.', 'Không nhân vật nào khớp.'))}</p><button type="button" class="btn sm" data-cast="reset">${esc(L('Show all', 'Xem tất cả'))}</button></li>`
       : `<li class="cast-none"><p>${esc(L('No characters yet. Keep who an AI should be, how it talks and what it does, then copy it when you need it.', 'Kho đang trống. Cất lại một AI nên là ai, nói năng thế nào, làm việc gì, rồi chép ra khi cần.'))}</p></li>`);
   if (held) ($(`#castList [data-id="${CSS.escape(held.id)}"] [data-cast="${held.act}"]`) || $('#castAdd')).focus();
+  castAgentsPaint();
 }
+function castAgentsPaint() {
+  const box = $('#castAgents'), log = appState?.castAgents, n = log?.items.length || 0;
+  box.hidden = !n;
+  if (!n) return;
+  box.querySelector('summary').textContent = L(`${n} ${plural(n, 'change')} by agents`, `Agent đã đổi ${n} chỗ`);
+  box.querySelector('ul').innerHTML = log.items.map(e => `<li><div><b>${esc(e.words)}</b>${esc(e.who)}</div><button type="button" class="btn sm" data-agent="${esc(e.id)}">${esc(L('Undo', 'Hoàn tác'))}</button></li>`).join('');
+  const why = box.querySelector('p'); why.textContent = log.problem; why.hidden = !log.problem;
+}
+$('#castAgents').onclick = e => { const b = e.target.closest('[data-agent]'); if (b) appSend({ agentUndo: b.dataset.agent }) };
 $('#castQ').oninput = castPaint;
 const castPlain = p => ({ id: p.id, name: p.name, personality: p.personality, job: p.job, prompt: p.prompt });
 function castUndo(text, back) {
@@ -10839,6 +11189,11 @@ $('#permFoot').onclick = e => {
 };
 $('#labPermGo').onclick = () => { setSec = 'perm'; goTab('set') };
 $('#buddyOn').onclick = () => appSend({ buddy: !appState?.buddy });
+$('#petOn').onclick = () => appSend({ pet: !appState?.pet?.on });
+$('#petYields').onclick = () => appSend({ petYields: !appState?.pet?.yields });
+$('#petSounds').onclick = () => appSend({ petSounds: !appState?.pet?.sounds });
+$('#petHear').onclick = () => appSend({ petHear: true });
+$('#petKinds').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ petKind: b.dataset.id }) };
 $('#buddyAgent').onclick = () => { if (appState?.buddy) appSend({ buddyAgent: !appState.buddyAgent }) };
 $('#buddyInfo').onclick = () => { if (appState?.buddy) appSend({ buddyInfo: !appState.buddyExtras?.info }) };
 $('#buddyNews').onclick = () => { if (appState?.buddy) appSend({ buddyNews: !appState.buddyExtras?.news }) };
@@ -10854,13 +11209,14 @@ $('#labDraws').onclick = e => { const b = e.target.closest('[data-id]'); if (b) 
 $('#labSizes').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddySize: b.dataset.id }) };
 $('#labLooks').onclick = e => { const b = e.target.closest('[data-look]'); if (b) labSend({ buddyLook: b.dataset.look, tint: 0 }) };
 $('#labTints').onclick = e => { const b = e.target.closest('[data-tint]'); if (b) labSend({ buddyLook: labData.character, tint: +b.dataset.tint }) };
-for (const id of ['#labLooks', '#labTints', '#labStyles', '#labDraws', '#labSizes', '#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
+for (const id of ['#petKinds', '#labEase', '#labLooks', '#labTints', '#labStyles', '#labDraws', '#labSizes', '#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
   e.preventDefault();
   const all = [...$(id).querySelectorAll('button')], i = all.indexOf(document.activeElement);
   all[(i + step + all.length) % all.length].click();
 });
 $('#labThemes').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyTheme: b.dataset.id }) };
+$('#labEase').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ effects: b.dataset.id }) };
 $('#labEnergy').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyEnergy: b.dataset.id }) };
 $('#buddyPerch').onclick = () => { if (appState?.buddyExtras?.energy === 'lively') appSend({ buddyPerch: !appState.buddyExtras.perch }) };
 /* Ports: numbers only, saved when the box is left or Return is pressed. */
@@ -10888,8 +11244,6 @@ $('#labMem').onclick = e => {
   $('#labMemBack').focus();
 };
 $('#appLogin').onclick = () => appSend({ login: appState?.login !== 'on' });
-$('#ntWait').onclick = () => appSend({ notify: 'waiting', on: !appState?.notifyWaiting });
-$('#ntHealth').onclick = () => appSend({ notify: 'health', on: !appState?.notifyHealth });
 $('#appServer').onclick = () => appServer(serverOff());
 $('#appQuit').onclick = () => appSend({ quit: true });
 $('#appOff').onclick = appAskOff;
@@ -11605,6 +11959,7 @@ $('#homeGrid').addEventListener('dragend', () => {
 let cnUse = null, cnPage = null, cnFaces = {}, cnBusy = false, cnOpen = '', cnPageAt = 0;
 /* ---- words and numbers ---- */
 const cnTok = n => n < 1000 ? nInt(n) : n < 999500 ? nVi(n / 1e3, n < 9950 ? 1 : 0) + 'k' : nVi(n / 1e6, 1) + L('M', ' tr');
+const cnAxis = v => v >= 1e6 ? hlN(v / 1e6, 1) + L('M', ' tr') : v >= 1e3 ? hlN(v / 1e3, 1) + 'k' : hlN(v, 0);   // round numbers: no zeros behind the comma
 const cnUsd = v => v > 0 && v < .005 ? '< $' + nVi(.01, 2) : '$' + nVi(v, 2);
 const cnMoney = r => (r.estimate > 0 ? '≈ ' : '') + cnUsd(r.paid + r.estimate);
 const cnMb = v => v >= 1000 ? [nVi(v / 1024, 1), 'GB'] : [nInt(v), 'MB'];
@@ -11652,7 +12007,7 @@ function cnSmall(size) {
     + (v?.version ? `<span class="hm-side"${v.update ? ` title="${esc(L(`Version ${v.update} is out`, `Có bản ${v.update}`))}"` : ''}>${v.update ? '↑ ' + esc(v.update) : esc(v.version)}</span>` : '');
 }
 /* ---- AI spend: the receipt ---- */
-const cnBars = (days, w, h, r, fill) => { const max = Math.max(1, ...days.map(d => d.tokens)), s = w / days.length; return days.map((d, i) => { const n = d.tokens ? Math.max(1.5, d.tokens / max * h) : 0; return n ? `<rect x="${(i * s + s * .1).toFixed(1)}" y="${(h - n).toFixed(1)}" width="${(s * .72).toFixed(1)}" height="${n.toFixed(1)}" rx="${r}" fill="${fill}"/>` : '' }).join('') };
+const cnBars = (days, w, h, r, fill, top) => { const max = top || Math.max(1, ...days.map(d => d.tokens)), s = w / days.length; return days.map((d, i) => { const n = d.tokens ? Math.max(1.5, d.tokens / max * h) : 0; return n ? `<rect x="${(i * s + s * .1).toFixed(1)}" y="${(h - n).toFixed(1)}" width="${(s * .72).toFixed(1)}" height="${n.toFixed(1)}" rx="${r}" fill="${fill}"/>` : '' }).join('') };
 const cnMonth = a => new Date(+a.month.slice(0, 4), +a.month.slice(5) - 1, 1).toLocaleDateString(LOC, { month: 'long' });
 const cnSince = a => a.since === a.days.at(-1).day ? L('Counted from today', 'Đếm từ hôm nay') : L(`Counted from ${cnDay(a.since)}`, `Đếm từ ${cnDay(a.since)}`);
 /* What the total leaves out: sources whose price nobody knows, or a few answers of a priced one. */
@@ -11756,11 +12111,11 @@ function cnBuddyDetail() {
 }
 function cnAiDetail() {
   const a = cnPage?.ai; if (!a) return hmWait();
-  const t = a.total, some = t.answers > 0, money = t.paid + t.estimate > 0, [, pm, pd] = a.prices.split('-'), left = cnLeft(a);
+  const t = a.total, some = t.answers > 0, money = t.paid + t.estimate > 0, [, pm, pd] = a.prices.split('-'), left = cnLeft(a), top = gxTop(Math.max(10, ...a.days.map(d => d.tokens)), 2);
   const why = s => [s.kind === 'plan' ? L('already paid by the plan', 'đã trả theo gói') : s.kind === 'free' ? ['local', 'omlx', 'other.here'].includes(s.id) ? L('runs on this Mac', 'model chạy trên máy') : L('free model', 'model miễn phí') : s.kind === 'unknown' ? L('not in the price table', 'chưa có trong bảng giá') : s.estimate > 0 ? L('tokens times the price table', 'token nhân bảng giá') : L('as the provider reports it', 'số nhà cung cấp báo'),
     s.kind === 'money' && s.unpriced && L(`${s.unpriced} without a price`, `${s.unpriced} câu chưa rõ giá`), s.uncounted && L(`${s.uncounted} without a token count`, `${s.uncounted} câu không có số token`)].filter(Boolean).join(', ');
   return (some ? `<div class="cn-sum"><div><b class="cn-big">${money ? cnMoney(t) : esc(left ? L('Unknown', 'Chưa rõ') : L('Nothing', 'Không tốn'))}</b><p class="cn-say">${esc([cnMonth(a), money && left].filter(Boolean).join(', '))}</p></div><div><b class="cn-big">${cnTok(t.tokens)}</b><p class="cn-say">${L('tokens', 'token')}</p></div></div>`
-      + `<svg class="cn-days" viewBox="0 0 400 58" role="img" aria-label="${esc(L('Tokens each day, 14 days', 'Token mỗi ngày, 14 ngày'))}">${cnBars(a.days, 400, 40, 3, 'var(--c1)')}<path d="M0 41.500H400" stroke="var(--rule)"/><text x="2" y="55">${cnDay(a.days[0].day)}</text><text x="398" y="55" text-anchor="end">${esc(L('today', 'hôm nay'))}</text></svg>`
+      + `<div class="gx-p cn-days">${gxGrid(gxTicks(0, top, 2), 0, top, L('tokens', 'token'), cnAxis)}<svg viewBox="0 0 400 56" preserveAspectRatio="none" role="img" aria-label="${esc(L('Tokens each day, 14 days', 'Token mỗi ngày, 14 ngày'))}">${cnBars(a.days, 400, 56, 2, 'var(--c1)', top)}</svg></div><div class="gx-x" aria-hidden="true"><span>${cnDay(a.days[0].day)}</span><span>${esc(L('today', 'hôm nay'))}</span></div>`
       + a.sources.map(s => `<div class="cn-src"><div>${esc(cnSrc(s.id))}<small>${esc(why(s))}</small></div><span class="m">${s.tokens || !s.uncounted ? cnTok(s.tokens) : '–'}</span><span${s.kind === 'money' ? '' : ' class="m"'}>${esc(cnCost(s))}</span></div>`).join('')
     : `<p class="cn-say" style="margin:18px 0">${esc(L('The buddy counts what it is asked. Ask it something, or translate with AI, and numbers appear here.', 'Buddy đếm những câu bạn hỏi nó. Hỏi buddy hoặc dịch bằng AI là có số.'))}</p>`)
     + `<div class="cn-f"><p>${esc(cnSince(a))}, ${esc(L('only counts are kept', 'chỉ lưu con số'))}${t.estimate > 0 ? `<br>${esc(L(`≈ is an estimate from the prices of ${cnDay(a.prices)}`, `≈ là ước tính theo bảng giá ngày ${+pd}/${+pm}`))}` : ''}<br>${esc(L('Claude Code and plan quota are not in here', 'Không gồm Claude Code và quota gói'))}</p><div><button type="button" class="btn" data-cn="now">${esc(L('See quota', 'Xem quota'))}</button><button type="button" class="btn" data-cn="close">${esc(L('Close', 'Đóng'))}</button></div></div>`;
@@ -11823,7 +12178,7 @@ function mbPaint() {
     + row('icon', icon, s.icon !== 'none', s.icons.filter(p => MB_ICONS[p.id]).map(p => pick(`data-icon="${p.id}"`, MB_ICONS[p.id](), s.icon === p.id, p)).join(''))
     + s.pieces.map(({ id, styles }) => { const n = MB_PARTS[id](); return row(id, n, !!s.parts[id], styles.map(p => pick(`data-part="${id}" data-style="${p.id}"`, `${n}: ${MB_STYLES[p.id]()}`, s.parts[id] === p.id, p)).join('')) }).join('')
     + `<div class="mb-row mb-pct${s.numbers ? '' : ' off'}"><button type="button" class="tgl mb-sw" role="switch" data-num aria-checked="${s.numbers}" aria-label="${esc(pct)}"></button><h2>${esc(pct)}</h2></div>`
-    + `</div><div class="mb-notes"><p class="mb-note mb-key">${s.parts.claude === 'bar' && !s.off ? `<span><i class="wk"></i>${esc(L('Now, in Claude’s week', 'Tuần Claude đã tới đây'))}</span>` : ''}${s.parts.claude === 'num' && !s.off ? `<span><b>12%·41%</b>${esc(L('5 hours · week, — no number yet', '5 giờ · tuần, — chưa có số'))}</span>` : ''}<span><b class="w">!</b>${esc(L('Needs attention', 'Cần chú ý'))}</span><span><b class="d">!</b>${esc(L('Critical', 'Nguy hiểm'))}</span>${s.parts.claude && !s.off ? `<span><b>${esc(L('SITTING', 'NGỒI'))}</b>${esc(L('too long', 'quá lâu'))}</span>` : ''}</p>`   // below, so that a note coming or going never moves a choice
+    + `</div><div class="mb-notes"><p class="mb-note mb-key">${s.parts.claude === 'bar' && !s.off ? `<span><i class="wk"></i>${esc(L('Now, in Claude’s week', 'Tuần Claude đã tới đây'))}</span>` : ''}${s.parts.claude === 'num' && !s.off ? `<span><b>12%·41%</b>${esc(L('5 hours · week, — no number yet', '5 giờ · tuần, — chưa có số'))}</span>` : ''}<span><b class="w">!</b>${esc(L('Needs attention', 'Cần chú ý'))}</span><span><b class="d">!</b>${esc(L('Critical', 'Nguy hiểm'))}</span></p>`   // below, so that a note coming or going never moves a choice
     + (s.off ? `<p class="mb-note">${esc(L('NOW is off, so the Claude parts are hidden', 'Server NOW đang tắt nên phần của Claude chưa hiện'))}<button type="button" class="btn sm" data-mb-on${serverBusy ? ' disabled' : ''}>${esc(serverBusy ? L('Turning on…', 'Đang bật…') : L('Turn NOW on', 'Bật NOW'))}</button></p>` : '')
     + (w > MB_WIDE ? `<p class="mb-note warn">! ${esc(L(`${w} pt wide, a MacBook’s notch may hide it`, `Rộng ${w} pt, dễ khuất sau tai thỏ của MacBook`))}</p>` : '')
     + `</div></div><div class="mb-ready"><h2>${esc(L('Start from', 'Bắt đầu từ mẫu'))}</h2>${s.sets.map(p => `<button type="button" data-set="${p.id}">${esc(MB_SETS[p.id]())}${img(p)}</button>`).join('')}</div></div>`;
@@ -11852,7 +12207,7 @@ setInterval(() => { if (nowPanel && document.body.dataset.tab === 'menubar') mbL
 { const t = tabFromHash() || (habitBridge() ? 'home' : 'dev'); const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) || (g === 'me' && !habitBridge()) ? 'dev' : t) }
 $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) { $('#navVault').remove(); $('#navCast').remove() }
-if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }
+if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navNotice').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }
 if (!workCtl()) $('#navWork').remove();
 if (!appCtl()) document.querySelector('.subnav [data-tab=menubar]').remove();
 </script>

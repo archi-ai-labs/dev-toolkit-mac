@@ -268,10 +268,12 @@ final class LangBridge: NSObject, WKScriptMessageHandler {
 final class SysBridge: NSObject, WKScriptMessageHandler {
     var onOpen: () -> Void = {}
     var onPublicIP: () -> Void = {}
+    var onTerminal: () -> Void = {}
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         switch m.body as? String {
         case "activityMonitor": onOpen()
         case "publicIP": onPublicIP()
+        case "terminal": onTerminal()
         default: break
         }
     }
@@ -297,15 +299,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var nowUcc = WKUserContentController()
 
     /// Off by default: a macOS notification when a Claude session finishes its turn and waits for you.
-    /// Switched on the Phiên page (`now://notify?on=1|0`).
-    static let notifyWaitingKey = "notifyWaitingSessions"
-    var notifyWaiting: Bool {
-        get { UserDefaults.standard.bool(forKey: Self.notifyWaitingKey) }
-        set { UserDefaults.standard.set(newValue, forKey: Self.notifyWaitingKey) }
-    }
-    /// Waiting session ids at the last reading. nil until the first reading, so sessions that were already
-    /// waiting when the app started (or when the switch went on) do not all ring at once.
-    var seenWaiting: Set<String>?
+    /// Switched in Personal › Notifications, and on the Phiên page (`now://notify?on=1|0`).
+    var notifyWaiting: Bool { NoticeKind.waiting.on() }
+    /// Sessions that were already waiting when the app started (or when the switch went on) do not ring.
+    var waitRing = WaitRing()
 
     /// Claude quota from the NOW server, polled every 30 s (the server's own scan rhythm; asking more often
     /// only returns the same numbers). Personal › Menu bar says whether the item shows it.
@@ -351,6 +348,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var memory: MemoryInfo?
     var cpuHistory = History(capacity: 60) // 2 minutes at 2 s
     let dashboard = DashboardView()
+    /// Draws less while the Mac is in trouble (Stats/EaseOff.swift, Tools/EaseBridge.swift).
+    var easing = EaseOff(), easeChoice = EaseChoice.load(), pushedAt = -Double.infinity, nowHeld = false
     // GPU load, temperatures and power (Stats/Sensors.swift): read off the main thread at every tick, panel open or
     // not: about 1% of one core in all, and the charts already have their two minutes when the panel opens.
     lazy var sensors = SensorSampler()
@@ -404,11 +403,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     func applicationDidFinishLaunching(_ n: Notification) {
         UNUserNotificationCenter.current().delegate = self
+        NoticeSend.register()
         NSApp.servicesProvider = BuddyService(buddy: buddy)
         NSUpdateDynamicServices()
         AppSettings.seedDefaults()
         if !AppControl.isTestCopy { AISpend.shared.begin() }   // counting starts today, not with the first question
         buildMainMenu()
+        if !AppControl.isTestCopy {
+            AgentApp.start()   // agents on this Mac, through the NOW server (Agent/AgentCore.swift)
+            if let core = AgentApp.core { AgentHost.connect(core) { [weak self] in self?.buddy.outside } }
+            AgentApp.core?.onChange = { [weak self] area in self?.agentChanged(area) }
+        }
         if !NowClient.inTemporaryPlace { HealthCLI.followApp() }   // after the rename to Dev Buddy.app, or any move
 
         // Replace navigator.clipboard with a native bridge (file:// pages have limited clipboard access in WebKit).
@@ -424,6 +429,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.addScriptMessageHandler(prefsBridge, contentWorld: .page, name: "prefs")
         sys.onOpen = { [weak self] in self?.closePopover(reason: "activityMonitor"); self?.openActivityMonitor() }
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
+        sys.onTerminal = { [weak self] in self?.closePopover(reason: "terminal"); TermWindow.open() }
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
         ucc.addScriptMessageHandler(habitViewBridge, contentWorld: .page, name: "habitview")
@@ -437,7 +443,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         Permissions.onGranted = { [weak self] _ in self?.openPermissions(via: "granted") }
         Permissions.onChange = { [weak self] in self?.web?.evaluateJavaScript("window.appLoad && appLoad()") }
         Permissions.unlockKeys = { AiVaultPush.pushSaved(quiet: false) }   // one click: Touch ID once for all of them
-        appBridge.onNotifyWaiting = { [weak self] in self?.setNotifyWaiting($0) }
+        appBridge.onNotice = { [weak self] in self?.setNotice($0, $1) }
+        appBridge.onNoticeOpen = { [weak self] e in self?.openNotice(id: e.id, category: e.category, session: e.session, via: "history") }
         appBridge.onServer = { [weak self] on, done in self?.setServer(on, done) ?? done(false) }
         appBridge.onUpdate = { [weak self] in self?.installUpdate() }
         appBridge.onBuddy = { [weak self] on in self?.buddy.set(on: on) }
@@ -452,6 +459,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onBuddyNews = { [weak self] in self?.buddy.set(news: $0) }
         appBridge.onBuddyTopics = { [weak self] in self?.buddy.set(topics: $0) }
         appBridge.outside = { [weak self] in self?.buddy.outside }
+        appBridge.onEase = { [weak self] in self?.setEase($0) }
         appBridge.onMenuBar = { [weak self] in self?.menuBarPage($0) ?? [:] }
         appBridge.onWeather = { [weak self] in self?.buddy.set(outside: .weather, true) }
         appBridge.onBuddyLook = { [weak self] look in self?.buddy.set(look: look) }
@@ -491,6 +499,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         buddy.readKey = { [weak vault] name, done in if let vault { vault.readForApp(name, done: done) } else { done(nil) } }
         buddy.addKey = { [weak vault] in vault?.handle(["add": true]) }
         buddy.openSettings = { [weak self] in self?.runInPage("setSec = 'lab'; goTab('set')"); self?.show(via: "buddy") }
+        buddy.openTerminal = { TermWindow.open() }
         BuddyPlan.shared.openHabits = { [weak self] in self?.runInPage("goTab('habits')"); self?.show(via: "buddy") }
         buddy.openInfo = { [weak self] in self?.openFromBuddy($0) }
         buddy.openNotice = { [weak self] in self?.openNotice($0) }
@@ -526,6 +535,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         PopupRoom.shared.onChange = { [weak self] up in self?.popover.behavior = up ? .applicationDefined : .transient }
         PopupRoom.shared.start()
         FormSheet.theme = { AppSettings.load().theme }
+        TermWindow.theme = { AppSettings.load().theme }
 
         // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
         if wantsGlass { popover = GlassPopover() }
@@ -561,7 +571,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         clipController.start()
         // The Clip tab repaints itself when a new clip arrives; picking a clip closes the panel and hands focus back for the paste.
         clipController.onChange = { [weak self] in self?.web.evaluateJavaScript("window.clipLoad && clipLoad()") }
-        clipController.onPickFromPage = { [weak self] in self?.closePopover(reason: "pick"); NSApp.hide(nil) }
+        clipController.onPickFromPage = { [weak self] in
+            self?.closePopover(reason: "pick")
+            if self?.openedOverTerminal == true { TermWindow.open() } else { NSApp.hide(nil) }   // the paste goes where the person was
+        }
         // ⌃⇧T panel › Open in Dev Buddy: open the panel on the tool that fits, with the value filled in.
         clipController.onOpenTool = { [weak self] tool, value in self?.openTool(tool, value) }
         startStats()
@@ -575,7 +588,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         if !AppControl.isTestCopy { Tunnel.stopLeftover(); quitOnTerm() }
         Tunnel.shared.onOpen = { [weak self] in self?.sharedLinkOpened($0) }
+        Tunnel.shared.ownPort = { AppSettings.gatewayPort }
         if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
+        if !AppControl.isTestCopy {   // off unless switched on there too
+            PointerPet.shared.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
+            PointerPet.shared.begin()
+        }
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
         Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
         Release.startChecking()
@@ -596,7 +614,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         s.resume(); termSource = s
     }
 
-    func applicationWillTerminate(_ n: Notification) { buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush() }
+    func applicationWillTerminate(_ n: Notification) { PointerPet.shared.stop(); TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush(); AgentApp.stop() }
 
     // MARK: Language
 
@@ -661,6 +679,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.reload()   // the hash keeps the open tab
         if let v = nowWeb, !v.isHidden { v.reload() }
         habitTab.relang()
+        TermWindow.restyle()
+        NoticeSend.register()
         refreshNowBadge()   // the tooltip and the AI header text come from NOW in the asked language
     }
 
@@ -706,7 +726,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// Runs even when the menu bar hides the quota: the AI page header and rail badge use the same reading.
     func refreshNowBadge() {
         guard AppControl.serverOn else {
-            nowBadge = NowBadge(); seenWaiting = nil
+            nowBadge = NowBadge(); waitRing.forget()
             updateStatusImage(); pushNowAlertToPage()
             return
         }
@@ -727,22 +747,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.evaluateJavaScript("window.setAiAlert && setAiAlert(\(json))")
     }
 
-    /// Ring once for each session that started waiting since the last reading (every 30 s). A session that goes
-    /// busy and comes back to waiting rings again: that is a new turn to review.
+    /// Rings for sessions that started waiting, as often as `WaitRing` allows. In the history each session has its own row.
     func notifyNewlyWaiting(_ b: NowBadge) {
         guard b.live else { return }
-        let now = Set(b.waitingList.map(\.id))
-        defer { seenWaiting = now }
-        guard notifyWaiting, let before = seenWaiting else { return }
-        for x in b.waitingList where !before.contains(x.id) {
-            let c = UNMutableNotificationContent()
+        let tell = Set(waitRing.next(b.waitingList.map(\.id), on: notifyWaiting, now: Date().timeIntervalSince1970))
+        let new = b.waitingList.filter { tell.contains($0.id) }
+        guard let first = new.first else { return }
+        let c = UNMutableNotificationContent()
+        c.sound = .default
+        c.threadIdentifier = "claude-waiting"
+        if new.count == 1 {
             c.title = L("A Claude session is waiting for you", "Phiên Claude chờ bạn duyệt")
-            c.body = x.project.map { "\(x.title) · \($0)" } ?? x.title
-            c.sound = .default
-            c.threadIdentifier = "claude-waiting"
-            if let open = x.open { c.userInfo = ["ccdId": open] }
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "claude-waiting-\(x.id)", content: c, trigger: nil))
+            c.body = first.project.map { "\(first.title) · \($0)" } ?? first.title
+            if let open = first.open { c.userInfo = [Notice.session: open] }
+        } else {
+            c.title = L("\(new.count) Claude sessions are waiting for you", "\(new.count) phiên Claude chờ bạn duyệt")
+            c.body = new.prefix(3).map(\.title).joined(separator: ", ") + (new.count > 3 ? "…" : "")
         }
+        NoticeSend.send(.waiting, id: Notice.waiting + (new.count == 1 ? first.id : Notice.several), c,
+                        log: new.map { NoticeSend.entry(.waiting, id: Notice.waiting + $0.id, session: $0.open, title: $0.title, detail: $0.project ?? "") })
     }
 
     /// The link of a shared port can take minutes to open. On the Ports page the page itself says so and copies it;
@@ -750,7 +773,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func sharedLinkOpened(_ port: Int) {
         func tell(panelOpen: Bool) {
             UNUserNotificationCenter.current().getNotificationSettings { [weak self] s in
-                let allowed = s.authorizationStatus == .authorized
+                let allowed = s.authorizationStatus == .authorized && NoticeKind.link.on()
                 DispatchQueue.main.async {
                     let title = L("The link to port \(port) is open", "Link cổng \(port) đã mở được")
                     if allowed {
@@ -758,8 +781,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                         c.title = title
                         c.body = L("Click to copy it from the Ports page.", "Bấm để vào trang Cổng và chép link.")
                         c.sound = .default
-                        c.categoryIdentifier = Self.linkCategory
-                        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "tunnel-open", content: c, trigger: nil))
+                        NoticeSend.send(.link, id: "tunnel-open", c)
                     } else if panelOpen { self?.web.evaluateJavaScript("toast('\(title)')") }
                 }
             }
@@ -767,28 +789,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard popover.isShown, loaded else { return tell(panelOpen: false) }
         web.evaluateJavaScript("document.body.dataset.tab") { tab, _ in if tab as? String != "ports" { tell(panelOpen: true) } }
     }
-    static let linkCategory = "tunnel.open"
 
-    func setNotifyWaiting(_ on: Bool) {
-        notifyWaiting = on
-        seenWaiting = Set(nowBadge.waitingList.map(\.id))   // only sessions that start waiting from now on
+    /// `kind` nil: the switch for all of them.
+    func setNotice(_ kind: NoticeKind?, _ on: Bool) {
+        // Only sessions that start waiting from now on: until then the ring only takes note.
+        if on { _ = waitRing.next(nowBadge.waitingList.map(\.id), on: false, now: Date().timeIntervalSince1970) }
+        UserDefaults.standard.set(on, forKey: kind?.key ?? NoticeKind.allKey)
+        Release.tell()   // a version found while its kind was off
+        web.evaluateJavaScript("window.appLoad && appLoad()")
     }
 
-    // Show the banner even while Dev Buddy is in front, and open the session when its notification is clicked.
+    // Show the banner even while Dev Buddy is in front, and open what a notification is about when it is clicked.
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification,
                                 withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         done([.banner, .sound])
     }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse,
                                 withCompletionHandler done: @escaping () -> Void) {
-        if r.notification.request.content.categoryIdentifier == Release.category {
-            if r.actionIdentifier == Release.updateAction { updateFromMenu() }
-            else if r.actionIdentifier == UNNotificationDefaultActionIdentifier { openAbout(via: "update") }
-            return done()
+        defer { done() }
+        let q = r.notification.request
+        noticeAt = ProcessInfo.processInfo.systemUptime
+        let action = r.actionIdentifier == UNNotificationDefaultActionIdentifier ? nil : r.actionIdentifier
+        openNotice(id: q.identifier, category: q.content.categoryIdentifier, session: q.content.userInfo[Notice.session] as? String, action: action)
+    }
+    /// A click on a notification, or on its row in the history.
+    func openNotice(id: String, category: String, session: String?, action: String? = nil, via: String = "notification") {
+        let kind = Notice.kind(id: id, category: category)
+        // Sent before NOW knew which session of Claude Desktop it is: it may know by now.
+        let session = session ?? nowBadge.waitingList.first { Notice.waiting + $0.id == id }?.open
+        guard let t = Notice.target(id: id, category: category, session: session, action: action) else {
+            return UsageLog.shared.log("notice.click", ["kind": kind, "opened": "none", "via": via])
         }
-        if r.notification.request.content.categoryIdentifier == Self.linkCategory { switchTab("ports"); show(via: "notification"); return done() }
-        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_") || ccd.hasPrefix("host:") { openClaudeSession(ccd) }
-        done()
+        open(t, kind: kind, via: via)
+    }
+    /// When the last click on a notification came in.
+    private var noticeAt: TimeInterval?
+    /// The one place that opens what a notification, or a word of the buddy, is about. `kind`: for the usage log.
+    func open(_ t: Notice.Target, kind: String, via: String = "notification") {
+        // The click has made Dev Buddy the app in front, and its terminal with it: that goes back to where it was.
+        // From the panel itself nothing has moved.
+        let behind = via != "history" && TermWindow.stepBack()
+        var opened = t.name
+        switch t {
+        case .health(let key):
+            if let args = jsLiteral([key]) { runInPage("openHealthAlert(\(args)[0])") }
+            show(via: via)
+        case .session(let id):
+            if openClaudeSession(id) { closePopover(reason: "link") } else { opened = "sessions"; switchTab("nowsess"); show(via: via) }
+        case .sessions: switchTab("nowsess"); show(via: via)
+        case .ports: switchTab("ports"); show(via: via)
+        case .about: openAbout(via: "update")
+        case .update: updateFromMenu()
+        case .home: show(via: via, home: true)
+        case .mute(let k): setNotice(k, false); openNotices(via: via)
+        }
+        UsageLog.shared.log("notice.click", ["kind": kind, "opened": opened, "via": via])
+        if behind { openedOverTerminal = false }
     }
 
     @objc func openNowTab() { switchTab("now"); show(via: "menu") }
@@ -815,6 +871,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The NOW tab holds a live connection that keeps the server scanning; drop it while the panel is closed.
     func popoverDidClose(_ n: Notification) {
         logPopoverClose()
+        TermWindow.panelShut()
         closeNowView()
         habitTab.close()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
@@ -1031,6 +1088,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard AppSettings.load().theme != dressedFor else { return }
         installPageScripts()   // a page loaded later starts in the new theme
         installNowScripts(force: true)
+        TermWindow.restyle()
         guard let vc = popover.contentViewController else { return }
         if wantsGlass != (popover is GlassPopover) {
             let old = popover, shown = old.isShown
@@ -1049,7 +1107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         } else { dress(vc) }
         if let v = nowWeb { place(v, header: Self.heroHeight); v.reload() }   // it reads the scripts above as it loads
         habitTab.look = layout.dress(.habits)
-        if let v = habitTab.web { place(v); v.reload() }
+        if let v = habitTab.web { place(v); habitTab.fit(v.frame); v.reload() }
     }
 
     /// A view laid over the content area: its frame, and the sheet's round corners where the window has none of its own.
@@ -1078,7 +1136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard let box = popover.contentViewController?.view else { return false }
         if habitTab.web == nil { habitTab.look = layout.dress(.habits) }
         guard habitTab.open(in: box, frame: layout.frame(in: box.bounds), above: web) else { return false }
-        if let v = habitTab.web { place(v) }
+        if let v = habitTab.web { place(v); habitTab.fit(v.frame) }
         return true
     }
 
@@ -1118,7 +1176,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             NSPasteboard.general.setString(text, forType: .string)
         case ("now", "notify"):
             // The Phiên page's switch. The popover stays open.
-            setNotifyWaiting(param("on") == "1")
+            let on = param("on") == "1"
+            if on, !NoticeKind.all() { setNotice(nil, true) }   // that page has only this one switch
+            setNotice(.waiting, on)
             if param("on") == "1", Permissions.state(.notifications) == .ask { Permissions.request(.notifications) }
         case ("now", "claude-login"):
             // The quota note's button when the Claude Code token expired: open Terminal running `claude`,
@@ -1156,6 +1216,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     // MARK: CPU / RAM
 
     func startStats() {
+        Ease.now = easing.shown(easeChoice)
         lastTicks = Sampler.cpuTicks()
         refreshStats()
         restartStatsTimer()
@@ -1211,9 +1272,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         dashboard.cpuHistory = cpuHistory.values
         dashboard.memory = memory
         sampleSensors(watched: numbersShown)
+        readEase()
         updateStatusImage()
         feedBuddy()
-        if popover.isShown { pushStatsToPage() }
+        // Drawing the charts again costs too: every 5 s is enough while the Mac is in trouble.
+        if popover.isShown, Ease.now == .full || ProcessInfo.processInfo.systemUptime - pushedAt >= 5 - statsInterval / 2 { pushStatsToPage() }
     }
 
     /// The panel is open, or the right-click menu with its dashboard.
@@ -1352,7 +1415,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                 "totalRead": lastDiskBytes?.read ?? 0, "totalWritten": lastDiskBytes?.written ?? 0,
             ]
         }
+        payload["ease"] = easePage
         guard let json = jsLiteral(payload) else { return }
+        pushedAt = ProcessInfo.processInfo.systemUptime
         web.evaluateJavaScript("window.setStats && setStats(\(json))")
     }
 
@@ -1433,8 +1498,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
-    // Launching the app again (Dock, Spotlight) opens the panel.
-    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { show(via: "reopen", home: true); return false }
+    // Launching the app again (Dock, Spotlight) opens the panel. While a terminal is open the Dock icon is there for it.
+    // A click on a notification comes in here too, and that one opens what the notification is about.
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool {
+        let at = ProcessInfo.processInfo.systemUptime
+        DispatchQueue.main.asyncAfter(deadline: .now() + Notice.wait) { [weak self] in
+            guard let self, Notice.isDock(at: at, heard: self.noticeAt) else { return }
+            if TermWindow.isOpen { TermWindow.open() } else { self.show(via: "reopen", home: true) }
+        }
+        return false
+    }
+    func applicationWillBecomeActive(_ n: Notification) { TermWindow.notePlace() }
 
     @objc func clicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
@@ -1495,6 +1569,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     /// `home`: the user opened the panel themself (icon, shortcut, Dock, Open in the menu), so it starts on the Overview
     /// they set up. Everything that opens it for a page (a link, a notification, the buddy) leaves it off.
+    private var openedOverTerminal = false
     func show(via: String = "other", home: Bool = false) {
         panelSleep?.cancel()
         if web.asleep {   // didFinish shows it once the page is there
@@ -1504,6 +1579,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             return loadPanel()
         }
         if !popover.isShown {
+            openedOverTerminal = NSApp.isActive && TermWindow.isFront
             popoverOpenedAt = UsageClock.now()
             popoverVia = via
             popoverTabs = []
@@ -1664,6 +1740,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard Release.update != nil else { return }
         Release.install { [weak self] in Release.onChange(); self?.openAbout(via: "update") }
     }
+    /// Personal › Notifications.
+    func openNotices(via: String) { runInPage("noticeSide = 'set'; goTab('notice')"); show(via: via) }
     /// Settings › General: permissions, Open at Login, Quit.
     func openGeneral(via: String) {
         runInPage("setSec = 'app'; goTab('set')")
@@ -1856,6 +1934,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
     func switchTab(_ t: String) { if loaded { web.evaluateJavaScript("setTab('\(t)')") } else { pendingTab = t } }
     /// Now, or as soon as the page is loaded.
+    /// An agent, or an undo of one, changed something: the screens that show it read again.
+    private func agentChanged(_ area: AgentLog.Area) {
+        guard loaded else { return }
+        switch area {
+        case .habits: web.evaluateJavaScript("window.ntLoad && ntLoad()")
+        case .characters: web.evaluateJavaScript("window.appLoad && appLoad()")
+        case .follows: break   // the buddy's own list reads what BuddyOutside tells it
+        }
+    }
+
     func runInPage(_ js: String) { if loaded { web.evaluateJavaScript(js) } else { pendingJS = js } }
 
     /// Fills a page tool with a value (window.openFromApp in index.html). The value goes in as a JSON string literal.

@@ -255,6 +255,7 @@ import SwiftUI
         m.presenting = presenting()
         m.busy = notice != nil || chat?.free != true || chat?.choosing == true || view?.home != nil || moving || calling
         m.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        m.eased = Ease.now > .full
         return m
     }
     /// A call with another buddy is on: its card stands where words would, so those wait.

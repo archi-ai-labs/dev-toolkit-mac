@@ -54,8 +54,7 @@ enum BuddyArt {
             // On the bar, the bar stays and the rest hangs below it, as in the window.
             if p.bar > 0.02, p.ledge < 0.5 { look.character.drawBar(pen, p) }
             pen.c.saveGState(); pen.c.translateBy(x: 0, y: CGFloat(BuddyCharacter.hang(p)))
-            look.character.drawBehind(pen); look.character.drawBody(pen, p)
-            if p.away < 0.95 { look.character.drawFace(pen, mood, p, [gaze, gaze], 0) }   // its back to you: no face
+            look.character.drawBehind(pen); look.character.drawWhole(pen, mood, p, [gaze, gaze], 0, beat)
             look.character.drawProps(pen, p, beat)
             pen.c.restoreGState()
         }
@@ -127,6 +126,7 @@ enum BuddyArt {
         var day: BuddyDay? { didSet { if day != oldValue { dress() } } }
         private var shown: (mood: Mood, params: FaceParams, gaze: [CGVector], blink: Double, beat: Double)
         private var pose: [Double] = [], hold: [Double] = []   // what the body and the hands were last drawn for
+        private var whole: (mood: Mood, params: FaceParams, gaze: [CGVector], blink: Double, beat: Double)?   // the same for a solid character
         private var outline: CGImage?
 
         init(_ look: BuddyLook = BuddyLook()) {
@@ -150,7 +150,7 @@ enum BuddyArt {
         func rescale(_ scale: CGFloat) { if scale != self.scale { self.scale = scale; renew() } }
 
         private func renew() {
-            pose = []; hold = []; barShown = -1
+            pose = []; hold = []; barShown = -1; whole = nil
             CATransaction.begin(); CATransaction.setDisableActions(true)
             let look = look
             behind.contents = look.character == .sun ? picture(scale: scale, look, shadow: true) { look.character.drawBehind($0) } : nil
@@ -166,12 +166,14 @@ enum BuddyArt {
             let look = look
             CATransaction.begin(); CATransaction.setDisableActions(true)
             let now = [p.arms, p.rest, p.held, p.flail, p.kick, p.walk, p.stride, p.bar, p.lift, BuddyCharacter.busy(p, left: true) ? 1 : 0, BuddyCharacter.busy(p, left: false) ? 1 : 0]
-            if pose != now {
-                pose = now
+            // A solid character is drawn whole, for any change: its head turns with its eyes.
+            let solid = look.character.solid, moved = solid && !(whole.map { $0 == (mood, p, gaze, blink, beat) } ?? false)
+            if solid ? moved : pose != now {
+                pose = now; whole = solid ? (mood, p, gaze, blink, beat) : nil
                 // On the bar the hands are above the window, and come into view as the figure hangs lower.
                 let part = CGRect(x: 0, y: 0, width: BuddyArt.size.width, height: BuddyArt.size.height + (p.bar > 0.02 ? Self.reach : 0))
                 if body.frame != part { body.frame = part }
-                let drawn = picture(scale: scale, look, shadow: true, part: part) { look.character.drawBody($0, p) }
+                let drawn = picture(scale: scale, look, shadow: true, part: part) { solid ? look.character.drawWhole($0, mood, p, gaze, blink, beat) : look.character.drawBody($0, p) }
                 body.contents = drawn
                 // What a click may land on: the body as it stands, in the window's own size.
                 outline = p.bar > 0.02 ? outline : drawn
@@ -183,7 +185,7 @@ enum BuddyArt {
             let away = CGFloat(max(0, min(1, p.away)))
             front.opacity = Float(max(0, min(1, (1 - away) * 3.2)))
             front.transform = away < 0.005 ? CATransform3DIdentity : CATransform3DScale(CATransform3DMakeTranslation(-away * 30, 0, 0), 1 - away * 0.5, 1, 1)
-            front.contents = away > 0.95 ? nil : picture(scale: scale, look, part: part) { look.character.drawFace($0, mood, p, gaze, blink) }
+            front.contents = away > 0.95 || solid ? nil : picture(scale: scale, look, part: part) { look.character.drawFace($0, mood, p, gaze, blink) }
             let held = [p.book, p.scratch, p.ear, beat, p.bar, p.lift, p.glass, p.sip]
             if BuddyCharacter.busy(p, left: false) {
                 if hold != held {
@@ -223,13 +225,23 @@ enum BuddyArt {
         func stir(_ on: Bool) {
             guard on != stirring else { return }
             stirring = on
-            stage.removeAnimation(forKey: "float"); stage.removeAnimation(forKey: "bounce"); behind.removeAnimation(forKey: "turn")
+            // Drawn less because of the Mac: it comes to rest from where it is instead of jumping there.
+            let from = !on && Ease.now > .full ? stage.presentation()?.transform : nil, turned = from == nil ? nil : behind.presentation()?.value(forKeyPath: "transform.rotation.z") as? Double
+            stage.removeAnimation(forKey: "rest"); stage.removeAnimation(forKey: "float"); stage.removeAnimation(forKey: "bounce"); behind.removeAnimation(forKey: "turn")
+            if let from {
+                let a = CABasicAnimation(keyPath: "transform"); a.fromValue = NSValue(caTransform3D: from); a.toValue = NSValue(caTransform3D: stage.transform)
+                a.duration = 0.5; a.timingFunction = CAMediaTimingFunction(name: .easeOut); stage.add(a, forKey: "rest")
+            }
+            // The sun's rays stay where they are; they turn on from there.
+            if let turned, look.character == .sun { CATransaction.begin(); CATransaction.setDisableActions(true); behind.setValue(turned, forKeyPath: "transform.rotation.z"); CATransaction.commit() }
             guard on else { return }
             if look.character != .ghost {
                 // Squashes and stretches around its feet, so they stay on the ground.
                 let feet = 14 - stage.bounds.height * stage.anchorPoint.y
                 let a = CAKeyframeAnimation(keyPath: "transform")
-                let keys = calm ? IdleBounce.calmKeys : IdleBounce.keys, period = calm ? IdleBounce.calmPeriod : IdleBounce.period
+                let steady = look.character == .archi
+                let keys = calm ? IdleBounce.calmKeys : steady ? IdleBounce.steadyKeys : IdleBounce.keys
+                let period = calm ? IdleBounce.calmPeriod : steady ? IdleBounce.steadyPeriod : IdleBounce.period
                 a.values = keys.map { k in
                     var m = CATransform3DMakeTranslation(0, feet + k.up, 0)
                     m = CATransform3DScale(m, 1 - k.squash * 0.5, 1 + k.squash, 1)
@@ -244,7 +256,8 @@ enum BuddyArt {
             }
             if look.character == .sun {
                 let a = CABasicAnimation(keyPath: "transform.rotation.z")
-                a.fromValue = 0; a.toValue = -2 * Double.pi; a.duration = 48; a.repeatCount = .infinity
+                let at = behind.value(forKeyPath: "transform.rotation.z") as? Double ?? 0
+                a.fromValue = at; a.toValue = at - 2 * Double.pi; a.duration = 48; a.repeatCount = .infinity
                 a.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 20)
                 behind.add(a, forKey: "turn")
             }
@@ -252,6 +265,7 @@ enum BuddyArt {
                 let a = CABasicAnimation(keyPath: "transform.translation.y")
                 a.fromValue = -2; a.toValue = 4; a.duration = 1.9; a.autoreverses = true; a.repeatCount = .infinity
                 a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                a.timeOffset = 0.76   // where it passes its resting place, so it starts without a step
                 a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
                 stage.add(a, forKey: "float")
             }

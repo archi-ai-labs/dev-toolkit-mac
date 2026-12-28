@@ -15,6 +15,7 @@
 - **Clipboard stack** (⌘⇧V): hold ⌘⇧ and press V to walk back through what you copied, release to paste.
 - **Selection panel** (⌃⇧T T): select text anywhere, then translate it (Apple Translation offline, or Claude Haiku) or decode it.
 - **NOW tab:** your NOW boards, open Claude sessions and quota for Claude, Cursor and Antigravity, served by the local NOW server in [`now/`](now/README.md).
+- **Terminal** (Dev › Terminal): a light native terminal for this Mac and the servers in your `~/.ssh/config`, made for watching heavy logs. Up to 16 screens in a tab, placed by dragging, with typing in all of them at once. Copy files to and from a server by dragging (SFTP, with keys or ssh-agent). Save servers, groups of screens and the commands you use often.
 - **Desktop widget** with CPU and RAM.
 
 ## Install
@@ -68,7 +69,7 @@ The panel opens by itself. The first time, it opens on **Settings › General**,
 
 - **Accessibility:** paste for you and read the text you select.
 - **Screen Recording:** only if you switch on tasks for the [floating buddy](#floating-buddy-experimental). Nothing else uses it.
-- **Microphone and Speech Recognition:** only when you talk to the floating buddy, asked the first time you click its microphone or hold its key. Voice calls use the microphone too.
+- **Microphone and Speech Recognition:** only when you talk to the floating buddy, asked the first time you click its microphone, hold its key, or start talking back and forth. Voice calls use the microphone too.
 - **Automation (Finder):** which files you selected, when you press the send-file shortcut. Asked the first time.
 - **Notifications:** a Claude session is waiting for you, or a Mac Health alert. Each has its own switch.
 
@@ -138,7 +139,25 @@ launchctl kickstart -k gui/$(id -u)/io.github.archi-ai-labs.now-dash
 
 ## AI port
 
-NOW also answers an OpenAI-style chat API on the same port (`127.0.0.1:4400`). Point another tool's base URL at `http://127.0.0.1:4400/v1`.
+NOW also answers AI calls on the same port (`127.0.0.1:4400`), in two styles:
+
+| Style | Base URL | Paths | Models |
+|---|---|---|---|
+| OpenAI | `http://127.0.0.1:4400/v1` | `/chat/completions`, `/embeddings` | every source; embeddings not on Claude |
+| Anthropic | `http://127.0.0.1:4400` | `/v1/messages`, `/v1/messages/count_tokens` | Claude only |
+
+With an Anthropic SDK, set the base URL and any text as the key: the port puts in its own.
+
+```js
+const client = new Anthropic({ baseURL: 'http://127.0.0.1:4400', apiKey: 'unused' });
+```
+
+- **`/v1/messages` passes everything through** — tools, images, thinking, caching, beta headers. Only the key and the model name change. Prefer it for Claude.
+- **Claude through `/v1/chat/completions` is translated**: text, images, tools, `json_schema` output, `reasoning_effort`, `stop`. What Claude cannot do gets a 400 that names the field, for example a `temperature` other than 1.
+- **A broken answer never looks complete.** If Claude fails or is cut off mid-stream, the last chunk has `finish_reason: "error"` and an `error`, and no `[DONE]` follows. In the source's own format the connection breaks, as it would without the port.
+- **Limits**: a source may be silent for 10 minutes in a stream and 60 minutes for an answer in one piece, however long the whole takes. A request may be 128 MiB. When the caller disconnects, the source is stopped.
+- **No retries in the port.** `retry-after`, rate limit headers and request ids are passed on, so the caller's SDK can decide.
+- **Only listed models are answered.** For another Claude model, add it to `ai.json`. A source's `models` replaces its built-in list, so repeat the ones you keep.
 
 The port answers programs on this Mac and its own pages. Requests from a web page served anywhere else, or that reach it under another host name, get a 403. When a source's address changes, the key held in memory for it is forgotten.
 
@@ -153,7 +172,7 @@ In the popover, AI port is two columns: nodes on the left, the port on the right
 
 ## Floating buddy (experimental)
 
-A small character that floats above your windows. Pick one of twelve characters, its color and the AI that answers (none at all, Claude Code or Antigravity with your own plan, Claude, Groq or OpenRouter with an API key, or a model on this Mac) in **Settings › Experimental**, or in the chat window: click its picture to change the character, and the pill under the text box to change the AI. While it thinks, it looks things up in a book or scratches its head. Its eyes follow the pointer, and you can chat with it. Pick it up and it swings from your hand and kicks. It comes in three sizes: large, medium and small, and its windows in three looks: **Glass** (see-through), **Compact** (dark and dense, keyboard first) and **Companion** (light and warm). Right-click the buddy, or press ⋯ in the chat, for a small panel with every option; arrows, Return and Esc work in it, and in the Compact look you can type to find an option. It is an idea we are trying out: **off by default**, and you switch it on and off in **Settings › Experimental** or in the right-click panel. Switched off, nothing of it runs.
+A small character that floats above your windows. Pick one of fourteen characters (two of them, Cat 3D and Archi, are solid models that turn their heads to the pointer), its color and the AI that answers (none at all, Claude Code or Antigravity with your own plan, Claude, Groq or OpenRouter with an API key, or a model on this Mac) in **Settings › Experimental**, or in the chat window: click its picture to change the character, and the pill under the text box to change the AI. While it thinks, it looks things up in a book or scratches its head. Its eyes follow the pointer, and you can chat with it. Pick it up and it swings from your hand and kicks. It comes in three sizes: large, medium and small, and its windows in three looks: **Glass** (see-through), **Compact** (dark and dense, keyboard first) and **Companion** (light and warm). Right-click the buddy, or press ⋯ in the chat, for a small panel with every option; arrows, Return and Esc work in it, and in the Compact look you can type to find an option. It is an idea we are trying out: **off by default**, and you switch it on and off in **Settings › Experimental** or in the right-click panel. Switched off, nothing of it runs.
 
 | Part | What it needs | What leaves your Mac |
 |---|---|---|
@@ -166,6 +185,7 @@ A small character that floats above your windows. Pick one of twelve characters,
 | Chat through an AI tool on this Mac (Claude Code, Antigravity; Cursor and Codex later) | the tool installed and signed in by you | what you type, the earlier turns, your instructions and what it remembers about you, and (the same switch) the Mac's readings, through that tool, to its company, billed to your own plan |
 | Chat with an API key (Claude, Groq, OpenRouter) | an API key you pick from the Vault | what you type, your instructions and what it remembers about you, and (a switch, on by default) the Mac's readings, the titles of waiting Claude sessions and, with Claude, what it looks up in Dev Buddy, to that company |
 | Talking instead of typing | Microphone and Speech Recognition, asked for the first time you use it | the sound, to Apple, unless macOS can turn your language into text on this Mac |
+| Talking back and forth | the same two permissions; the voice kit for a Vietnamese voice | the sound of what you say, as above, and only while you speak. Your words are sent **by themselves** when you stop: to a model on this Mac when there is one, else to the AI you picked in the chat |
 | Chat with a model on this Mac | [Ollama](https://ollama.com/download) or [oMLX](https://github.com/jundot/omlx) and a model, or any OpenAI-compatible server at `localhost`, no key | nothing |
 | Tasks (a second switch, also off) | Screen Recording and Accessibility | the task, and screenshots while it works, to Anthropic |
 
@@ -184,10 +204,10 @@ Both extras have their own switch, in **Settings › Experimental** and in the r
 
 At every level it comes when you asked for it: a reminder you set, the end of a focus timer, a command that finished, something you dropped on it. What needs you comes too: a waiting Claude session, memory almost full, a port you watch. Whatever the level, it waits while you type, are away, on a call or showing slides; one bubble at a time, and several of the same kind become one ("3 commands finished"). Close the same kind three times in a row and it stays quiet about it until tomorrow; switch it back on in Settings. A notice you never saw makes that kind wait longer next time.
 
-- **Reminders you set:** in the chat, write "remind me at 3:30 to call Lan", "remind me in 20 min to stand up" or "nhắc tôi 3 giờ chiều họp": a message that starts with "remind me" or "nhắc tôi" and has a time. It answers on this Mac, without the model. Remove one from the right-click panel (**Your reminders ›**). A reminder missed while the Mac slept comes later, saying when it was due.
+- **Reminders you set:** in the chat, write "remind me at 3:30 to call Lan", "remind me in 20 min to stand up" or "nhắc tôi 3 giờ chiều họp": a message that starts with "remind me" or "nhắc tôi" and has a time. It answers on this Mac, without the model. Today's stand with your habits on the small card beside the chat, in the order of the day: press one when it is done. Remove one from the right-click panel (**Your reminders ›**). A reminder missed while the Mac slept comes later, saying when it was due.
 - **Focus for 25 minutes** and **Quiet for an hour** (or until tomorrow morning) in the right-click panel.
 - **A command finished:** add `; open -g "devtools://buddy/done?code=$?&title=npm%20test"` to a long command in Terminal. Dev Buddy stays in the background; it says whether the command failed, and nothing more.
-- **Weather, news and following:** switch each one on in the right-click panel (**Weather, news, following ›**); the row under each switch shows it. They have their own **Brief** tab in the chat window, with one screen each: the sky, the latest headlines, and your topics. For a glance, click the buddy: the parts that are on have a small line each at the top of **Ask AI**, one line for all once you are talking, and pressing one opens it in the Brief. The weather on the strip of numbers opens the Brief too. Switching Following on asks what to follow: press an example or type a topic. In the chat, ask "what's the weather?" or "any news?", or type `/weather Paris`, `/news`, `/follow gold price`, `/follow https://…/feed.xml`, `/follow cloudflare/cloudflared` (its releases); `/follow stop …` ends one. The app reads these itself, without the AI, and headlines never go to the AI. The weather is read every 30 minutes and what you follow every hour, only while the buddy can be seen. It tells you about likely rain once a day at most, and about new things as one notice, at least 3 hours apart. The city is guessed from the time zone until you pick one; the forecast is a rough one.
+- **Weather, news and following:** switch each one on in the right-click panel (**Weather, news, following ›**); the row under each switch shows it. They have their own **Brief** tab in the chat window, with one screen each: the sky, the latest headlines, and your topics. The weather also stands in the corner of the card of today, beside the chat. The weather on the strip of numbers opens the Brief too. Switching Following on asks what to follow: press an example or type a topic. In the chat, ask "what's the weather?" or "any news?", or type `/weather Paris`, `/news`, `/follow gold price`, `/follow https://…/feed.xml`, `/follow cloudflare/cloudflared` (its releases); `/follow stop …` ends one. The app reads these itself, without the AI, and headlines never go to the AI. The weather is read every 30 minutes and what you follow every hour, only while the buddy can be seen. It tells you about likely rain once a day at most, and about new things as one notice, at least 3 hours apart. The city is guessed from the time zone until you pick one; the forecast is a rough one.
 - **Ports to watch:** list up to 8 in Settings, and it says when a server on one of them starts or stops.
 - **What you copy:** a JWT, a timestamp, JSON, Base64 and the like get a small sign you can click to decode; an error log gets **Ask the chat**. It never shows what you copied, and it says nothing while Dev Buddy is in front.
 - **Drop something on it:** text to decode, translate or ask about; a picture to read its text (on this Mac, with Vision); a file to get its SHA-256.
@@ -213,6 +233,7 @@ What the chat knows, each part with its own control in **Settings › Experiment
 - **A key pasted into the chat** is not sent or kept: add it to the Vault instead.
 - **Questions at hand** above the text box: one click asks them. Write your own in Settings.
 - **Talk instead of typing:** click the microphone, or hold Control-Option-V anywhere. The words land in the text box and nothing is sent until you press Return. It stops listening after a minute.
+- **Talk back and forth:** press the sound wave beside the microphone. You speak, the buddy answers aloud, then listens again, with nothing to press in between. Here each sentence is sent by itself when you stop speaking; the first time, and whenever that changes, it says who gets the words and where the sound goes. A model on this Mac answers when there is one (free, the words stay here); press its name to use the chat's own AI instead, which counts towards your plan or key. Speak over it and it stops. What needs your approval still needs its button: the microphone is off while it waits, and a spoken yes does not count; a task goes back to the chat with its plan. **Stop**, Esc, closing the window, a call, a locked or sleeping screen, or a minute of silence closes the microphone at once. It never starts by itself. A television or another person nearby can be taken for you.
 
 To chat with a model on this Mac, open Ollama, download a model (for example `ollama pull gemma3:4b`, about 3 GB), then pick it from the list of models. The buddy finds it by itself at `127.0.0.1:11434`. Ollama's cloud models are left out, because they send your words to its servers. [oMLX](https://github.com/jundot/omlx) works beside it: its chat models join the same list, each under its own app, so the same name in both is never mixed up. The buddy reads two things from `~/.omlx/settings.json`, the port and whether oMLX shares its work with other Macs; if it does, the buddy does not use it, because your words could leave this Mac. For another address on this Mac: `defaults write local.devtools.menubar buddy.omlx.address http://127.0.0.1:9000`. If oMLX is set to ask for a key, save it in the Vault with `OMLX` in its name. When you change from a model on this Mac to Claude or OpenRouter, the earlier conversation is not sent along. Models on this Mac can only chat; tasks need Claude.
 

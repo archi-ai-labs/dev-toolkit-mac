@@ -58,6 +58,58 @@ for who in BuddyCharacter.allCases {
         check(edge.allSatisfy { $0 < 60 }, "\(who) \(m): không bị cắt ở mép cửa sổ")
     }
 }
+do {   // The solid cat: seen from the front it has a face, from behind it does not, and its head follows the pointer.
+    let look = BuddyLook(character: .cat3d)
+    func dark(_ mood: Mood, _ gaze: CGVector = .zero) -> [Int] {   // the columns with dark ink: eyes and mouth
+        let i = BuddyArt.portrait(look, mood, gaze: gaze)!, d = i.dataProvider!.data! as Data
+        return (0..<i.width).filter { x in (0..<i.height).contains { y in let o = y * i.bytesPerRow + x * 4; return d[o + 3] > 250 && Int(d[o]) + Int(d[o + 1]) + Int(d[o + 2]) < 160 } }
+    }
+    check(Buddy3D.model(.cat3d) != nil && !dark(.bored).isEmpty && dark(.sulking).isEmpty, "mèo 3D: quay lưng thì không thấy mặt")
+    let left = dark(.bored, CGVector(dx: -7.5, dy: 0)), right = dark(.bored, CGVector(dx: 7.5, dy: 0))
+    check((right.first ?? 0) - (left.first ?? 0) > 15, "mèo 3D: đầu quay theo con trỏ")
+    func image(_ mood: Mood, _ beat: Double) -> Data { BuddyArt.portrait(look, mood, beat: beat)!.dataProvider!.data! as Data }
+    check(image(.happy, 0) != image(.happy, 0.3) && image(.talking, 0.5) != image(.talking, 0.6) && image(.happy, 0) == image(.happy, Beat.wave), "mèo 3D: vẫy tay rồi thôi, tay cử động khi nói")
+    var lent = look.character.face(.happy); lent.taken = 1
+    func stage(_ arm: Bool) -> Data {
+        BuddyArt.picture(scale: 1, look, shadow: false) { pen in
+            look.character.drawWhole(pen, .happy, lent, [.zero, .zero], 0)
+            if arm { look.character.drawStageArm(pen, 1, to: look.character.lifted, 1) }
+        }!.dataProvider!.data! as Data
+    }
+    check(stage(true) != stage(false), "mèo 3D: tay cho cảnh ngày lễ mượn vẫn hiện")
+    check(Beat.smooth(.happy, 9) == Beat.wave && Beat.smooth(.bored, 9) == 0, "mèo 3D: vẫy xong thì đứng yên, khỏi vẽ lại")
+}
+do {   // Archi: its face, its own small movements while it stands about, and a flat drawing where there is no graphics processor.
+    let who = BuddyCharacter.archi, look = BuddyLook(character: who)
+    func image(_ mood: Mood, _ beat: Double = 0, _ gaze: CGVector = .zero) -> Data { BuddyArt.portrait(look, mood, gaze: gaze, beat: beat)!.dataProvider!.data! as Data }
+    func green(_ mood: Mood, _ gaze: CGVector = .zero) -> [Int] {   // the columns with the light of its eyes
+        let i = BuddyArt.portrait(look, mood, gaze: gaze)!, d = i.dataProvider!.data! as Data
+        return (0..<i.width).filter { x in (0..<i.height).contains { y in let o = y * i.bytesPerRow + x * 4; return d[o + 3] > 250 && Int(d[o + 1]) - max(Int(d[o]), Int(d[o + 2])) > 70 } }
+    }
+    check(Buddy3D.model(who) != nil && !green(.bored).isEmpty && green(.sulking).isEmpty && green(.sleepy).isEmpty, "Archi: mắt sáng khi thức, quay lưng hay ngủ thì không")
+    check((green(.bored, CGVector(dx: 7.5, dy: 0)).first ?? 0) - (green(.bored, CGVector(dx: -7.5, dy: 0)).first ?? 0) > 8, "Archi: đầu quay theo con trỏ")
+    let start = Beat.idleEvery - Beat.idleFor
+    check((0..<Beat.idleActs).allSatisfy { k in let t = Double(k) * Beat.idleEvery + start + 0.9, b = who.beat(.bored, t); return Beat.act(b)?.0 == k && image(.bored, b) != image(.bored) }, "Archi: năm cử động riêng, lần lượt")
+    check(stride(from: 0, to: start, by: 0.1).allSatisfy { who.beat(.bored, $0) == 0 && who.beat(.curious, $0 + 3 * Beat.idleEvery) == 0 }, "Archi: giữa hai cử động thì đứng yên hẳn")
+    check((0..<400).allSatisfy { who.beat(.bored, Double($0) / 7, quiet: true) == 0 && BuddyCharacter.cat3d.beat(.bored, Double($0) / 7) == 0 }, "Archi: chế độ yên tĩnh thì không cử động, mèo 3D vẫn như cũ")
+    func far(_ a: Data, _ b: Data) -> Int { zip(a, b).filter { abs(Int($0) - Int($1)) > 24 }.count }
+    check((0..<Beat.idleActs).allSatisfy { k in far(image(.bored, who.beat(.bored, Double(k) * Beat.idleEvery + start + 0.034)), image(.bored)) < 60 }, "Archi: cử động bắt đầu êm, không giật")
+    let fire = image(.bored, who.beat(.bored, start + 2)), quietNow = image(.bored)
+    check(far(fire, quietNow) > 4000 && image(.bored) == quietNow, "Archi: ngọn lửa bùng trên tay, rồi tắt hẳn")
+    check(who.face(.carried).mouthCurve < 0 && who.face(.carried).browTilt < 0 && BuddyCharacter.cat3d.face(.carried) == FaceParams.of(.carried), "Archi: bị nhấc lên thì cau có, không cười; các bạn khác như cũ")
+    // Pointing: the finger is where the lightning starts, on the side of the pointer.
+    let tips = [CGVector(dx: -7, dy: 0), CGVector(dx: 7, dy: 0), CGVector(dx: 0.5, dy: 6), CGVector(dx: 3, dy: -5)].map { SolidArchi.fingertip($0) }
+    check(tips[0].x < 50 && tips[1].x > 150 && tips[2].y < 70 && tips[3].y > 130 && tips.allSatisfy { CGRect(x: 0, y: 0, width: 200, height: 200).contains($0) }, "Archi: chỉ tay đúng phía con trỏ, không ra ngoài khung \(tips)")
+    check(image(.annoyed, 0.7, CGVector(dx: 7, dy: 0)) != image(.annoyed, 0, CGVector(dx: 7, dy: 0)) && image(.annoyed, Bolt.after, CGVector(dx: 7, dy: 0)) != image(.annoyed, 1, CGVector(dx: 7, dy: 0)) && Bolt.aim(0) == 0 && Bolt.aim(Bolt.lifts) == 0 && Bolt.rage(0.92) == 1 && Bolt.aim(Bolt.charge) == 1 && Bolt.rage(Bolt.after) == 0 && Bolt.aim(Bolt.after) == 1 && Bolt.aim(Bolt.over) == 0, "Archi: cáu thì giơ tay chỉ, rồi hạ xuống")
+    let main = Bolt.line(from: .zero, to: CGPoint(x: 600, y: 0), seed: 3), forks = Bolt.forks(of: main, seed: 3)
+    check((2...4).contains(forks.count) && forks.allSatisfy { f in f.count > 1 && f.last!.x > 0 && hypot(f.last!.x - f[0].x, f.last!.y - f[0].y) < 120 }, "tia sét: vài tia phụ, ngắn hơn hẳn tia chính")
+    let s = IdleBounce.steadyKeys
+    check(s.allSatisfy { $0.up == 0 && $0.squash >= 0 && $0.squash < 0.02 } && s.first?.squash == s.last?.squash && s.last?.t == IdleBounce.steadyPeriod, "Archi: chỉ thở, không nhún")
+    Buddy3D.off = true
+    let flat = Mood.allCases.map { image($0) }
+    check(Set(flat).count == flat.count && flat[0] != { Buddy3D.off = false; return image(Mood.allCases[0]) }(), "Archi: máy không có GPU thì vẽ phẳng, đủ tâm trạng")
+    Buddy3D.off = false
+}
 check(BuddyPen.turned(0x123456, by: 0) == 0x123456 && BuddyPen.turned(0xFFFFFF, by: 90) == 0xFFFFFF, "xoay màu giữ nguyên màu gốc và màu trắng")
 var blinker = Blinker(now: 0, random: { $0.lowerBound == 0 ? 1 : 3 }), shut = 0.0, at3 = 0.0
 for i in 0..<600 { let b = blinker.amount(now: Double(i) / 100); shut = max(shut, b); if i == 299 { at3 = shut } }
@@ -165,6 +217,47 @@ do {
         let c = CGRect(origin: BesidePlace.chat(chat, buddy: b, strip: s, area: area), size: chat)
         check(area.contains(s) && area.contains(w.frame) && area.contains(c), "không cái nào ra khỏi màn hình \(b)")
         check(!s.intersects(w.frame) && !s.intersects(c), "dải, bong bóng, chat không đè nhau \(b)")
+    }
+    do {   // The card of today: beside the chat, clear of the buddy, never off the screen.
+        let s = CGSize(width: 220, height: 290)
+        for b: CGRect in [corner, middle, top] {
+            let c = CGRect(origin: BesidePlace.chat(chat, buddy: b, strip: nil, area: area), size: chat)
+            guard let at = BesidePlace.today(s, chat: c, buddy: b, area: area) else { check(false, "thẻ hôm nay có chỗ đứng"); continue }
+            let r = CGRect(origin: at, size: s)
+            check(area.contains(r) && !r.intersects(c) && r.maxY == c.maxY, "thẻ hôm nay đứng cạnh khung chat, ngang mép trên")
+            let far = b.midX >= c.midX ? r.maxX <= c.minX : r.minX >= c.maxX
+            let room = b.midX >= c.midX ? c.minX - area.minX > 236 : area.maxX - c.maxX > 236
+            check(far == room, "thẻ hôm nay ở phía xa nhân vật khi đủ chỗ")
+        }
+        check(BesidePlace.today(s, chat: CGRect(x: 10, y: 20, width: 420, height: 600), buddy: .zero, area: CGRect(x: 0, y: 0, width: 640, height: 700)) == nil, "không đủ chỗ thì không hiện")
+    }
+    do {   // What is left today: habits and reminders in the order of the day.
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 12))!
+        func rem(_ id: String, _ h: Double) -> BuddyReminder { BuddyReminder(id: id, at: cal.startOfDay(for: now).timeIntervalSince1970 + h * 3600, what: id) }
+        func row(_ id: String, _ at: Int?, _ state: String = "pending") -> HabitPlan.Row { .init(id: id, text: id, at: at, state: state) }
+        let plan = HabitPlan(rows: [row("a", 420, "done"), row("b", 480), row("x", 500, "skipped"), row("c", 1260), row("night", 30), row("none", nil)])
+        var kept = TodayList.Kept(fired: [rem("said", 9), rem("old", -5)], gone: [])
+        func list(_ r: [BuddyReminder]) -> TodayList { TodayList(plan: plan, reminders: r, kept: kept, now: now, cal: cal) }
+        let l = list([rem("late", 15), rem("tomorrow", 30)])
+        check(l.left.map(\.text) == ["b", "said", "late", "c", "night", "none"], "hôm nay theo thứ tự giờ: \(l.left.map(\.text))")
+        check(l.done.map(\.text) == ["a"] && l.left[1].late && !l.left[2].late, "việc xong rời danh sách, lời hẹn đã báo thì ghi quá giờ")
+        kept.tick(kept.fired[0]); kept.tick(rem("late", 15))
+        let m = list([])
+        check(m.left.map(\.text) == ["b", "c", "night", "none"] && m.done.map(\.text) == ["a", "said", "late"] && !m.done.contains(where: \.late), "đánh dấu lời hẹn thì nó sang phần đã xong")
+        check(kept.untick(rem("late", 15), now: now) && !kept.untick(rem("said", 9), now: now) && kept.fired.map(\.id).contains("said") && kept.gone.isEmpty, "bỏ đánh dấu thì lời hẹn trở lại")
+        check(TodayList.away(600, now: 600) == nil && TodayList.away(645, now: 600)?.contains("45") == true && TodayList.away(690, now: 600)?.contains("30") == true && TodayList.away(1000, now: 600)?.contains("40") == false, "còn bao lâu, nói ngắn")
+        // The picture: light that changes softly, a path that stays in the sky, beads that never lie on each other.
+        let skies = (0...1440).map { DaySky(minute: $0, code: 1) }
+        func one(_ v: SIMD4<Float>) -> Bool { abs((v.x * v.x + v.y * v.y + v.z * v.z).squareRoot() - 1) < 0.001 }
+        check(skies.allSatisfy { one($0.sun) && one($0.glow) && one($0.lamp) && $0.key > 0.05 && $0.key < 0.35 && $0.lamp.w >= 0 } && zip(skies, skies.dropFirst()).allSatisfy { abs($0.key - $1.key) < 0.01 && abs($0.sun.w - $1.sun.w) < 0.7 && abs($0.set.x - $1.set.x) < 0.05 }, "ánh sáng đổi dần, không nhảy")
+        check(skies[720].sun.w > 50 && skies[1300].set.x == 1 && skies[1300].glow.w == 1 && skies[720].glow.w == 0 && skies[720].lamp.w == 0 && skies[1300].lamp.w > 0.2 && skies[1300].key < skies[720].key, "trưa có nắng, đêm có trăng và nhà lên đèn")
+        check([0, 1, 2].allSatisfy { DaySky.weather($0).cover < 0.3 } && [3, 45, 61, 73, 81, 95].allSatisfy { DaySky.weather($0).cover == 1 } && DaySky.weather(45).fog > DaySky.weather(61).fog && DaySky.step(723) == 720 && DaySky.step(1079) == 1078, "trời theo mã thời tiết, vẽ lại theo nhịp")
+        let way = stride(from: 0, through: 1440, by: 5).map { DayPath.point($0) }
+        check(way.allSatisfy { $0.x > 8 && $0.x < 212 && $0.y > 14 && $0.y < DayPath.shore } && zip(way, way.dropFirst()).allSatisfy { $0.x <= $1.x && hypot($0.x - $1.x, $0.y - $1.y) < 4 }, "đường trong ngày liền mạch, nằm trong trời")
+        let beads = DayPath.beads([(500, true), (510, false), (512, false), (900, true)])
+        check(beads.count == 2 && beads[0].at == 510 && !beads[0].done, "hai chấm trùng nhau thì còn một, việc chưa làm trước")
+        check(TodayList(plan: nil, reminders: [], kept: .init(), now: now, cal: cal).isEmpty, "không có gì thì không có thẻ")
     }
     check(BesidePlace.strip(small, buddy: middle, area: area).maxY < middle.minY && BesidePlace.strip(small, buddy: corner, area: area).minY > corner.maxY, "dưới chân, sát đáy thì trên đầu")
     check(BesidePlace.bubble(bubble, buddy: middle, strip: nil, area: area).tail != nil && BesidePlace.bubble(bubble, buddy: top, strip: nil, area: area).tail == nil, "sát mép trên thì đứng cạnh, không đuôi")
@@ -772,9 +865,9 @@ do {
     for far in ["http://192.0.2.1:8000", "https://example.com", "http://127.0.0.1.example.com:8000", "http://127.0.0.1@example.com", ""] { check(at(far, file) == "http://127.0.0.1:8123", "không ra khỏi máy: \(far)") }
     check(LocalAI.omlx(saved: nil, settings: Data(#"{"server":{"distributed_inference_enabled":true}}"#.utf8)).spread && !LocalAI.omlx(saved: nil, settings: Data(file.utf8)).spread, "biết khi oMLX chia model cho máy khác")
 
-    // What is sent: thinking off and the key for oMLX only.
+    // What is sent: thinking off for both, the key for oMLX only.
     let ra = try! a.chatRequest(talk, key: "k-123", system: ""), rb = try! b.chatRequest(talk, key: "k-123", system: ""), rc = try! b.chatRequest(talk, key: "", system: "")
-    check(body(ra)["reasoning_effort"] == nil && body(rb)["reasoning_effort"] as? String == "none" && body(rb)["model"] as? String == "same", "oMLX không nghĩ thành tiếng, Ollama giữ như cũ")
+    check(body(ra)["reasoning_effort"] as? String == "none" && body(rb)["reasoning_effort"] as? String == "none" && body(rb)["model"] as? String == "same", "model trên máy không nghĩ thành tiếng")
     check(ra.value(forHTTPHeaderField: "authorization") == nil && rb.value(forHTTPHeaderField: "authorization") == "Bearer k-123" && rc.value(forHTTPHeaderField: "authorization") == nil, "khoá của oMLX không tới Ollama")
     check(!b.ready(.locked) && !b.ready(.spread) && !b.ready(.off) && b.ready(.models(["same"])) && !b.needsKey && !b.canAct, "chỉ cho gõ khi oMLX trả lời được")
     check(b.owns(name: "OMLX_API_KEY") && !b.owns(name: "OPENAI_API_KEY") && !b.owns(name: "OLLAMA_KEY"), "chỉ nhận khoá của oMLX")
@@ -970,6 +1063,10 @@ do {
     check(asked.count == 1, "mỗi lệnh habit chỉ hỏi app một lần")
     check(BuddyMarks.split(habitAns).changes.isEmpty, "không có thói quen thì không có nút")
     check(BuddyMarks.split(habitAns) { _ in nil }.changes.isEmpty, "đề xuất không làm được thì không có nút")
+    let loose = BuddyMarks.split("Nhé.\n[[habit {\"do\":\"log\",\"habit\":\"a\"} ] ]\nXong [[size small]]") { _ in "x" }
+    check(loose.changes.count == 2 && loose.shown == "Nhé.\n\nXong", "ngoặc đóng có dấu cách vẫn nhận, không mất nút hay chữ phía sau")
+    check(BuddyMarks.split("Thử [[suggest a [b] ] c]] nhé").shown == "Thử  nhé", "ngoặc lẻ trong chữ không cắt lệnh sớm")
+    check(BuddyMarks.split(#"[[habit {"do":"edit","habit":"a","text":"…"}]]"#) { _ in "x" }.changes.isEmpty && HabitDraft(json: #"{"text":"…","after":"Pha cà phê"}"#)?.parts == [.after: "Pha cà phê"], "chép lại dấu … của mẫu thì không thành dữ liệu")
     check(BuddyMarks.split("[[habit [1,2]]]") { _ in "x" }.changes.isEmpty && BuddyMarks.split("[[habit không phải json]]") { _ in "x" }.changes.isEmpty, "chỉ nhận một đối tượng JSON")
     let withHabits = BuddyMind.prompt(persona: "P", guide: false, changes: true, instructions: "", memory: [], settings: nil, state: nil, habits: "- “Mở sách”")
     check(withHabits.contains("<habits>\n- “Mở sách”\n</habits>") && withHabits.contains("[[habit {\"do\":\"log\""), "prompt có thói quen và cách đề xuất")
@@ -1021,7 +1118,10 @@ do {
     v = VoiceFlow(); _ = v.on(.press); _ = v.on(.allowed)
     check(v.on(.broke) == [.stop] && v.state == .failed(.broke), "bị ngắt khi chưa nghe gì: báo lỗi")
     check(VoiceFlow().listening == false && VoiceFlow.longest <= 60, "micro không mở quá một phút")
-    for p in [VoiceFlow.Problem.noMic, .noSpeech, .unavailable, .heardNothing, .broke] { check(!VoiceFlow.says(p).isEmpty, "lỗi có lời: \(p)") }
+    v = VoiceFlow(); _ = v.on(.press); _ = v.on(.allowed)
+    check(v.on(.refused(.dictationOff)) == [.stop] && v.state == .failed(.dictationOff) && !v.held && VoiceFlow.settings(.dictationOff) != nil, "macOS tắt Đọc chính tả: tắt micro, chỉ đường")
+    check(VoiceFlow.Problem(NSError(domain: "kLSRErrorDomain", code: 201)) == .dictationOff && VoiceFlow.Problem(NSError(domain: "kLSRErrorDomain", code: 301)) == nil, "chỉ lỗi 201 là Đọc chính tả tắt")
+    for p in [VoiceFlow.Problem.noMic, .noSpeech, .unavailable, .heardNothing, .broke, .dictationOff] { check(!VoiceFlow.says(p).isEmpty, "lỗi có lời: \(p)") }
 }
 
 // MARK: Energy levels, the one gate and the small knacks
@@ -1067,6 +1167,9 @@ do {
     check(b.verdict(.done, m) == .now(.bubble), "việc bạn nhờ báo cả khi đang gõ")
     m = calm; m.reduceMotion = true
     check(l.verdict(.stroll, m) == .never && l.verdict(.perch, m) == .never && l.verdict(.macMood, m) == .now(.face), "Giảm chuyển động: không đi lại, vẫn đổi nét mặt")
+    m = calm; m.eased = true
+    check(l.verdict(.stroll, m) == .never && b.verdict(.holiday, m) == .later, "máy nặng: không tự đi dạo hay diễn")
+    check(l.verdict(.perch, m) == l.verdict(.perch, calm) && b.verdict(.memory, m) == .now(.bubble) && b.verdict(.done, m) == .now(.bubble) && b.verdict(.session, m) == b.verdict(.session, calm), "máy nặng: chỗ ngồi giữ nguyên, lời cảnh báo và lời nhắc không bớt")
     m = calm; m.busy = true
     check(b.verdict(.quota, m) == .later, "đang có lời khác hay đang kéo: chờ")
 
@@ -1280,7 +1383,7 @@ do {
     check(Walking.along(0.1) < 0.1 && Walking.along(0.9) > 0.9, "chậm lúc đầu và lúc cuối")
     check(Walking.bob(1, legs: true) == 0 && Walking.bob(0, legs: true) > 0 && Walking.bob(0, legs: false) > Walking.bob(0, legs: true), "nhún giữa hai bước, không chân thì nhảy cao hơn")
     check(Walking.lean(toRight: true, 0) < 0 && Walking.lean(toRight: false, 0) > 0, "nghiêng về phía đang đi")
-    check(BuddyCharacter.allCases.count == 12 && BuddyCharacter.allCases.filter(\.legs).count == 6, "mười hai nhân vật, sáu có chân")
+    check(BuddyCharacter.allCases.count == 14 && BuddyCharacter.allCases.filter(\.legs).count == 8, "mười bốn nhân vật, tám có chân")
     check(["round", "mushroom", "mug"].allSatisfy { BuddyCharacter(rawValue: $0) == nil }, "nhân vật đã bỏ thì không đọc lại được, dùng hình mặc định")
     // Pull-ups, then water.
     check(Workout.mood(at: 0) == .pullUp && Workout.mood(at: Workout.hang + 3 * Workout.rep + 0.1) == .drinking && Workout.mood(at: Workout.length + 0.1) == nil, "hít xà rồi uống nước rồi thôi")
@@ -1552,6 +1655,12 @@ do {
     check(ChatCommand.matching("/").count == ChatCommand.allCases.count && ChatCommand.matching("/cl") == [.clear] && ChatCommand.matching("/new x").isEmpty, "gợi ý lệnh khi gõ /")
     check(BuddyRouter.route("dùng groq", offline: false) == .use("groq") && BuddyRouter.route("chuyển sang Claude Code", offline: false) == .use("cli.claude"), "nói để chọn AI")
     check(BuddyRouter.route("dùng claude api nhé", offline: false) == .use("claude") && BuddyRouter.route("use antigravity", offline: false) == .use("cli.antigravity"), "tên dài hơn thắng")
+    for q in ["mở terminal", "Mở Terminal đi!", "mo terminal", "giúp mình mở terminal nhé", "open terminal", "Open the terminal, please", "bật terminal"] {
+        check(BuddyRouter.route(q, offline: false) == .terminal && BuddyRouter.route(q, offline: true) == .terminal, "mở cửa sổ terminal: \(q)")
+    }
+    for q in ["mở terminal và chạy ls", "open terminal and run rm -rf", "cách mở terminal?", "terminal", "đóng terminal", "mở terminal của Apple"] {
+        check(BuddyRouter.route(q, offline: false) == nil, "không phải chỉ mở cửa sổ: \(q)")
+    }
     check(BuddyRouter.route("kết nối AI", offline: false) == .setup && BuddyRouter.route("đổi sang model khác", offline: false) == .setup, "nói để thiết lập AI")
     check(BuddyRouter.route("chuyển sang ngoại tuyến", offline: false) == .use("offline"), "nói để chuyển ngoại tuyến")
     for q in ["how do I use claude code hooks?", "dùng cursor rules thế nào", "connect claude to my repo", "Use groq or openrouter for speed?", "chọn ai cho dự án này"] {
@@ -2413,6 +2522,8 @@ do {
     check(Pace.next(.bored, stillFor: 1, moving: false) == Pace.still && Pace.next(.sleepy, stillFor: 1, moving: false) == Pace.still, "đứng yên hay ngủ: nhìn quanh thưa hơn")
     check(Pace.next(.bored, stillFor: 0.2, moving: false) == Pace.full && Pace.next(.bored, stillFor: 9, moving: true) == Pace.full, "vừa động đậy, hay đang bị xách: đủ nhịp")
     check(Mood.allCases.filter { !Pace.restful.contains($0) }.allSatisfy { Pace.next($0, stillFor: 9, moving: false) == Pace.full }, "đang nói, đọc, tập: giữ đủ nhịp")
+    check(Pace.next(.bored, stillFor: 0.2, moving: false, ease: .less) == Pace.eased && Pace.next(.bored, stillFor: 1, moving: false, ease: .less) == Pace.still
+        && Pace.next(.bored, stillFor: 0.2, moving: true, ease: .least) == Pace.full && Pace.next(.happy, stillFor: 0.2, moving: false, ease: .less) == Pace.full, "máy nặng: chỉ mắt nhìn theo là thưa hơn, xách hay nói vẫn đủ nhịp")
     check(!Pace.seen([CGVector(dx: 1, dy: 1)], [CGVector(dx: 1.1, dy: 0.9)]) && Pace.seen([CGVector(dx: 1, dy: 1)], [CGVector(dx: 1.3, dy: 1)]) && Pace.seen([.zero], []), "mắt lệch chưa tới một phần ba điểm ảnh thì không vẽ lại")
 
     let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: 300, y: 300), size: BuddyArt.size), styleMask: .borderless, backing: .buffered, defer: true)
@@ -2432,6 +2543,21 @@ do {
     v.react(.happy, for: 1)
     check(slowedAgain && v.pace == Pace.full, "đổi nét mặt là đủ nhịp ngay")
     v.setTicking(false); check(!v.ticking, "không ai thấy thì dừng hẳn")
+
+    // Red lightning: only Archi, never in quiet mode, and a window that lets the mouse through (here off every screen).
+    v.anger(for: 1); check(v.strikeAt == nil, "tia sét: nhân vật khác không bắn")
+    v.look = BuddyLook(character: .archi); v.quiet = true; v.anger(for: 1); check(v.strikeAt == nil, "tia sét: chế độ yên tĩnh thì không bắn")
+    v.quiet = false; v.focused = true; v.anger(for: 1); check(v.strikeAt == nil, "tia sét: đang tập trung thì không bắn")
+    v.focused = false; v.anger(for: 1); check((v.strikeAt != nil) != NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "tia sét: Archi cáu thì bắn, trừ khi giảm chuyển động")
+    v.setTicking(true); v.setTicking(false); check(v.strikeAt == nil && v.strike == nil, "tia sét: cất đi thì thôi")
+    let a = CGPoint(x: 10, y: 20), b = CGPoint(x: 700, y: 400), line = Bolt.line(from: a, to: b, seed: 3)
+    check(line.first == a && line.last == b && line.count == 33 && line == Bolt.line(from: a, to: b, seed: 3) && line != Bolt.line(from: a, to: b, seed: 4), "tia sét: đúng hai đầu, mỗi lần một dáng")
+    let room = CGRect(x: 0, y: 0, width: 1500, height: 900)
+    check(Bolt.hits(from: a, to: b, screen: room) && !Bolt.hits(from: a, to: CGPoint(x: 1700, y: 20), screen: room) && !Bolt.hits(from: a, to: CGPoint(x: 15, y: 25), screen: room), "tia sét: không bắn sang màn hình khác hay khi chuột sát mặt")
+    check(Bolt.light(0) == 0 && Bolt.light(Bolt.length) == 0 && stride(from: 0.1, to: 0.6, by: 0.02).allSatisfy { Bolt.light($0) > 0.7 }, "tia sét: sáng đều, không nhấp nháy")
+    let far = CGRect(x: -9000, y: -9000, width: 1500, height: 900), s = BoltStrike(over: w, screen: far, now: 0, finger: { CGPoint(x: -8900, y: -8900) }, pointer: { CGPoint(x: -8000, y: -8500) })
+    check(s.panel.ignoresMouseEvents && !s.panel.canBecomeKey && !s.done, "tia sét: không cản chuột")
+    s.draw(Bolt.length); check(s.done && !s.panel.isVisible, "tia sét: xong là đóng")
 }
 
 print("Buddy: \(passed) đúng, \(failed) sai")

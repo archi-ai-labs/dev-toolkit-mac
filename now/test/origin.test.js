@@ -57,8 +57,12 @@ const refused = (port) => [
   { host: `elsewhere.example:${port}`, origin: `http://elsewhere.example:${port}` },
 ];
 
+// Qua tunnel: `Host` đã đổi thành đúng cổng này, chỉ còn header tunnel tự thêm.
+const PROXY = ['cf-connecting-ip', 'Cf-Ray', 'cdn-loop', 'X-Forwarded-For', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'via', 'x-real-ip'];
+
 const welcome = (port) => [
   {},
+  { 'user-agent': 'OpenAI/JS 4', 'x-stainless-lang': 'js', 'anthropic-version': '2023-06-01', 'x-api-key': 'fake' },
   { host: `localhost:${port}` },
   { host: `LOCALHOST:${port}` },
   { host: `[::1]:${port}` },
@@ -88,6 +92,23 @@ test('server.js: trang ở nơi khác bị từ chối ở mọi đường, ngư
         assert.equal(r.status, 403, `${method} ${target} ${JSON.stringify(headers)}`);
       }
     }
+    // Kèm khóa MCP đúng hay không cũng vậy.
+    const support = path.join(home, 'Library', 'Application Support', 'Dev Tools');
+    fs.mkdirSync(support, { recursive: true });
+    fs.writeFileSync(path.join(support, 'agent.key'), 'k'.repeat(64));
+    const routes = [
+      ['GET', '/'], ['GET', '/styles.css'], ['GET', '/api/ping'], ['GET', '/api/state'], ['GET', '/api/stream'], ['GET', '/v1/models'], ['GET', '/api/ai'],
+      ['POST', '/v1/chat/completions'], ['POST', '/v1/messages'], ['POST', '/v1/embeddings'], ['POST', '/v1/audio/speech'],
+      ['POST', '/api/ai/keys'], ['POST', '/api/ai/nodes/groq'], ['POST', '/api/open'], ['POST', '/mcp'], ['OPTIONS', '/api/ai/keys'],
+    ];
+    for (const name of PROXY) {
+      for (const key of [{}, { authorization: `Bearer ${'k'.repeat(64)}` }]) {
+        for (const [method, target] of routes) {
+          const r = await ask(port, method, target, { [name]: 'x', ...key });
+          assert.equal(r.status, 403, `${method} ${target} ${name}`);
+        }
+      }
+    }
     for (const headers of welcome(port)) {
       for (const target of ['/', '/api/ping', '/v1/models', '/api/ai']) {
         const r = await ask(port, 'GET', target, headers);
@@ -113,6 +134,7 @@ test('MCP chạy riêng cũng có cùng cửa', async () => {
     const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
     const base = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
     for (const h of refused(mcp.port)) assert.equal((await ask(mcp.port, 'POST', '/mcp', { ...base, ...h }, body)).status, 403, JSON.stringify(h));
+    for (const name of PROXY) assert.equal((await ask(mcp.port, 'POST', '/mcp', { ...base, [name]: 'x' }, body)).status, 403, name);
     for (const h of welcome(mcp.port)) assert.equal((await ask(mcp.port, 'POST', '/mcp', { ...base, ...h }, body)).status, 200, JSON.stringify(h));
   } finally {
     await mcp.close();

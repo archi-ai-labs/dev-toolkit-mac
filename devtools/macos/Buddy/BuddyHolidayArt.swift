@@ -519,7 +519,7 @@ extension HolidayFrame {
             var p = who.face(mood); p.taken = reach > 0.02 ? Double(side) : 0
             if reach > 0.02 { p.stretch = 0 }
             let body = BuddyArt.picture(scale: scale * zoom, look, shadow: true) { pen in
-                who.drawBehind(pen); who.drawBody(pen, p); who.drawFace(pen, mood, p, [self.look, self.look], 0)
+                who.drawBehind(pen); who.drawWhole(pen, mood, p, [self.look, self.look], 0)
             }
             if let body { c.draw(body, in: whole) }
             if let day, let hat = BuddyArt.hat(day, BuddyArt.hatSize, scale: scale * zoom * 1.3) {

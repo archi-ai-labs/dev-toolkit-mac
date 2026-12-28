@@ -3,7 +3,7 @@ import ServiceManagement
 import UserNotifications
 import WebKit
 
-/// Settings › General: the permissions Dev Buddy needs, which notifications to send, the NOW server's switch,
+/// Settings › General: the permissions Dev Buddy needs, the NOW server's switch,
 /// Open at Login, Quit, and "Turn off completely".
 ///
 /// Quitting only closes the menu bar app: the NOW server (KeepAlive) and the Mac Health readings belong to launchd and
@@ -172,15 +172,6 @@ enum AppControl {
         }
     }
 
-    // MARK: Notifications
-
-    static let healthKey = "notifyHealthAlerts"
-    /// Mac Health alerts, on unless switched off. Also read by the agent's own process: same bundle, same defaults.
-    static var notifyHealth: Bool {
-        get { UserDefaults.standard.object(forKey: healthKey) as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: healthKey) }
-    }
-
     // MARK: State and permissions
 
     /// Permissions still to grant, for the badge on the gear and in the right-click menu. Notifications count only while
@@ -211,7 +202,8 @@ enum AppControl {
                 }
                 let accessibility = !probeMissing && Permissions.granted(.accessibility)
                 let notifications = probeMissing ? "ask" : Permissions.state(.notifications).rawValue
-                let waiting = UserDefaults.standard.bool(forKey: AppDelegate.notifyWaitingKey)
+                var notices = Dictionary(uniqueKeysWithValues: NoticeKind.allCases.map { ($0.rawValue, $0.chosen()) })
+                notices["all"] = NoticeKind.all()
                 missing = probeMissing ? 2 : Permissions.missing
                 var about: [String: Any] = ["version": Release.current, "commit": Release.commit, "built": Release.built, "packaged": NowClient.bundled, "parts": parts]
                 if let v = Release.update { about["update"] = v }
@@ -220,8 +212,8 @@ enum AppControl {
                 if let p = Release.problem { about["updateProblem"] = p }
                 if let p = serverProblem { about["problem"] = p }
                 done(about.merging(["accessibility": accessibility, "notifications": notifications, "login": login, "missing": missing,
-                      "notifyWaiting": waiting, "notifyHealth": notifyHealth, "server": !probeMissing && serverOn, "port": AppSettings.gatewayPort,
-                      "cast": SavedCharacter.page, "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && Permissions.granted(.screen),
+                      "notices": notices, "effects": EaseChoice.load().rawValue, "server": !probeMissing && serverOn, "port": AppSettings.gatewayPort,
+                      "cast": SavedCharacter.page, "castAgents": MainActor.assumeIsolated { AgentApp.changes(.characters) }, "pet": MainActor.assumeIsolated { PointerPet.shared.page }, "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && Permissions.granted(.screen),
                       "healthReadings": FileManager.default.fileExists(atPath: HealthCLI.agentURL.path),
                       "perms": Permissions.page(), "lockedKeys": Permissions.lockedKeys.count]) { $1 })
         }
@@ -239,11 +231,12 @@ enum AppControl {
 
 /// Page → app for Settings › General: `{read}`, `{grant: PermKind | "keys"}` (Tools/Permissions.swift), `{login: Bool}`,
 /// `{notify: "waiting" | "health", on: Bool}`, `{server: Bool}`, `{quit: true}`, `{off: true}`,
-/// `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddySize: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{buddyTheme: id}`, `{buddyKnowsMac | buddyChanges | buddyKeepChat: Bool}`, `{buddyInstructions: String}`, `{buddyPresets: [String]}`, `{buddyPresetsReset: true}`, `{buddyForget | buddyRemember: String}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
+/// `{pet: Bool}`, `{petKind: id}`, `{petSounds | petYields: Bool}`, `{petHear: true}` (PointerPet.swift), `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddySize: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{buddyTheme: id}`, `{buddyKnowsMac | buddyChanges | buddyKeepChat: Bool}`, `{buddyInstructions: String}`, `{buddyPresets: [String]}`, `{buddyPresetsReset: true}`, `{buddyForget | buddyRemember: String}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
 /// `{part: "panel" | "health", on: Bool}` (Settings › Usage) answer with the memory of each part instead. `{use: true}` and
 /// `{tiles: true, faces?: look, weather?: true}` answer the Overview's own tiles (OwnTiles.swift), `{menubar: true, dark: Bool, set? | icon? | look?, part?: id, style?: id}` answers Personal › Menu bar. Every other reply is the fresh snapshot, plus `error` when something failed.
 final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
-    var onNotifyWaiting: (Bool) -> Void = { _ in }
+    var onNotice: (NoticeKind?, Bool) -> Void = { _, _ in }
+    var onNoticeOpen: (NoticeLog.Entry) -> Void = { _ in }
     var onServer: (Bool, @escaping (Bool) -> Void) -> Void = { $1(false) }
     var onUpdate: () -> Void = {}
     var onBuddy: (Bool) -> Void = { _ in }
@@ -265,6 +258,8 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// The buddy's weather, for the Overview; nil while the buddy is off. `onWeather` switches it on.
     var outside: () -> BuddyOutside? = { nil }
     var onWeather: () -> Void = {}
+    /// How much is drawn while the Mac is in trouble; nil turns everything back on for this time (Tools/EaseBridge.swift).
+    var onEase: (EaseChoice?) -> Void = { _ in }
     var onMenuBar: ([String: Any]) -> [String: Any] = { _ in [:] }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
@@ -316,7 +311,8 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
         if body["update"] != nil { onUpdate(); return reply() }
         if let on = body["server"] as? Bool { return onServer(on) { reply(error: $0 ? nil : AppControl.serverProblem ?? "server") } }
         if let kind = body["notify"] as? String, let on = body["on"] as? Bool {
-            if kind == "waiting" { onNotifyWaiting(on) } else if kind == "health" { AppControl.notifyHealth = on }
+            guard kind == "all" || NoticeKind(rawValue: kind) != nil else { return reply() }
+            onNotice(NoticeKind(rawValue: kind), on)
             // Switching one on is the moment to ask macOS, if it was never asked. Declined earlier: the row above says so.
             guard on else { return reply() }
             // Only macOS's own question here; after a refusal the Permissions page says so and opens System Settings.
@@ -324,7 +320,24 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             Permissions.request(.notifications) { reply() }
             return
         }
+        if body["noticeList"] != nil {
+            let kinds = NoticeLog.rows(NoticeLog.shared.entries()).map { r -> [String: Any] in
+                ["at": r.entry.at * 1000, "id": r.entry.id, "kind": Notice.kind(id: r.entry.id, category: r.entry.category),
+                 "title": r.entry.title, "detail": r.entry.detail, "count": r.count]
+            }
+            return replyHandler(["rows": kinds], nil)
+        }
+        if let id = body["noticeOpen"] as? String, let at = body["at"] as? Double {
+            if let e = NoticeLog.shared.entries().last(where: { $0.id == id && abs($0.at * 1000 - at) < 1 }) { onNoticeOpen(e) }
+            return replyHandler([:] as [String: Any], nil)
+        }
+        if body["noticeClear"] != nil { NoticeLog.shared.clear(); return replyHandler(["rows": [Any]()], nil) }
         if SavedCharacter.take(body) { return reply() }
+        if let id = body["agentUndo"] as? String { AgentApp.undo(id); return reply() }
+        if let on = body["pet"] as? Bool { if !AppControl.isTestCopy { MainActor.assumeIsolated { PointerPet.shared.set(on: on) } }; return reply() }
+        if MainActor.assumeIsolated({ PointerPet.shared.take(body) }) { return reply() }
+        if body["effectsBack"] != nil { onEase(nil); return reply() }
+        if let c = (body["effects"] as? String).flatMap(EaseChoice.init) { onEase(c); return reply() }
         if let on = body["buddy"] as? Bool { onBuddy(on); return reply() }
         if let on = body["buddyAgent"] as? Bool { onBuddyAgent(on); return reply() }
         if let on = body["buddyInfo"] as? Bool { onBuddyInfo(on); return reply() }

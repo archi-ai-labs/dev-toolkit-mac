@@ -5,6 +5,9 @@
 //! - `Host` must be this Mac's own name with this port; another domain pointed at this Mac is refused.
 //! - `Origin`, when sent, must be this port. The app, curl and MCP clients send none and pass.
 //!
+//! A request that came through a proxy or a tunnel is refused too: `cloudflared` is told to rewrite `Host` to
+//! localhost (devtools/macos/Tools/Tunnel.swift), so only the headers it adds give it away.
+//!
 //! src/origin.js keeps the same rule for Node; change both together.
 
 use crate::http::Head;
@@ -13,9 +16,18 @@ const NAMES: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
 
 pub fn allowed(head: &Head, port: u16) -> bool {
     let all = |name: &'static str| head.headers.iter().filter(move |(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str());
+    if head.headers.iter().any(|(k, _)| from_proxy(k)) {
+        return false;
+    }
     let mut hosts = all("host");
     let (Some(host), None) = (hosts.next(), hosts.next()) else { return false };
     ours(&host.to_ascii_lowercase(), port) && all("origin").all(|o| o.strip_prefix("http://").is_some_and(|h| ours(h, port)))
+}
+
+/// A header only a proxy or a tunnel adds. A program calling this Mac directly sends none of them.
+fn from_proxy(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name.starts_with("cf-") || name.starts_with("x-forwarded-") || ["cdn-loop", "forwarded", "via", "x-real-ip"].contains(&name.as_str())
 }
 
 /// `host` is this Mac with this port. Browsers leave the port out when it is 80.
@@ -43,6 +55,16 @@ mod tests {
         assert!(!ok(4400, &[]));
         assert!(!ok(4400, &[("Host", "localhost:4400"), ("Host", "elsewhere.example")]));
         assert!(ok(80, &[("Host", "localhost")]) && ok(80, &[("Host", "localhost:80"), ("Origin", "http://localhost")]));
+    }
+
+    #[test]
+    fn proxies() {
+        for h in ["Cf-Connecting-Ip", "cf-ray", "CF-Visitor", "Cdn-Loop", "X-Forwarded-For", "x-forwarded-host", "X-Forwarded-Proto", "Forwarded", "Via", "X-Real-Ip"] {
+            assert!(!ok(4400, &[("Host", "localhost:4400"), (h, "x")]), "{h}");
+        }
+        for h in ["User-Agent", "Authorization", "X-Api-Key", "Anthropic-Version", "X-Stainless-Lang", "X-Agent-Name", "Mcp-Session-Id"] {
+            assert!(ok(4400, &[("Host", "localhost:4400"), (h, "x")]), "{h}");
+        }
     }
 
     #[test]

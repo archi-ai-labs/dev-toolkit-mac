@@ -18,11 +18,31 @@ export function pullSse(buffer) {
   return { events, rest };
 }
 
-export function openaiChunk(text, model) {
-  return JSON.stringify({
-    id: 'chatcmpl-local',
-    object: 'chat.completion.chunk',
-    model,
-    choices: [{ index: 0, delta: { content: text }, finish_reason: null }],
-  });
+/**
+ * Đổi giá trị của trường `model` ngoài cùng, giữ nguyên mọi ký tự khác: đọc rồi ghi lại cả body sẽ đổi
+ * thứ tự trường và số lớn. `text` là một object JSON đã đọc được.
+ */
+export function renameModel(text, name) {
+  const spots = [];
+  let depth = 0;
+  let key = null; // trường ngoài cùng đang chờ giá trị
+  let naming = false; // chuỗi kế tiếp ở ngoài cùng là tên trường
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '"') {
+      const from = i;
+      for (i += 1; text[i] !== '"'; i += 1) if (text[i] === '\\') i += 1;
+      if (depth !== 1) continue;
+      if (naming) key = JSON.parse(text.slice(from, i + 1));
+      else if (key === 'model') spots.push([from, i + 1]);
+      naming = false;
+    } else if (c === '{' || c === '[') {
+      depth += 1;
+      naming = depth === 1;
+    } else if (c === '}' || c === ']') depth -= 1;
+    else if (c === ',' && depth === 1) naming = true;
+  }
+  let out = text;
+  for (const [from, to] of spots.reverse()) out = out.slice(0, from) + JSON.stringify(name) + out.slice(to);
+  return out;
 }

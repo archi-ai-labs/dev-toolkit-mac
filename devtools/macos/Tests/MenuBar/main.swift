@@ -169,26 +169,13 @@ check(StatusImage.make(week, state()).isTemplate, "week unknown: no line")
 var down = state(at: 0.5); down.badge!.live = false
 check(StatusImage.make(week, down).isTemplate && StatusImage.words(week, down).isEmpty, "server down: no line, no words")
 check(StatusImage.make(Look([.claude]), state(at: 0.5)).isTemplate, "the line belongs to the bar")
-var sat = full; sat.badge!.alertLevel = "flood"
-check(paint(Look([.claude], .none), sat, Ink.red).allSatisfy { CGFloat($0) >= (StatusImage.make(Look([.claude], .none), full).size.width - 1) * 3 }, "sitting too long does not colour the quota")
 check(StatusImage.words(Look([.mac, .claude, .disk]), state(.hot, .warm, disk: .warm, at: 0.5)).count == 4 && StatusImage.words(Look([.net]), state(.hot)).isEmpty, "the tooltip says it in words, for what shows")
 var alarm = full; alarm.badge!.alertLevel = "bang"
-alarm.badge!.satMin = 95
-var hint = alarm; hint.badge!.alertLevel = "dot"
-for icon in Look.Icon.allCases { for style in [Look.Style.num, .bar, .short] {
-    let look = Look([.claude], icon == .face ? .none : icon, style), calm = StatusImage.make(look, full).size.width
-    check(StatusImage.make(look, alarm).size.width >= calm + StatusImage.gap + 20, "\(icon) \(style): sitting too long is a part of its own")
-    for dark in [false, true] {
-        let red = paint(look, alarm, Ink.red, dark: dark), amber = paint(look, hint, Ink.amber, dark: dark)
-        let start = Int((calm - (icon == .hug ? StatusImage.braceWidth + StatusImage.bracePad : 0)) * 3)   // where the quota ends
-        check(!red.isEmpty && red.min()! > start && !amber.isEmpty && amber.min()! > start, "\(icon) \(style): its colour stays off the quota, dark \(dark)")
-    }
-} }
-var untold = alarm; untold.badge!.satMin = nil
-check(StatusImage.make(usual, untold).size.width > StatusImage.make(usual, full).size.width, "minutes not known: said in words")
+check(Look.Icon.allCases.allSatisfy { i in [Look.Style.num, .bar, .short].allSatisfy { s in
+    StatusImage.png(Look([.claude], i, s), alarm, dark: false) == StatusImage.png(Look([.claude], i, s), full, dark: false)
+} }, "sitting too long changes nothing in the menu bar")
 var dashed = state(at: 0.5); dashed.badge!.quotaText = "—·74%"
 check(StatusImage.words(Look([.claude]), dashed).contains { $0.hasPrefix("— :") } && !StatusImage.words(Look([.claude: .bar], .none), dashed).contains { $0.hasPrefix("— :") }, "the dash is explained where it shows")
-check(!StatusImage.make(usual, alarm).isTemplate && StatusImage.make(Look([.mac]), alarm).isTemplate, "no alert where the quota is hidden")
 var off = full; off.badge = nil
 check(StatusImage.make(usual, off).size == StatusImage.make(Look([.mac]), full).size, "NOW off: its parts leave no hole")
 check(StatusImage.make(Look([.claude, .wait], .none), off).size.width == StatusImage.glyphWidth, "nothing left to show: the glyph")
@@ -244,7 +231,7 @@ do {
     let changes: [(String, (inout StatusImage.Reading) -> Void)] = [
         ("cpu", { $0.cpu = 77 }), ("ram", { $0.ram = 12 }), ("cpu level", { $0.cpuLevel = .hot }), ("ram level", { $0.ramLevel = .warm }), ("speed", { $0.down = 9_900_000 }),
         ("disk", { $0.full = 97 }), ("quota", { $0.badge?.weekUsed = 99 }), ("week", { $0.badge?.weekElapsed = 0.1 }), ("waiting", { $0.badge?.waiting = 5 }),
-        ("stale", { $0.badge?.fresh = false }), ("sitting", { $0.badge?.alertLevel = "bang"; $0.badge?.satMin = 95 }), ("server off", { $0.badge = nil })]
+        ("stale", { $0.badge?.fresh = false }), ("sitting", { $0.badge?.alertLevel = "bang" }), ("server off", { $0.badge = nil })]
     for (name, change) in changes {
         var r = full; change(&r)
         check(shown(r) != shown(full), "\(name) is drawn again")

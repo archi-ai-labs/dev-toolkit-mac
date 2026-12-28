@@ -15,6 +15,7 @@
 - **Kho bộ nhớ tạm** (⌘⇧V): giữ ⌘⇧ rồi bấm V để lùi về những gì đã chép, thả tay để dán.
 - **Bảng vùng chọn** (⌃⇧T T): bôi đen chữ ở bất kỳ đâu rồi dịch (Apple Translation chạy offline, hoặc Claude Haiku) hay giải mã.
 - **Tab NOW:** các bảng NOW, phiên Claude đang mở, hạn mức Claude, Cursor và Antigravity, lấy từ server NOW chạy trên máy trong [`now/`](now/README.vi.md).
+- **Terminal** (Dev › Terminal): terminal nhẹ cho máy này và các server trong `~/.ssh/config`, hợp để xem log chạy nhiều. Một tab chia tới 16 màn, kéo thả để xếp, gõ một lần cho mọi màn. Kéo thả để chép file với server (SFTP, dùng key hoặc ssh-agent). Lưu được server riêng, nhóm màn và lệnh hay dùng.
 - **Widget màn hình nền** hiện CPU và RAM.
 
 ## Cài đặt
@@ -69,7 +70,7 @@ Bảng tự mở. Lần đầu, nó mở ở **Cài đặt › Chung**, nơi b�
 
 - **Trợ năng:** tự dán và đọc chữ đang bôi đen.
 - **Ghi màn hình:** chỉ khi bạn bật giao việc cho [nhân vật nổi](#nhân-vật-nổi-thử-nghiệm). Không phần nào khác dùng quyền này.
-- **Micro và Nhận dạng giọng nói:** chỉ khi bạn nói với nhân vật nổi, hỏi lần đầu bạn bấm nút micro hoặc giữ phím nói. Gọi thoại cũng dùng Micro.
+- **Micro và Nhận dạng giọng nói:** chỉ khi bạn nói với nhân vật nổi, hỏi lần đầu bạn bấm nút micro, giữ phím nói hoặc bật nói chuyện qua lại. Gọi thoại cũng dùng Micro.
 - **Tự động hoá (Finder):** biết bạn đang chọn file nào khi bấm phím tắt gửi file, hỏi lần đầu bạn dùng.
 - **Thông báo:** phiên Claude đang chờ bạn, hoặc cảnh báo sức khoẻ máy. Mỗi loại có công tắc riêng.
 
@@ -139,7 +140,25 @@ launchctl kickstart -k gui/$(id -u)/io.github.archi-ai-labs.now-dash
 
 ## Cổng AI
 
-NOW cũng trả một API chat kiểu OpenAI trên cùng cổng (`127.0.0.1:4400`). App khác đặt base URL thành `http://127.0.0.1:4400/v1`.
+NOW cũng nhận lời gọi AI trên cùng cổng (`127.0.0.1:4400`), theo hai kiểu:
+
+| Kiểu | Base URL | Đường | Model |
+|---|---|---|---|
+| OpenAI | `http://127.0.0.1:4400/v1` | `/chat/completions`, `/embeddings` | mọi nguồn; riêng embeddings không có ở Claude |
+| Anthropic | `http://127.0.0.1:4400` | `/v1/messages`, `/v1/messages/count_tokens` | chỉ Claude |
+
+Với SDK của Anthropic, đặt base URL và một khóa bất kỳ: cổng tự gắn khóa của nó.
+
+```js
+const client = new Anthropic({ baseURL: 'http://127.0.0.1:4400', apiKey: 'unused' });
+```
+
+- **`/v1/messages` chuyển nguyên vẹn mọi thứ** — tool, ảnh, thinking, cache, header beta. Chỉ khóa và tên model được thay. Gọi Claude thì nên dùng đường này.
+- **Claude qua `/v1/chat/completions` thì được dịch**: chữ, ảnh, tool, kết quả theo `json_schema`, `reasoning_effort`, `stop`. Thứ Claude không làm được nhận 400 kèm tên trường, ví dụ `temperature` khác 1.
+- **Câu trả lời hỏng không bao giờ trông như đã trọn.** Claude lỗi hay bị ngắt giữa stream thì mẩu cuối có `finish_reason: "error"` cùng `error`, và không có `[DONE]`. Ở dạng gốc của nguồn thì kết nối đứt, như khi không có cổng.
+- **Giới hạn**: nguồn được im tối đa 10 phút khi stream, 60 phút khi trả lời một cục, còn cả câu trả lời dài bao lâu cũng được. Một yêu cầu tối đa 128 MiB. Bên gọi ngắt kết nối thì nguồn cũng dừng.
+- **Cổng không tự thử lại.** `retry-after`, header giới hạn lượt gọi và mã yêu cầu được chuyển về để SDK của bên gọi tự quyết.
+- **Chỉ trả lời model đã khai.** Muốn dùng model Claude khác thì thêm vào `ai.json`. `models` của một nguồn thay cả danh sách có sẵn, nên ghi lại cả những model muốn giữ.
 
 Cổng chỉ trả lời chương trình trên máy này và trang của chính nó. Yêu cầu từ trang web ở nơi khác, hoặc tới bằng tên miền khác, nhận 403. Khi một nguồn đổi địa chỉ, khóa đang giữ trong bộ nhớ cho nguồn đó bị quên.
 
@@ -167,6 +186,7 @@ Một nhân vật nhỏ nổi trên các cửa sổ. Chọn một trong mười 
 | Trò chuyện qua công cụ AI trên máy (Claude Code, Antigravity; Cursor và Codex sau) | công cụ đã cài và bạn tự đăng nhập | chữ bạn gõ, các lượt trước, lời dặn và điều nó nhớ về bạn, và (cùng công tắc) số liệu máy, qua công cụ đó, tới công ty của nó, tính vào gói của bạn |
 | Trò chuyện bằng khoá API (Claude, Groq, OpenRouter) | một khoá API bạn chọn trong Két | chữ bạn gõ, lời dặn và điều nó nhớ về bạn, và (có công tắc, mặc định bật) số liệu máy, tên các phiên Claude đang chờ và, với Claude, những gì nó tra trong Dev Buddy, tới công ty đó |
 | Nói thay vì gõ | quyền Micro và Nhận dạng giọng nói, hỏi lần đầu bạn dùng | âm thanh, tới Apple, trừ khi macOS chuyển được ngôn ngữ của bạn thành chữ ngay trên máy |
+| Nói chuyện qua lại | hai quyền như trên; bộ giọng đọc nếu muốn giọng Việt hay | tiếng bạn nói, như trên, và chỉ lúc bạn đang nói. Lời của bạn **tự gửi** khi bạn ngừng: tới model trên máy này nếu có, không thì tới AI bạn chọn trong chat |
 | Trò chuyện bằng AI trên máy | [Ollama](https://ollama.com/download) hoặc [oMLX](https://github.com/jundot/omlx) và một model, hoặc máy chủ chuẩn OpenAI ở `localhost`, không cần khoá | không gửi gì |
 | Giao việc (công tắc riêng, cũng mặc định tắt) | quyền Ghi màn hình và Trợ năng | việc bạn giao và ảnh màn hình lúc làm, tới Anthropic |
 
@@ -185,7 +205,7 @@ Hai phần thêm có công tắc riêng, ở **Cài đặt › Thử nghiệm** 
 
 Ở mức nào nó cũng đến khi bạn nhờ: lời hẹn bạn đặt, hết giờ tập trung, lệnh đã chạy xong, thứ bạn thả lên nó. Việc cần bạn cũng vậy: phiên Claude đang chờ, máy sắp hết bộ nhớ, cổng bạn canh. Mức nào cũng thế, nó chờ khi bạn đang gõ, vắng mặt, đang gọi hay trình chiếu; mỗi lúc chỉ một bong bóng, nhiều tin cùng loại gộp làm một ("3 lệnh đã chạy xong"). Đóng một loại ba lần liền thì nó im về loại đó tới mai; bật lại trong Cài đặt. Tin bạn không kịp thấy thì lần sau loại đó chờ lâu hơn.
 
-- **Lời hẹn:** trong khung chat, gõ "nhắc tôi lúc 15:30 gọi Lan", "nhắc tôi 20 phút nữa đứng dậy" hay "remind me at 3pm": câu bắt đầu bằng "nhắc tôi" hoặc "remind me" và có giờ. Nó trả lời ngay trên máy, không qua model. Xoá lời hẹn trong bảng chuột phải (**Lời hẹn ›**). Lời hẹn bị lỡ lúc máy ngủ sẽ đến sau, ghi rõ giờ hẹn.
+- **Lời hẹn:** trong khung chat, gõ "nhắc tôi lúc 15:30 gọi Lan", "nhắc tôi 20 phút nữa đứng dậy" hay "remind me at 3pm": câu bắt đầu bằng "nhắc tôi" hoặc "remind me" và có giờ. Nó trả lời ngay trên máy, không qua model. Lời hẹn của hôm nay nằm cùng thói quen trên thẻ nhỏ cạnh khung chat, xếp theo giờ: xong việc nào thì bấm việc đó. Xoá lời hẹn trong bảng chuột phải (**Lời hẹn ›**). Lời hẹn bị lỡ lúc máy ngủ sẽ đến sau, ghi rõ giờ hẹn.
 - **Tập trung 25 phút** và **Im lặng 1 giờ** (hoặc tới sáng mai) trong bảng chuột phải.
 - **Lệnh chạy xong:** thêm `; open -g "devtools://buddy/done?code=$?&title=npm%20test"` vào cuối lệnh chạy lâu trong Terminal. Dev Buddy vẫn ở phía sau; nó chỉ báo lệnh có lỗi hay không.
 - **Thời tiết, tin tức và theo dõi:** bật từng phần trong bảng chuột phải (**Thời tiết, tin, theo dõi ›**); dòng ngay dưới mỗi công tắc là chỗ xem. Bật Theo dõi thì nó hỏi muốn theo dõi gì: bấm một ví dụ hoặc gõ chủ đề. Hỏi "thời tiết hôm nay", "có tin gì", hoặc gõ `/weather Huế`, `/news`, `/follow giá vàng`, `/follow https://…/feed.xml`, `/follow cloudflare/cloudflared` (bản phát hành); `/follow stop …` để bỏ. App tự đọc, không qua AI, và tiêu đề tin không bao giờ gửi cho AI. Thời tiết đọc 30 phút một lần, mục theo dõi mỗi giờ, chỉ khi thấy được nhân vật. Báo sắp mưa tối đa một lần mỗi ngày; tin mới gom thành một lời báo, cách nhau ít nhất 3 giờ. Thành phố đoán từ múi giờ cho tới khi bạn chọn; dự báo chỉ gần đúng.
@@ -213,6 +233,7 @@ Những gì cuộc trò chuyện biết, mỗi phần có chỗ chỉnh riêng �
 - **Khoá dán vào chat** không được gửi hay lưu: hãy cất vào Két.
 - **Câu soạn sẵn** trên ô gõ: bấm một cái là hỏi. Tự viết câu của bạn trong Cài đặt.
 - **Nói thay vì gõ:** bấm nút micro, hoặc giữ Control-Option-V ở bất cứ đâu. Chữ hiện vào ô gõ, bạn bấm Return thì mới gửi. Nó thôi nghe sau một phút.
+- **Nói chuyện qua lại:** bấm nút sóng âm cạnh micro. Bạn nói, nhân vật trả lời thành tiếng rồi nghe tiếp, giữa chừng không phải bấm gì. Ở đây mỗi câu tự gửi khi bạn ngừng nói; lần đầu, và mỗi khi nơi nhận thay đổi, nó nói rõ ai nhận lời và âm thanh đi đâu. Có model trên máy thì model đó trả lời (miễn phí, lời không rời máy); bấm vào tên model để dùng AI của chat, khi đó tính vào gói hoặc khoá của bạn. Nói chen vào là nó im. Việc cần duyệt vẫn phải bấm nút: lúc chờ thì micro tắt, nói “ừ” không tính; giao việc thì về lại chat cùng kế hoạch. **Dừng**, Esc, đóng cửa sổ, có cuộc gọi, khoá màn hình, máy ngủ, hoặc một phút im lặng là micro tắt ngay. Nó không bao giờ tự bật. Tiếng tivi hay người bên cạnh có thể bị nhận nhầm là bạn.
 
 Muốn trò chuyện bằng AI trên máy thì mở Ollama, tải một model (ví dụ `ollama pull gemma3:4b`, khoảng 3 GB), rồi chọn nó trong danh sách model. Nhân vật tự tìm thấy ở `127.0.0.1:11434`. Model cloud của Ollama không hiện trong danh sách, vì chúng gửi chữ bạn gõ tới máy chủ của họ. [oMLX](https://github.com/jundot/omlx) dùng được song song: model trò chuyện của nó nằm chung danh sách, mỗi model ghi rõ thuộc app nào, nên trùng tên cũng không lẫn. Nhân vật chỉ đọc hai thứ trong `~/.omlx/settings.json`: cổng, và oMLX có chia việc cho máy Mac khác không; nếu có thì nhân vật không dùng, vì chữ bạn gõ có thể rời máy. Muốn dùng địa chỉ khác trên máy này: `defaults write local.devtools.menubar buddy.omlx.address http://127.0.0.1:9000`. Nếu oMLX được đặt để hỏi khoá thì lưu khoá vào Két, tên có chữ `OMLX`. Khi đổi từ AI trên máy sang Claude hay OpenRouter, đoạn trò chuyện trước đó không bị gửi theo. AI trên máy chỉ trò chuyện được; giao việc cần Claude.
 

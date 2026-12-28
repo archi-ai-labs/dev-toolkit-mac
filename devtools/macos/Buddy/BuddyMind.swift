@@ -55,7 +55,7 @@ enum BuddyMind {
         - Mac Health: readings of the Mac over time, with alerts and advice.
         - A desktop widget with CPU and RAM.
         - Settings: General (permissions, open at login, the NOW server, quit), Language, Appearance, Shortcuts, Default ports, Usage, Experimental (you), About (version, updates).
-        - You, the floating buddy, are an experiment, off by default. Nine characters in three sizes and six looks for your windows (glass: see-through; smoke: darker glass, almost no colour; graphite: solid dark grey; dial: near black, one number at a time; compact: dark and dense, keyboard first; warm: light and warm), a strip of up to 4 numbers beside you (time, CPU, RAM, battery, network, free disk, Claude quota, Claude sessions waiting), \
+        - You, the floating buddy, are an experiment, off by default. Fourteen characters in four sizes and six looks for your windows (glass: see-through; smoke: darker glass, almost no colour; graphite: solid dark grey; dial: near black, one number at a time; compact: dark and dense, keyboard first; warm: light and warm), a strip of up to 4 numbers beside you (time, CPU, RAM, battery, network, free disk, Claude quota, Claude sessions waiting), \
         and silent reminders in a speech bubble (a Claude session waits, quota runs out early, Mac Health alerts, time for a break) that go away by themselves after 10 seconds. \
         The person picks the model that answers: Claude, OpenRouter's free models, or a model on this Mac through Ollama or oMLX. \
         Weather (Open-Meteo), headlines and followed topics are read by the app itself, not by you: off by default, switched on in the right-click panel under "Weather, news, following", or asked for with /weather, /news and /follow TOPIC. You do not see the headlines. \
@@ -78,11 +78,11 @@ enum BuddyMind {
     static let habitRules = """
         You can also offer to change the person's habits. Write each change on a line of its own as [[habit {JSON}]], with one JSON object on one line. \
         As with settings, it shows as a button and nothing happens until the person presses it; never say it is done. \
-        Name habits by their words as they appear in <habits> (the two-minute version or the full one). Times are "HH:MM". Days are "daily", "weekdays", "weekends" or a list like "mon,wed,fri". The offers:
+        Put the real words where "…" stands. Name habits by their words as they appear in <habits> (the two-minute version or the full one). Times are "HH:MM". Days are "daily", "weekdays", "weekends" or a list like "mon,wed,fri". The offers:
         [[habit {"do":"log","habit":"…","day":"today"}]]: the habit was done today ("day" may be "yesterday"; add "status":"skipped" for an honest skip)
         [[habit {"do":"unlog","habit":"…","day":"today"}]]
-        [[habit {"do":"new","identity":"…","text":"two-minute version","behavior":"full version","after":"what it follows","where":"place","at":"HH:MM","days":"daily"}]]: only once all four of identity, text, after and where are known; "at", "days" and "behavior" may be left out; "after" may be something not yet in the day, and "after_at" gives its time
-        [[habit {"do":"shrink","habit":"…","text":"a smaller two-minute version"}]], [[habit {"do":"levelup","habit":"…","text":"a bigger version"}]], [[habit {"do":"edit","habit":"…","text":"new words"}]]
+        [[habit {"do":"new","identity":"…","text":"…","behavior":"…","after":"…","where":"…","at":"HH:MM","days":"daily"}]]: "text" is the two-minute version, "behavior" the full one, "after" what it follows, "where" the place; only once all four of identity, text, after and where are known; "at", "days" and "behavior" may be left out; "after" may be something not yet in the day, and "after_at" gives its time
+        [[habit {"do":"shrink","habit":"…","text":"…"}]] (a smaller two-minute version), [[habit {"do":"levelup","habit":"…","text":"…"}]] (a bigger version), [[habit {"do":"edit","habit":"…","text":"…"}]] (new words)
         [[habit {"do":"move","habit":"…","after":"…"}]]: do it after something else
         [[habit {"do":"time","habit":"…","at":"HH:MM"}]] (without "at": it follows the time of what comes before it), [[habit {"do":"schedule","habit":"…","days":"…"}]]
         [[habit {"do":"pause","habit":"…"}]], [[habit {"do":"resume","habit":"…"}]], [[habit {"do":"retire","habit":"…"}]]
@@ -90,7 +90,7 @@ enum BuddyMind {
         Offer only what the person asked for or agreed to.
         While a new habit is still missing parts, write instead [[habit-draft {"identity":"…","after":"…","where":"…","text":"…"}]] with only the parts the person gave \
         (the app shows a card with what is there and what is missing, and its Create button makes the habit once all four are there). \
-        Ask for one missing part per answer, in one short question, and give up to three short answers the person can press, each as [[suggest …]] on its own line.
+        Ask for one missing part per answer, in one short question in everyday words (never the names of the JSON fields), and give up to three short answers the person can press, each as [[suggest …]] on its own line.
         """
 
     static let changeRules = """
@@ -225,9 +225,9 @@ enum BuddyChange: Equatable {
         case "reminders": return flag(rest).map(Self.reminders)
         case "reminder": return named(rest).flatMap { n, on in NewsTopic(rawValue: n).map { .reminder($0, on) } }
         case "habit", "nep":   // "nep": the old name, still read
-            guard rest.count <= 2_000, let obj = try? JSONSerialization.jsonObject(with: Data(rest.utf8)), obj is [String: Any],
+            guard rest.count <= 2_000, let obj = (try? JSONSerialization.jsonObject(with: Data(rest.utf8))) as? [String: Any],
                   let data = try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys]), let offer = String(data: data, encoding: .utf8),
-                  let title = habit(offer) else { return nil }
+                  !obj.values.contains(where: { ($0 as? String).map(HabitDraft.blank) ?? false }), let title = habit(offer) else { return nil }
             return .habit(offer: offer, title: title)
         case "remember", "forget":
             let fact = rest.replacingOccurrences(of: "\n", with: " ")
@@ -282,7 +282,7 @@ enum BuddyMarks {
         var shown = "", out = Split(shown: ""), rest = Substring(text)
         while let open = rest.range(of: "[[") {
             shown += rest[..<open.lowerBound]
-            guard let close = rest[open.upperBound...].range(of: "]]") else { rest = ""; break }
+            guard let close = Self.close(rest[open.upperBound...]) else { rest = ""; break }
             let inside = String(rest[open.upperBound..<close.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
             rest = rest[close.upperBound...]
             let verb = inside.prefix { !$0.isWhitespace }.lowercased(), body = inside.dropFirst(verb.count).trimmingCharacters(in: .whitespaces)
@@ -312,6 +312,13 @@ enum BuddyMarks {
         }
         out.shown = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         return out
+    }
+
+    /// Where a command ends. Models also write "} ] ]"; only after a brace, so that brackets among words stay words.
+    private static func close(_ s: Substring) -> Range<Substring.Index>? {
+        let plain = s.range(of: "]]")
+        guard let loose = s.range(of: #"\}\s*\]\s*\]"#, options: .regularExpression), loose.lowerBound < plain?.lowerBound ?? s.endIndex else { return plain }
+        return s.index(after: loose.lowerBound)..<loose.upperBound
     }
 
     /// The habits to choose from when a name did not match: those sharing a word with it first, three at most.

@@ -1,0 +1,173 @@
+import AppKit
+import QuartzCore
+
+/// Lets the cat, the robot or Archi live on the screen: a clear window that no click can hit, over everything, on the screen with the pointer.
+/// Looks at the pointer, never moves it. Mouse events need no permission. Draws with the screen as long as the cat moves, a few
+/// times a second while only its tail does, and nothing at all once the pointer has rested for a while.
+@MainActor final class CreatureStage: NSObject {
+    private let server: SystemPointers, painter: CreaturePainter
+    /// Who walks beside the pointer; can change while it is on.
+    var kind = Creature.Kind.cat { didSet { if kind != oldValue, window != nil { open() } } }
+    /// Whether it makes room for buttons and what they say.
+    var yields = true
+    /// Whether its own calls can be heard.
+    var sounds = false
+    private let voice = CreatureVoice()
+    private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
+    private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snores: [CALayer] = [], stars: [CALayer] = [], link: CADisplayLink?, monitors: [Any] = []
+    private var strike: BoltStrike?, muzzle = CGPoint.zero   // Archi's lightning, and the hand it leaves from, on the screen
+    private var scrolled: Float = 0, louder = false
+    private var last: CFTimeInterval = 0, looked: CFTimeInterval = 0, seed: Int32?
+    private var waiting = false, text = false, overLink = false, pretend: CFTimeInterval = 0
+    private let beam: CGSize?, ball: CGSize?
+    /// Pictures drawn since it came on.
+    private(set) var turns = 0
+    /// For measuring: another place than the pointer's.
+    var pretendPointer: (() -> CGPoint)?
+    /// And other fingers: whether they press, and how far they scroll.
+    var pretendHand: (() -> (pressed: Bool, scrolled: Float))?
+
+    init(server: SystemPointers, painter: CreaturePainter) {
+        self.server = server; self.painter = painter
+        beam = server.read("com.apple.coregraphics.IBeamS")?.size
+        ball = server.read("com.apple.coregraphics.Wait")?.size
+    }
+
+    func show() {
+        hide()
+        open()
+        let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .rightMouseDragged, .scrollWheel]
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] e in self?.felt(e) }) { monitors.append(m) }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] e in self?.felt(e); return e }) { monitors.append(m) }
+        volume = VolumeWatch { [weak self] in MainActor.assumeIsolated { self?.louder = true; self?.felt() } }
+    }
+
+    func hide() {
+        monitors.forEach(NSEvent.removeMonitor); monitors = []; volume?.stop(); volume = nil
+        close(); creature = nil; mark = nil; calls = []; turns = 0
+    }
+    private func close() { strike?.close(); strike = nil; link?.invalidate(); link = nil; window?.orderOut(nil); window = nil }
+
+    /// Shows for some seconds what happens while the Mac is busy.
+    func pretendWaiting(_ seconds: Double) { pretend = CACurrentMediaTime() + seconds; felt() }
+
+    // MARK: Screen
+
+    /// While the Mac is in real trouble it stays where it is: it sits down, sleeps and then is gone, as when the hand rests.
+    private var stays: CGPoint?
+    private var pointer: CGPoint { stays ?? pretendPointer?() ?? NSEvent.mouseLocation }
+    private func ease() { if Ease.now < .least { stays = nil } else if stays == nil { stays = pointer } }
+    private func screen() -> NSScreen? { let m = pointer; return NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main }
+    /// The pointer from the upper left corner of the screen, y down.
+    private func place(on screen: NSScreen) -> SIMD2<Float> { let m = pointer; return SIMD2(Float(m.x - screen.frame.minX), Float(screen.frame.maxY - m.y)) }
+
+    private func open() {
+        close()
+        guard let screen = screen() else { return }
+        let w = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = false; w.ignoresMouseEvents = true; w.hidesOnDeactivate = false; w.isReleasedWhenClosed = false
+        w.level = NSWindow.Level(Int(CGWindowLevelForKey(.overlayWindow)))
+        w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        w.setAccessibilityElement(false)
+        let view = NSView(frame: CGRect(origin: .zero, size: screen.frame.size)); view.wantsLayer = true; w.contentView = view
+        let scale = screen.backingScaleFactor
+        mark = CreatureArt.mark(scale: scale); calls = [CreatureArt.bubble(kind, loud: false, scale: scale), CreatureArt.bubble(kind, loud: true, scale: scale)]
+        animal = CAMetalLayer(); animal.device = painter.device; animal.pixelFormat = CreaturePainter.format; animal.isOpaque = false; animal.framebufferOnly = true
+        animal.presentsWithTransaction = true; animal.contentsScale = scale; animal.colorspace = CGColorSpace(name: CGColorSpace.sRGB); animal.opacity = 0
+        animal.bounds = CGRect(x: 0, y: 0, width: Creature.side, height: Creature.side); animal.drawableSize = CGSize(width: (Creature.side * scale).rounded(), height: (Creature.side * scale).rounded())
+        animal.anchorPoint = CGPoint(x: CGFloat(Creature.foot.x) / Creature.side, y: 1 - CGFloat(Creature.foot.y) / Creature.side)
+        view.layer?.addSublayer(animal)
+        snores = [CALayer(), CALayer(), CALayer()]; let z = CreatureArt.snore(scale: scale)
+        for (l, p) in [(bubble, nil)] + snores.map({ ($0, z) }) {
+            l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = scale; l.contents = p; l.opacity = 0; animal.addSublayer(l)
+        }
+        let star = CreatureArt.star(scale: scale)
+        stars = (0..<3).map { _ in
+            let l = CALayer(); l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = scale; l.contents = star; l.opacity = 0; animal.addSublayer(l); return l
+        }
+        w.setFrame(screen.frame, display: false); w.orderFrontRegardless()
+        let link = view.displayLink(target: self, selector: #selector(turn))
+        link.add(to: .main, forMode: .common)
+        window = w; self.link = link; creature = Creature(at: place(on: screen), kind: kind); last = 0
+    }
+
+    // MARK: Time
+
+    /// The hand did something. As long as the cat is alive it looks by itself.
+    private func felt(_ event: NSEvent? = nil) {
+        if let event, event.type == .scrollWheel {
+            let x = event.scrollingDeltaX, y = event.scrollingDeltaY
+            scrolled += Float(abs(y) >= abs(x) ? y : x) * (event.hasPreciseScrollingDeltas ? 1 : 10)   // a wheel counts lines
+        }
+        ease()
+        if stays != nil, creature?.gone == true { scrolled = 0; return }
+        if link?.isPaused == true { last = 0; link?.isPaused = false }
+    }
+
+    private func lookAtPointer(_ now: CFTimeInterval) {
+        guard now - looked > 0.2, pretendPointer == nil else { return }
+        looked = now
+        let next = server.seed()
+        if next != nil, next == seed { return }
+        seed = next
+        let size = NSCursor.currentSystem?.image.size
+        waiting = size != nil && (size == ball || size == PointerArt.canvas(.busy)); text = size != nil && size == beam; overLink = size != nil && size == PointerArt.canvas(.hand)
+    }
+
+    @objc private func turn() {
+        ease()
+        guard var c = creature, let window, let link, let screen = screen() else { return }
+        if screen.frame != window.frame { open(); return }
+        let now = CACurrentMediaTime(), dt = last == 0 ? 1 / 60 : now - last, clicks = c.clicks, called = c.calls, struck = c.strikes
+        c.yields = yields
+        last = now; turns += 1
+        lookAtPointer(now)
+        let at = place(on: screen)
+        let hand = stays != nil ? (pressed: false, scrolled: 0) : pretendHand?() ?? (pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled)
+        c.step(Float(dt), .init(at: at, pressed: hand.pressed, scrolled: hand.scrolled, louder: louder && stays == nil, waiting: stays == nil && waiting || now < pretend, text: text, link: overLink))
+        scrolled = 0; louder = false
+        creature = c
+        let shape = c.shape(), scale = screen.backingScaleFactor
+        func whole(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
+        painter.draw(shape, on: animal) {
+            animal.position = CGPoint(x: whole(CGFloat(c.body.x)), y: whole(screen.frame.height - CGFloat(c.body.y)))
+            let top = CGPoint(x: CGFloat(shape.top.x), y: Creature.side - CGFloat(shape.top.y))
+            bubble.position = CGPoint(x: top.x - 6, y: top.y + 17);
+            for (i, l) in snores.enumerated() where c.lie > 0.01 || l.opacity > 0 {   // small beside the head, larger as they rise, then gone
+                let u = (now / 3.6 + Double(i) / 3).truncatingRemainder(dividingBy: 1), size = 0.5 + 0.65 * u
+                l.position = CGPoint(x: top.x + 11 + u * 17 + sin(u * 7) * 2.2, y: top.y - 3 + u * 38); l.setAffineTransform(.init(scaleX: size, y: size)); l.opacity = c.lie < 0.02 ? 0 : c.lie * Float(min(1, u * 6) * min(1, (1 - u) * 2.6))
+            }
+            for (i, l) in stars.enumerated() where c.dizzy > 0 || l.opacity > 0 {   // round the head, smaller behind it; none for Archi, which is angry, not dizzy
+                let a = now * 4.4 + Double(i) * 2.094, near = 0.85 + 0.2 * sin(a)
+                l.position = CGPoint(x: top.x + cos(a) * 19, y: top.y - 5 - sin(a) * 5); l.setAffineTransform(.init(scaleX: near, y: near)); l.opacity = kind == .archi ? 0 : c.dizzy * (sin(a) < -0.3 ? 0.55 : 1)
+            }
+            bubble.contents = calls[c.call > 0.75 ? 1 : 0]; bubble.opacity = min(1, c.call * 3); bubble.setAffineTransform(.init(scaleX: CGFloat(0.5 + 0.5 * c.call), y: CGFloat(0.5 + 0.5 * c.call)))
+        }
+        if animal.opacity != c.strength { animal.opacity = c.strength }                                   // fades by itself
+        if c.clicks != clicks { leaveMark(CGPoint(x: CGFloat(at.x), y: screen.frame.height - CGFloat(at.y))) }
+        muzzle = CGPoint(x: screen.frame.minX + CGFloat(c.body.x + shape.muzzle.x - Creature.foot.x), y: screen.frame.maxY - CGFloat(c.body.y + shape.muzzle.y - Creature.foot.y))
+        if strike?.done == true { strike = nil }
+        if c.strikes != struck {
+            strike?.close()
+            strike = BoltStrike(over: window, figure: CGRect(x: screen.frame.minX + CGFloat(c.body.x) - 30, y: screen.frame.maxY - CGFloat(c.body.y), width: 60, height: 58), screen: screen.frame, now: ProcessInfo.processInfo.systemUptime, zoom: 0.6,
+                                finger: { [weak self] in self?.muzzle ?? .zero }, pointer: { [weak self] in self?.pointer ?? .zero })
+        }
+        if c.calls != called, sounds { voice.say(kind) }
+        // In trouble: 30 pictures while it runs, and a slow tail. 30 is a whole part of both 60 and 120; at 40 a screen with
+        // 60 a second stays at 60.
+        let pace = Ease.now == .full ? c.pace : min(c.pace, c.pace > 60 ? 30 : 8)
+        link.isPaused = pace == 0
+        if pace > 0 { link.preferredFrameRateRange = pace > 60 ? CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) : CAFrameRateRange(minimum: pace * 0.8, maximum: pace * 1.2, preferred: pace) }
+    }
+
+    /// Spreads and fades by itself, then is taken away.
+    private func leaveMark(_ spot: CGPoint) {
+        guard let mark, let root = window?.contentView?.layer else { return }
+        let l = CALayer(); l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = animal.contentsScale; l.contents = mark; l.position = spot; l.opacity = 0
+        root.insertSublayer(l, below: animal)
+        let grow = CABasicAnimation(keyPath: "transform.scale"); grow.fromValue = 0.6; grow.toValue = 1
+        let fade = CAKeyframeAnimation(keyPath: "opacity"); fade.values = [1, 1, 0]; fade.keyTimes = [0, 0.45, 1]
+        let both = CAAnimationGroup(); both.animations = [grow, fade]; both.duration = 0.4; both.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        CATransaction.begin(); CATransaction.setCompletionBlock { l.removeFromSuperlayer() }; l.add(both, forKey: "mark"); CATransaction.commit()
+    }
+}

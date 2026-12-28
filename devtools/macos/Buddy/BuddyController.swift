@@ -214,6 +214,21 @@ enum BuddySettings {
     /// Talking instead of typing; the words land in `draft`, after what was already there.
     let voice: BuddyVoice
     private var voiceBase = ""
+    /// Talking back and forth (BuddyTalkMode.swift); `aloud` while its screen is up.
+    lazy var talking = TalkMode(self)
+    @Published var aloud = false
+    private(set) var savedName = ""
+    private var lent = false
+    /// The AI kept for the chat, whichever answers right now.
+    var saved: ChatProvider { ChatProviders.find(BuddySettings.provider) }
+    /// Another AI answers for a while. The choice in Settings stays; nil gives the chat its own back.
+    func lend(_ p: ChatProvider?) {
+        if !lent { savedName = modelName }
+        guard lent || p != nil else { return }
+        lent = p != nil
+        provider = p ?? saved; keyName = BuddySettings.keyName(provider.id)
+        if let e = (provider as? LocalProvider)?.engine { here = LocalAI.shared.state(e) }
+    }
     var readKey: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
     /// The same without Touch ID or a Keychain dialog: for reads nobody clicked for (the model list).
     var readKeyQuietly: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
@@ -421,6 +436,8 @@ enum BuddySettings {
     var remind: ((String) -> String?)?
     /// Starts the focus timer for so many minutes, or stops it (nil).
     var onFocus: ((Int?) -> Void)?
+    /// Brings Dev Buddy's terminal window up.
+    var openTerminal: () -> Void = {}
     /// Plays a holiday scene and says what became of it.
     var onScene: ((HolidayScene) -> HolidayAnswer)?
 
@@ -518,7 +535,7 @@ enum BuddySettings {
     }
 
     func shutDown() {
-        voice.shutDown()
+        voice.shutDown(); talking.stop()
         run?.stop(); work?.cancel()
         run = nil; busy = false; lines = []; turns = []; draft = ""
     }
@@ -709,6 +726,9 @@ enum BuddySettings {
             }
         case .use(let id): use(id, said: text)
         case .setup: say(.me, text); setup()
+        case .terminal:
+            say(.me, text); reply(L("The terminal is open.", "Terminal mở rồi nhé."), .done)
+            openTerminal()
         case .scene(let s):
             say(.me, text)
             let a = onScene?(s) ?? .notNow
@@ -1441,10 +1461,14 @@ final class SavedMemory: AgentMemory {
     private var watcher: NSObjectProtocol?, escape: HotKey?, clock: Timer?, talkKey: HotKey?, sendKey: HotKey?
     /// Hold to talk, from anywhere. Shown in the chat only when Dev Buddy got it.
     static let talkKeyName = "⌃⌥V"
+    private var calling: AnyCancellable?, dayWatch: AnyCancellable?
+    /// The card of what is left today, beside the chat (BuddyTodayView.swift).
+    private let todayWindow = TodayWindow()
     private var options: MenuPanel?, optionsWatch: [Any] = [], optionsLeft: NSObjectProtocol?, optionsFromChat = false
     var readKey: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
     var addKey: () -> Void = {}
     var openSettings: () -> Void = {}
+    var openTerminal: () -> Void = {}
     var onChange: () -> Void = {}
     /// The strip and the bubble; nil while the buddy is off.
     private(set) var company: BuddyCompany?
@@ -1495,7 +1519,7 @@ final class SavedMemory: AgentMemory {
         let a = theme.appearance
         talk?.appearance = a; options?.appearance = a
         if let talk, let chat { talk.contentView = chatView(chat) }
-        company?.restyle(); brief?.restyle()
+        company?.restyle(); brief?.restyle(); todayWindow.close(); placeToday()
         onChange()
     }
     static let mindKeys: Set<String> = ["buddyEnergy", "buddyPerch", "buddyPorts", "buddyUnmute", "buddyTheme", "buddyKnowsMac", "buddyChanges", "buddyKeepChat", "buddyInstructions", "buddyPresets", "buddyPresetsReset", "buddyForget", "buddyRemember"]
@@ -1651,7 +1675,13 @@ final class SavedMemory: AgentMemory {
         l.openDecoded = { [weak self] in self?.openDecoded($0) }
         l.translate = { [weak self] in self?.translate($0) }
         l.showChat = { [weak self] in self?.showChat(focus: true) }
-        l.onChange = { [weak self] in self?.onChange() }
+        l.onChange = { [weak self] in BuddyToday.shared.refresh(); self?.onChange() }
+        BuddyToday.shared.reminders = { [weak l] in l?.reminders ?? [] }
+        BuddyToday.shared.forget = { [weak l] in l?.forget($0) }
+        BuddyToday.shared.restore = { [weak l] in l?.restore($0) ?? false }
+        // Shown or put away, all done, or a task that needs the screen: the card comes or goes.
+        dayWatch = Publishers.Merge3(BuddyToday.shared.$open.map { _ in () }, BuddyToday.shared.$list.map(\.isEmpty).removeDuplicates().map { _ in () }, c.$run.map { $0 == nil }.removeDuplicates().map { _ in () })
+            .receive(on: DispatchQueue.main).sink { [weak self] in MainActor.assumeIsolated { self?.placeToday() } }
         l.onSceneOver = { [weak self] in if self?.sceneGround != nil { self?.sceneGround = nil; self?.placeChat() } }
         c.onScene = { [weak self] in self?.play($0) ?? .notNow }
         l.occupied = { [weak self] in self?.talk?.isVisible == true || self?.options?.isVisible == true || self?.share?.messages.visible == true || self?.brief?.visible == true }
@@ -1672,15 +1702,19 @@ final class SavedMemory: AgentMemory {
         }
         s.messages.spot = { [weak self] size in self?.chatSpot(size) }
         s.calls.avoid = { [weak self, weak s] in
-            [s?.frame, s?.messages.frame, self?.brief?.frame, self?.talk?.isVisible == true ? self?.talk?.frame : nil].compactMap { $0 }
+            [s?.frame, s?.messages.frame, self?.brief?.frame, self?.todayWindow.frame, self?.talk?.isVisible == true ? self?.talk?.frame : nil].compactMap { $0 }
         }
         s.calls.onTalking = { [weak c] in c?.voice.shutDown() }
+        // Ringing already: talking with the buddy ends, and its microphone with it.
+        calling = s.calls.model.$stage.sink { [weak c] stage in MainActor.assumeIsolated { if stage != .over { c?.talking.stop() } } }
+        c.talking.busyElsewhere = { [weak s] in s?.calls.live == true }
         share = s
         c.remind = { [weak l] in l?.remind($0) }
         let o = BuddyOutside()
         o.post = { [weak b] cue, title, detail in b?.post(cue, title: title, detail: detail) }
         o.onChange = { [weak self] in self?.onChange() }
         b.outside = o; c.outside = o
+        c.openTerminal = { [weak self] in self?.openTerminal() }
         c.onOutside = { [weak self] part, on in self?.set(outside: part, on) }
         let n = BuddyBrief(o)
         n.spot = { [weak self] in self?.chatSpot($0) }
@@ -1749,7 +1783,7 @@ final class SavedMemory: AgentMemory {
         if let watcher { NotificationCenter.default.removeObserver(watcher) }
         NotificationCenter.default.removeObserver(self)
         life?.stop(); share?.stop(); share = nil; brief?.stop(); brief = nil; company?.stop(); talk?.close(); panel?.close()
-        life = nil; watcher = nil; company = nil; talk = nil; panel = nil; view = nil; chat = nil
+        life = nil; watcher = nil; company = nil; talk = nil; panel = nil; view = nil; chat = nil; calling = nil; dayWatch = nil; todayWindow.close()
     }
 
     private static var screens: [CGRect] { NSScreen.screens.map(\.visibleFrame) }
@@ -1809,7 +1843,7 @@ final class SavedMemory: AgentMemory {
     private func stepAside(_ points: [CGPoint]) -> () -> Void {
         let top = NSScreen.screens.first?.frame.maxY ?? 0
         let here = points.map { CGPoint(x: $0.x, y: top - $0.y) }   // top-left origin to AppKit's bottom-left
-        let away = ([panel, talk].compactMap { $0 as NSPanel? } + (company?.windows ?? [])).filter { w in w.isVisible && (points.isEmpty ? w.isKeyWindow : here.contains { w.frame.contains($0) }) }
+        let away = ([panel, talk, todayWindow.window].compactMap { $0 as NSPanel? } + (company?.windows ?? [])).filter { w in w.isVisible && (points.isEmpty ? w.isKeyWindow : here.contains { w.frame.contains($0) }) }
         away.forEach { $0.orderOut(nil) }
         return { [weak self] in if self?.isOn == true { away.forEach { $0.orderFrontRegardless() } } }
     }
@@ -1841,15 +1875,16 @@ final class SavedMemory: AgentMemory {
             let t = ChatPanel(title: L("Buddy", "Bạn nhỏ"))
             t.appearance = BuddyTheme.now.appearance
             t.contentView = chatView(chat)
-            t.onEscape = { [weak self] in if self?.chat?.picker != nil { self?.chat?.picker = nil } else { self?.closeChat() } }
+            t.onEscape = { [weak self] in if self?.chat?.picker != nil { self?.chat?.picker = nil } else if self?.chat?.aloud == true { self?.chat?.talking.stop() } else { self?.closeChat() } }
             talk = t
         }
         chat.checkAccess(); chat.shown = true
-        BuddyPlan.shared.appear()
+        BuddyPlan.shared.appear(); BuddyToday.shared.refresh()
         chat.welcome()
         Task { await chat.checkHere() }
         placeChat()
         focus ? talk?.makeKeyAndOrderFront(nil) : talk?.orderFrontRegardless()
+        placeToday()
         brief?.glance()
         company?.chatOpened()
     }
@@ -1870,14 +1905,14 @@ final class SavedMemory: AgentMemory {
     /// The key went down: the chat comes up on its talking screen and listens until the key is let go.
     private func holdToTalk() {
         // In a call the key does nothing: what you say goes to the other Mac.
-        guard let chat, chat.run == nil, !chat.busy, !chat.voice.flow.listening, chat.ready, share?.calls.live != true else { return }
+        guard let chat, chat.run == nil, !chat.busy, !chat.voice.flow.listening, !chat.aloud, chat.ready, share?.calls.live != true else { return }
         chat.choosing = false
         if chat.free { chat.mode = .talk }
         if talk?.isVisible != true { showChat(focus: true) }
         chat.voice.press()
     }
 
-    private func closeChat() { chat?.voice.shutDown(); talk?.orderOut(nil); chat?.shown = false; company?.chatClosed() }
+    private func closeChat() { chat?.voice.shutDown(); chat?.talking.stop(); talk?.orderOut(nil); todayWindow.hide(); chat?.shown = false; company?.chatClosed() }
 
     /// The ground of a scene playing beside the open chat: the chat stands clear of it until it is over.
     private var sceneGround: CGRect?
@@ -1909,6 +1944,13 @@ final class SavedMemory: AgentMemory {
         share?.messages.place(); brief?.place()
         guard let talk, let o = chatSpot(talk.frame.size) else { return }
         talk.setFrameOrigin(o)
+        placeToday()
+    }
+
+    /// The card stands beside the chat while the chat is open. A task has the screen to itself, a scene its ground.
+    private func placeToday() {
+        guard let talk, talk.isVisible, chat?.run == nil, sceneGround == nil, let panel, let area = (panel.screen ?? NSScreen.main)?.visibleFrame else { return todayWindow.hide() }
+        todayWindow.place((talk.frame, CGRect(origin: view?.home ?? panel.frame.origin, size: panel.frame.size), area), brief: brief?.model)
     }
 
     /// Where a chat-sized window stands beside the buddy: the AI chat, or the messages between buddies.
@@ -2070,6 +2112,12 @@ final class SavedMemory: AgentMemory {
             news.detail = BuddyOutside.isOn(.follow) ? Follow.unread(chat.outside?.follows ?? []) : nil
             news.hint = L("Weather, news and what you follow", "Thời tiết, tin tức và mục bạn theo dõi")
             go.append(news)
+            // In the chat it is enough to say so.
+            if !chatOnly {
+                var term = action("terminal", "Terminal", icon: "terminal") { $0.openTerminal() }
+                term.hint = L("Open the terminal window, or bring it forward", "Mở cửa sổ terminal, đang mở thì đưa lên trước")
+                go.append(term)
+            }
             if chat.agentOn, !BuddySettings.allowed.isEmpty {
                 var e = action("forget", L("Forget permissions", "Quên quyền đã cho"), icon: "hand.raised.slash", enabled: free) { _ in BuddySettings.allowed = [] }
                 e.hint = L("Forget what you let me always do; I ask again next time", "Quên những việc bạn cho tôi luôn làm; lần sau tôi hỏi lại")

@@ -8,8 +8,8 @@
 # Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.31.0
-build=66
+version=1.32.0
+build=67
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -84,11 +84,14 @@ suites_done() {
 }
 
 # Floating buddy (Buddy/): eyes, providers and every safety rule of agent mode, with a fake screen, mouse and model.
-opt=$quick suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/BuddyArt.swift "$here"/Buddy/BuddyWindow.swift "$here"/Buddy/BuddyHoliday.swift "$here"/Buddy/BuddyHolidayArt.swift "$here"/Buddy/BuddyHolidayStage.swift \
-  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Tools/PermissionRules.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Buddy/BuddyOutside.swift "$here"/Buddy/BuddyPapers.swift "$here"/Buddy/BuddyPictureShelf.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
+opt=$quick suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/Buddy3D.swift "$here"/Buddy/BuddyCat3D.swift "$here"/Buddy/BuddyArchi.swift "$here"/Buddy/BuddyArt.swift "$here"/Stats/EaseOff.swift "$here"/Buddy/BuddyWindow.swift "$here"/Buddy/BuddyBolt.swift "$here"/Buddy/BuddyHoliday.swift "$here"/Buddy/BuddyHolidayArt.swift "$here"/Buddy/BuddyHolidayStage.swift \
+  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Tools/PermissionRules.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Buddy/BuddyOutside.swift "$here"/Buddy/BuddyPapers.swift "$here"/Buddy/BuddyPictureShelf.swift "$here"/Buddy/BuddyToday.swift "$here"/Buddy/BuddyDayLight.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
+
+# Talking back and forth (Buddy/BuddyTalk.swift): turns, the end of a sentence, what is read aloud; no microphone, no network.
+suite "$tmp/run-talk-tests" -- -target $app_target "$here/Lang.swift" "$here"/Buddy/BuddyVoice.swift "$here"/Buddy/BuddyTalk.swift "$here"/Tools/PermissionRules.swift "$here/Tests/Talk/main.swift"
 
 # CPU/RAM (Stats/, merged from MiniStats). Reads this Mac's own numbers too.
-suite live "$tmp/run-tests" -- -target $target "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here"/Stats/AppLoad.swift "$here/Tests/main.swift"
+suite live "$tmp/run-tests" -- -target $target "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/EaseOff.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here"/Stats/AppLoad.swift "$here/Tests/main.swift"
 # The item in the menu bar (Stats/MenuBarLook.swift, StatusImage.swift): what is kept, and every look drawn off screen.
 # NOW's status colours are read from its stylesheet (Now/make-tones.py stops the build if it can't); the app has the same file.
 now_root=${here:h:h}/now
@@ -104,6 +107,9 @@ suite "$tmp/run-port-tests" -- -target $app_target "$here/Lang.swift" "$here"/To
 # Starts and stops real programs, so it always runs.
 mkdir -p "$tmp/tunnel-home"
 suite live env CFFIXED_USER_HOME="$tmp/tunnel-home" "$tmp/run-tunnel-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/Tunnel.swift "$here/Tests/Tunnel/main.swift"
+
+# Notifications (Tools/Notice.swift, NoticeLog.swift): what a click opens, the switches, how often sessions ring, the history file.
+suite "$tmp/run-notice-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Tools/Notice.swift "$here"/Tools/NoticeLog.swift "$here/Tests/Notices/main.swift"
 
 # New versions: which release is offered, and the line its notes carry for the notification.
 suite "$tmp/run-release-tests" -- -target $app_target "$here"/Tools/ReleaseFeed.swift "$here/Tests/Release/main.swift"
@@ -138,7 +144,23 @@ suite "$tmp/run-youtube-tests" -- -target $app_target "$here"/Tools/YouTubeCapti
 # Habits/habit-core.js and Habits/ui are committed; they are built again here only when nep/ has its packages (npm ci in nep/).
 habits_src=${here:h:h}/nep
 if [[ -d "$habits_src/node_modules" ]]; then (cd "$habits_src" && npm run --silent build:core >/dev/null && npm run --silent build:devbuddy >/dev/null); fi
-suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/*.swift "$here/Tests/Habits/main.swift" -framework JavaScriptCore -framework WebKit -framework AppKit
+suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/*.swift "$here"/Agent/*.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthRules.swift "$here"/Clip/SavedCharacter.swift "$here/Tests/Habits/main.swift" -framework JavaScriptCore -framework WebKit -framework AppKit
+
+# What agents may do (Agent/): the list, habits, follows, characters, undo and the socket; temp folders, no network.
+suite "$tmp/run-agent-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/HabitCore.swift "$here"/Habits/HabitStore.swift "$here"/Clip/SavedCharacter.swift "$here"/Agent/AgentSocket.swift "$here"/Agent/AgentCore.swift "$here"/Agent/AgentLog.swift "$here"/Agent/AgentHabits.swift "$here"/Agent/AgentMac.swift "$here"/Agent/AgentFollows.swift "$here"/Agent/AgentCharacters.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthRules.swift "$here/Tests/Agent/main.swift" -framework JavaScriptCore
+
+# The cat, robot or Archi beside the pointer (Pointer/): what is kept, changed and given back, with a pretend system, and how it moves.
+pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArchi,CreatureArt}.swift)
+suite "$tmp/run-pointer-tests" -- -target $app_target "${pointer_core[@]}" "$here/Tests/Pointer/main.swift"
+
+# The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved, the log commands, whole and cut
+#    at random places; the keys and what is folded.
+term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift "$here"/Term/TermSpace.swift "$here"/Term/TermLibrary.swift "$here"/Term/TermWatch.swift "$here"/Term/TermRecall.swift)
+sftp_core=("${term_core[@]}" "$here"/Term/TermSftp.swift "$here"/Term/TermFiles.swift)
+suite "$tmp/run-term-tests" -- -target $app_target "${term_core[@]}" "$here"/Term/TermKeys.swift "$here/Tests/Term/main.swift"
+# The same with real programs on a pseudo-terminal (a shell, vim, less, top, a pretend ssh); no network. Always runs.
+suite live env SECRET_X=1 "$tmp/run-termpty-tests" -- -target $app_target "${term_core[@]}" "$here/Tests/TermPty/main.swift"
+suite live "$tmp/run-termsftp-tests" -- -target $app_target "${sftp_core[@]}" "$here/Tests/TermSftp/main.swift"
 suites_done
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
@@ -152,9 +174,12 @@ enum NowConfig {
 }
 SWIFT
 swiftc -O -j8 -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
-  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
+  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$here"/Agent/*.swift "$here"/AgentHost/*.swift "$here"/Term/*.swift "$here"/Pointer/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
   -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
+
+# Gives the original pointers back when the app is gone, however it went (Pointer/Guard/main.swift).
+swiftc -O -target $app_target -o "$tmp/PointerGuard" "${pointer_core[@]}" "$here/Pointer/Guard/main.swift"
 
 # 2. Widget extension. Compiled in two steps so the compiler emits the constant values that
 #    appintentsmetadataprocessor needs; without Metadata.appintents the widget buttons do nothing.
@@ -181,8 +206,11 @@ rm -rf "$app"
 if [[ -z "$package" ]]; then rm -rf "$out/Dev Tools.app"; fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS" "$appex/Contents/Resources"
 mv "$tmp/DevTools" "$app/Contents/MacOS/DevTools"
+mv "$tmp/PointerGuard" "$app/Contents/MacOS/PointerGuard"
+cp "$here/Pointer/Creature.metal" "$app/Contents/Resources/Creature.metal"   # compiled when it runs (Pointer/CreaturePainter.swift)
 cp "$here/../index.html" "$app/Contents/Resources/index.html"
 cp "$here/Habits/habit-core.js" "$app/Contents/Resources/habit-core.js"   # the habit rules, run by Habits/HabitCore.swift
+cp "$here/Buddy/DayView.metal" "$app/Contents/Resources/DayView.metal"   # the view on the card of today, compiled when it runs (Buddy/BuddyDayPainter.swift)
 cp -R "$here/Habits/ui" "$app/Contents/Resources/habit-ui"               # the habit screens, the Habits tab (Habits/HabitTab.swift)
 [[ -f "$here/AppIcon.icns" ]] && cp "$here/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 mv "$tmp/DevToolsWidget" "$appex/Contents/MacOS/DevToolsWidget"
@@ -204,8 +232,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>DevToolsBuilt</key><string>$(date -u +%Y-%m-%dT%H:%M:%SZ)</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSUIElement</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>The buddy listens only while you hold its key or after you click its microphone, to turn what you say into text, and during a voice call you made or answered, to send your voice to the other Mac.</string>
-  <key>NSSpeechRecognitionUsageDescription</key><string>Turns what you say to the buddy into text in its chat box. Unless macOS can do it on this Mac, the sound goes to Apple to be recognized. The text is sent to a model only when you press Return.</string>
+  <key>NSMicrophoneUsageDescription</key><string>The buddy listens only while you hold its key, after you click its microphone, or while its talking screen is open, to turn what you say into text, and during a voice call you made or answered, to send your voice to the other Mac.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Turns what you say to the buddy into text. Unless macOS can do it on this Mac, the sound goes to Apple to be recognized. With the microphone button the text waits in the chat box until you press Return; on the talking screen each sentence is sent to the model by itself when you stop speaking.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSLocalNetworkUsageDescription</key><string>Sends files, messages, pings and calls to other Dev Buddies: your own Macs on Tailscale, and Macs on this network only while you let them in. Each file waits for a yes on the other Mac.</string>
   <key>NSAppleEventsUsageDescription</key><string>When you press the send shortcut, Dev Buddy asks Finder which files are selected, to send them to another Dev Buddy. Nothing else is read.</string>
@@ -281,6 +309,7 @@ if [[ -n "$package" && -z "$sign_hash" ]]; then echo "No signing certificate. Ru
 sign=${sign_hash:--}
 codesign --force -s "$sign" --entitlements "$here/DevToolsWidget.entitlements" "$appex"
 [[ -x "$app/Contents/Resources/now/bin/now-server" ]] && codesign --force -s "$sign" "$app/Contents/Resources/now/bin/now-server"
+codesign --force -s "$sign" "$app/Contents/MacOS/PointerGuard"
 codesign --force -s "$sign" "$app"
 rm -rf "$tmp"
 

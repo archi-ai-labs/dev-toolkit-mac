@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thẻ hôm nay: ba cách thể hiện</title>
+<style>
+:root{--surface:#fffaf3;--pill:#f3e9dd;--ink:#3d2c22;--quiet:#7d6757;--line:#e6d8c8;--accent:#c4512a;--on:#fff;--warn:#8a5f00;--ok:#2f7d4c;--page:#dfe5e8;--pageink:#26323a}
+.dark{--surface:#22272e;--pill:#343a41;--ink:#f2f4f5;--quiet:#b0b7bd;--line:#3d444b;--accent:#f0f0ee;--on:#22272e;--warn:#e6b450;--ok:#8fdbb0;--page:#4d5a63;--pageink:#f2f4f5}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 -apple-system,system-ui,sans-serif;background:var(--page);color:var(--pageink);padding:24px}
+h1{font-size:20px;margin:0 0 12px}h2{font-size:15px;margin:0 0 2px}.why{margin:0 0 14px;max-width:260px;min-height:40px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:28px}.bar label{display:flex;gap:10px;align-items:center;min-height:36px}.bar input{width:240px;accent-color:#c4512a}
+.bar button{font:inherit;min-height:36px;padding:0 14px;border-radius:18px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
+.all{display:flex;flex-wrap:wrap;gap:36px 40px;align-items:flex-start}.col{width:260px}
+.card{width:220px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 28px #0002;overflow:hidden;font-size:13px;line-height:1.3}
+button:focus-visible,input:focus-visible{outline:2px solid #1769d1;outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}.q{color:var(--quiet)}.late{color:var(--warn)}
+.row{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:4px 8px;border-radius:10px;cursor:pointer}.row:hover{background:var(--pill)}
+.row:focus-visible{outline:2px solid #1769d1}.row .t{width:38px;flex:none}.row .n{flex:1;min-width:0}
+.o{flex:none;width:16px;height:16px;border:1.5px solid var(--quiet);border-radius:50%}.row:hover .o,.big:hover .o{border-color:var(--ok);box-shadow:inset 0 0 0 3px var(--surface),inset 0 0 0 9px var(--ok)}
+.foot{all:unset;box-sizing:border-box;cursor:pointer;color:var(--quiet);font-size:12px;padding:6px 8px;min-height:28px}
+.in{padding:8px}.sky{display:block;width:100%;height:104px}
+.next{padding:10px 8px 6px;display:flex;gap:8px;align-items:center}.next b{display:block;font-size:16px;line-height:1.25;font-weight:600}
+.big{all:unset;cursor:pointer;flex:none;width:36px;height:36px;border-radius:50%;background:var(--pill);display:grid;place-items:center}.big:focus-visible{outline:2px solid #1769d1}
+.path{position:relative;padding:8px}.path:before{content:"";position:absolute;left:23px;top:58px;bottom:44px;width:2px;background:var(--line);border-radius:1px}
+.path .row{padding-left:8px;position:relative}.path .o{background:var(--surface);position:relative}.path .row.first{background:var(--pill)}
+.now{display:flex;align-items:center;gap:6px;color:var(--accent);font-size:11px;font-weight:600;padding:2px 8px 2px 11px;position:relative}.now:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--surface);margin-right:5px}.now:after{content:"";flex:1;height:1px;background:var(--accent);opacity:.35}
+.head{display:flex;align-items:center;gap:8px;padding:0 8px;height:42px}.head strong{font-size:30px;font-weight:600}.head .w{margin-left:auto;font-size:14px}
+.ring{display:block;margin:6px auto 2px}.done{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;min-height:36px;line-height:36px;text-align:center;border-radius:12px;background:var(--accent);color:var(--on);font-weight:600;margin:10px 0 6px}.done:focus-visible{outline:2px solid #1769d1;outline-offset:2px}
+.seg{transition:stroke .3s}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.go .pop{animation:p .25s ease-out}@keyframes p{from{opacity:0;transform:translateY(4px)}}
+</style></head><body>
+<h1>Thẻ hôm nay: ba cách thể hiện</h1>
+<div class="bar"><label>Giờ trong ngày <input id="h" type="range" min="300" max="1425" step="15" value="620"><span id="hh" class="num"></span></label><button id="all">Xong hết</button><button id="back">Làm lại</button><button id="dk">Nền tối</button></div>
+<div class="all">
+<section class="col"><h2>A. Bầu trời trong ngày</h2><p class="why">Trời đổi theo giờ thật, mỗi việc là một chấm trên đường mặt trời đi.</p><div class="card" id="a"></div></section>
+<section class="col"><h2>B. Con đường</h2><p class="why">Vạch “Bây giờ” trôi dần xuống qua từng việc.</p><div class="card" id="b"></div></section>
+<section class="col"><h2>C. Từng việc một</h2><p class="why">Vòng tròn đầy dần, chỉ hiện việc cần làm lúc này.</p><div class="card" id="c"></div></section>
+</div>
+<script>
+const T=[[420,'Uống một cốc nước'],[510,'Đọc 2 trang sách'],[750,'Đi bộ 10 phút'],[930,'Gọi cho cửa hàng sách'],[1260,'Viết 3 dòng nhật ký'],[1350,'Tắt màn hình']]
+const P=new URLSearchParams(location.search);let done=new Set([0]),now=+(P.get('h')||620),fold=true,$=i=>document.getElementById(i)
+if(P.has('all'))done=new Set(T.keys());if(P.has('dark')){document.body.className='dark';$('dk').textContent='Nền sáng'}
+const ck=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+const away=m=>{const d=m-now;if(d<=0)return'<span class="late">Đã quá giờ</span>';return d<60?`còn ${d} phút`:`còn ${d/60|0} giờ${d%60?' '+d%60+' phút':''}`}
+const row=(i,c='')=>`<button class="row pop ${c}" data-i="${i}" aria-label="${ck(T[i][0])}, ${T[i][1]}, đánh dấu xong">`
+const mix=(a,b,t)=>'#'+[1,3,5].map(k=>Math.round(parseInt(a.substr(k,2),16)*(1-t)+parseInt(b.substr(k,2),16)*t).toString(16).padStart(2,'0')).join('')
+const SK=[[300,'#2b3560','#8d6f8f'],[390,'#f0b98a','#fbe3c4'],[540,'#a9d3ea','#e6f3f7'],[900,'#93c5e6','#dff0f6'],[1060,'#eda56f','#fbdcb0'],[1140,'#6a5a8c','#dc9079'],[1230,'#1f2a4d','#46517f'],[1440,'#161e3a','#303a63']]
+function sky(){let k=SK.findIndex(s=>s[0]>now);k=k<1?1:k;const[a,b]=[SK[k-1],SK[k]],t=(now-a[0])/(b[0]-a[0]),top=mix(a[1],b[1],t),low=mix(a[2],b[2],t),night=now<345||now>1105
+const X=m=>14+(m-300)/1140*192,Y=m=>74-Math.sin((m-300)/1140*Math.PI)*50,sx=X(now),sy=Y(now)
+let d='M14 74';for(let m=330;m<=1440;m+=30)d+=`L${X(m).toFixed(1)} ${Y(m).toFixed(1)}`
+const line=night?'#ffffff':'#4a3a30'
+return`<svg class="sky" viewBox="0 0 220 104" role="img" aria-label="Bầu trời lúc ${ck(now)}, 21 độ"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${low}"/></linearGradient></defs><rect width="220" height="104" fill="url(#g)"/>
+${night?[[40,16],[72,30],[120,12],[160,38],[96,46],[196,48]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="1" fill="#fff" opacity=".8"/>`).join(''):''}
+<path d="${d}" fill="none" stroke="${line}" stroke-opacity=".35" stroke-dasharray="2 4" stroke-linecap="round"/>
+<circle cx="${sx}" cy="${sy}" r="17" fill="${night?'#fff':'#fff3cf'}" opacity=".28"/><circle cx="${sx}" cy="${sy}" r="10" fill="${night?'#f3f0e2':'#ffc64a'}"/>${night?`<circle cx="${sx+4}" cy="${sy-3}" r="8.5" fill="${top}"/>`:''}
+${T.map((x,i)=>`<circle cx="${X(x[0])}" cy="${Y(x[0])}" r="4" fill="${done.has(i)?'#2f7d4c':'#fffaf3'}" stroke="${done.has(i)?'#fffaf3':x[0]<=now?'#b27800':'#4a3a30'}" stroke-width="1.5"/>`).join('')}
+<path d="M0 88Q50 70 110 86T220 80V104H0Z" fill="${night?'#25304f':'#8fb58a'}"/><path d="M0 96Q70 82 130 95T220 92V104H0Z" fill="${night?'#1b2440':'#6f9c74'}"/>
+${T.length-done.size?`<text x="16" y="34" fill="${night?'#fff':'#3d2c22'}"><tspan font-size="30" font-weight="600">${T.length-done.size}</tspan><tspan font-size="11" x="16" dy="12">việc</tspan></text>`:''}<text x="208" y="20" text-anchor="end" font-size="14" font-weight="600" fill="${night?'#fff':'#3d2c22'}">21°</text></svg>`}
+function draw(go){document.body.classList.toggle('go',!!go);const L=[...T.keys()].filter(i=>!done.has(i)),f=L[0],r=L.slice(1);$('h').value=now;$('hh').textContent=ck(now)
+const ft=`<button class="foot" data-back>Đã xong ${done.size}</button>`,end=`<div class="next"><div><b>Xong hết rồi</b><span class="q">Nghỉ thôi</span></div></div>`
+$('a').innerHTML=sky()+`<div class="in">`+(L.length?`<div class="next pop"><div style="flex:1"><span class="q num">${ck(T[f][0])} · ${away(T[f][0])}</span><b>${T[f][1]}</b></div><button class="big" data-i="${f}" aria-label="Xong: ${T[f][1]}"><span class="o"></span></button></div>`+r.map(i=>row(i)+`<span class="t num q">${ck(T[i][0])}</span><span class="n">${T[i][1]}</span></button>`).join(''):end)+(done.size?ft:'')+`</div>`
+let put=false,b='';const nw=`<div class="now num">${ck(now)}</div>`;for(const i of L){if(!put&&T[i][0]>now){b+=nw;put=true}b+=row(i,i===f?'first':'')+`<span class="o"></span><span class="n">${i===f?'<b>':''}${T[i][1]}${i===f?'</b>':''}<br><span class="num ${T[i][0]<=now?'late':'q'}" style="font-size:11px">${ck(T[i][0])}${i===f?' · '+(T[i][0]<=now?'quá giờ':away(T[i][0])):''}</span></span></button>`}if(!put)b+=nw
+$('b').innerHTML=`<div class="${L.length?'path':'in'}"><div class="head">${L.length?`<strong class="num">${L.length}</strong><span class="q">việc còn lại</span>`:'<b style="font-size:16px">Xong hết rồi</b>'}<span class="w num">⛅ 21°</span></div>`+(L.length?b:'')+(done.size?ft:'')+`</div>`
+const n=T.length,R=44,C=2*Math.PI*R,g=9,s=C/n-g
+$('c').innerHTML=`<div class="in"><svg class="ring" width="116" height="116" viewBox="0 0 116 116" role="img" aria-label="Đã xong ${done.size} trên ${n}">${T.map((_,i)=>`<circle class="seg" cx="58" cy="58" r="${R}" fill="none" stroke-width="8" stroke-linecap="round" stroke="${i<done.size?'var(--ok)':'var(--pill)'}" stroke-dasharray="${s} ${C-s}" stroke-dashoffset="${-i*C/n-g/2}" transform="rotate(-90 58 58)"/>`).join('')}<text x="58" y="${L.length?64:68}" text-anchor="middle" font-size="${L.length?34:30}" font-weight="600" fill="var(--ink)">${L.length||'✓'}</text>${L.length?'<text x="58" y="80" text-anchor="middle" font-size="11" fill="var(--quiet)">còn lại</text>':''}</svg>`+(L.length?`<div class="pop" style="text-align:center;padding:4px 8px 0"><span class="q num">${ck(T[f][0])} · ${away(T[f][0])}</span><div style="font-size:16px;font-weight:600">${T[f][1]}</div></div><button class="done" data-i="${f}">Xong</button>`+(r.length?`<div class="q" style="text-align:center;font-size:12px;padding:2px 8px 6px">Tiếp: <span class="num">${ck(T[r[0]][0])}</span> ${T[r[0]][1]}</div>`:''):`<div style="text-align:center;padding:6px 0 10px"><b>Xong hết rồi</b></div>`)+`</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.i!=null)done.add(+b.dataset.i);else if('back'in b.dataset)done.delete([...done].pop());else if(b.id=='all')done=new Set(T.keys());else if(b.id=='back')done=new Set([0]);else if(b.id=='dk'){const k=document.body.classList.toggle('dark');b.textContent=k?'Nền sáng':'Nền tối'}draw(b.dataset.i!=null||'back'in b.dataset)})
+$('h').oninput=e=>{now=+e.target.value;draw()};draw()
+</script></body></html>

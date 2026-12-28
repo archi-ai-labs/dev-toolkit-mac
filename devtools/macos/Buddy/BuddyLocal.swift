@@ -49,11 +49,10 @@ struct LocalProvider: ChatProvider {
     /// Loading a model into memory takes a while, hence the long wait. `key` is oMLX's own; Ollama is never handed one.
     func chatRequest(_ turns: [ChatTurn], key: String, system: String) throws -> URLRequest {
         var body = OpenChat.body(model ?? "", turns, longest: 8_000, system: system), headers: [String: String] = [:]
-        if engine == .omlx {
-            // Some models there think unless told not to: a long silence, and the answer cut short by what was thought.
-            body["reasoning_effort"] = "none"
-            if !key.isEmpty { headers["authorization"] = "Bearer \(key)" }
-        }
+        // Some models think unless told not to: a long silence (over a minute with Qwen on Ollama), and the answer cut short by
+        // what was thought.
+        body["reasoning_effort"] = "none"
+        if engine == .omlx, !key.isEmpty { headers["authorization"] = "Bearer \(key)" }
         return try ChatProviders.post(LocalAI.home(engine) + "/v1/chat/completions", headers: headers, body: body, timeout: 300)
     }
     func read(line: String) -> ChatEvent? { OpenChat.read(line, from: company) }

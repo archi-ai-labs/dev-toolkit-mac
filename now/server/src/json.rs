@@ -3,6 +3,7 @@
 //! Output matches `JSON.stringify` (compact) and `JSON.stringify(v, null, 2)` (pretty).
 
 use std::fmt::Write as _;
+use std::ops::Range;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
@@ -146,6 +147,22 @@ pub fn parse(text: &str) -> Result<Value, String> {
     Ok(v)
 }
 
+/// The fields of a JSON object and where each value lies in `text`, repeated keys included. The whole text is checked
+/// and nothing is copied: a body of many megabytes can be passed on with one field changed. `None` in the place of
+/// the list: valid JSON, but not an object.
+pub fn fields(text: &str) -> Result<Option<Vec<(String, Range<usize>)>>, String> {
+    let mut p = Parser { s: text.as_bytes(), i: 0 };
+    let mut out = Vec::new();
+    p.ws();
+    let is_obj = p.s.get(p.i) == Some(&b'{');
+    p.skip(0, Some(&mut out))?;
+    p.ws();
+    if p.i != p.s.len() {
+        return Err(p.err("Unexpected non-whitespace character after JSON"));
+    }
+    Ok(is_obj.then_some(out))
+}
+
 struct Parser<'a> {
     s: &'a [u8],
     i: usize,
@@ -235,6 +252,83 @@ impl Parser<'_> {
             }
             Some(b'-' | b'0'..=b'9') => self.number(),
             Some(_) => Err(self.err("Unexpected token")),
+        }
+    }
+    /// Steps over one value, with the same checks as `value`. `top`: note where this object's own fields are.
+    fn skip(&mut self, depth: usize, mut top: Option<&mut Vec<(String, Range<usize>)>>) -> Result<(), String> {
+        if depth > MAX_DEPTH {
+            return Err(self.err("Too deeply nested"));
+        }
+        let open = match self.s.get(self.i) {
+            Some(b'"') => return self.skip_string(),
+            Some(c @ (b'[' | b'{')) => *c,
+            _ => return self.value(depth).map(|_| ()),
+        };
+        let close = if open == b'[' { b']' } else { b'}' };
+        self.i += 1;
+        self.ws();
+        if self.s.get(self.i) == Some(&close) {
+            self.i += 1;
+            return Ok(());
+        }
+        loop {
+            self.ws();
+            let mut key = None;
+            if open == b'{' {
+                if self.s.get(self.i) != Some(&b'"') {
+                    return Err(self.err("Expected property name"));
+                }
+                if top.is_some() {
+                    key = Some(self.string()?);
+                } else {
+                    self.skip_string()?;
+                }
+                self.ws();
+                if self.s.get(self.i) != Some(&b':') {
+                    return Err(self.err("Expected ':'"));
+                }
+                self.i += 1;
+                self.ws();
+            }
+            let start = self.i;
+            self.skip(depth + 1, None)?;
+            if let (Some(list), Some(k)) = (top.as_deref_mut(), key) {
+                list.push((k, start..self.i));
+            }
+            self.ws();
+            match self.s.get(self.i) {
+                Some(b',') => self.i += 1,
+                Some(c) if *c == close => {
+                    self.i += 1;
+                    return Ok(());
+                }
+                _ => return Err(self.err("Expected ',' or the end")),
+            }
+        }
+    }
+    fn skip_string(&mut self) -> Result<(), String> {
+        self.i += 1; // opening quote
+        loop {
+            match self.s.get(self.i) {
+                None => return Err(self.err("Unterminated string in JSON")),
+                Some(b'"') => {
+                    self.i += 1;
+                    return Ok(());
+                }
+                Some(b'\\') => {
+                    self.i += 1;
+                    match self.s.get(self.i) {
+                        Some(b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't') => self.i += 1,
+                        Some(b'u') => {
+                            self.i += 1;
+                            self.hex4()?;
+                        }
+                        _ => return Err(self.err("Bad escaped character")),
+                    }
+                }
+                Some(&b) if b < 0x20 => return Err(self.err("Bad control character in string literal")),
+                Some(_) => self.i += 1,
+            }
         }
     }
     fn number(&mut self) -> Result<Value, String> {
@@ -415,6 +509,20 @@ fn write_pretty(v: &Value, out: &mut String, level: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fields_of_an_object_without_copying() {
+        let text = r#" {"model" : "a\"b", "n":[1,{"model":"in"}], "m\u006fdel":"c","x":-1.5e3 } "#;
+        let f = fields(text).unwrap().unwrap();
+        let at: Vec<_> = f.iter().map(|(k, r)| (k.as_str(), &text[r.clone()])).collect();
+        assert_eq!(at, [("model", r#""a\"b""#), ("n", r#"[1,{"model":"in"}]"#), ("model", r#""c""#), ("x", "-1.5e3")]);
+        assert_eq!(fields("[1]").unwrap(), None);
+        assert_eq!(fields("{}").unwrap().unwrap(), []);
+        let deep = "[".repeat(200) + &"]".repeat(200);
+        for bad in ["", "{", r#"{"a"}"#, r#"{"a":1,}"#, r#"{"a":"\x"}"#, r#"{"a":1} b"#, r#"{"a":[1 2]}"#, "{\"a\":\"\n\"}", &deep] {
+            assert!(fields(bad).is_err() && parse(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn round_trip_keeps_order_and_numbers() {

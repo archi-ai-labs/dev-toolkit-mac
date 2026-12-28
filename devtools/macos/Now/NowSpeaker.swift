@@ -47,14 +47,7 @@ final class NowSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDele
         let lang = language ?? Self.language(of: words)
         guard lang.hasPrefix("vi") || kitOnly else { return mac(words, lang) }
 
-        var req = URLRequest(url: URL(string: NowClient.base + "/api/tts/speak")!)
-        req.httpMethod = "POST"
-        req.timeoutInterval = 180   // a long answer: about a quarter of its reading time, plus the first start
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        var body: [String: Any] = ["text": words]
-        if let voice, !voice.isEmpty { body["voice"] = voice }
-        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        task = URLSession.shared.dataTask(with: req) { data, response, error in
+        task = URLSession.shared.dataTask(with: Self.request(words, voice: voice)) { data, response, error in
             let http = response as? HTTPURLResponse
             let isWav = http?.statusCode == 200 && (http?.value(forHTTPHeaderField: "Content-Type") ?? "").hasPrefix("audio/")
             let message = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
@@ -77,6 +70,18 @@ final class NowSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDele
             }
         }
         task?.resume()
+    }
+
+    /// Asks the voice kit for `words` as a WAV.
+    nonisolated static func request(_ words: String, voice: String? = nil) -> URLRequest {
+        var req = URLRequest(url: URL(string: NowClient.base + "/api/tts/speak")!)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 180   // a long answer: about a quarter of its reading time, plus the first start
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var body: [String: Any] = ["text": words]
+        if let voice, !voice.isEmpty { body["voice"] = voice }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        return req
     }
 
     func stop() {
