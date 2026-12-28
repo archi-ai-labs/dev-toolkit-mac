@@ -133,6 +133,8 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     if known {
         check(tab == "home" && !FirstRun.simple, "known already: the Overview, as before")
         check(n == "8" && l == "6", "every button and page is there")
+        check(HotkeyPrefs.optional.allSatisfy { HotkeyPrefs.isOn($0) }, "and every shortcut works as before")
+        check(await page("!$('#keyLess').hidden") == "true", "the settings offer to switch four off")
         _ = await page("(setSec = 'app', goTab('set'), $('#startAgain').click())"); await wait(0.3)
         check(await page("document.body.dataset.tab") == "start", "the start can be seen from Settings")
         check(await page(rail) == "8", "and hides nothing")
@@ -156,6 +158,17 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     trusted = .on; await wait(1.2)
     check(PermissionCard.shared.flow.stage == .ready && !d.popover.isShown, "granted: the card says so, Settings does not open over it")
     PermissionCard.shared.notNow(); trusted = .ask
+    check(HotkeyPrefs.optional.allSatisfy { !HotkeyPrefs.isOn($0) }, "new: the four extra shortcuts are off")
+    d.show(via: "launch"); await wait(0.6)
+    _ = await page("(document.querySelector('.st-q').dispatchEvent(new ClipboardEvent('copy', { bubbles: true })), 1)"); await wait(0.6)
+    check(NSApp.windows.contains { String(describing: type(of: $0)).contains("BadgePanel") && $0.isVisible }, "the start's sentence copied: the button shows")
+    d.closePopover(reason: "app"); await wait(0.3)
+    press(0x434C_5354, 2); await wait(0.1); press(0x434C_5354, 2); await wait(0.6)
+    check(card() == nil, "and pressing one does nothing")
+    for id in ["translate", "open"] {
+        _ = await page("(document.querySelector('.key-row[data-id=\(id)] .tgl').click(), 1)"); await wait(0.4)
+        check(HotkeyPrefs.isOn(id), "\(id): switched on in the settings")
+    }
     press(0x434C_5354, 2); await wait(0.1); press(0x434C_5354, 2); await wait(0.6)
     check(card()?.isKeyWindow == true && PermissionCard.shared.flow.use == .translate, "⌃⇧T T without permission: the card, with the keyboard")
     PermissionCard.shared.notNow()

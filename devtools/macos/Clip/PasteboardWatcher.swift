@@ -10,6 +10,8 @@ final class PasteboardWatcher {
     /// While paused, changes are skipped and never imported later.
     var isPaused = false
     var onText: ((String) -> Void)?
+    /// Every copy that may be recorded, also one without text (files): its types, its text, and its place in the pasteboard's count.
+    var onCopy: ((_ types: [String], _ text: String?, _ count: Int) -> Void)?
 
     init(pasteboard: NSPasteboard = .general) {
         self.pasteboard = pasteboard
@@ -42,11 +44,17 @@ final class PasteboardWatcher {
         guard !isPaused else { return nil }
 
         let types = pasteboard.types?.map(\.rawValue) ?? []
-        guard ClipFilter.shouldRecord(types: types),
-              let text = pasteboard.string(forType: .string) else { return nil }
-        onText?(text)
+        guard ClipFilter.shouldRecord(types: types) else { return nil }
+        let text = pasteboard.string(forType: .string)
+        if let text { onText?(text) }
+        onCopy?(types, text, current)
         return text
     }
+
+    /// Whether nothing was copied since `count`.
+    func isStill(_ count: Int) -> Bool { pasteboard.changeCount == count }
+    /// The files on the pasteboard.
+    func files() -> [URL] { pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? [] }
 
     /// Treats the current pasteboard state as already seen (nothing recorded).
     /// Used after the translate feature's temporary ⌘C + restore.

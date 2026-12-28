@@ -205,13 +205,17 @@ final class PrefsBridge: NSObject, WKScriptMessageHandlerWithReply {
 }
 
 /// Page → app for Settings › Usage and the popover's tab trail.
-/// `{tab}` (no reply needed), `{summary: days}` → numbers for the dashboard, `{export: true}` → writes a CSV to
+/// `{tab}` and `{palette}` (no reply needed), `{summary: days}` → numbers for the dashboard, `{export: true}` → writes a CSV to
 /// Downloads and shows it in Finder, `{clear: true}` → deletes the log. The raw log never crosses into the page.
 final class UsageBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onTab: (String) -> Void = { _ in }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         guard let body = m.body as? [String: Any] else { return replyHandler(nil, "bad") }
+        if body["palette"] != nil {   // ⌘K, pressed on the page
+            UsageLog.shared.log("hotkey.palette")
+            return replyHandler(["ok": true], nil)
+        }
         if let tab = body["tab"] as? String {
             MainActor.assumeIsolated { onTab(tab) }
             return replyHandler(["ok": true], nil)
@@ -407,7 +411,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         NSApp.servicesProvider = BuddyService(buddy: buddy)
         NSUpdateDynamicServices()
         AppSettings.seedDefaults()
+        let unknown = UserDefaults.standard.object(forKey: "start.simple") == nil
         FirstRun.look()
+        if unknown, FirstRun.simple { HotkeyPrefs.startQuiet() }   // somebody new: ⌘C and ⌘⇧V are enough to remember
         if !AppControl.isTestCopy { AISpend.shared.begin() }   // counting starts today, not with the first question
         buildMainMenu()
         if !AppControl.isTestCopy {
@@ -519,6 +525,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         buddy.decodedKind = { [weak self] in self?.clipController.decodedKind($0) }
         buddy.openDecoded = { [weak self] in self?.clipController.openDecoded($0) }
         buddy.translate = { [weak self] in self?.clipController.translateText($0) }
+        clipController.canSend = { [weak self] in self?.buddy.canSendFiles ?? false }
+        clipController.onSend = { [weak self] in _ = self?.buddy.sendFromService($0) }
         clipController.onOpenVault = { [weak self] in
             guard let self else { return }
             self.switchTab("vault")
@@ -586,7 +594,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         startStats()
         AppControl.resume { [weak self] in self?.startNow() }
         AgentGuard.ownShortcuts = {
-            HotkeyPrefs.ids.filter { $0 != HotkeyPrefs.palette }.map { id in   // ⌘K works only inside the panel
+            HotkeyPrefs.ids.filter { $0 != HotkeyPrefs.palette && HotkeyPrefs.isOn($0) }.map { id in   // ⌘K works only inside the panel
                 let b = HotkeyPrefs.binding(id), m = b.nsMods
                 let pairs: [(NSEvent.ModifierFlags, KeyChord.Mod)] = [(.command, .command), (.shift, .shift), (.option, .option), (.control, .control)]
                 return (UInt16(b.keyCode), Set(pairs.filter { m.contains($0.0) }.map(\.1)))
@@ -1432,7 +1440,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let cpuText = cpu.map { Fmt.percent($0.total) } ?? "–"
         let ramText = memory.map { Fmt.percent($0.usedPercent) } ?? "–"
         var r = barReading
-        let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label, look = BuddySettings.look
+        let openKey = HotkeyPrefs.isOn(HotkeyPrefs.open) ? "  (\(HotkeyPrefs.binding(HotkeyPrefs.open).label))" : "", look = BuddySettings.look
         // Drawn again only when it would look different; and once a minute whatever happens, in case macOS changed around it.
         let shown = StatusImage.Shown(barLook, r, more: [look.character.rawValue, "\(look.tint)", openKey, "\(Lang.current)"]), now = ProcessInfo.processInfo.systemUptime
         if shown == barShown, now - barShownAt < 60 { return }
@@ -1442,7 +1450,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let quota = barLook.has(.claude) ? r.badge : nil
         item.length = image.size.width + 6
         item.button?.image = image
-        item.button?.toolTip = "Dev Buddy  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "") + StatusImage.words(barLook, r).map { "\n\($0)" }.joined()
+        item.button?.toolTip = "Dev Buddy\(openKey) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "") + StatusImage.words(barLook, r).map { "\n\($0)" }.joined()
     }
 
     private var barReading: StatusImage.Reading {
@@ -1522,6 +1530,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let pressed = ProcessInfo.processInfo.systemUptime - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
         if IconPress.shutThePanel(closing: popoverClosingAt, pressed: pressed) { return }
         toggle()
+        if popover.isShown, !HotkeyPrefs.isOn(HotkeyPrefs.open) { did("open") }   // the start teaches the icon then
     }
 
     private var vaultReady = false
@@ -1679,8 +1688,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         character.state = buddy.isOn ? .on : .off
         m.addItem(workModeItem())
         m.addItem(.separator())
-        let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
-        m.addItem(withTitle: L("Open  (\(openKey))", "Mở  (\(openKey))"), action: #selector(openFromMenu), keyEquivalent: "")
+        let openKey = HotkeyPrefs.isOn(HotkeyPrefs.open) ? "  (\(HotkeyPrefs.binding(HotkeyPrefs.open).label))" : ""
+        m.addItem(withTitle: L("Open\(openKey)", "Mở\(openKey)"), action: #selector(openFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("Reload", "Tải lại"), action: #selector(reload), keyEquivalent: "")
         m.addItem(.separator())
         m.addItem(languageItem())
@@ -2011,6 +2020,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     /// Install the open-panel chord. The caller has already unregistered the previous one.
     private func registerOpen(_ binding: HotkeyBinding) -> Bool {
+        guard HotkeyPrefs.isOn(HotkeyPrefs.open) else { return true }
         var ref: EventHotKeyRef?
         let id = EventHotKeyID(signature: OSType(0x44455654), id: 1) // 'DEVT'
         let status = RegisterEventHotKey(binding.keyCode, binding.carbonMods, id, GetApplicationEventTarget(), 0, &ref)
@@ -2035,15 +2045,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     private func applyHotkey(_ body: [String: Any]) -> [String: Any] {
         let resetting = body["reset"] as? String
         let id = resetting ?? (body["id"] as? String) ?? ""
+        if body["quiet"] != nil {   // the four that are easy to forget, in one press
+            for id in HotkeyPrefs.optional { HotkeyPrefs.set(id, on: false); _ = switched(id) }
+            return ["ok": true, "reason": "ok", "hotkeys": HotkeyPrefs.snapshot()]
+        }
         guard HotkeyPrefs.ids.contains(id) else { return ["ok": false, "reason": "bad"] }
+        if let on = body["on"] as? Bool, HotkeyPrefs.optional.contains(id) {
+            HotkeyPrefs.set(id, on: on)
+            let ok = switched(id)
+            if !ok { HotkeyPrefs.set(id, on: false) }
+            return ["ok": ok, "reason": ok ? "ok" : "taken", "hotkeys": HotkeyPrefs.snapshot()]
+        }
         let next = resetting != nil ? HotkeyPrefs.fallback(id) : HotkeyPrefs.parse(body)
         guard let next else { return ["ok": false, "reason": "bad"] }
         if HotkeyPrefs.conflicts(id, next) {
             return ["ok": false, "reason": "same", "hotkeys": HotkeyPrefs.snapshot()]
         }
+        let wasOff = resetting == nil && !HotkeyPrefs.isOn(id)   // new keys for one that is off switch it on
+        if wasOff { HotkeyPrefs.set(id, on: true) }
         let ok = rebind(id, to: next)
+        if !ok, wasOff { HotkeyPrefs.set(id, on: false); _ = switched(id) }
         if ok { AppSettings.setHotkeys(HotkeyPrefs.snapshot()) }
         return ["ok": ok, "reason": ok ? "ok" : "taken", "hotkeys": HotkeyPrefs.snapshot()]
+    }
+
+    /// Registers or lets go of a shortcut after its switch moved.
+    private func switched(_ id: String) -> Bool {
+        switch id {
+        case HotkeyPrefs.open:
+            if let hotKey { UnregisterEventHotKey(hotKey); self.hotKey = nil }
+            let ok = registerOpen(HotkeyPrefs.binding(id))
+            updateStatusImage()
+            return ok
+        case HotkeyPrefs.send: return buddy.rebindSwitchedSend()
+        default: return clipController.rebindSwitched(id)
+        }
     }
 
     private func handleCfg(_ body: [String: Any]) -> [String: Any] {

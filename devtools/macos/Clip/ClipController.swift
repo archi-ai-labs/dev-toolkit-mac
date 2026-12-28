@@ -125,7 +125,8 @@ final class ClipController: NSObject {
         bezel.onOpenVault = { [weak self] in self?.onOpenVault?() }
         bezel.hasVault = { !VaultStore.catalogSnapshot().isEmpty }
 
-        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?(); self?.onCopied?(text); self?.warnCommand(text, selected: false) }
+        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?() }
+        watcher.onCopy = { [weak self] types, text, count in self?.copied(types, text, count) }
         watcher.isPaused = defaults.bool(forKey: Pref.paused)
         watcher.start()
 
@@ -175,14 +176,14 @@ final class ClipController: NSObject {
         }
         let translate = HotkeyPrefs.binding(HotkeyPrefs.translate)
         translateHotKey = nil
-        translateHotKey = HotKey(id: 2, keyCode: translate.keyCode, modifiers: translate.carbonMods) { [weak self] in
+        if HotkeyPrefs.isOn(HotkeyPrefs.translate) { translateHotKey = HotKey(id: 2, keyCode: translate.keyCode, modifiers: translate.carbonMods) { [weak self] in
             self?.onShortcut?(); self?.translatePressed()
-        }
+        } }
         let speak = HotkeyPrefs.binding(HotkeyPrefs.speak)
         speakHotKey = nil
-        speakHotKey = HotKey(id: 3, keyCode: speak.keyCode, modifiers: speak.carbonMods) { [weak self] in
+        if HotkeyPrefs.isOn(HotkeyPrefs.speak) { speakHotKey = HotKey(id: 3, keyCode: speak.keyCode, modifiers: speak.carbonMods) { [weak self] in
             self?.speakPressed()
-        }
+        } }
         bezel.setHold(modifiers: clip.nsMods, symbol: clip.symbol)
     }
 
@@ -192,8 +193,7 @@ final class ClipController: NSObject {
         let previous = ours.map { ($0, HotkeyPrefs.binding($0)) }
         HotkeyPrefs.save(id, next)
         bindClipHotkeys()
-        let ok = id == HotkeyPrefs.clip ? hotKey != nil : id == HotkeyPrefs.translate ? translateHotKey != nil : speakHotKey != nil
-        if !ok {
+        if !isBound(id) {
             for (other, binding) in previous { HotkeyPrefs.save(other, binding) }
             bindClipHotkeys()
             return false
@@ -202,13 +202,19 @@ final class ClipController: NSObject {
         return true
     }
 
+    private func isBound(_ id: String) -> Bool {
+        !HotkeyPrefs.isOn(id) || (id == HotkeyPrefs.clip ? hotKey : id == HotkeyPrefs.translate ? translateHotKey : speakHotKey) != nil
+    }
+    /// A shortcut was switched on or off (HotkeyPrefs). False: macOS or another app has the chord.
+    func rebindSwitched(_ id: String) -> Bool { bindClipHotkeys(); onChange?(); return isBound(id) }
+
     func stop() { store.clear() }
 
     // MARK: Clip tab of the popover
 
     /// Called whenever the history or a switch changes, so an open Clip tab can repaint.
     var onChange: (() -> Void)?
-    /// A text went into the history (not while paused): the buddy may point at what it is. Called on the main thread.
+    /// A text was copied that got no button (not while paused): the buddy may point at what it is. Called on the main thread.
     var onCopied: ((String) -> Void)?
     /// What the decoder calls this text, with the decoders switched off in Settings left out. nil: not a machine value.
     func decodedKind(_ text: String) -> String? { SelectionDecode.decode(text, disabled: decodeRulesOff)?.kind }
@@ -235,7 +241,7 @@ final class ClipController: NSObject {
             },
             "capacity": store.capacity, "paused": watcher.isPaused,
             "autoPaste": autoPaste, "needsAccessibility": !Paster.hasPermission, "clearOnLock": clearOnLock,
-            "hotKeyMissing": hotKey == nil, "translateHotKeyMissing": translateHotKey == nil,
+            "hotKeyMissing": hotKey == nil, "translateHotKeyMissing": !isBound(HotkeyPrefs.translate),
             "clipboardDenied": clipboardDenied, "engine": engines[0].rawValue,
             "engines": engines.map(\.rawValue), "haikuKeyReady": KeyStore.present,
             "vaultKey": VaultKeyChoice.name(for: .haiku) ?? "",
@@ -249,7 +255,8 @@ final class ClipController: NSObject {
                 return a.name < b.name
             }.map { ["name": $0.name, "kinds": $0.kinds.map(\.rawValue)] },
             "shortcut": HotkeyPrefs.binding(HotkeyPrefs.clip).label,
-            "translateShortcut": HotkeyPrefs.binding(HotkeyPrefs.translate).label,
+            "translateShortcut": HotkeyPrefs.isOn(HotkeyPrefs.translate) ? HotkeyPrefs.binding(HotkeyPrefs.translate).label : "",
+            "copyButton": copyState(),
             "autoDecode": autoDecode,
             "decodeRules": SelectionDecode.optionalRules.map { ["id": $0.id, "name": $0.name(), "detail": $0.detail(), "on": !decodeRulesOff.contains($0.id)] },
             "sourceLang": sourceLang.rawValue,
@@ -275,6 +282,9 @@ final class ClipController: NSObject {
         else if let id = body["decodeRule"] as? String, SelectionDecode.optionalRules.contains(where: { $0.id == id }) {
             if decodeRulesOff.contains(id) { decodeRulesOff.remove(id) } else { decodeRulesOff.insert(id) }
         }
+        else if let on = body["copyButton"] as? Bool { copyMemory.on = on; if !on { badge.hide() } }
+        else if let app = body["copyApp"] as? String, app.count < 200, let on = body["on"] as? Bool { copyMemory.set(app, on: on) }
+        else if let text = body["tryCopy"] as? String, text.count < 500 { offerCopy(.translate, text, [], app: "") }   // the start page's sentence, copied on that page
         else if body["grant"] != nil { grantAccessibility() }
         else if let e = body["engine"] as? String, let picked = TranslateEngine(rawValue: e) {
             toggle(picked)
@@ -428,11 +438,124 @@ final class ClipController: NSObject {
 
     /// A dangerous shell command, selected or just copied: the badge says so before it is pasted into a terminal.
     /// Checked on this Mac only (CommandRisk); the command is not logged.
-    private func warnCommand(_ text: String, selected: Bool) {
-        guard text != badge.shownText, let d = CommandCheck.warning(text) else { return }
+    @discardableResult
+    private func warnCommand(_ text: String, selected: Bool) -> Bool {
+        guard let d = CommandCheck.warning(text) else { return false }
+        guard text != badge.shownText else { return true }
         badge.show(text: text, label: d.kind, selectedAt: selected ? selectionWatcher.selectedAt : nil) { [weak self] in
             self?.translatePanel.showDecoded(source: text, d)
         }
+        return true
+    }
+
+    // MARK: After a plain ⌘C (Clip/CopyOffer.swift)
+
+    private let copyMemory = CopyMemory(defaults: .standard)
+    private var copyTwice = CopyTwice(), copySeen = 0
+    /// Set by the app: whether copied files have somewhere to go, and what sends them.
+    var canSend: () -> Bool = { false }
+    var onSend: (([URL]) -> Void)?
+
+    /// Something was copied. Looked at a moment later, in case the app writes the clipboard a second time.
+    private func copied(_ types: [String], _ text: String?, _ count: Int) {
+        copySeen += 1
+        let mine = copySeen, app = NSWorkspace.shared.frontmostApplication, ours = isOurs(app)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self, mine == self.copySeen, self.watcher.isStill(count) else { return }
+            self.look(types, text, app: app?.bundleIdentifier ?? "", ours: ours)
+        }
+    }
+
+    /// Copied by Dev Buddy itself: it is in front, has the keyboard, or the pointer is on one of its windows (a Copy button there).
+    private func isOurs(_ front: NSRunningApplication?) -> Bool {
+        if front?.processIdentifier == getpid() || NSApp.isActive || NSApp.keyWindow != nil { return true }
+        let mouse = NSEvent.mouseLocation
+        return NSApp.windows.contains { !badge.isIts($0) && $0.isVisible && !$0.ignoresMouseEvents && $0.alphaValue > 0 && NSMouseInRect(mouse, $0.frame, false) }
+    }
+
+    /// Whatever has something to say about a copy speaks here, one at a time: the warning, the button, else the buddy.
+    private func look(_ types: [String], _ text: String?, app: String, ours: Bool) {
+        let files = types.contains("public.file-url") ? watcher.files() : []
+        var key = Hasher(); key.combine(text); key.combine(files)
+        guard copyTwice.isNew(key.finalize(), at: ProcessInfo.processInfo.systemUptime) else { return }
+        if let text, text == badge.shownText { return }   // said already
+        if let text, files.isEmpty, warnCommand(text, selected: false) { return }
+        let decoded = files.isEmpty ? text.flatMap { $0.utf8.count <= CopyRules.maxBytes ? SelectionDecode.decode($0, disabled: decodeRulesOff) : nil } : nil
+        guard copyMemory.on, !copyMemory.offApps.contains(app), CopyRules.mayOffer(types: types, app: app, ours: ours),
+              let kind = CopyRules.offer(text: text, files: files.count, canSend: canSend(), decoded: decoded, target: targetLang.rawValue) else {
+            if let text { onCopied?(text) }
+            return
+        }
+        if let text, translatePanel.isShowing && translatePanel.currentSource == text { return }
+        var habit = copyMemory.habit(kind, app)
+        let shows = habit.shows()
+        copyMemory.keep(habit, kind, app)
+        guard shows else { return UsageLog.shared.log("copy.quiet", ["kind": kind.rawValue, "app": app]) }
+        offerCopy(kind, text ?? "", files, app: app)
+    }
+
+    private func offerCopy(_ kind: CopyKind, _ text: String, _ files: [URL], app: String) {
+        let part = Self.copyPart(kind) { [weak self] in
+            guard let self else { return }
+            switch kind {
+            case .translate: self.onDid?(.translate); Task { await self.translate(text) }
+            case .decode: self.openDecoded(text)
+            case .send: self.onSend?(files)
+            case .mask: self.maskCopied(text)
+            }
+        }
+        badge.show([part], about: text, stay: app.isEmpty ? SelectionBadge.lifetime : SelectionBadge.copyLifetime,
+                   menu: { [weak self] in app.isEmpty ? nil : self?.copyMenu(app) }) { [weak self] outcome, ms in
+            guard let self else { return }
+            let used = outcome == "used", seen = used || ms >= CopyHabit.seen
+            UsageLog.shared.log("copy.outcome", ["kind": kind.rawValue, "app": app, "outcome": used ? "used" : seen ? "ignored" : "unseen", "ms": ms])
+            guard !app.isEmpty else { return }
+            var habit = self.copyMemory.habit(kind, app)
+            habit.ended(used: used, ms: ms)
+            self.copyMemory.keep(habit, kind, app)
+        }
+        UsageLog.shared.log("copy.shown", ["kind": kind.rawValue, "app": app])
+    }
+
+    static func copyPart(_ kind: CopyKind, act: @escaping () -> Void) -> BadgePart {
+        BadgePart(icon: BadgePart.symbol(kind.symbol), title: kind.title, about: kind.about, outcome: "used", act: act)
+    }
+    static func maskedParts(real: @escaping () -> Void) -> [BadgePart] {
+        [BadgePart(icon: BadgePart.symbol("checkmark"), title: L("Masked", "Đã che"), look: .done, about: L("Masked: ⌘V pastes it hidden", "Đã che: ⌘V dán bản đã che"), outcome: ""),
+         BadgePart(title: L("Use the real one", "Dùng bản thật"), about: L("Put the real value back on the clipboard", "Đưa giá trị thật trở lại clipboard"), outcome: "real", act: real)]
+    }
+
+    /// The masked text takes the clipboard, so a plain ⌘V pastes it. The history keeps the real one, first in ⌘⇧V.
+    private func maskCopied(_ text: String) {
+        guard let masked = CopySecret.masked(text) else { return }
+        watcher.write(masked)
+        badge.show(Self.maskedParts { [weak self] in self?.watcher.write(text); UsageLog.shared.log("copy.real") }, about: text, stay: SelectionBadge.lifetime, keepPlace: true) { _, _ in }
+    }
+
+    /// On a right click: not in this app, or not at all.
+    private func copyMenu(_ app: String) -> NSMenu {
+        let m = NSMenu(), name = Self.appName(app)
+        m.addItem(withTitle: L("Not in \(name)", "Không hiện trong \(name)"), action: #selector(copyOffHere(_:)), keyEquivalent: "").representedObject = app
+        m.addItem(withTitle: L("Never after a copy", "Không bao giờ hiện sau khi chép"), action: #selector(copyOff), keyEquivalent: "")
+        m.items.forEach { $0.target = self }
+        return m
+    }
+    @objc private func copyOffHere(_ item: NSMenuItem) {
+        guard let app = item.representedObject as? String else { return }
+        copyMemory.set(app, on: false); badge.hide(); onChange?()
+    }
+    @objc private func copyOff() { copyMemory.on = false; badge.hide(); onChange?() }
+
+    static func appName(_ id: String) -> String {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+    }
+
+    /// For Clip › Settings.
+    private func copyState() -> [String: Any] {
+        ["on": copyMemory.on, "apps": copyMemory.apps.prefix(12).map { a -> [String: Any] in
+            ["id": a.id, "name": Self.appName(a.id), "on": !a.off, "rarer": a.off ? [String]() : a.rarer.map(\.title)]
+        }]
     }
 
     /// The page tool for a decoded kind. Kinds are labels (some bilingual): their stable prefixes decide.

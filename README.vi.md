@@ -11,9 +11,10 @@
 **Dev Buddy** là một app thanh menu macOS gom các việc vặt hằng ngày của dân lập trình:
 
 - **Icon thanh menu:** xem nhanh CPU, RAM và hạn mức Claude; chuột phải để mở bảng điều khiển.
-- **Trang công cụ** (⌃⌥T): JSON, timestamp, mã hoá/giải mã (Base64, URL, JWT), sinh dữ liệu, cổng đang mở, thông tin máy, bảng lệnh ⌘K và két cục bộ.
+- **Trang công cụ**: JSON, timestamp, mã hoá/giải mã (Base64, URL, JWT), sinh dữ liệu, cổng đang mở, thông tin máy, bảng lệnh ⌘K và két cục bộ.
 - **Kho bộ nhớ tạm** (⌘⇧V): giữ ⌘⇧ rồi bấm V để lùi về những gì đã chép, thả tay để dán.
-- **Bảng vùng chọn** (⌃⇧T T): bôi đen chữ ở bất kỳ đâu rồi dịch (Apple Translation chạy offline, hoặc Claude Haiku) hay giải mã.
+- **Sau ⌘C**: một nút nhỏ cạnh con trỏ khi có việc đáng làm: dịch, che bí mật, gửi tệp, giải mã. Không cần quyền nào.
+- **Bảng vùng chọn** (⌃⇧T T, ban đầu tắt): bôi đen chữ ở bất kỳ đâu rồi dịch (Apple Translation chạy offline, hoặc Claude Haiku) hay giải mã.
 - **Tab NOW:** các bảng NOW, phiên Claude đang mở, hạn mức Claude, Cursor và Antigravity, lấy từ server NOW chạy trên máy trong [`now/`](now/README.vi.md).
 - **Terminal** (Dev › Terminal): terminal nhẹ cho máy này và các server trong `~/.ssh/config`, hợp để xem log chạy nhiều. Một tab chia tới 16 màn, kéo thả để xếp, gõ một lần cho mọi màn. Kéo thả để chép file với server (SFTP, dùng key hoặc ssh-agent). Lưu được server riêng, nhóm màn và lệnh hay dùng.
 - **Widget màn hình nền** hiện CPU và RAM.
@@ -85,7 +86,7 @@ Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
 | Muốn | Làm |
 |---|---|
 | Mở lại sau khi thoát | ⌘Space, gõ Dev Buddy, bấm Return |
-| Hiện bảng khi app đang chạy | ⌃⌥T, hoặc bấm icon trên thanh menu |
+| Hiện bảng khi app đang chạy | Bấm icon trên thanh menu |
 | Thoát | Cài đặt › Chung › Thoát Dev Buddy, hoặc chuột phải icon. Server NOW và phần đo sức khoẻ máy vẫn chạy. |
 | Gỡ khỏi máy | Cài đặt › Giới thiệu › Gỡ Dev Buddy…. App vào Thùng rác, các dịch vụ bị gỡ; dữ liệu và khoá được giữ lại. |
 | Tắt hẳn mọi thứ | Cài đặt › Chung › Tắt hẳn…. NOW và phần đo sức khoẻ cũng dừng, khởi động lại máy cũng không tự chạy, cho tới khi bạn mở lại Dev Buddy. |
@@ -94,10 +95,11 @@ Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
 
 | Phím | Tác dụng |
 |---|---|
-| ⌃⌥T | Mở Dev Buddy |
+| ⌃⌥T | Mở Dev Buddy (ban đầu tắt: Cài đặt › Phím tắt) |
 | ⌘K | Bảng lệnh (trong Dev Buddy) |
 | ⌘⇧V | Kho bộ nhớ tạm: giữ ⌘⇧, bấm V để lùi, thả tay để dán |
-| ⌃⇧T T | Dịch hoặc giải mã đoạn chữ đang bôi đen |
+| ⌘C | Chép; khi hợp lý, một nút nhỏ cạnh con trỏ mời dịch, che, gửi hay giải mã |
+| ⌃⇧T T | Dịch hoặc giải mã đoạn chữ đang bôi đen (ban đầu tắt: Cài đặt › Phím tắt) |
 
 ## Cập nhật
 

@@ -1969,7 +1969,9 @@ final class SavedMemory: AgentMemory {
     private func bindSendKey() {
         let b = HotkeyPrefs.binding(HotkeyPrefs.send)
         sendKey = nil
+        guard HotkeyPrefs.isOn(HotkeyPrefs.send) else { return }
         sendKey = HotKey(id: 43, keyCode: b.keyCode, modifiers: b.carbonMods) { [weak self] in
+            UsageLog.shared.log("hotkey.send")
             MainActor.assumeIsolated { self?.life?.stopWalk(); self?.share?.quickSend() }
         }
     }
@@ -1983,13 +1985,23 @@ final class SavedMemory: AgentMemory {
         return nil
     }
 
+    /// Files copied anywhere have somewhere to go: the buddy is on, and there are own Macs or somebody known.
+    var canSendFiles: Bool { share != nil && (!ShareSelf.known.isEmpty || !ShareSelf.friends.isEmpty || ShareSelf.onTailnet) }
+
+    /// The send shortcut was switched on or off. False: macOS or another app has the chord.
+    func rebindSwitchedSend() -> Bool {
+        guard panel != nil else { return true }
+        bindSendKey()
+        return sendKey != nil || !HotkeyPrefs.isOn(HotkeyPrefs.send)
+    }
+
     /// From Settings › Shortcuts. With the buddy off it is only saved; a chord macOS refuses puts the old one back.
     func tryRebindSend(_ next: HotkeyBinding) -> Bool {
         let previous = HotkeyPrefs.binding(HotkeyPrefs.send)
         HotkeyPrefs.save(HotkeyPrefs.send, next)
         guard panel != nil else { return true }
         bindSendKey()
-        if sendKey == nil { HotkeyPrefs.save(HotkeyPrefs.send, previous); bindSendKey(); return false }
+        if sendKey == nil, HotkeyPrefs.isOn(HotkeyPrefs.send) { HotkeyPrefs.save(HotkeyPrefs.send, previous); bindSendKey(); return false }
         return true
     }
 

@@ -122,13 +122,26 @@ final class SelectionWatcher {
     }
 }
 
-/// Small pill next to the pointer: the Dev Buddy logo and what the selection decodes to, and a Translate
-/// segment when the decoded value (or the selection) reads as prose in another language. Neutral card colours,
-/// like a system popover, so it does not shout over the user's text. It never takes the keyboard:
-/// the user's next key still goes to their app. A click opens the full decode panel, or translates.
-///
-/// Usage log: `badge.shown` when it appears, `badge.outcome` when it goes (decode, translate, timeout,
-/// dismissed, replaced) with how long it was up. Never the text.
+/// One clickable part of the pill: an icon and a word. Without `act` it only says something.
+struct BadgePart {
+    enum Look { case plain, accent, done }
+    var icon: NSImage?
+    var title: String
+    var look: Look = .plain
+    var chevron = false
+    /// What VoiceOver reads, also the tooltip.
+    var about: String
+    /// How the badge ended when this part was pressed.
+    var outcome: String
+    var act: (() -> Void)?
+
+    static func symbol(_ name: String) -> NSImage? { NSImage(systemSymbolName: name, accessibilityDescription: nil) }
+}
+
+/// The app's one small pill next to the pointer. After a selection it shows the Dev Buddy logo and what the text decodes to; after
+/// a plain ⌘C, one thing worth doing (Clip/CopyOffer.swift). Neutral card colours, like a system popover, so it does not shout
+/// over the user's text. It never takes the keyboard: the next key still goes to their app, and a click anywhere else lets it go.
+/// It waits while the pointer is on it, then fades.
 @MainActor
 final class SelectionBadge {
     private final class BadgePanel: NSPanel {
@@ -136,8 +149,9 @@ final class SelectionBadge {
         override var canBecomeMain: Bool { false }
     }
 
-    /// The rounded card both segments sit in. It clips their hover fill to its corners.
+    /// The rounded card the parts sit in. It clips their hover fill to its corners, and knows when the pointer is on it.
     private final class CardView: NSView {
+        var onHover: ((Bool) -> Void)?
         override var wantsUpdateLayer: Bool { true }
         override func updateLayer() {
             layer?.cornerRadius = bounds.height / 2
@@ -146,15 +160,69 @@ final class SelectionBadge {
             layer?.borderColor = TranslatePanel.Palette.cardLine.cgColor
             layer?.borderWidth = 1
         }
+        override func updateTrackingAreas() {
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
+            super.updateTrackingAreas()
+        }
+        override func mouseEntered(with event: NSEvent) { onHover?(true) }
+        override func mouseExited(with event: NSEvent) { onHover?(false) }
     }
 
-    /// One clickable part of the pill.
-    private final class SegmentView: NSView {
+    private final class PartView: NSView {
+        let part: BadgePart
         var onClick: (() -> Void)?
+        var menuFor: (() -> NSMenu?)?
         private var hover = false { didSet { needsDisplay = true } }
+
+        init(_ part: BadgePart) {
+            self.part = part
+            super.init(frame: .zero)
+            wantsLayer = true
+            translatesAutoresizingMaskIntoConstraints = false
+            let ink = part.look == .accent ? TranslatePanel.Palette.teal : part.look == .done ? TranslatePanel.Palette.ok : TranslatePanel.Palette.ink
+            var views: [NSView] = []
+            if let image = part.icon {
+                let v = NSImageView(image: image)
+                if image.isTemplate {
+                    v.contentTintColor = part.look == .plain ? TranslatePanel.Palette.teal : ink
+                    v.symbolConfiguration = .init(pointSize: 12, weight: .semibold)
+                } else {   // the app's logo
+                    v.imageScaling = .scaleProportionallyUpOrDown
+                    v.widthAnchor.constraint(equalToConstant: 18).isActive = true
+                    v.heightAnchor.constraint(equalToConstant: 18).isActive = true
+                }
+                views.append(v)
+            }
+            let title = NSTextField(labelWithString: part.title)
+            title.textColor = ink
+            title.font = .systemFont(ofSize: 12.5, weight: .semibold)
+            views.append(title)
+            if part.chevron, let image = BadgePart.symbol("chevron.right") {
+                let v = NSImageView(image: image)
+                v.contentTintColor = TranslatePanel.Palette.quiet
+                v.symbolConfiguration = .init(pointSize: 10, weight: .bold)
+                views.append(v)
+            }
+            let stack = NSStackView(views: views)
+            stack.orientation = .horizontal; stack.spacing = 6; stack.alignment = .centerY
+            stack.edgeInsets = NSEdgeInsets(top: 0, left: part.icon?.isTemplate == false ? 6 : 10, bottom: 0, right: part.chevron ? 10 : 12)
+            stack.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(stack)
+            NSLayoutConstraint.activate([
+                stack.leadingAnchor.constraint(equalTo: leadingAnchor), stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+                stack.topAnchor.constraint(equalTo: topAnchor), stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            ])
+            toolTip = part.about
+            setAccessibilityElement(true)
+            setAccessibilityRole(part.act == nil ? .staticText : .button)
+            setAccessibilityLabel(part.about)
+        }
+        required init?(coder: NSCoder) { fatalError() }
+
         override var wantsUpdateLayer: Bool { true }
         override func updateLayer() {
-            layer?.backgroundColor = (hover ? TranslatePanel.Palette.hover : NSColor.clear).cgColor
+            layer?.backgroundColor = (hover && part.act != nil ? TranslatePanel.Palette.hover : NSColor.clear).cgColor
         }
         override func updateTrackingAreas() {
             trackingAreas.forEach(removeTrackingArea)
@@ -163,29 +231,36 @@ final class SelectionBadge {
         }
         override func mouseEntered(with event: NSEvent) { hover = true }
         override func mouseExited(with event: NSEvent) { hover = false }
-        override func mouseUp(with event: NSEvent) { onClick?() }
-        override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
-        override func accessibilityPerformPress() -> Bool { onClick?(); return true }
-        func reset() { hover = false }
+        /// The app is never in front when the badge shows: without this the first click would only be swallowed.
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) {}
+        override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { onClick?() } }
+        override func menu(for event: NSEvent) -> NSMenu? { menuFor?() }
+        override func resetCursorRects() { if part.act != nil { addCursorRect(bounds, cursor: .pointingHand) } }
+        override func accessibilityPerformPress() -> Bool { onClick?(); return part.act != nil }
     }
 
     private let panel = BadgePanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     private let card = CardView()
-    private let decodeSegment = SegmentView()
-    private let translateSegment = SegmentView()
-    private let divider = NSBox()
-    private let icon = NSImageView()
-    private let title = NSTextField(labelWithString: "")
+    private let row = NSStackView()
     private var hideTimer: Timer?
-    private var action: (() -> Void)?
-    private var translateAction: (() -> Void)?
-    private(set) var shownText: String?
-    /// For the usage log: when it appeared (monotonic) and what it showed.
+    private var clicks: Any?
+    private var onEnd: ((String, Int) -> Void)?
     private var shownAt: UInt64?
-    private var shownKind = ""
+    private var leaving = false
+    /// The text it is about, while it is up: the same selection again does not start it over.
+    private(set) var shownText: String?
+
+    static let height: CGFloat = 28
+    /// After a selection.
     static let lifetime: TimeInterval = 6
+    /// After a copy; and once the pointer has left it.
+    static let copyLifetime: TimeInterval = 2, afterHover: TimeInterval = 1
+    /// VoiceOver needs the time to get there.
+    static let voiceOverLifetime: TimeInterval = 15
 
     var isShowing: Bool { panel.isVisible }
+    func isIts(_ window: NSWindow) -> Bool { window === panel }
 
     init() {
         panel.level = .popUpMenu
@@ -194,122 +269,146 @@ final class SelectionBadge {
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
+        panel.animationBehavior = .none
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         card.wantsLayer = true
-        decodeSegment.wantsLayer = true
-        translateSegment.wantsLayer = true
-        decodeSegment.onClick = { [weak self] in self?.finish("decode") }
-        translateSegment.onClick = { [weak self] in self?.finish("translate") }
-
-        icon.image = NSApp.applicationIconImage
-        icon.imageScaling = .scaleProportionallyUpOrDown
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.widthAnchor.constraint(equalToConstant: 18).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 18).isActive = true
-        title.textColor = TranslatePanel.Palette.ink
-        title.font = .systemFont(ofSize: 12.5, weight: .semibold)
-        let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil)!)
-        chevron.contentTintColor = TranslatePanel.Palette.quiet
-        chevron.symbolConfiguration = .init(pointSize: 10, weight: .bold)
-        fill(decodeSegment, with: [icon, title, chevron], insets: NSEdgeInsets(top: 0, left: 6, bottom: 0, right: 10))
-
-        let globe = NSImageView(image: NSImage(systemSymbolName: "translate", accessibilityDescription: nil)!)
-        globe.contentTintColor = TranslatePanel.Palette.teal
-        globe.symbolConfiguration = .init(pointSize: 12, weight: .semibold)
-        let translateTitle = NSTextField(labelWithString: L("Translate", "Dịch"))
-        translateTitle.textColor = TranslatePanel.Palette.teal
-        translateTitle.font = .systemFont(ofSize: 12.5, weight: .semibold)
-        fill(translateSegment, with: [globe, translateTitle], insets: NSEdgeInsets(top: 0, left: 9, bottom: 0, right: 11))
-
-        divider.boxType = .custom
-        divider.borderWidth = 0
-        divider.fillColor = TranslatePanel.Palette.cardLine
-        divider.translatesAutoresizingMaskIntoConstraints = false
-        divider.widthAnchor.constraint(equalToConstant: 1).isActive = true
-
-        let row = NSStackView(views: [decodeSegment, divider, translateSegment])
+        card.onHover = { [weak self] on in self?.hover(on) }
         row.orientation = .horizontal; row.spacing = 0; row.alignment = .centerY
         row.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(row)
         NSLayoutConstraint.activate([
             row.leadingAnchor.constraint(equalTo: card.leadingAnchor), row.trailingAnchor.constraint(equalTo: card.trailingAnchor),
             row.topAnchor.constraint(equalTo: card.topAnchor), row.bottomAnchor.constraint(equalTo: card.bottomAnchor),
-            row.heightAnchor.constraint(equalToConstant: 28),
-            decodeSegment.heightAnchor.constraint(equalTo: row.heightAnchor),
-            translateSegment.heightAnchor.constraint(equalTo: row.heightAnchor),
-            divider.heightAnchor.constraint(equalToConstant: 16),
+            row.heightAnchor.constraint(equalToConstant: Self.height),
         ])
-        for segment in [decodeSegment, translateSegment] {
-            segment.setAccessibilityElement(true)
-            segment.setAccessibilityRole(.button)
-        }
-        translateSegment.setAccessibilityLabel(L("Translate", "Dịch"))
-        translateSegment.toolTip = L("Translate this text", "Dịch đoạn này")
         panel.contentView = card
     }
 
-    private func fill(_ segment: SegmentView, with views: [NSView], insets: NSEdgeInsets) {
-        let stack = NSStackView(views: views)
-        stack.orientation = .horizontal; stack.spacing = 6; stack.alignment = .centerY
-        stack.edgeInsets = insets
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        segment.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: segment.leadingAnchor), stack.trailingAnchor.constraint(equalTo: segment.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: segment.topAnchor), stack.bottomAnchor.constraint(equalTo: segment.bottomAnchor),
-        ])
-    }
+    // MARK: After a selection
 
     /// Shows `label` (what was recognised) next to the pointer; `onOpen` runs when it is clicked.
-    /// With `onTranslate`, a Translate segment sits beside it. `selectedAt` (UsageClock) is when the
+    /// With `onTranslate`, a Translate part sits beside it. `selectedAt` (UsageClock) is when the
     /// selection was made, for the time-to-badge measure.
+    /// Usage log: `badge.shown` when it appears, `badge.outcome` when it goes (decode, translate, timeout,
+    /// dismissed, replaced) with how long it was up. Never the text.
     func show(text: String, label: String, selectedAt: UInt64? = nil, onTranslate: (() -> Void)? = nil, onOpen: @escaping () -> Void) {
-        if shownAt != nil { finish("replaced") }
+        var parts = [BadgePart(icon: NSApp.applicationIconImage, title: label, chevron: true, about: L("Decode: \(label)", "Giải mã: \(label)"), outcome: "decode", act: onOpen)]
+        if let onTranslate {
+            parts.append(BadgePart(icon: BadgePart.symbol("translate"), title: L("Translate", "Dịch"), look: .accent, about: L("Translate this text", "Dịch đoạn này"),
+                                   outcome: "translate", act: onTranslate))
+        }
+        show(parts, about: text, stay: Self.lifetime) { outcome, ms in
+            UsageLog.shared.log("badge.outcome", ["outcome": outcome, "kind": label, "ms": ms])
+        }
+        var props: [String: Any] = ["kind": label, "translate": onTranslate != nil]
+        if let selectedAt { props["ms"] = UsageClock.ms(since: selectedAt) }
+        UsageLog.shared.log("badge.shown", props)
+    }
+
+    // MARK: Any badge
+
+    /// `menu`: on a right click. `keepPlace`: where the last one stood, when this one answers a click on it.
+    /// `onEnd`: once, with the pressed part's outcome or timeout, dismissed or replaced, and how long it was up.
+    func show(_ parts: [BadgePart], about text: String?, stay: TimeInterval, keepPlace: Bool = false, menu: (() -> NSMenu?)? = nil, onEnd: @escaping (String, Int) -> Void) {
+        let place = panel.frame.origin
+        finish("replaced")
         shownText = text
-        action = onOpen
-        translateAction = onTranslate
-        shownKind = label
-        title.stringValue = label
-        let offerTranslate = onTranslate != nil
-        translateSegment.isHidden = !offerTranslate
-        divider.isHidden = !offerTranslate
-        decodeSegment.reset(); translateSegment.reset()
-        decodeSegment.toolTip = L("Click to decode (or press ⌃⇧T T)", "Bấm để giải mã (hoặc ⌃⇧T T)")
-        decodeSegment.setAccessibilityLabel(L("Decode: \(label)", "Giải mã: \(label)"))
-        card.layoutSubtreeIfNeeded()
-        let size = NSSize(width: ceil(card.fittingSize.width), height: 28)
+        self.onEnd = onEnd
+        lay(parts, menu: menu)
+        let size = NSSize(width: ceil(card.fittingSize.width), height: Self.height)
         let mouse = NSEvent.mouseLocation
         let visible = (NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main)?.visibleFrame
             ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        var origin = NSPoint(x: mouse.x + 10, y: mouse.y + 12)   // above and right of the pointer, off the selected text
-        origin.x = min(max(origin.x, visible.minX + 4), visible.maxX - size.width - 4)
-        origin.y = min(max(origin.y, visible.minY + 4), visible.maxY - size.height - 4)
+        var origin = BadgePlace.origin(size, pointer: mouse, in: visible)
+        if keepPlace { origin = NSPoint(x: min(place.x, visible.maxX - size.width - 4), y: place.y) }
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
         card.needsDisplay = true
+        panel.alphaValue = keepPlace || Self.still ? 1 : 0
         panel.orderFrontRegardless()
+        if panel.alphaValue < 1 { fade(to: 1, 0.12) }
         shownAt = UsageClock.now()
-        var props: [String: Any] = ["kind": label, "translate": offerTranslate]
-        if let selectedAt { props["ms"] = UsageClock.ms(since: selectedAt) }
-        UsageLog.shared.log("badge.shown", props)
-        hideTimer?.invalidate()
-        hideTimer = Timer.scheduledTimer(withTimeInterval: Self.lifetime, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.finish("timeout") }
+        clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.finish("dismissed") }   // clicks need no permission
+        wait(NSWorkspace.shared.isVoiceOverEnabled ? Self.voiceOverLifetime : stay)
+    }
+
+    private func lay(_ parts: [BadgePart], menu: (() -> NSMenu?)?) {
+        row.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for (i, part) in parts.enumerated() {
+            if i > 0 {
+                let line = NSBox()
+                line.boxType = .custom; line.borderWidth = 0; line.fillColor = TranslatePanel.Palette.cardLine
+                line.translatesAutoresizingMaskIntoConstraints = false
+                row.addArrangedSubview(line)
+                line.widthAnchor.constraint(equalToConstant: 1).isActive = true
+                line.heightAnchor.constraint(equalToConstant: 16).isActive = true
+            }
+            let v = PartView(part)
+            v.onClick = { [weak self] in if part.act != nil { self?.finish(part.outcome, then: part.act) } }
+            v.menuFor = { [weak self] in
+                guard let m = menu?() else { return nil }
+                self?.hideTimer?.invalidate()
+                DispatchQueue.main.async { self?.wait(Self.afterHover) }   // runs once the menu is closed
+                return m
+            }
+            row.addArrangedSubview(v)
+            v.heightAnchor.constraint(equalTo: row.heightAnchor).isActive = true
         }
+        card.layoutSubtreeIfNeeded()
+    }
+
+    private static var still: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    private func fade(to alpha: CGFloat, _ seconds: TimeInterval, then: (@MainActor () -> Void)? = nil) {
+        NSAnimationContext.runAnimationGroup({ c in
+            c.duration = seconds
+            c.timingFunction = CAMediaTimingFunction(name: alpha > 0 ? .easeOut : .easeIn)
+            panel.animator().alphaValue = alpha
+        }, completionHandler: { MainActor.assumeIsolated { then?() } })
+    }
+
+    private func wait(_ seconds: TimeInterval) {
+        hideTimer?.invalidate()
+        guard shownAt != nil else { return }
+        hideTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.leave() }
+        }
+    }
+
+    private func leave() {
+        guard !Self.still else { return finish("timeout") }
+        leaving = true
+        fade(to: 0, 0.25) { [weak self] in if let self, self.leaving { self.finish("timeout") } }
+    }
+
+    private func hover(_ on: Bool) {
+        guard shownAt != nil else { return }
+        if on {
+            hideTimer?.invalidate()
+            if leaving { leaving = false; fade(to: 1, 0.1) }
+        } else if !leaving { wait(Self.afterHover) }
     }
 
     /// Hidden by a click or a key press elsewhere.
     func hide() { finish("dismissed") }
 
-    private func finish(_ outcome: String) {
-        let act = outcome == "decode" ? action : outcome == "translate" ? translateAction : nil
-        if let shownAt {
-            UsageLog.shared.log("badge.outcome", ["outcome": outcome, "kind": shownKind, "ms": UsageClock.ms(since: shownAt)])
-        }
-        shownAt = nil
+    private func finish(_ outcome: String, then act: (() -> Void)? = nil) {
+        guard let shownAt else { return }
+        let ended = onEnd
+        self.shownAt = nil
+        onEnd = nil; shownText = nil; leaving = false
         hideTimer?.invalidate(); hideTimer = nil
-        shownText = nil
-        action = nil; translateAction = nil
+        if let clicks { NSEvent.removeMonitor(clicks) }
+        clicks = nil
         panel.orderOut(nil)
+        ended?(outcome, UsageClock.ms(since: shownAt))
         act?()
+    }
+
+    /// The badge as it is drawn, without showing it (Tests/Copy/run.sh draws it into a file).
+    func picture(_ parts: [BadgePart]) -> NSView {
+        lay(parts, menu: nil)
+        card.setFrameSize(NSSize(width: ceil(card.fittingSize.width), height: Self.height))
+        card.layoutSubtreeIfNeeded()
+        return card
     }
 }
