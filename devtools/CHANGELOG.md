@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.33.0] — 2026-12-28
+
+A simple start for somebody new, one clear card when a permission is missing, a menu bar item that closes the panel with one
+click, and solid characters that cost less to draw.
+
 ### Added
 
 - **A start for somebody new.** The first launch opens on four things to try for real: paste something you copied earlier,
