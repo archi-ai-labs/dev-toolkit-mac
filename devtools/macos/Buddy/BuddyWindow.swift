@@ -322,11 +322,12 @@ final class BuddyView: NSView {
     }
 
     /// Every look ends here: `changed` when something on it moved. Slows down once it stands still, and speeds up again at once.
-    private func paced(_ now: Double, changed: Bool) {
+    private func paced(_ now: Double, changed: Bool, followed: Bool) {
         if changed { changedAt = now }
         guard timer != nil else { return }
         let moving = held || flight != nil || dash != nil || home != nil || walking != nil || stage != nil || peeking != nil || antics.busy || angryAt != nil || strike != nil
-        let next = Pace.next(drawn, stillFor: now - changedAt, moving: moving, ease: Ease.now)
+        let next = Pace.next(drawn, stillFor: now - changedAt, moving: moving, ease: Ease.now,
+                             acting: look.character == .archi ? Beat.act(beat).map { Beat.idleRates[$0.0] } : nil, followed: followed)
         if next != pace { run(next) }
     }
 
@@ -472,7 +473,7 @@ final class BuddyView: NSView {
         // Nothing moved and the face has settled: most ticks end here.
         let scene = (holds ? .zero : at, origin, shown, shown == .reading && !calm && !holds ? (acting * Beat.glances).rounded(.down) : 0)
         art.stir(!calm && eased == .full && !quiet && stage == nil && ![.sleepy, .carried, .walking, .pullUp, .drinking].contains(shown))
-        if stage == nil, let s = settled, s == scene, blink == face.blink, step == beat { return paced(now, changed: followed) }
+        if stage == nil, let s = settled, s == scene, blink == face.blink, step == beat { return paced(now, changed: followed, followed: followed) }
         var want = quiet && shown == .bored ? IdleMood.drowsy(look.character.face(shown)) : look.character.face(shown)
         if shown == .sulking { want.away = antics.turned }   // each biscuit turns it a little further round
         // The scene has borrowed a hand: the body leaves it out and stands still, so that it stays on its shoulder.
@@ -495,14 +496,14 @@ final class BuddyView: NSView {
             } }
             return Gaze.eased(face.gaze[i], to: target, k)
         }
-        guard params != face.params || shown != drawn || gaze != face.gaze || blink != face.blink || step != beat else { settled = scene; return paced(now, changed: followed) }
+        guard params != face.params || shown != drawn || gaze != face.gaze || blink != face.blink || step != beat else { settled = scene; return paced(now, changed: followed, followed: followed) }
         settled = nil
         let alive = params.alive(shown, step)
         if alive.stretch != stretched { stretched = alive.stretch; pose() }
         let same = params == face.params && shown == drawn && blink == face.blink && step == beat && !Pace.seen(gaze, looked)
         face = (params, gaze, blink)
         drawn = shown; beat = step
-        defer { paced(now, changed: true) }
+        defer { paced(now, changed: true, followed: followed) }
         if same { return }
         looked = gaze
         art.show(shown, alive, gaze: gaze, blink: blink, beat: step)

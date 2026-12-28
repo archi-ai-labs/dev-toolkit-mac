@@ -56,3 +56,15 @@ The second solid character, `BuddyCharacter.archi` (`Buddy/BuddyArchi.swift`), b
 37 and 31 MB, and about the same CPU (6..15% and 5..16% of a core) and GPU (1.3..1.9% and 1.2..1.6%). Standing still it costs nothing
 either. Its hundred-odd small shapes are merged per joint first; without that it took about 5 points of a core more.
 `./run.sh try DIR archi` opens it on its own.
+
+## Less for the same picture, 2026-12-28
+
+A profile of Archi's idle acts showed that drawing it in SceneKit was the smaller part. More went into what came after: Core Animation
+matched the finished `CGImage` to the display's colours on the processor, CoreGraphics blurred the shadow there, and the picture was
+copied on the way. On the screen a solid character now goes straight into an `IOSurface` (`Buddy3D.film`), with the shadow
+and the edges done by two small compute kernels. Pictures for the menu are still made the old way (`BuddyArt.picture`); the Buddy suite
+compares the two (at 1.5 and 2 pixels a point no channel is more than 5 of 255 apart).
+
+The app's own window and tick loop (`BuddyView`), medium size, pointer still, old and new side by side for 120 s: 2.8% of a core before,
+1.4% after (another pair, 40 s: 5.1% and 1.8%). Compare only runs made at the same time: the same picture costs two to three times
+more when the Mac's processor runs slowly. The rest of the app, asleep, took 2.3% in the same minutes, mostly its readings every 2 s.

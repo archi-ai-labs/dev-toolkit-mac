@@ -9,6 +9,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Archi and Cat 3D cost less to draw.** Their pictures now stay on the graphics processor all the way to the screen, shadow and
+  colours included, and look the same. Archi's little acts while it stands about come less often, after rests of 12 to 29 seconds
+  instead of always 10, and its slow ones (the breath, looking over the shoulders, fists on the hips) take 20 pictures a second
+  instead of 30. Standing about, drawing Archi takes about half of the processor time it did or less. A touch, a poke, a drag and
+  the lightning are as quick as before.
+
 ## [1.32.0] — 2026-12-28
 
 A light terminal of its own for servers and logs, two solid characters, a companion that runs after the pointer, notifications you
