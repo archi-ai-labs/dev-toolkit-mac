@@ -7,12 +7,12 @@ final class TermPane: NSView {
     let session: TermSession, term: TermView
     var onAgain: () -> Void = {}, onClose: () -> Void = {}, onBig: () -> Void = {}, onApart: () -> Void = {}, onFocus: () -> Void = {}
     var onDrag: (NSEvent) -> Void = { _ in }
-    private let look: FormLook, icon = NSImageView(), name = NSTextField(labelWithString: ""), bar = NSView(), edge = TermPlan()
+    private let look: FormLook, icon = NSImageView(), name = NSTextField(labelWithString: ""), tile = NSView(), bar = NSView(), edge = TermPlan()
     private var big: FormButton!, more: FormButton!, shut: FormButton!, end: TermEndBar!, down: TermRound!
     private var hovering = false { didSet { showTools() } }
     private var state = State()
     struct State: Equatable { var title = "", server = false, many = false, front = false, together = false, big = false }
-    static let head: CGFloat = 28
+    static let head: CGFloat = 34
 
     init(_ session: TermSession, _ look: FormLook, _ colours: TermColours, fontSize: CGFloat) {
         self.session = session; self.look = look
@@ -33,9 +33,9 @@ final class TermPane: NSView {
         down.isHidden = true
         term.onScrolled = { [weak self] back in self?.down.isHidden = !back }
         term.onFocus = { [weak self] in self?.onFocus() }
-        edge.wantsLayer = true
+        edge.wantsLayer = true; tile.wantsLayer = true
         for v in [term, end, down, bar, edge] as [NSView] { addSubview(v) }
-        for v in [icon, name, big, more, shut] as [NSView] { bar.addSubview(v) }
+        for v in [tile, icon, name, big, more, shut] as [NSView] { bar.addSubview(v) }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
     }
     required init?(coder: NSCoder) { nil }
@@ -44,7 +44,7 @@ final class TermPane: NSView {
     /// The edge lies on top and takes no clicks; the bar is taken hold of as a whole.
     override func hitTest(_ point: NSPoint) -> NSView? {
         let v = super.hitTest(point)
-        return v === bar || v === icon || v === name ? self : v
+        return v === bar || v === tile || v === icon || v === name ? self : v
     }
     private func tool(_ icon: String, _ help: String, _ keys: String, _ run: @escaping () -> Void) -> FormButton {
         weak var me: NSView?
@@ -78,12 +78,13 @@ final class TermPane: NSView {
         name.stringValue = s.title; name.toolTip = s.title
         name.font = look.font(12, s.front ? .semibold : .regular)
         name.textColor = s.front ? look.ink : look.quiet
-        icon.image = look.icon(s.together ? "keyboard" : s.server ? "server.rack" : "laptopcomputer", 11, s.together ? look.accent : s.front ? look.ink : look.quiet)
+        icon.image = look.icon(s.together ? "keyboard" : s.server ? "server.rack" : "laptopcomputer", 11, s.together ? look.accent : look.hue(s.server ? .server : .plain))
+        tile.layer?.backgroundColor = look.tile(s.server ? .server : .plain).cgColor; tile.layer?.cornerRadius = min(look.small, 6)
         bar.isHidden = !s.many
         edge.isHidden = !s.many
         edge.layer?.borderWidth = s.many ? (s.front ? 2 : 1) : 0
-        edge.layer?.borderColor = (s.together ? look.accent : s.front ? look.quiet : look.shade(0.2)).cgColor
-        let r = s.many ? min(look.small, 8) : 0
+        edge.layer?.borderColor = (s.together || s.front ? look.accent : look.shade(0.2)).cgColor
+        let r = s.many ? min(look.corner, 11) : 0
         edge.layer?.cornerRadius = r; layer?.cornerRadius = r
         setAccessibilityLabel(s.title)
         showTools()
@@ -103,15 +104,15 @@ final class TermPane: NSView {
         if term.frame != t { term.frame = t }
         end.frame = NSRect(x: 0, y: h - foot, width: w, height: foot)
         down.frame = NSRect(x: w - 46, y: t.maxY - 44, width: 32, height: 32)
-        icon.frame = NSRect(x: 8, y: 6, width: 16, height: 16)
+        tile.frame = NSRect(x: 8, y: 6, width: 22, height: 22); icon.frame = tile.frame
         var x = w - 6
         // In a narrow one the name comes before the buttons; they are in the menu of the right click too.
         for b in [shut, more, big] as [FormButton] {
             guard x - 26 > 90 || b === shut else { b.frame = .zero; continue }
             x -= 26
-            b.frame = NSRect(x: x, y: 2, width: 26, height: 24)
+            b.frame = NSRect(x: x, y: 5, width: 26, height: 24)
         }
-        name.frame = NSRect(x: 28, y: 6, width: max(0, (shut.isHidden ? w - 8 : x - 4) - 28), height: 17)
+        name.frame = NSRect(x: 38, y: 8, width: max(0, (shut.isHidden ? w - 8 : x - 4) - 38), height: 17)
     }
 }
 
@@ -126,7 +127,7 @@ final class TermStage: NSView {
     private(set) var panes: [TermPane] = []
     private var front = 0, big = false, moves = false
     private let plan = TermPlan()
-    static let gap: CGFloat = 6
+    static let gap: CGFloat = 8
 
     init(_ look: FormLook) {
         self.look = look

@@ -1,32 +1,32 @@
 import AppKit
 
-/// The window's colours: Dev Buddy's own, or one of two made for a terminal.
+/// The window's colours: Dev Buddy's own, or one of two made for a terminal. Until one is chosen it is dark or light as the Mac is.
 enum TermTheme: String, CaseIterable {
     case app, nord, paper
     private static let key = "terminalTheme"
     static var saved: TermTheme {
-        get { UserDefaults.standard.string(forKey: key).flatMap(TermTheme.init) ?? .app }
+        get { UserDefaults.standard.string(forKey: key).flatMap(TermTheme.init) ?? (NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .nord : .paper) }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
     }
     var title: String {
         switch self {
         case .app: L("Dev Buddy", "Dev Buddy")
-        case .nord: L("Nord, dark", "Nord, tối")
-        case .paper: L("Paper, light", "Giấy, sáng")
+        case .nord: L("Dark", "Tối")
+        case .paper: L("Light", "Sáng")
         }
     }
     private var colours: (ground: String, ink: String, quiet: String, accent: String, onAccent: String, warn: String, bad: String)? {
         switch self {
         case .app: nil
-        case .nord: ("#2e3440", "#e1e6ee", "#a9b3c4", "#88c0d0", "#232831", "#ebcb8b", "#e8929a")
-        case .paper: ("#f8f4ea", "#352e24", "#6a6052", "#7a4a1e", "#fffaf0", "#875200", "#a83226")
+        case .nord: ("#0e1116", "#e8ebf0", "#a3abb8", "#7cc4c9", "#0b1416", "#e6bd72", "#f0929a")
+        case .paper: ("#ffffff", "#1b2028", "#565f6d", "#0f6b72", "#ffffff", "#855000", "#b3261e")
         }
     }
     var palette: [Int]? {
         switch self {
         case .app: nil
-        case .nord: [0x4C566A, 0xE08790, 0xA3BE8C, 0xEBCB8B, 0x8FB0D3, 0xC8A2C1, 0x88C0D0, 0xE5E9F0, 0x8E9AAF, 0xEE9CA4, 0xB9D3A3, 0xF3DAA5, 0xA6C3E2, 0xD7B8D1, 0xA2D3E0, 0xFFFFFF]
-        case .paper: [0x2C261E, 0xA83226, 0x3F6B22, 0x875200, 0x2B5C93, 0x80407F, 0x1E6A6A, 0x6A6052, 0x72685A, 0xB53A2C, 0x46752A, 0x8D5A0C, 0x31659E, 0x8B4A8A, 0x267272, 0x1E1912]
+        case .nord: [0x4A5361, 0xF0929A, 0x9CCAA0, 0xE6BD72, 0x8FB6F0, 0xC3A6EC, 0x7CC4C9, 0xE8EBF0, 0x8791A1, 0xF6A9AF, 0xB3DAB6, 0xF1D196, 0xABC9F5, 0xD4BDF3, 0x9AD6DA, 0xFFFFFF]
+        case .paper: [0x1B2028, 0xB3261E, 0x34713C, 0x855000, 0x2A5FAE, 0x7345B0, 0x0F6B72, 0x565F6D, 0x656E7C, 0xC0392F, 0x3B7D44, 0x8F5A0A, 0x3369BA, 0x7F52BC, 0x17757C, 0x101318]
         }
     }
     /// `app`: how Dev Buddy looks now.
@@ -46,12 +46,12 @@ enum TermTheme: String, CaseIterable {
 extension FormLook {
     /// For what lies round the page (lists, tabs, the line at the bottom): one shade back, so the page stands out.
     var behind: FormLook {
-        var l = on(dark ? Self.mix(.black.usingColorSpace(.sRGB)!, into: ground, 0.42) : Self.mix(ink, into: ground, 0.1))
+        // A page that is nearly black cannot be made to stand out by going darker still.
+        let deep = dark && Self.contrast(.white.usingColorSpace(.sRGB)!, ground) > 16
+        var l = on(deep ? Self.mix(ink, into: ground, 0.06) : dark ? Self.mix(.black.usingColorSpace(.sRGB)!, into: ground, 0.42) : Self.mix(ink, into: ground, 0.08))
         l.page = ground
         return l
     }
-    /// For a panel that lies over the page: one shade nearer.
-    var raised: FormLook { on(dark ? Self.mix(ink, into: ground, 0.05) : Self.mix(.white.usingColorSpace(.sRGB)!, into: ground, 0.6)) }
     private func on(_ ground: NSColor) -> FormLook {
         var l = self
         l.ground = ground
@@ -69,11 +69,33 @@ extension FormLook {
         l.ground = page; l.page = nil
         return l
     }
+    /// What a thing is, by its colour: a server, a saved group, a key. Icons only, never words.
+    enum Hue { case plain, server, group, key }
+    func hue(_ h: Hue) -> NSColor {
+        let c: NSColor
+        switch h {
+        case .plain: return ink
+        case .server: c = Self.colour(dark ? "#8fb6f0" : "#2a5fae")
+        case .group: c = Self.colour(dark ? "#c3a6ec" : "#7345b0")
+        case .key: c = Self.colour(dark ? "#9ccaa0" : "#34713c")
+        }
+        var part: CGFloat = 0, now = c
+        while Self.contrast(now, tile(h)) < 3.2, part < 1 { part += 0.1; now = Self.mix(ink, into: c, part) }
+        return now
+    }
+    func tile(_ h: Hue) -> NSColor {
+        switch h {
+        case .plain: shade(0.12)
+        case .server: Self.mix(Self.colour(dark ? "#8fb6f0" : "#2a5fae"), into: ground, dark ? 0.2 : 0.13)
+        case .group: Self.mix(Self.colour(dark ? "#c3a6ec" : "#7345b0"), into: ground, dark ? 0.2 : 0.13)
+        case .key: Self.mix(Self.colour(dark ? "#9ccaa0" : "#34713c"), into: ground, dark ? 0.2 : 0.13)
+        }
+    }
     /// A page's own shape: its corners and a thin edge.
     func frame(_ v: NSView) {
         v.wantsLayer = true
         v.layer?.backgroundColor = ground.cgColor; v.layer?.masksToBounds = true
-        v.layer?.cornerRadius = min(corner, 10); v.layer?.borderWidth = 1; v.layer?.borderColor = shade(dark ? 0.13 : 0.16).cgColor
+        v.layer?.cornerRadius = min(corner, 12); v.layer?.borderWidth = 1; v.layer?.borderColor = shade(dark ? 0.13 : 0.16).cgColor
     }
 }
 

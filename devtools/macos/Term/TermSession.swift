@@ -23,6 +23,8 @@ final class TermSession {
     var onOutput: () -> Void = {}
     /// Main thread: the title changed, or the program ended.
     var onChange: () -> Void = {}
+    /// Main thread: a command was run at a shell's prompt. Never one with a secret in it that could be told.
+    var onRan: (String) -> Void = { _ in }
 
     private let core: TermCore
     private let lock = OSAllocatedUnfairLock()
@@ -38,7 +40,10 @@ final class TermSession {
     init(_ kind: Kind, _ launch: TermLaunch, cols: Int = 100, rows: Int = 30, keep: TermKeep = TermKeep()) {
         self.kind = kind; self.launch = launch
         core = TermCore(cols: cols, rows: rows, limit: keep.lines, bytesLimit: keep.megabytes << 20)
+        core.watch.onRan = { [weak self] c in DispatchQueue.main.async { self?.onRan(c) } }
     }
+    /// Whether commands are looked for at all.
+    var records: Bool { get { with { $0.watch.on } } set { with { $0.watch.on = newValue } } }
 
     /// The server was edited: its new name now, its new address at the next start.
     func become(_ k: Kind, _ l: TermLaunch) { kind = k; launch = l }
@@ -100,6 +105,7 @@ final class TermSession {
 
     func send(_ bytes: [UInt8]) {
         guard !bytes.isEmpty else { return }
+        with { $0.watch.pressed(bytes, $0) }
         pty?.write(bytes, urgent: bytes.count == 1 && [3, 26, 28].contains(bytes[0]))   // Ctrl-C, Ctrl-Z, Ctrl-\
     }
     func send(_ s: String) { send(Array(s.utf8)) }
@@ -119,8 +125,9 @@ final class TermSession {
         return bracketed ? Array("\u{1b}[200~".utf8) + out + Array("\u{1b}[201~".utf8) : out
     }
     func paste(_ s: String) {
-        let bracketed = with { $0.bracketedPaste }
-        pty?.write(Self.pasted(s, bracketed: bracketed))
+        let bytes = Self.pasted(s, bracketed: with { $0.bracketedPaste })
+        with { $0.watch.pressed(bytes, $0) }
+        pty?.write(bytes)
     }
 
     func resize(cols: Int, rows: Int) {
@@ -144,7 +151,7 @@ final class TermSession {
         return pty.foreground
     }
 
-    func close() { pty?.close(); pty = nil; onOutput = {}; onChange = {} }
+    func close() { pty?.close(); pty = nil; onOutput = {}; onChange = {}; onRan = { _ in } }
 
     // MARK: Text
 

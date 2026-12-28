@@ -86,7 +86,7 @@ final class TermSection: NSView {
         head = NSTextField(labelWithString: title)
         add = FormButton("", .link, look, icon: "plus", run: onAdd)
         super.init(frame: .zero)
-        head.font = look.font(13.5, .semibold); head.textColor = look.ink
+        head.font = look.font(13, .semibold); head.textColor = look.ink
         icon.image = look.icon(name, 12.5, look.ink)
         icon.setAccessibilityElement(false)
         add.toolTip = help; add.setAccessibilityLabel(help)
@@ -101,7 +101,7 @@ final class TermSection: NSView {
         super.layout()
         let w = bounds.width, s = icon.image?.size ?? .zero, y: CGFloat = 28
         icon.frame = NSRect(x: 18 + (18 - s.width) / 2, y: 3 + (18 - s.height) / 2, width: s.width, height: s.height)
-        head.frame = NSRect(x: 42, y: 3, width: w - 84, height: 18)
+        head.frame = NSRect(x: 42, y: 3, width: w - 80, height: 18)
         add.frame = NSRect(x: w - 38, y: 0, width: 26, height: 24)
         scroll.frame = NSRect(x: 0, y: y, width: w, height: max(0, bounds.height - y))
 var down: CGFloat = 0
@@ -121,7 +121,7 @@ final class TermSide: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = look.ground.cgColor
-        screens = TermSection(L("In this tab", "Đang xem chung"), icon: "square.grid.2x2", add: L("Another screen in this tab", "Thêm một màn vào tab này"), look) { [weak self] in if let self { self.onSplit(self.screens.add) } }
+        screens = TermSection(L("In this tab", "Đang xem"), icon: "square.grid.2x2", add: L("Another screen in this tab", "Thêm một màn vào tab này"), look) { [weak self] in if let self { self.onSplit(self.screens.add) } }
         pages = TermShelf.allCases.map { p in
             let b = TermRowButton(p.name, icon: p.icon, look) { [weak self] _ in self?.onShelf(p) }
             b.isPage = true
@@ -154,8 +154,8 @@ final class TermSide: NSView {
     }
     override func layout() {
         super.layout()
-        let w = bounds.width, y = TermRoot.top + 4
-        for (i, p) in pages.enumerated() { p.1.frame = NSRect(x: 8, y: y + CGFloat(i) * 34, width: w - 16, height: 32) }
+        let w = bounds.width, y: CGFloat = 2
+        for (i, p) in pages.enumerated() { p.1.frame = NSRect(x: 8, y: y + CGFloat(i) * 38, width: w - 16, height: 36) }
         screens.frame = NSRect(x: 0, y: y + 2, width: w, height: max(0, bounds.height - y - 10))
     }
 }
@@ -166,18 +166,18 @@ final class TermList: NSView { override var isFlipped: Bool { true } }
 final class TermStrip: NSView {
     struct Tab { var id: ObjectIdentifier, name: String, icon: String, ended = false }
     var onPick: (Int) -> Void = { _ in }, onClose: (Int) -> Void = { _ in }, onDrag: (Int, NSEvent) -> Void = { _, _ in }, onMenu: (Int, NSView) -> Void = { _, _ in }
-    var onNew: () -> Void = {}, onSide: () -> Void = {}, onLog: () -> Void = {}, onFind: () -> Void = {}, onSettings: () -> Void = {}, onCommands: () -> Void = {}
+    var onNew: () -> Void = {}, onSide: () -> Void = {}, onLog: () -> Void = {}, onFind: () -> Void = {}, onSettings: () -> Void = {}, onAside: () -> Void = {}
     var onSplit: (NSView) -> Void = { _ in }, onTogether: () -> Void = {}
     var sideHidden = false { didSet { needsLayout = true } }
     /// The window has the whole display, and its three buttons are away.
     var full = false { didSet { needsLayout = true } }
-    /// The commands are out: their button stays lit.
-    var drawer = false { didSet { stars.layer?.backgroundColor = drawer ? look.shade(look.dark ? 0.16 : 0.12).cgColor : nil; stars.setAccessibilityValue(drawer ? L("open", "đang mở") : "") } }
+    /// The panel is open: its button stays lit.
+    var aside = false { didSet { if aside != oldValue { panel.layer?.backgroundColor = aside ? look.shade(look.dark ? 0.16 : 0.12).cgColor : nil; panel.setAccessibilityValue(aside ? L("open", "đang mở") : "") } } }
     /// The places to put beside the screen in front, from the keyboard.
     func askSplit() { if !split.isHidden { onSplit(split) } }
     private let look: FormLook
     private var tabs: [(id: ObjectIdentifier, view: TermTab)] = []
-    private var side: FormButton!, new: FormButton!, split: FormButton!, log: FormButton!, find: FormButton!, gear: FormButton!, stars: FormButton!, together: TermChoice!
+    private var side: FormButton!, new: FormButton!, split: FormButton!, log: FormButton!, find: FormButton!, gear: FormButton!, panel: FormButton!, together: TermChoice!
 
     init(_ look: FormLook) {
         self.look = look
@@ -190,11 +190,11 @@ final class TermStrip: NSView {
         log = tool("", "text.alignleft", L("View log", "Xem log"), TermKeys.label(.log)) { [weak self] in self?.onLog() }
         find = tool("", "magnifyingglass", L("Find", "Tìm"), TermKeys.label(.find)) { [weak self] in self?.onFind() }
         gear = tool("", "gearshape", L("Settings", "Cài đặt"), TermKeys.label(.settings)) { [weak self] in self?.onSettings() }
-        stars = tool("", "star", L("Commands", "Lệnh"), TermKeys.label(.commands)) { [weak self] in self?.onCommands() }
-        stars.layer?.cornerRadius = min(look.small, 7)
+        panel = tool("", "sidebar.right", L("Commands and history", "Lệnh và lịch sử"), TermKeys.label(.commands)) { [weak self] in self?.onAside() }
+        panel.layer?.cornerRadius = min(look.small, 7)
         together = TermChoice(L("Type in all", "Gõ mọi màn"), icon: nil, look, radio: false) { [weak self] in self?.onTogether() }
         together.toolTip = L("What you type goes to every screen of this tab", "Gõ một màn, mọi màn trong tab này cùng nhận") + "  " + TermKeys.label(.together)
-        for v in [side, new, split, log, find, gear, stars, together] as [NSView] { addSubview(v) }
+        for v in [side, new, split, log, find, gear, panel, together] as [NSView] { addSubview(v) }
         setAccessibilityElement(true); setAccessibilityRole(.tabGroup); setAccessibilityLabel(L("Tabs", "Các tab"))
     }
     required init?(coder: NSCoder) { nil }
@@ -212,7 +212,7 @@ final class TermStrip: NSView {
     }
 
     /// `screens`: a tab with a terminal is in front. `all`: typing in all is on; nil where there is only one.
-    func show(_ list: [Tab], at: Int, screens: Bool, all: Bool?, commands: Bool = true, side showsSide: Bool = true) {
+    func show(_ list: [Tab], at: Int, screens: Bool, all: Bool?, side showsSide: Bool = true) {
         let was = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, TermMotion.seen($0.view)) }), first = tabs.isEmpty
         for t in tabs where !list.contains(where: { $0.id == t.id }) { t.view.removeFromSuperview() }
         let old = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0.view) })
@@ -229,8 +229,8 @@ final class TermStrip: NSView {
             return (l.id, v)
         }
         for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, ended: list[k].ended, on: k == at) }
-        for b in [split, log, find] as [FormButton] { b.isHidden = !screens }
-        stars.isHidden = !commands; side.isHidden = !showsSide
+        for b in [split, log, find, panel] as [FormButton] { b.isHidden = !screens }
+        side.isHidden = !showsSide
         together.isHidden = all == nil; together.on = all == true
         needsLayout = true
         guard !same, !first else { return }
@@ -250,25 +250,34 @@ final class TermStrip: NSView {
         guard let gap else { mark.isHidden = true; return }
         if mark.superview == nil { mark.wantsLayer = true; mark.layer?.backgroundColor = look.accent.cgColor; mark.layer?.cornerRadius = 1.5; addSubview(mark) }
         let x = tabs.isEmpty ? new.frame.minX : gap < tabs.count ? tabs[gap].view.frame.minX - 3 : (tabs.last?.view.frame.maxX ?? 0) + 1
-        mark.isHidden = false; mark.frame = NSRect(x: x, y: 5, width: 3, height: 26)
+        mark.isHidden = false; mark.frame = NSRect(x: x, y: 6, width: 3, height: 28)
     }
     private let mark = NSView()
 
     override func layout() {
         super.layout()
-        var x: CGFloat = sideHidden && !full ? 80 : 8   // room for the window's three buttons
-        if !side.isHidden { side.frame = NSRect(x: x, y: 5, width: 30, height: 26); x += 36 }
+        let y: CGFloat = 6, h: CGFloat = 28
+        var x: CGFloat = full ? 8 : 80   // room for the window's three buttons
+        if !side.isHidden { side.frame = NSRect(x: x, y: y, width: 30, height: h); x += 36 }
         var right = bounds.width - 6
-        stars.title = bounds.width > 620 ? L("Commands", "Lệnh") : ""   // the sign alone where it is narrow
-        for b in [gear, stars, find, log, split] as [FormButton] where !b.isHidden {
-            let w = b === stars && !b.title.isEmpty ? b.intrinsicContentSize.width + 4 : 30
-            right -= w + 2; b.frame = NSRect(x: right, y: 5, width: w, height: 26)
+        for b in [panel, gear, find, log, split] as [FormButton] where !b.isHidden { right -= 32; b.frame = NSRect(x: right, y: y, width: 30, height: h) }
+        if !together.isHidden {
+            // Its words go before the names of the tabs do.
+            let free = right - x - 46 - 8
+            together.brief = false
+            together.brief = free - together.intrinsicContentSize.width < CGFloat(tabs.count) * 84
+            let w = together.intrinsicContentSize.width
+            right -= w + 8; together.frame = NSRect(x: right, y: y - 1, width: w, height: 30)
         }
-        if !together.isHidden { let w = together.intrinsicContentSize.width; right -= w + 8; together.frame = NSRect(x: right, y: 4, width: w, height: 28) }
-        let room = right - 12 - 34 - x
-        let w = tabs.isEmpty ? 0 : min(190, max(30, (room / CGFloat(tabs.count)).rounded(.down)))
-        for (i, t) in tabs.enumerated() { t.view.frame = NSRect(x: x + CGFloat(i) * w, y: 4, width: max(0, w - 3), height: 28) }
-        new.frame = NSRect(x: x + CGFloat(tabs.count) * w + 2, y: 5, width: 30, height: 26)
+        // Tabs and the plus never go under what is on the right: where there are too many the ones round the front stay.
+        let room = max(0, right - 12 - 34 - x), least: CGFloat = 32, fit = max(1, Int(room / least)), n = tabs.count
+        let w = n == 0 ? 0 : min(190, max(least, (room / CGFloat(min(n, fit))).rounded(.down)))
+        let front = tabs.firstIndex { $0.view.isFront } ?? 0, first = n > fit ? min(max(0, front - fit / 2), n - fit) : 0
+        for (i, t) in tabs.enumerated() {
+            t.view.isHidden = i < first || i >= first + fit
+            t.view.frame = NSRect(x: x + CGFloat(max(0, i - first)) * w, y: y, width: max(0, w - 4), height: h)
+        }
+        new.frame = NSRect(x: x + CGFloat(min(n, fit)) * w + 2, y: y, width: 30, height: h)
     }
 }
 
@@ -278,6 +287,7 @@ final class TermTab: NSButton {
     var lit = false { didSet { if lit != oldValue { needsDisplay = true } } }
     private let look: FormLook
     private var icon = "", on = false
+    var isFront: Bool { on }
     private var hovering = false { didSet { needsDisplay = true; showClose() } }
     private var x: FormButton!
 
@@ -322,8 +332,7 @@ final class TermTab: NSButton {
 
     override func draw(_ dirtyRect: NSRect) {
         let r = min(look.small, 8), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r)
-        // The one in front is of the page's own colour.
-        if on { (look.page ?? look.ground).setFill(); box.fill(); look.shade(look.dark ? 0.2 : 0.16).setStroke(); box.lineWidth = 1; box.stroke() } else if hovering { look.ink.withAlphaComponent(0.06).setFill(); box.fill() }
+        if on { look.shade(look.dark ? 0.14 : 0.1).setFill(); box.fill() } else if hovering { look.ink.withAlphaComponent(0.06).setFill(); box.fill() }
         if lit { look.accent.withAlphaComponent(0.2).setFill(); box.fill() }
         if lit || window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
         let colour = on ? look.ink : look.quiet
@@ -331,7 +340,7 @@ final class TermTab: NSButton {
             i.draw(in: NSRect(x: 9 + (16 - i.size.width) / 2, y: (bounds.height - i.size.height) / 2, width: i.size.width, height: i.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
         let room = bounds.width - 30 - (x.isHidden ? 8 : 28)
-        guard room > 12 else { return }
+        guard room > 26 else { return }
         let style = NSMutableParagraphStyle(); style.lineBreakMode = .byTruncatingMiddle
         let t = NSAttributedString(string: title, attributes: [.font: look.font(12.5, on ? .semibold : .regular), .foregroundColor: colour, .paragraphStyle: style])
         let h = t.size().height
@@ -417,7 +426,7 @@ final class TermStatus: NSView {
         /// No screen in front: only what everything costs.
         var plain = false
     }
-    static let height: CGFloat = 26
+    static let height: CGFloat = 28
     private let look: FormLook
     private let kept: Item, log: Item, speed: Item, cpu: Item, ram: Item, all: Item, keys: FormButton
 

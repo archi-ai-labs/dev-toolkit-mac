@@ -103,6 +103,8 @@ final class TermCore {
     private(set) var version: UInt64 = 0
     /// Answers to the few questions a program may ask (where is the cursor, what are you). Fixed words only.
     var reply: (String) -> Void = { _ in }
+    /// Which commands are run, for the history.
+    let watch = TermWatch()
 
     init(cols: Int, rows: Int, limit: Int = 10_000, bytesLimit: Int = 32 << 20) {
         self.cols = min(max(cols, Self.colsRange.lowerBound), Self.colsRange.upperBound)
@@ -217,6 +219,7 @@ final class TermCore {
         case 0x08: if x > 0 { x -= 1 }; pending = false
         case 0x09: tab(1)
         case 0x0A, 0x0B, 0x0C:
+            if watch.waits { watch.finished(self) }
             if alt == nil { linesCome += 1 }
             if newlineMode { x = 0 }; lineFeed()
         case 0x0D: x = 0; pending = false
@@ -361,7 +364,7 @@ final class TermCore {
         case 47, 1047: alternate(on)
         case 1048: on ? save() : restore()
         case 1049: if on { if !isAlternate { save() }; alternate(true) } else if isAlternate { alternate(false); restore() }
-        case 2004: bracketedPaste = on
+        case 2004: if !on, watch.waits { watch.finished(self) }; bracketedPaste = on   // a shell says so when a line is finished, before it leaves it
         default: break
         }
     }

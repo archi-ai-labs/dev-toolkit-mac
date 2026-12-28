@@ -416,8 +416,113 @@ do {
     for i in 0..<(TermFolds.most + 20) { f.turn("commands/\(i)") }
     f.save(d)
     check(TermFolds.saved(d).shut.count == TermFolds.most && !f.isOpen("commands/\(TermFolds.most + 19)") && f.isOpen("commands/0"), "no more than so many are remembered")
+    var l = TermFolds(); let subject = TermFolds.library + "Docker"
+    check(!l.isOpen(subject) && l.isOpen(subject, searching: true), "the library is shut at first"); l.turn(subject); l.save(d); check(TermFolds.saved(d).isOpen(subject), "and stays open once opened")
     d.set(7, forKey: "terminalFolded")
     check(TermFolds.saved(d).shut.isEmpty, "something else in its place")
+}
+
+// The history: what is a prompt, and what is not.
+for p in ["$ ", "root@host:/path# ", "me@web-1:~/a b$ ", "[me@web-1 ~]$ ", "[root@db etc]# ", "host% ", "me@mac ~ % ", "~/code ❯ ", "❯ ", "➜  app git:(main) ✗ ", "/ # ", "bash-3.2$ ", "(venv) me@web-1:~$ ", "fish /tmp> ", "\u{E0B0} "] {
+    check(TermPrompt.isPrompt(p), "a shell asks: \(p)")
+}
+for p in ["", "Password:", "Password: ", "[sudo] password for me: ", "me@web-1's password: ", "Enter passphrase for key '/a/b': ", "mysql> ", "app=# ", "app=> ", "app-# ", ">>> ", "Continue? [y/N] ", "Are you sure (yes/no)? ", "50% ", "Progress: 12.5%", "quote> ", "Token: ", "PIN ", "Total price $ "] {
+    check(!TermPrompt.isPrompt(p), "a program, or nothing: \(p)")
+}
+check(TermPrompt.command("ls -la ") == "ls -la" && TermPrompt.command(" ls") == nil && TermPrompt.command("  ") == nil && TermPrompt.command("") == nil, "a space before it: not to be kept")
+check(TermPrompt.command("cat <<EOF") == nil && TermPrompt.command("echo 'a") == nil && TermPrompt.command("ls \\") == nil && TermPrompt.command("ls |") == nil && TermPrompt.command("echo \"it's\"") == "echo \"it's\"", "the first of several lines")
+check(TermPrompt.command("(reverse-i-search)`do': docker ps") == "docker ps" && TermPrompt.command("!!") == nil && TermPrompt.command("********") == nil, "searched, repeated, starred")
+
+// Secrets are never kept. Every kind here, and commands that only look like it.
+for s in ["mysql -u root -phunter2 shop", "mysqldump --password=hunter2 shop", "curl -H 'Authorization: Bearer abcdef' https://api.example", "curl -H 'X-Api-Key: abc' https://api.example",
+          "curl -u me:hunter2 https://x.example", "curl -ume:hunter2 https://x.example", "curl --user me:hunter2 x.example", "git clone https://me:hunter2@git.example/a.git", "psql postgres://app:hunter2@db.example/shop",
+          "export API_KEY=abc", "API_TOKEN=abc ./run", "export DB_PASSWORD='a b'", "PGPASSWORD=x psql", "SECRET=x", "AWS_SECRET_ACCESS_KEY=x aws s3 ls", "PRIVATE_KEY=0xabc node a.js", "MNEMONIC='a b c' node a.js",
+          "docker login -u me -p hunter2", "docker run -e POSTGRES_PASSWORD=x postgres", "redis-cli -a hunter2 ping", "redis-cli CONFIG SET requirepass hunter2", "sshpass -p hunter2 ssh a", "echo hunter2 | sudo -S ls",
+          "echo x | docker login --password-stdin", "openssl enc -aes256 -pass pass:hunter2 -in a", "tool --token abc", "tool --api-key=abc", "tool --secret abc", "tool -password abc", "zip -P hunter2 a.zip a", "7z a -phunter2 a.7z a",
+          "gh secret set A --body x", "vault kv put a b=c", "echo ghp_abcdef123456", "echo AKIAABCDEFGHIJKLMNOP", "npm config set //r.example/:_authToken abc", "kubectl create secret generic a --from-literal=b=c",
+          "echo 'me:hunter2' | chpasswd", "htpasswd -b f me hunter2", "mysql -e \"ALTER USER a IDENTIFIED BY 'x'\"", "http x.example 'Cookie: a=b'", "curl 'https://x.example/?access_token=abc'", "cast send --private-key 0xabc",
+          "echo eyJhbGciOiJI.eyJzdWIi.abc", "Hunter2!x", "echo 0x" + String(repeating: "ab", count: 32), "scp me:hunter2@web-1:/a .", "curl -d '{\"password\": \"x\"}' x.example"] {
+    check(TermSecret.isIn(s) && TermPrompt.command(s) == nil, "has a secret: \(s)")
+}
+for s in ["ls -la", "docker compose logs -f --tail 200 api", "ssh -p 2222 me@web-1", "ssh -i ~/.ssh/id_ed25519 web-1", "mysql -u root -p shop", "mysqldump -u root -p shop", "git checkout 0123456789abcdef0123456789abcdef01234567", "tail -n 200 -F /var/log/app.log",
+          "docker run -p 8080:80 nginx", "scp a.txt web-1:/tmp", "scp me@web-1:/tmp/a .", "journalctl -u ssh -n 50", "ssh-keygen -t ed25519", "cat /etc/passwd", "passwd", "sudo -s", "sudo systemctl restart nginx", "git push origin main", "make test",
+          "kubectl get secrets", "docker pull x@sha256:" + String(repeating: "a1", count: 32), "chmod 600 ~/.ssh/authorized_keys", "grep -r 'monkey=' src", "echo $PATH", "curl https://x.example:8080/a", "sort -k 2 a", "rsync -av a/ me@web-1:/srv/a/", "git log --author=me"] {
+    check(TermPrompt.command(s) == s, "may be kept: \(s)")
+}
+
+// The history taken off a screen: what the server shows is fed, what is pressed is told.
+do {
+    final class Desk {
+        let c: TermCore; var ran: [String] = []
+        init(_ cols: Int = 60) { c = TermCore(cols: cols, rows: 10); c.watch.on = true; c.watch.onRan = { [unowned self] in self.ran.append($0) } }
+        func press(_ s: String) { c.watch.pressed(Array(s.utf8), c) }
+        /// Each key and its echo, then Return.
+        func type(_ s: String, echo: Bool = true, enter: Bool = true) { for k in s { press(String(k)); if echo { c.feed(String(k)) } }; if enter { press("\r"); c.feed("\r\n") } }
+    }
+    var d = Desk()
+    d.c.feed("root@host:/path# "); d.type("ls -la"); check(d.ran == ["ls -la"] && !d.c.watch.waits, "a plain one: \(d.ran)")
+    d.c.feed("[sudo] password for me: "); d.type("hunter2", echo: false); check(d.ran.count == 1, "a password that is not shown: \(d.ran)")
+    d.c.feed("Token: "); d.type("hunter2"); check(d.ran.count == 1, "nor one that is")
+    d.c.feed("mysql> "); d.type("select 1;"); check(d.ran.count == 1, "nor what is said to a program")
+    d.c.feed("root@host:/path# "); d.type(" ls"); d.c.feed("root@host:/path# "); d.type(""); check(d.ran.count == 1, "a space first, or nothing")
+    d.c.feed("root@host:/path# "); d.type("sleep 9", enter: false); d.press("\u{3}"); d.c.feed("^C\r\nroot@host:/path# "); check(d.ran.count == 1, "Ctrl-C")
+    d.type("uptime"); check(d.ran.last == "uptime" && d.ran.count == 2, "and after it: \(d.ran)")
+    d.c.feed("root@host:/path# "); d.press("\u{1b}[A"); d.c.feed("uptime"); d.press("\r"); d.c.feed("\r\n"); check(d.ran.count == 3 && d.ran.last == "uptime", "up-arrow: \(d.ran)")
+    d.c.feed("root@host:/path# "); d.type("cat /etc/ho", enter: false); d.press("\t"); d.c.feed("sts "); d.press("\r"); d.c.feed("\r\n"); check(d.ran.last == "cat /etc/hosts", "tab: \(d.ran)")
+    d.c.feed("root@host:/path# "); d.press("\u{12}"); d.c.feed("\r\u{1b}[K(reverse-i-search)`': "); d.press("u"); d.c.feed("\r\u{1b}[K(reverse-i-search)`u': uptime"); d.press("\r")
+    d.c.feed("\r\u{1b}[Kroot@host:/path# uptime\r\n"); check(d.ran.last == "uptime" && d.ran.count == 5, "Ctrl-R: \(d.ran)")
+    // The answer comes late, as over a slow line.
+    d.c.feed("root@host:/path# "); for k in "df -h" { d.press(String(k)) }; d.press("\r"); d.c.feed("df -h\r\nroot@host:/path# "); check(d.ran.last == "df -h", "echo after Return: \(d.ran)")
+    // Typed ahead, while something runs.
+    for k in "id\r" { d.press(String(k)) }; d.c.feed("id\r\n"); check(d.ran.last == "id", "typed ahead: \(d.ran)")
+    // Several lines pasted into a shell that takes them one by one.
+    d.c.feed("root@host:/path# "); d.press("one 1\rtwo 2\r"); d.c.feed("one 1\r\nout\r\nroot@host:/path# two 2\r\n"); check(d.ran.suffix(2) == ["one 1", "two 2"], "pasted lines: \(d.ran)")
+    d.c.feed("\u{1b}[?1049h\u{1b}[Hroot@host:/path# "); d.type("edited"); d.c.feed("\u{1b}[?1049l"); check(d.ran.last == "two 2", "a full-screen program: \(d.ran)")
+    let n = d.ran.count; d.c.feed("\r\nroot@host:/path# "); d.type("export DB_PASSWORD=hunter2"); check(d.ran.count == n, "a secret in it")
+    d.c.feed("root@host:/path# "); d.type("echo \u{1b}[8m", enter: false); d.c.feed("\u{1b}[8mhunter2\u{1b}[0m"); d.press("\r"); d.c.feed("\r\n"); check(d.ran.count == n, "drawn so that it is not seen")
+    d.c.feed("root@host:/path# "); d.c.watch.on = false; d.type("uptime"); check(d.ran.count == n, "switched off")
+
+    d = Desk(24)
+    let long = "docker compose logs -f --tail 200 api worker web"
+    d.c.feed("me@web-1:~$ "); d.type(long); check(d.ran == [long], "over several rows: \(d.ran)")
+    d.c.feed("me@web-1:~$ "); d.type("echo 1234567"); check(d.ran.last == "echo 1234567", "exactly to the edge: \(d.ran)")
+    d = Desk(40)
+    d.c.feed("~ % " + "\u{1b}[31C09:12\u{1b}[36D"); d.type("ls -la"); check(d.ran == ["ls -la"], "a prompt on the right: \(d.ran)")
+    d.c.feed("~ % " + "\u{1b}[31C09:12\u{1b}[36D"); d.type("ls", enter: false); d.press("\r"); d.c.feed("\u{1b}[29C09:13\r\n"); check(d.ran.count == 2 && d.ran.last == "ls", "that has changed: \(d.ran)")
+    d.c.feed("~ % " + "\u{1b}[31C09:12\u{1b}[36D"); d.type(""); check(d.ran.count == 2, "and nothing typed: \(d.ran)")
+    // Noise with Return in between: nothing breaks, and no line of a flood is taken for long.
+    var seed: UInt64 = 7; func next() -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int(seed >> 33) }
+    for _ in 0..<300 { d.press(["\r", "a", "\u{1b}[A", "\u{3}"][next() % 4]); d.c.feed((0..<40).map { _ in UInt8(next() % 256) }) }
+    for _ in 0..<1000 { d.c.feed("line\r\n") }
+    check(!d.c.watch.waits, "it stops waiting")
+}
+
+// The file of the history.
+do {
+    let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("term-recall-\(getpid())")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let now = Date(timeIntervalSince1970: 1_800_000_000), day = 86_400.0
+    var h = TermRecall(folder: folder, now: now)
+    h.add("ls", place: "a", name: "web-1", at: now.addingTimeInterval(-2 * day)); h.add("uptime", place: "a", name: "web-1", at: now.addingTimeInterval(-day)); h.add("ls", place: "b", name: "web-2", at: now); h.add("ls", place: "a", name: "web-1", at: now)
+    check(h.all.map(\.text) == ["ls", "ls", "uptime"] && h.all[0].times == 2 && h.all[0].place == "a" && h.all[1].times == 1, "once for each place, with a count, newest first")
+    h.saveNow()
+    let mode = (try? FileManager.default.attributesOfItem(atPath: h.url.path))?[.posixPermissions] as? Int
+    check(mode == 0o600, "for the person alone: \(String(describing: mode))")
+    check(TermRecall(folder: folder, now: now).all == h.all, "the same after a relaunch")
+    check(TermRecall(folder: folder, now: now.addingTimeInterval(TermRecall.days * day - 100)).all.count == 2, "old ones go")
+    h = TermRecall(folder: folder, now: now)
+    check(TermRecall.days(h.all, place: "b", words: "").flatMap(\.ran).count == 1 && TermRecall.days(h.all, place: nil, words: "LS").flatMap(\.ran).count == 2 && TermRecall.days(h.all, place: nil, words: "web-2").flatMap(\.ran).count == 1, "found by place, words and name")
+    h.remove(h.all[0]); check(!h.all.contains { $0.place == "a" && $0.text == "ls" }, "one removed")
+    for i in 0..<(TermRecall.most + 50) { h.add("echo \(i)", place: "a", name: "web-1", at: now) }
+    h.saveNow(); check(h.all.count == TermRecall.most && h.all[0].text == "echo \(TermRecall.most + 49)", "no more than so many")
+    h.clear(); check(h.all.isEmpty && !FileManager.default.fileExists(atPath: h.url.path), "cleared: no file is left")
+    try! Data(#"{"version":1,"ran":[{"text":"export A_TOKEN=x","place":"a","name":"n","at":1800000000,"times":1},{"text":"ls","place":"a","name":"n","at":1800000000,"times":1}]}"#.utf8).write(to: h.url)
+    check(TermRecall(folder: folder, now: now).all.map(\.text) == ["ls"] && !(try! String(contentsOf: h.url, encoding: .utf8)).contains("TOKEN"), "a secret from before the rule goes, from the file too")
+    try! Data(#"{"version":2,"ran":[]}"#.utf8).write(to: h.url)
+    h = TermRecall(folder: folder, now: now); h.add("ls", place: "a", name: "n"); h.saveNow()
+    check(h.isLocked && (try! String(contentsOf: h.url, encoding: .utf8)) == #"{"version":2,"ran":[]}"#, "a newer version is left alone")
+    try! Data("{{{".utf8).write(to: h.url)
+    h = TermRecall(folder: folder, now: now); check(!h.isLocked && h.all.isEmpty, "a damaged one: starts again")
 }
 
 print(failures == 0 ? "OK — \(checks) terminal checks passed" : "\(failures)/\(checks) terminal checks FAILED")
