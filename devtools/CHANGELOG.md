@@ -15,9 +15,37 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   little golem out of the ground: dark boulders with green fire between them, a stern brow and glowing claws. It stands behind
   the knob and pushes, teeth gritted, vaults over it when you turn back, and sinks away when you let go. It needs the permission
   Dev Buddy has for pasting, to see that it is a slider and where its knob is; nothing else is asked for.
+- **Copy as usual, and a small card beside the pointer shows what you copied**, with its translation or what it decodes to right
+  under it, without a press. Secrets are hidden. Ordinary text shows for five seconds; a result stays long enough to read. The
+  card stays while you click and type elsewhere, waits while the pointer is on it, never takes the keyboard, and needs no permission. ⌘C itself is untouched.
+- Text already in your language gets **a button for each language**: English, Chinese, Japanese, Korean and French, or any of ten picked in
+  Clipboard › Settings. Press one and it comes in the same card; press another to change it.
+- The translation that comes by itself is Apple's, made on this Mac. Claude Haiku and OpenRouter get a copied text only when you
+  press. **Listen**, **Copy** and **More** are under the result; copied files have **Send**.
+- **Correct a copied text before you paste it.** Click the text on the card, or the pencil, and the whole of it can be edited.
+  Return saves, ⇧Return adds a line, Esc leaves the clipboard as it was. ⌘V then pastes your text, and ⌘⇧V has the original right
+  under it. Saving a change drops the formatting, and the card says so. If something else was copied meanwhile, you choose which
+  one stays. A secret opens hidden until you press Show. Files and pictures have no pencil.
+- **Check a copied password or key by its ends**: `sk-a••••••9fQ2 · 51 characters`. A short one shows less, under 12 characters only
+  its length; a key file and a recovery phrase never show any of it. Several are listed by what they look like, and a guess says so.
+  A space or a line break around a password is pointed out and goes with one press. Copies a password manager marks as private are
+  still not looked at.
+- **Mask**, for a secret, puts a masked copy on the clipboard, so ⌘V pastes it hidden. **Use the real one** beside it brings the
+  real value back, and ⌘⇧V still has it.
+- Close the card by hand again and again in one app and it gets rarer there; Clipboard › Settings says where it did. A right click
+  on it switches it off for that app or everywhere; the settings have both too. Copies marked private, copies from password
+  managers and Dev Buddy's own copies never show it.
+- **⌃⌥` opens Dev Buddy's terminal from any app**, with a shell ready to type in. Press it again to hide it and go back to where
+  you were; what runs in it keeps running. The keys can be changed or switched off in Settings › Shortcuts.
+- Each of ⌃⌥T, ⌃⇧T T, ⌃⇧S and ⌃⇧F has a switch in Settings › Shortcuts.
+- Usage counts the card (shown, used, closed, per kind and per app; never what was copied), and ⌃⇧F and ⌘K.
 
 ### Changed
 
+- For somebody new, those four shortcuts start switched off, and the start teaches ⌘C and the menu bar icon instead. If you had
+  Dev Buddy before, they keep working; the settings offer to switch all four off, and change nothing until you press.
+- The badge after a selection and the card after a copy are drawn by the same code now. It takes the first click, stays on the
+  screen near an edge, and waits while the pointer is on it.
 - **The permission to paste and read selected text, as each macOS has it.** macOS 27.0 to 27.2 calls it "Device Control and
   Data Access", 27.3 "System & App Protection Override". On 27.3 macOS asks nothing and has no switch, so the card leads
   through System Settings one step at a time, with the buttons named as they are on that Mac. It says before you start that

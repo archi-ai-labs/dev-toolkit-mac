@@ -33,6 +33,22 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         w.makeKeyAndOrderFront(nil)
         w.focusScreen()
     }
+    /// The global shortcut: the terminal comes up ready to type, a new one with a shell on this Mac. Pressed again while it has the
+    /// keyboard, it goes away and the app before it is back; its programs run on.
+    static func toggle() {
+        if let w = open_, w.isKeyWindow, w.isVisible {
+            if !w.styleMask.contains(.fullScreen) { w.orderOut(nil) }
+            if let app = cameFrom, !app.isTerminated { NSApp.yieldActivation(to: app); app.activate(from: .current) }
+            cameFrom = nil
+            return
+        }
+        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() { cameFrom = front }
+        let new = open_ == nil
+        open()
+        if new { open_?.open([.local]) }
+    }
+    private static var cameFrom: NSRunningApplication?
+
     /// Where the window stood among those of other apps when Dev Buddy was last made the app in front. macOS brings the window
     /// forward with it, whatever that was for.
     private static var place: (above: Int, front: pid_t?, at: TimeInterval)?

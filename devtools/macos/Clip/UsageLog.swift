@@ -202,6 +202,16 @@ enum UsageSummary {
                         "p50": percentile(ms, 0.5) ?? 0, "p90": percentile(ms, 0.9) ?? 0]
             }
 
+        // The button after ⌘C (Clip/CopyOffer.swift): shown, used, closed by hand, per kind and per app.
+        let copies = ev("copy.shown"), ends = ev("copy.outcome")
+        func copyRows(_ field: String) -> [[String: Any]] {
+            count(copies.map { str($0, field) }).map { row in
+                let key = row["key"] as? String ?? "", mine = ends.filter { str($0, field) == key }
+                return ["key": key, "shown": row["n"] ?? 0, "used": mine.filter { str($0, "outcome") == "used" }.count,
+                        "closed": mine.filter { str($0, "outcome") == "closed" }.count]
+            }
+        }
+
         // Daily series, oldest first, `days` long, ending on `end`'s day.
         let today = calendar.startOfDay(for: end)
         let dayKeys: [Date] = (0..<max(days, 1)).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
@@ -216,7 +226,7 @@ enum UsageSummary {
             case "badge.outcome" where ["decode", "translate"].contains(str(e, "outcome")): field = "badgeClicks"
             case "popover.open": field = "popovers"
             case "vault.use": field = "vault"
-            case "hotkey.translate", "hotkey.clip": field = "hotkeys"
+            case "hotkey.translate", "hotkey.clip", "hotkey.speak", "hotkey.send", "hotkey.palette", "hotkey.terminal": field = "hotkeys"
             default: continue
             }
             series[key, default: [:]][field, default: 0] += 1
@@ -251,6 +261,15 @@ enum UsageSummary {
                 "clickRate": shown.isEmpty ? 0 : Double(clicks) / Double(shown.count),
                 "dwellP50": percentile(outcomes.compactMap { int($0, "ms") }.sorted(), 0.5) ?? 0,
             ],
+            "copy": [
+                "shown": copies.count,
+                "used": ends.filter { str($0, "outcome") == "used" }.count,
+                "closed": ends.filter { str($0, "outcome") == "closed" }.count,
+                "quiet": ev("copy.quiet").count,
+                "real": ev("copy.real").count,
+                "kinds": copyRows("kind"),
+                "apps": Array(copyRows("app").filter { $0["key"] as? String != "" }.prefix(8)),
+            ],
             "popover": [
                 "opens": ev("popover.open").count,
                 "via": count(ev("popover.open").map { str($0, "via") }),
@@ -266,6 +285,11 @@ enum UsageSummary {
                 "results": count(doubles.map { str($0, "result") }),
                 "grabP50": percentile(doubles.compactMap { int($0, "grabMs") }.sorted(), 0.5) ?? 0,
                 "clip": ev("hotkey.clip").count,
+                "open": ev("popover.open").filter { str($0, "via") == "hotkey" }.count,
+                "speak": ev("hotkey.speak").count,
+                "send": ev("hotkey.send").count,
+                "palette": ev("hotkey.palette").count,
+                "terminal": ev("hotkey.terminal").count,
                 "clipOutcomes": count(ev("hotkey.clip").map { str($0, "outcome") }),
                 "clipP50": percentile(ev("hotkey.clip").compactMap { int($0, "ms") }.sorted(), 0.5) ?? 0,
             ],
