@@ -7,7 +7,10 @@ struct CopyWhat: Equatable {
     var symbol: String
     var size: String?
 
-    var line: String { ([L("Copied", "Đã chép"), name] + (size.map { [$0] } ?? [])).joined(separator: " · ") }
+    var line: String { said(L("Copied", "Đã chép")) }
+    /// Its result has taken the clipboard since.
+    var original: String { said(L("Original", "Bản gốc")) }
+    private func said(_ first: String) -> String { ([first, name] + (size.map { [$0] } ?? [])).joined(separator: " · ") }
 
     // MARK: The kind
 

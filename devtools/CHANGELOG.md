@@ -24,8 +24,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `feature` stay as typed, and Esc gives back the letters. Nothing typed there is kept.
 - **Thirty days in three numbers**: keyboards switched for you, how often you changed one back, masked pastes; and one
   suggestion when you keep changing the same app to the same keyboard. Counted on this Mac only, never what you type or copy.
-- **The original can be copied again after a translation**: "Copy original" on its card in the translate panel, all of it even
-  when the card shows only the beginning; and on the card after ⌘C, the way back once the translation was copied.
+- **Both the original and its translation can be copied**, back and forth: on the card after ⌘C a copy button stands right after the last
+  word of each, and so does the pencil; the card stays, and the original comes back with its formatting. The same with a decoded value.
+  In the translate panel, "Copy original" copies all of it even when the card shows only the beginning.
 
 ### Changed
 - The translate and decode panel is wider and taller, with larger words and more room around them.
