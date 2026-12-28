@@ -12,8 +12,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - **Copy as usual, and a small card beside the pointer shows what you copied**, with its translation or what it decodes to right
-  under it, without a press. Secrets show as dots. Ordinary text shows for two seconds; a result stays long enough to read. The
-  card waits while the pointer is on it, never takes the keyboard, and needs no permission. ⌘C itself is untouched.
+  under it, without a press. Secrets show as dots. Ordinary text shows for five seconds; a result stays long enough to read. The
+  card stays while you click and type elsewhere, waits while the pointer is on it, never takes the keyboard, and needs no permission. ⌘C itself is untouched.
+- Text already in your language gets **a button for each language**: English, Chinese, Japanese, Korean and French, or any of ten picked in
+  Clipboard › Settings. Press one and it comes in the same card; press another to change it.
 - The translation that comes by itself is Apple's, made on this Mac. Claude Haiku and OpenRouter get a copied text only when you
   press. **Listen**, **Copy** and **More** are under the result; copied files have **Send**.
 - **Mask**, for a secret, puts a masked copy on the clipboard, so ⌘V pastes it hidden. **Use the real one** beside it brings the

@@ -1758,6 +1758,14 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .told-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .told-bar[hidden]{display:none}
 .told-bar .seg{flex-wrap:wrap}
+/* Languages with a button on the card after ⌘C: any number of them, on or off. */
+#copyCard .krow2.lang-row{display:block}
+.lang-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.lang-pick button{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 10px;border:1px solid var(--line);border-radius:var(--r-ctrl);background:none;color:var(--mute);font-size:12.5px;font-weight:500;cursor:pointer}
+.lang-pick button:hover{background:var(--hover)}
+.lang-pick button .i{display:none;width:12px;height:12px}
+.lang-pick button[aria-pressed=true]{border-color:var(--acc);background:var(--acc-soft);color:var(--ink)}
+.lang-pick button[aria-pressed=true] .i{display:block;color:var(--acc)}
 .told-bar .seg .i{width:14px;height:14px}
 .told-do{display:flex;gap:8px;margin-left:auto}
 #set-told .told-day{margin:22px 0 4px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:13.5px;font-weight:650}
@@ -4601,10 +4609,13 @@ function copyPaint(c) {
   const row = (id, name, note, on, more) => `<div class="krow2"><label class="kt" for="${id}">${esc(name)}</label>${note ? `<span class="kfx">${esc(note)}</span>` : ''}<button class="tgl" type="button" role="switch" aria-checked="${on}" id="${id}" ${more}></button></div>`;
   box.innerHTML = `<h2 class="card-h" id="ksCopy">${esc(L('After you copy', 'Sau khi chép'))}<kbd>⌘C</kbd></h2>`
     + row('copyOn', L('Show what was copied', 'Hiện thứ vừa chép'), L('with its translation or decoding below; secrets are hidden', 'kèm bản dịch hoặc giải mã ngay bên dưới; bí mật thì che'), c.on, 'data-copy-on')
+    + (c.on && c.langs?.length ? `<div class="krow2 lang-row"><span class="kt" id="copyLangW">${esc(L('Buttons to translate into', 'Nút dịch sang'))}</span><div class="lang-pick" role="group" aria-labelledby="copyLangW">${c.langs.map(l => `<button type="button" id="copyLang-${l.id}" data-copy-lang="${l.id}" aria-pressed="${l.on}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${esc(l.name)}</button>`).join('')}</div></div>` : '')
     + (c.on ? c.apps.map((a, i) => row('copyApp' + i, a.name, !a.on ? L('off here', 'đang tắt ở app này') : a.rarer.length ? L(`shows less often, because you close it: ${a.rarer.join(', ')}`, `tự hiện thưa hơn vì bạn hay đóng: ${a.rarer.join(', ')}`) : '', a.on, `data-copy-app="${esc(a.id)}"`)).join('') : '');
   if (at) document.getElementById(at)?.focus({ preventScroll: true });
 }
 $('#copyCard').onclick = e => {
+  const lang = e.target.closest('[data-copy-lang]');
+  if (lang) return clipSend({ copyLang: lang.dataset.copyLang, on: lang.getAttribute('aria-pressed') !== 'true' });
   const t = e.target.closest('[role=switch]'); if (!t) return;
   const on = t.getAttribute('aria-checked') !== 'true';
   clipSend(t.dataset.copyApp ? { copyApp: t.dataset.copyApp, on } : { copyButton: on });
@@ -10647,7 +10658,7 @@ function usagePaint(u) {
   heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), big: nInt(u.events), unit: L('events', 'sự kiện'),
     subs: [[L('Selections', 'Bôi đen'), nInt(sel.total)], [L('Opened Dev Buddy', 'Mở Dev Buddy'), nInt(p.opens)]], ctx: since && L('Since ' + since, 'Từ ' + since) });
   const c = u.copy, copyRows = (rows, name) => usTable([['', 0], [L('Shown', 'Hiện'), 1], [L('Used', 'Dùng'), 1], [L('Closed', 'Đóng tay'), 1]], rows.map(r => [name(r.key), nInt(r.shown), nInt(r.used), nInt(r.closed)]));
-  const copyKind = k => ({ translate: L('Translate', 'Dịch'), mask: L('Mask', 'Che'), send: L('Send', 'Gửi'), decode: L('Decode', 'Giải mã'), plain: L('Only shown', 'Chỉ hiện') })[k] || k, hot = id => HOT[id]?.label || HOT_DEFAULT[id].label;
+  const copyKind = k => ({ translate: L('Translate', 'Dịch'), mask: L('Mask', 'Che'), send: L('Send', 'Gửi'), decode: L('Decode', 'Giải mã'), reverse: L('Other languages', 'Dịch sang tiếng khác'), plain: L('Only shown', 'Chỉ hiện') })[k] || k, hot = id => HOT[id]?.label || HOT_DEFAULT[id].label;
   const insight = usInsight(u);
   const kpi = (label, value, note) => `<div class="us-kpi"><small>${esc(label)}</small><b>${esc(value)}</b><em>${esc(note || '')}</em></div>`;
   const outcomes = ['decode', 'translate', 'timeout', 'dismissed'].map(k => ({ key: k, n: b[k] || 0 })).filter(r => r.n);

@@ -151,7 +151,7 @@ final class ClipController: NSObject {
             self?.onOpenTool?(tool, source)
         }
         observeLockAndSleep()
-        selectionWatcher.onActivity = { [weak self] in self?.badge.hide() }
+        selectionWatcher.onActivity = { [weak self] in self?.badge.activity() }
         selectionWatcher.onMouseDown = { [weak self] in self?.translatePanel.closeIfPassive() }
         selectionWatcher.onSelection = { [weak self] text in self?.selectionChanged(text) }
         selectionWatcher.readByCopy = { [weak self] in
@@ -284,6 +284,9 @@ final class ClipController: NSObject {
         }
         else if let on = body["copyButton"] as? Bool { copyMemory.on = on; if !on { badge.hide() } }
         else if let app = body["copyApp"] as? String, app.count < 200, let on = body["on"] as? Bool { copyMemory.set(app, on: on) }
+        else if let id = body["copyLang"] as? String, let lang = TranslateLang(rawValue: id), Self.copyLangOrder.contains(lang), let on = body["on"] as? Bool {
+            copyLangs = copyLangs.filter { $0 != lang } + (on ? [lang] : [])
+        }
         else if let text = body["tryCopy"] as? String, text.count < 500 {
             copySeen += 1; showCopy(.translate, text, [], BadgeNote(symbol: CopyKind.plain.symbol, head: text), nil, app: "")
         }   // the start page's sentence, copied on that page
@@ -507,6 +510,7 @@ final class ClipController: NSObject {
     private func showCopy(_ wanted: CopyKind, _ text: String, _ files: [URL], _ note: BadgeNote, _ decoded: Decoded?, app: String) {
         // Said already by the panel that opened on it.
         if !text.isEmpty, translatePanel.isShowing, translatePanel.currentSource == text { return }
+        let wanted = wanted == .reverse && copyLangs.isEmpty ? .plain : wanted
         // Closed by hand too often here: first without the result, then not at all.
         guard let kind = [wanted, .plain].first(where: { kind in
             var habit = copyMemory.habit(kind, app)
@@ -523,6 +527,7 @@ final class ClipController: NSObject {
             case .decode: self?.openDecoded(text)
             case .send: self?.onSend?(files)
             case .mask: self?.maskCopied(text, note.head)
+            case .reverse: break   // a button for each language, below
             case .plain: break
             }
         }
@@ -532,6 +537,7 @@ final class ClipController: NSObject {
         switch kind {
         case .plain: break
         case .send, .mask: parts = [press]
+        case .reverse: parts = languageParts(text, note)
         case .translate:
             if here { note.result = .loading(L("Translating…", "Đang dịch…")) } else { parts = [press] }
         case .decode:
@@ -540,7 +546,7 @@ final class ClipController: NSObject {
                 parts = [copyResult(decoded.copy), Self.expand { [weak self] in self?.openDecoded(text) }]
             } else { parts = [press] }
         }
-        badge.show(parts, note: note, about: text, stay: parts.isEmpty || kind == .decode ? note.stay : 4,
+        badge.show(parts, note: note, about: text, stay: parts.isEmpty || kind == .decode ? note.stay : SelectionBadge.pressLifetime,
                    menu: { [weak self] in app.isEmpty ? nil : self?.copyMenu(app) }) { [weak self] outcome, ms in
             guard let self else { return }
             UsageLog.shared.log("copy.outcome", ["kind": kind.rawValue, "app": app, "outcome": outcome, "ms": ms])
@@ -550,22 +556,66 @@ final class ClipController: NSObject {
             self.copyMemory.keep(habit, kind, app)
         }
         UsageLog.shared.log("copy.shown", ["kind": kind.rawValue, "app": app])
-        guard here else { return }
-        let mine = copySeen
+        if here { translateInCard(text, note, from: from, to: to) }
+    }
+
+    /// Apple's translation, on this Mac, under what was copied. `others`: the languages stay there to press.
+    private func translateInCard(_ text: String, _ note: BadgeNote, from: TranslateLang, to: TranslateLang, others: Bool = false) {
+        cardTurn += 1
+        let mine = copySeen, turn = cardTurn
+        var note = note
+        note.result = .loading(L("Translating…", "Đang dịch…"))
+        var languages = others ? languageParts(text, note, current: to) : []
+        if badge.note?.result != note.result || others { badge.update(languages, note: note) }
         Task { [weak self] in
             guard let self else { return }
             let result = try? await self.appleTranslator.translate(text, from: from, to: to)
-            guard mine == self.copySeen, self.badge.note != nil, self.badge.shownText == text else { return }
+            guard mine == self.copySeen, turn == self.cardTurn, self.badge.note != nil, self.badge.shownText == text else { return }
+            let open = { [weak self] in _ = self?.translateText(text) }
             if let result {
                 self.tabCache[.apple] = (text, from.rawValue + ">" + to.rawValue, result, [])
                 self.onDid?(.translate)
                 note.result = .text(result)
-                self.badge.update([self.listen(text, from), self.copyResult(result), Self.expand { [weak self] in self?.translateText(text) }], note: note)
+                var actions = [self.listen(others ? result : text, others ? to : from), self.copyResult(result), Self.expand(open)]
+                for i in actions.indices { actions[i].line = 9 }   // under the languages
+                self.badge.update(languages + actions, note: note)
             } else {   // the language is not on this Mac yet: the panel says how to get it, once asked
                 note.result = .none
-                self.badge.update([press], note: note)
+                var more = others ? Self.expand(open) : Self.copyPart(.translate, act: open)
+                more.line = 9
+                languages = others ? self.languageParts(text, note) : []
+                self.badge.update(languages + [more], note: note)
             }
         }
+    }
+    private var cardTurn = 0
+    /// The text last sent into another language, and which: the panel goes that way too.
+    private var reversed: (text: String, to: TranslateLang)?
+
+    private func languageParts(_ text: String, _ note: BadgeNote, current: TranslateLang? = nil) -> [BadgePart] {
+        Self.languageParts(copyLangs, current: current) { [weak self] to in
+            guard let self else { return }
+            self.reversed = (text, to)
+            if self.engines.contains(.apple), text.count <= Self.translateAtOnce { self.translateInCard(text, note, from: self.targetLang, to: to, others: true) }
+            else { self.badge.hide(); self.translateText(text) }
+        }
+    }
+    /// A button for each language, five on a line.
+    static func languageParts(_ langs: [TranslateLang], current: TranslateLang? = nil, act: @escaping (TranslateLang) -> Void) -> [BadgePart] {
+        langs.enumerated().map { i, lang in
+            BadgePart(icon: i == 0 ? BadgePart.symbol("translate") : nil, title: lang.shortName, look: lang == current ? .accent : .plain,
+                      about: L("Translate to \(lang.name)", "Dịch sang \(lang.name)"), outcome: "used", stays: true, line: i / 5) { act(lang) }
+        }
+    }
+
+    /// The languages with a button on the card, in the order they stand there.
+    private static let copyLangOrder: [TranslateLang] = [.en, .zh, .ja, .ko, .fr, .de, .es, .th, .id, .ru]
+    private var copyLangs: [TranslateLang] {
+        get {
+            let kept = defaults.stringArray(forKey: "copy.langs") ?? ["en", "zh", "ja", "ko", "fr"]
+            return Self.copyLangOrder.filter { kept.contains($0.rawValue) && $0 != targetLang }
+        }
+        set { defaults.set(newValue.map(\.rawValue), forKey: "copy.langs") }
     }
 
     /// Longer ones wait for a press: nobody reads a page in a small card.
@@ -597,7 +647,7 @@ final class ClipController: NSObject {
     private func maskCopied(_ text: String, _ head: String) {
         guard let masked = CopySecret.masked(text) else { return }
         watcher.write(masked)
-        badge.show(Self.maskedParts { [weak self] in self?.watcher.write(text); UsageLog.shared.log("copy.real") }, note: BadgeNote(symbol: "lock", head: head), about: text, stay: SelectionBadge.lifetime, keepPlace: true) { _, _ in }
+        badge.show(Self.maskedParts { [weak self] in self?.watcher.write(text); UsageLog.shared.log("copy.real") }, note: BadgeNote(symbol: "lock", head: head), about: text, stay: SelectionBadge.pressLifetime, keepPlace: true) { _, _ in }
     }
 
     /// On a right click: not in this app, or not at all.
@@ -621,7 +671,9 @@ final class ClipController: NSObject {
 
     /// For Clip › Settings.
     private func copyState() -> [String: Any] {
-        ["on": copyMemory.on, "apps": copyMemory.apps.prefix(12).map { a -> [String: Any] in
+        ["on": copyMemory.on,
+         "langs": targetLang == .en ? [] : Self.copyLangOrder.filter { $0 != targetLang }.map { ["id": $0.rawValue, "name": $0.shortName, "on": copyLangs.contains($0)] as [String: Any] },
+         "apps": copyMemory.apps.prefix(12).map { a -> [String: Any] in
             ["id": a.id, "name": Self.appName(a.id), "on": !a.off, "rarer": a.off ? [String]() : a.rarer.map(\.title)]
         }]
     }
@@ -645,8 +697,8 @@ final class ClipController: NSObject {
     private func translate(_ source: String) async {
         translateGeneration += 1
         let generation = translateGeneration
-        let from = TranslateLang.resolve(source, preference: sourceLang)
-        let to = targetLang
+        let back = source == reversed?.text && reversed?.to != targetLang ? reversed?.to : nil   // asked for from the card after a copy
+        let from = back != nil ? targetLang : TranslateLang.resolve(source, preference: sourceLang), to = back ?? targetLang
         let pair = from.rawValue + ">" + to.rawValue
         let direction = "\(from.name) → \(to.name)"
         let entry = from == .en ? WordLookup.lookup(source) : nil

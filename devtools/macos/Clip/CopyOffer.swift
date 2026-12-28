@@ -6,7 +6,7 @@ import Foundation
 
 /// What the card has to say about a copy. `plain`: only what was copied.
 enum CopyKind: String, CaseIterable {
-    case translate, mask, send, decode, plain
+    case translate, mask, send, decode, reverse, plain   // reverse: the reader's own language, into another
 
     var title: String {
         switch self {
@@ -14,6 +14,7 @@ enum CopyKind: String, CaseIterable {
         case .mask: L("Mask", "Che")
         case .send: L("Send", "Gửi")
         case .decode: L("Decode", "Giải mã")
+        case .reverse: L("Translate to other languages", "Dịch sang tiếng khác")
         case .plain: L("What was copied", "Thứ vừa chép")
         }
     }
@@ -24,6 +25,7 @@ enum CopyKind: String, CaseIterable {
         case .mask: L("Mask the secret you copied, so ⌘V pastes it hidden", "Che bí mật vừa chép, ⌘V sẽ dán bản đã che")
         case .send: L("Send the copied files to another Mac", "Gửi tệp vừa chép sang máy khác")
         case .decode: L("Decode what you copied", "Giải mã đoạn vừa chép")
+        case .reverse: L("Translate to other languages", "Dịch sang tiếng khác")
         case .plain: L("What was copied", "Thứ vừa chép")
         }
     }
@@ -33,6 +35,7 @@ enum CopyKind: String, CaseIterable {
         case .mask: "eye.slash"
         case .send: "paperplane"
         case .decode: "curlybraces"
+        case .reverse: "translate"
         case .plain: "doc.on.clipboard"
         }
     }
@@ -96,7 +99,16 @@ enum CopyRules {
         if decoded?.kind == "JWT" { return .decode }    // also a token, but reading it is what people copy one for
         if CopySecret.masked(text) != nil { return .mask }
         if decoded != nil { return .decode }
-        return foreign(text, target: target) ? .translate : nil
+        return foreign(text, target: target) ? .translate : own(text, target: target) ? .reverse : nil
+    }
+
+    /// Words in the language everything is translated into: the other way is worth a button, never a translation by itself.
+    /// With English as that language nothing says which other one is wanted.
+    static func own(_ text: String, target: String) -> Bool {
+        let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard target != "en", s.contains(where: \.isLetter), !isCode(s), !CopySecret.isBarePassword(s), !s.contains("://") else { return false }
+        if target == "vi", vietnameseWords(s) >= 0.2 { return true }
+        return s.split(whereSeparator: \.isWhitespace).count >= 3 && TranslateOffer.dominant(s)?.hasPrefix(target) == true
     }
 
     // MARK: Foreign text
