@@ -69,7 +69,7 @@ The panel opens by itself, on **Start**: four things to try, with only the basic
 
 No permission is asked at launch. A card asks when you press something that needs one, and says what works without it:
 
-- **Accessibility:** paste for you and read the text you select.
+- **Accessibility:** paste for you and read the text you select. macOS 27.0 to 27.2 calls it “Device Control and Data Access”, 27.3 and later “System & App Protection Override”. From 27.3 on you add Dev Buddy with **+** and macOS shows a red warning, because the permission covers the whole Mac; the card leads you through it. “Choose Apps” is not enough to paste. A permission you gave earlier goes on working.
 - **Screen Recording:** only if you switch on tasks for the [floating buddy](#floating-buddy-experimental). Nothing else uses it.
 - **Microphone and Speech Recognition:** only when you talk to the floating buddy, asked the first time you click its microphone, hold its key, or start talking back and forth. Voice calls use the microphone too.
 - **Automation (Finder):** which files you selected, when you press the send-file shortcut. Asked the first time.

@@ -3101,7 +3101,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <button type="button" class="btn sm" id="usClear"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Delete all…</button>
     </div>
     <div id="usBody" aria-live="polite"><p class="us-empty">Loading…</p></div>
-    <p class="us-note">Selections are counted only when Decode on selection is on, Accessibility is allowed, and the text is selected with the mouse (up to 5,000 characters). In Telegram the selection is read with ⌘C and the clipboard is put back.</p>
+    <p class="us-note">Selections are counted only when Decode on selection is on, Dev Buddy may type and click for you (Settings › Permissions), and the text is selected with the mouse (up to 5,000 characters). In Telegram the selection is read with ⌘C and the clipboard is put back.</p>
     <p class="set-err" id="usErr" role="alert" hidden></p>
   </section>
 </main>
@@ -3630,7 +3630,7 @@ const VI_STATIC = {
   "Export CSV": "Xuất CSV",
   "Delete all…": "Xoá hết…",
   "Loading…": "Đang tải…",
-  "Selections are counted only when Decode on selection is on, Accessibility is allowed, and the text is selected with the mouse (up to 5,000 characters). In Telegram the selection is read with ⌘C and the clipboard is put back.": "Chỉ đếm lần bôi đen khi bật Giải mã khi bôi đen, đã cấp quyền Accessibility, và bôi đen bằng chuột (tối đa 5.000 ký tự). Trong Telegram, chữ được đọc bằng ⌘C rồi trả lại clipboard như cũ.",
+  "Selections are counted only when Decode on selection is on, Dev Buddy may type and click for you (Settings › Permissions), and the text is selected with the mouse (up to 5,000 characters). In Telegram the selection is read with ⌘C and the clipboard is put back.": "Chỉ đếm lần bôi đen khi bật Giải mã khi bôi đen, Dev Buddy được phép gõ và bấm hộ (Cài đặt › Quyền), và bôi đen bằng chuột (tối đa 5.000 ký tự). Trong Telegram, chữ được đọc bằng ⌘C rồi trả lại clipboard như cũ.",
   "The AI port and MCP share this number. MCP is at /mcp on the same process. A new port is used after the server starts again.": "Cổng AI và MCP dùng chung một số. MCP nằm ở /mcp trên cùng process. Cổng mới có hiệu lực sau khi server khởi động lại.",
   "Copy MCP address": "Chép địa chỉ MCP",
   "Restart AI port": "Khởi động lại cổng AI",
@@ -4509,7 +4509,7 @@ function clipPaint() {
   if (st.paused) warn.push(L('Paused: anything you copy now is not recorded.', 'Đang tạm dừng: những gì bạn chép lúc này không được ghi.'));
   if (st.hotKeyMissing) warn.push(L(`${esc(st.shortcut)} is taken by another app, so you can only pick clips here.`, `${esc(st.shortcut)} đang bị app khác chiếm, chỉ chọn được ở đây.`));
   if (st.clipboardDenied) warn.push(L('macOS is blocking clipboard access: System Settings › Privacy &amp; Security.', 'macOS đang chặn đọc clipboard: Cài đặt › Quyền riêng tư &amp; Bảo mật.'));
-  if (st.autoPaste && st.needsAccessibility) warn.push(L('Accessibility permission is needed to auto-paste and translate selected text. <button class="btn sm" type="button" data-clip="grant">Grant permission</button>', 'Cần quyền Trợ năng để tự dán và dịch chữ đang bôi đen. <button class="btn sm" type="button" data-clip="grant">Cấp quyền</button>'));
+  if (st.autoPaste && st.needsAccessibility) warn.push(L('Dev Buddy may not paste and translate selected text for you yet. <button class="btn sm" type="button" data-clip="grant">Grant permission</button>', 'Dev Buddy chưa được phép tự dán và dịch chữ đang bôi đen. <button class="btn sm" type="button" data-clip="grant">Cấp quyền</button>'));
   $('#clipWarn').innerHTML = warn.map(w => `<div class="clip-warn">${w}</div>`).join('');
   clipRail(st);
   const paste = st.autoPaste && !st.needsAccessibility;
@@ -11022,7 +11022,7 @@ function labPaint() {
   }
   if (s.buddyPicks !== labPicks) { labPicks = s.buddyPicks; labSend({ looks: true }) }
   // One line here; the asking itself happens on Settings › Permissions.
-  const lack = [!s.screen && L('Screen Recording', 'Ghi màn hình'), !s.accessibility && L('Accessibility', 'Trợ năng')].filter(Boolean);
+  const lack = [!s.screen && L('Screen Recording', 'Ghi màn hình'), !s.accessibility && ((s.perms || []).flatMap(g => g.rows).find(p => p.id === 'accessibility')?.name || L('Accessibility', 'Trợ năng'))].filter(Boolean);
   $('#labPerm').hidden = !tasks || !lack.length;
   $('#labPermFx').textContent = '! ' + L('Needs ', 'Cần ') + lack.join(' · ');
 }
@@ -11061,7 +11061,7 @@ function permPaint() {
   const word = p => p.state === 'on' ? ['on', '✓', L('Granted', 'Đã cấp')]
     : p.id === 'keys' ? ['need', '!', L('Locked', 'Đang khoá')]
     // Accessibility and Screen Recording have no "no" button: off there only means not switched on yet.
-    : lacks(p) ? ['need', '!', p.state === 'off' && !['accessibility', 'screen'].includes(p.id) ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')]
+    : lacks(p) ? ['need', '!', p.few ? L('A few apps only', 'Mới vài app') : p.state === 'off' && !['accessibility', 'screen'].includes(p.id) ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')]
     : p.state === 'off' ? ['', '✕', L('Refused', 'Đã từ chối')] : ['', '◷', L('Asked on first use', 'Hỏi khi dùng')];
   const line = p => !p.uses.length ? L('No feature uses it now', 'Chưa tính năng nào đang dùng')
     : (p.state === 'off' || lacks(p) ? L('Not working: ', 'Chưa chạy được: ') : L('Used by: ', 'Dùng cho: ')) + p.uses.join(', ');

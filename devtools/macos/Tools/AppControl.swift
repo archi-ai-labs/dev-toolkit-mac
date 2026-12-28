@@ -360,7 +360,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
         if body["grant"] as? String == "keys" { Permissions.unlockKeys(); return reply() }
         if let kind = (body["grant"] as? String).flatMap(PermKind.init) {
             if Permissions.how(kind) == .stale { return Permissions.startOver { reply() } }
-            return Permissions.request(kind) { reply() }
+            return PermissionCard.shared.grant(kind) { reply() }
         }
         reply()
     }

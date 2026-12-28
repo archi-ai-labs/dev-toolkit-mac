@@ -4,12 +4,51 @@ import Foundation
 // should do about it. Pure rules: the live
 // side (asking macOS, reading the answers, the page) is Tools/Permissions.swift, the one place the app asks.
 
+/// Where macOS keeps the permission to press keys and read other apps. macOS 27 moved it twice, under a new name each time.
+enum AxPane: Equatable {
+    /// macOS 26 and earlier: "Accessibility", with a switch.
+    case accessibility
+    /// 27.0 to 27.2: "Device Control and Data Access", with a switch.
+    case device
+    /// 27.3 and later: "System & App Protection Override". No question, no switch: the person adds the app with +, and
+    /// macOS shows a red warning. "Accessibility" there is only for assistive apps such as screen readers.
+    case override
+
+    static func of(_ v: OperatingSystemVersion) -> AxPane {
+        v.majorVersion < 27 ? .accessibility : v.majorVersion == 27 && v.minorVersion < 3 ? .device : .override
+    }
+    /// Tests and pictures set another one.
+    nonisolated(unsafe) static var current = of(ProcessInfo.processInfo.operatingSystemVersion)
+
+    var name: String {
+        switch self {
+        case .accessibility: L("Accessibility", "Trợ năng")
+        case .device: L("Device Control and Data Access", "Điều khiển thiết bị và truy cập dữ liệu")
+        case .override: L("System & App Protection Override", "Ghi đè biện pháp bảo vệ hệ thống & ứng dụng")
+        }
+    }
+}
+
+/// How far macOS lets Dev Buddy press keys and read other apps.
+enum AxGrant: Equatable {
+    case none
+    /// "Choose Apps" on macOS 27.3: a few apps only, and pressing keys is not part of it.
+    case few
+    case all
+
+    /// `trusted` alone is not enough since 27.3: it is also true for a few chosen apps. `everywhere`: macOS's answer for all
+    /// apps, nil before 27.3. A yes to `post` (may send keys) counts too, so a doubtful answer takes nothing away.
+    static func of(trusted: Bool, everywhere: Bool?, post: Bool) -> AxGrant {
+        !trusted ? .none : everywhere == false && !post ? .few : .all
+    }
+}
+
 enum PermKind: String, CaseIterable {
     case accessibility, screen, microphone, speech, notifications, automation
 
     var name: String {
         switch self {
-        case .accessibility: L("Accessibility", "Trợ năng")
+        case .accessibility: AxPane.current.name
         case .notifications: L("Notifications", "Thông báo")
         case .screen: L("Screen Recording", "Ghi màn hình")
         case .microphone: L("Microphone", "Micro")
@@ -140,5 +179,9 @@ enum PermRules {
         case .ask: .ask
         case .off: .settings
         }
+    }
+    /// For the button in the settings: on macOS 27.3 the card always leads the way to `accessibility`.
+    static func step(_ state: PermState, _ kind: PermKind) -> Step {
+        kind == .accessibility && AxPane.current == .override && state != .on ? .ask : step(state)
     }
 }
