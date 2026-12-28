@@ -179,7 +179,7 @@ let before = c.body
     run(&c, 1) { _ in .init(at: SIMD2(100, 0), waiting: true) }; check(c.doing == .wait && c.idle == 0, "waits while the Mac is busy")
     run(&c, 2) { _ in .init(at: SIMD2(100, 0), text: true) }; check(c.strength > 0.2 && c.strength < 0.4, "faint over text")
     run(&c, 2.5) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .sit, "sits down")
-    run(&c, 10) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .sleep && c.pace == 20 && !c.gone, "falls asleep")
+    run(&c, 10) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .sleep && c.pace == 60 && !c.gone, "falls asleep")
     run(&c, 14) { _ in .init(at: SIMD2(100, 0)) }; check(c.gone && c.strength == 0 && c.pace == 0, "is gone after a long rest, and nothing is drawn")
     run(&c, 0.5) { t in .init(at: SIMD2(100 + t * 100, 0)) }; check(!c.gone && c.strength == 1, "and back at the first move")
 }
@@ -225,8 +225,20 @@ do {
             foot.append(kind == .cat ? s.bones[4].b.y : s.pieces.first { $0.place.w == 3 }!.place.y)
         }
         check(c.doing == .sleep && high - low > 1.5 && high - low < 6 && step < 0.6, "the \(kind) breathes in its sleep (\(high - low), \(step) at a time)")
-        check(foot.max()! - foot.min()! < 0.05 && c.pace == 20 && c.strength > 0.7, "feet still, few pictures, to be seen (\(c.pace), \(c.strength))")
+        check(foot.max()! - foot.min()! < 0.05 && c.pace == 60 && c.strength > 0.7, "feet still, enough pictures to breathe smoothly, to be seen (\(c.pace), \(c.strength))")
     }
+}
+
+// While the Mac is busy it holds still and only looks again when it is time for something else; it still sits, sleeps and goes.
+for kind in Creature.Kind.allCases {
+    var c = Creature(at: SIMD2(200, 0), kind: kind), t: Float = 0, drawn = 0, did: [Creature.Doing] = [], frozen = 0
+    run(&c, 0.5) { t in .init(at: SIMD2(200 + t * 300, 0)) }
+    let rest = Creature.Input(at: SIMD2(350, 0))
+    while !c.gone, t < 60 {
+        let dt = c.holds ? (c.changesIn ?? 0) + 0.02 : 1 / 30; if c.holds { frozen += 1 }
+        t += dt; drawn += 1; c.step(dt, rest); if did.last != c.doing { did.append(c.doing) }
+    }
+    check(Array(did.suffix(3)) == [.rest, .sit, .sleep] && t > 24 && t < 27 && frozen > 2 && drawn < 300, "busy: the \(kind) sits, sleeps and goes in time, still in between (\(did), \(t), \(drawn) pictures)")
 }
 
 // Dizzy when the hand goes round and round, and only then.
@@ -288,6 +300,26 @@ do {
     c = Creature(at: SIMD2(70, 0), kind: .archi); var roared: Float?, struck: Float?, t: Float = 0
     while t < 7 { t += 1 / 60; let a = min(t, 2.4) * 10; c.step(1 / 60, .init(at: SIMD2(cos(a) * 70, sin(a) * 70))); if roared == nil, c.calls == 1 { roared = t }; if struck == nil, c.strikes == 1 { struck = t } }
     check(roared != nil && struck != nil && struck! - roared! > 1.2 && c.strikes == 1 && c.calls == 1, "made furious it roars first, then strikes once (\(roared ?? 0), \(struck ?? 0))")
+    // The lightning leaves a hand that points at the pointer, never its body, whichever side the pointer is on and even with its back turned.
+    for i in 0..<16 {
+        let a = Float(i) * .pi / 8, way = SIMD2(cos(a), sin(a)); var t: Float = 0
+        func free(_ from: SIMD2<Float>, _ to: SIMD2<Float>) -> Bool {   // past its trunk, and the hand nearer than the middle of its body
+            let chest = Creature.foot - SIMD2(0, 20), d = to - from, k = min(max(simd_dot(chest - from, d) / simd_length_squared(d), 0), 1)
+            return simd_distance(from + d * k, chest) > 7 && simd_distance(from, to) < simd_distance(chest, to)
+        }
+        var c = Creature(at: SIMD2(70, 0), kind: .archi)
+        while c.reeling == 0, t < 5 { t += 1 / 60; c.step(1 / 60, .init(at: SIMD2(cos(t * 10), sin(t * 10)) * 70)) }
+        let from = SIMD2(cos(t * 10), sin(t * 10)) * 70; run(&c, 1.6) { t in .init(at: from + way * min(t * 600, 300)) }
+        check(c.strikes == 1 && free(c.shape().muzzle, Creature.foot + from + way * 300 - c.body), "the lightning leaves its hand (\(i * 22)°)")
+        c = Creature(at: .zero, kind: .archi); run(&c, 0.85) { t in .init(at: way * t * 300) }; run(&c, 0.25) { _ in .init(at: way * 255) }
+        var before = c.shape(), worst: Float = 0, bolts = 0
+        for k in 0..<50 {
+            c.step(1 / 120, .init(at: way * 255, pressed: k < 6)); let now = c.shape(), bolt = now.pieces.filter { $0.place.w == 43 }; bolts = max(bolts, bolt.count)
+            for n in [Float(14), 15] { let p = now.pieces.first { $0.place.w == n }!, q = before.pieces.first { $0.place.w == n }!; worst = max(worst, simd_distance(SIMD2(p.place.x, p.place.y), SIMD2(q.place.x, q.place.y))) }
+            before = now
+        }
+        check(worst < 9 && bolts > 0 && (sin(c.chest) > -0.5 || bolts == 9), "a click: its hand does not jump (\(worst)), and one bolt from behind (\(bolts))")
+    }
 }
 
 try? FileManager.default.removeItem(at: root)

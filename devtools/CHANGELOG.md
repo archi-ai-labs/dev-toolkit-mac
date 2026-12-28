@@ -17,6 +17,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   macOS shows a red warning, what Dev Buddy uses the permission for, and that Cancel is an answer. A permission you gave
   earlier goes on working.
 - Settings › Permissions leads to the same steps on 27.3.
+- **The companion beside the pointer sleeps quietly.** Its z's stand beside its head and no longer rise. While the Mac is busy it
+  holds quite still instead of moving a few times a second.
 
 ### Fixed
 
@@ -24,6 +26,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   settings now say that it covers a few apps only.
 - On macOS 27.3 Dev Buddy no longer clears an old permission by itself: macOS does not ask again there. The card shows how to
   take it off the list and add it again.
+- The companion beside the pointer no longer stutters in its sleep: it was drawn 20 times a second, and 8 while the Mac was busy.
+- Archi beside the pointer: with its back to you, or with the pointer right above or below it, the lightning came out of its
+  body. It now lifts one arm, and the lightning leaves that hand.
 
 ## [1.33.0] — 2026-12-28
 

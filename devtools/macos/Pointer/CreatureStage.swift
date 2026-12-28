@@ -14,7 +14,7 @@ import QuartzCore
     var sounds = false
     private let voice = CreatureVoice()
     private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
-    private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snores: [CALayer] = [], stars: [CALayer] = [], link: CADisplayLink?, monitors: [Any] = []
+    private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), snores: [CALayer] = [], stars: [CALayer] = [], link: CADisplayLink?, later: Timer?, monitors: [Any] = []
     private var strike: BoltStrike?, muzzle = CGPoint.zero   // Archi's lightning, and the hand it leaves from, on the screen
     private var scrolled: Float = 0, louder = false
     private var last: CFTimeInterval = 0, looked: CFTimeInterval = 0, seed: Int32?
@@ -46,7 +46,7 @@ import QuartzCore
         monitors.forEach(NSEvent.removeMonitor); monitors = []; volume?.stop(); volume = nil
         close(); creature = nil; mark = nil; calls = []; turns = 0
     }
-    private func close() { strike?.close(); strike = nil; link?.invalidate(); link = nil; window?.orderOut(nil); window = nil }
+    private func close() { strike?.close(); strike = nil; later?.invalidate(); later = nil; link?.invalidate(); link = nil; window?.orderOut(nil); window = nil }
 
     /// Shows for some seconds what happens while the Mac is busy.
     func pretendWaiting(_ seconds: Double) { pretend = CACurrentMediaTime() + seconds; felt() }
@@ -77,10 +77,15 @@ import QuartzCore
         animal.bounds = CGRect(x: 0, y: 0, width: Creature.side, height: Creature.side); animal.drawableSize = CGSize(width: (Creature.side * scale).rounded(), height: (Creature.side * scale).rounded())
         animal.anchorPoint = CGPoint(x: CGFloat(Creature.foot.x) / Creature.side, y: 1 - CGFloat(Creature.foot.y) / Creature.side)
         view.layer?.addSublayer(animal)
-        snores = [CALayer(), CALayer(), CALayer()]; let z = CreatureArt.snore(scale: scale)
+        snore = CALayer(); snores = [CALayer(), CALayer(), CALayer()]; let z = CreatureArt.snore(scale: scale)
         for (l, p) in [(bubble, nil)] + snores.map({ ($0, z) }) {
-            l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = scale; l.contents = p; l.opacity = 0; animal.addSublayer(l)
+            l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = scale; l.contents = p; l.opacity = 0; (p == nil ? animal : snore).addSublayer(l)
         }
+        for (i, l) in snores.enumerated() {   // small beside the head, larger farther away
+            let u = 0.12 + 0.3 * Double(i), size = 0.5 + 0.65 * u
+            l.position = CGPoint(x: u * 17 + sin(u * 7) * 2.2, y: u * 38); l.setAffineTransform(.init(scaleX: size, y: size)); l.opacity = 1
+        }
+        snore.opacity = 0; animal.addSublayer(snore)
         let star = CreatureArt.star(scale: scale)
         stars = (0..<3).map { _ in
             let l = CALayer(); l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = scale; l.contents = star; l.opacity = 0; animal.addSublayer(l); return l
@@ -133,10 +138,9 @@ import QuartzCore
             animal.position = CGPoint(x: whole(CGFloat(c.body.x)), y: whole(screen.frame.height - CGFloat(c.body.y)))
             let top = CGPoint(x: CGFloat(shape.top.x), y: Creature.side - CGFloat(shape.top.y))
             bubble.position = CGPoint(x: top.x - 6, y: top.y + 17);
-            for (i, l) in snores.enumerated() where c.lie > 0.01 || l.opacity > 0 {   // small beside the head, larger as they rise, then gone
-                let u = (now / 3.6 + Double(i) / 3).truncatingRemainder(dividingBy: 1), size = 0.5 + 0.65 * u
-                l.position = CGPoint(x: top.x + 11 + u * 17 + sin(u * 7) * 2.2, y: top.y - 3 + u * 38); l.setAffineTransform(.init(scaleX: size, y: size)); l.opacity = c.lie < 0.02 ? 0 : c.lie * Float(min(1, u * 6) * min(1, (1 - u) * 2.6))
-            }
+            // The z's stand beside its head. They do not rise, and do not go up and down with its breath either.
+            if c.lie < 0.99 { snore.position = CGPoint(x: top.x + 11, y: top.y - 3) }
+            snore.opacity = c.lie < 0.02 ? 0 : c.lie
             for (i, l) in stars.enumerated() where c.dizzy > 0 || l.opacity > 0 {   // round the head, smaller behind it; none for Archi, which is angry, not dizzy
                 let a = now * 4.4 + Double(i) * 2.094, near = 0.85 + 0.2 * sin(a)
                 l.position = CGPoint(x: top.x + cos(a) * 19, y: top.y - 5 - sin(a) * 5); l.setAffineTransform(.init(scaleX: near, y: near)); l.opacity = kind == .archi ? 0 : c.dizzy * (sin(a) < -0.3 ? 0.55 : 1)
@@ -153,10 +157,16 @@ import QuartzCore
                                 finger: { [weak self] in self?.muzzle ?? .zero }, pointer: { [weak self] in self?.pointer ?? .zero })
         }
         if c.calls != called, sounds { voice.say(kind) }
-        // In trouble: 30 pictures while it runs, and a slow tail. 30 is a whole part of both 60 and 120; at 40 a screen with
-        // 60 a second stays at 60.
-        let pace = Ease.now == .full ? c.pace : min(c.pace, c.pace > 60 ? 30 : 8)
+        // In trouble: 30 pictures while it does something, and else it holds quite still: a few pictures a second only look like a Mac that
+        // stutters. It looks again when it is time to sit down, to sleep or to go. 30 is a whole part of both 60 and 120; at 40 a
+        // screen with 60 a second stays at 60.
+        let still = Ease.now > .full && c.holds, pace = still ? 0 : Ease.now == .full ? c.pace : min(c.pace, 30)
         link.isPaused = pace == 0
+        later?.invalidate(); later = nil
+        if still, let wait = c.changesIn {
+            let t = Timer(timeInterval: Double(wait) + 0.02, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.link?.isPaused = false } }   // `last` stays: the time has passed
+            RunLoop.main.add(t, forMode: .common); later = t
+        }
         if pace > 0 { link.preferredFrameRateRange = pace > 60 ? CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) : CAFrameRateRange(minimum: pace * 0.8, maximum: pace * 1.2, preferred: pace) }
     }
 

@@ -41,6 +41,9 @@ struct Creature {
     /// Archi does not reel: it roars, and then strikes the pointer with lightning. How often it did, and when in its anger.
     private(set) var strikes = 0
     static let strikeAt: Float = 1.7
+    /// Which arm Archi points with: less than 0 the one on the left of the picture. Changes only when the pointer is clearly on the other side.
+    private(set) var arm: Float = 0.3
+    private var armTo: Float = 0.3
     /// 0...1: how much it sweats from hauling the chain; dries slowly.
     private(set) var sweat: Float = 0
     private var wound: Float = 0, handWay = SIMD2<Float>.zero, handWas: SIMD2<Float>?
@@ -79,12 +82,18 @@ struct Creature {
     var gone: Bool { idle > Self.goneAfter }
     var strength: Float { gone ? 0 : min(was.text ? 0.3 : 1, 1 - 0.88 * shy * (1 - 0.5 * pat) * (was.link ? 1 : 1 - 0.8 * lie)) }
     /// Pictures a second it needs: as many as the screen has while anything but the tail moves, few for the tail alone, none once gone.
+    /// Asleep enough to breathe evenly: that is all there is to see then, and it is gone in a quarter of a minute.
     var pace: Float {
         if gone { return 0 }
         let settled = !going && simd_length(speed) < 3 && doing != .pat && doing != .carry && doing != .dizzy && doing != .roll && spin == 0 && doing != .call && abs(turnRate) < 0.05 && abs(length - 1) < 0.01 && blown.allSatisfy { $0 < 0.02 }
             && [sit, lie, pat, carry, roll, wait, dizzy, shy].allSatisfy { $0 < 0.01 || $0 > 0.99 }
-        return !settled ? 120 : 20   // the tail goes about a pixel in a picture, and so does a sleeping belly
+        return !settled ? 120 : lie > 0.5 ? 60 : 20   // the tail goes about a pixel in a picture
     }
+
+    /// Nothing but its tail and its breath would move now.
+    var holds: Bool { pace > 0 && pace < 120 && sweat == 0 && !was.waiting }
+    /// Seconds until it does something else if the hand stays still: turns round, sits down, sleeps, is gone.
+    var changesIn: Float? { [0.4, Self.sitAfter, Self.sleepAfter, Self.goneAfter].first { $0 >= idle }.map { $0 - idle } }
 
     // MARK: Moving
 
@@ -131,6 +140,9 @@ struct Creature {
         sweat = eased(sweat, rolling > 0 ? 1 : 0, rolling > 0 ? 1.6 : 0.8, dt); if rolling == 0, sweat < 0.02 { sweat = 0 }
         if reeling > 0 || was.pressed { wound = 0 } else if abs(wound) > Self.turnsToReel * 2 * .pi { wound = 0; reeling = Self.reelTime; if kind == .archi { owed = 0; calls += 1; calling = 1.2; sinceCall = 0 } }
         dizzy = eased(dizzy, reeling > 0 && roll < 0.05 ? 1 : 0, 7, dt); if reeling == 0, dizzy < 0.005 { dizzy = 0 }
+
+        if abs(at.x - body.x) > 8 { armTo = at.x > body.x ? 0.3 : -0.3 }
+        arm += min(max(armTo - arm, -5 * dt), 5 * dt)
 
         // Aside or not: a short slow moment is enough; only a quick or a long way brings it back, so it does not come and go between two buttons.
         slowFor = simd_length(handWay) < 90 ? slowFor + dt : 0

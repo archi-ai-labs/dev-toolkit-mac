@@ -15,6 +15,8 @@ extension Creature {
         func smooth(_ t: Float) -> Float { let u = min(max(t, 0), 1); return u * u * (3 - 2 * u) }
         let hurry = min(max(length - 1, 0) / 0.5, 1), step = self.step, rage = max(dizzy, call), pound = roll, flame = smooth(self.flame)
         let seat = smooth(lie), strike = reeling > 0 ? smooth(min((Self.strikeAt + 0.3 - reeling) / 0.25, reeling / 0.35)) : 0
+        // With its back to the viewer a hand before its chest cannot be seen: it points past its body instead, or the bolt would leave its back.
+        let unseen = smooth((-sin(chest) - 0.1) / 0.3) * pat * (1 - carry) * (1 - roll)
         // The chain moves in heaves: slow while a hand takes hold, quick in the middle of the pull.
         let chainSide = -side, turned = spin * side, haul = turned - 0.35 * sin(2 * turned), heave = abs(sin(haul)) * pound
         let guards = max(sit, wait) * (1 - lie) * (1 - flame) * (1 - rage) * (1 - pound) * (1 - pat) * (1 - carry)
@@ -59,7 +61,10 @@ extension Creature {
             // On its throne: one fist under its chin, the other hand on the arm of the seat.
             palm = mix(palm, s > 0 ? [skull.x + 7, 8, skull.z - 9.6] : [7.5, -13.4, 16], seat)
             var hold = ground(chestFrame, palm), pz = palm.z
-            let taps = max(carry, pat * min(max(0.5 + s * chestFrame.s.y * 2 + s * simd_dot(hand, chestFrame.s) * 0.06, 0), 1)) * (1 - pound), mark = Self.foot + (was.at - body) - picture(shoulder, sz), aims = mark / max(simd_length(mark), 1), points = strike * min(max(0.5 + s * chestFrame.s.x * aims.x * 2, 0), 1)
+            let taps = max(carry, pat * min(max(0.5 + s * chestFrame.s.y * 2 + s * simd_dot(hand, chestFrame.s) * 0.06, 0), 1)) * (1 - pound), mark = Self.foot + (was.at - body) - picture(shoulder, sz)
+            // One arm, held a little away from the body when the pointer is right above or below.
+            var aims = mark / max(simd_length(mark), 1); aims = simd_normalize(aims + SIMD2(arm * 1.2 * (1 - abs(aims.x)), 0))
+            let points = max(strike, unseen) * min(max(0.5 + s * chestFrame.s.x * arm * 3, 0), 1)
             let holds = taps * (1 - points)
             if holds > 0.001 {
                 let d = hand + chestFrame.s * s * 3 * carry - shoulder, m = max(simd_length(d), 0.01)
@@ -95,7 +100,7 @@ extension Creature {
             armour += [Piece([mid, mid], 4.3, leather, line: line, part: s > 0 ? 16 : 17), Piece([mid, mid], 3, gold), Piece([mid, mid], 1.9, 0xB57A2A), Piece([mid + SIMD2(0.3, -0.2), mid + SIMD2(0.3, -0.2)], 1, gold)]
             // Pointed at the pointer: a small red bolt for the click.
             if points > 0.4 || out.muzzle == .zero { out.muzzle = r + out2 * 3 }
-            if pat > 0.35, holds > 0.45, strike == 0, !carries, clicks > 0 {
+            if pat > 0.35, holds > 0.45 && unseen < 0.5 || points > 0.5, strike == 0, !carries, clicks > 0 {
                 var to = Self.foot + (was.at - body); to = simd_clamp(to, SIMD2(repeating: 12), SIMD2(repeating: Float(Self.side) - 12))
                 let from = r + out2 * 3, way = to - from, over = SIMD2(-way.y, way.x) * 0.13, n = floor(time * 16)
                 let bolt = [from] + (1...3).map { i in from + way * Float(i) / 4 + over * (i % 2 == 0 ? 1 : -1) * (0.7 + 0.5 * sin(n * 5 + Float(i) * 2)) } + [to]
