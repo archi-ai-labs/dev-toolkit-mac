@@ -388,7 +388,7 @@ private struct ReadSiteFace<Waiting: View, Sorry: View>: View {
         ZStack(alignment: .top) {
             switch s.stage {
             case .opening: waiting
-            case .shown: if let v = s.view { ReadSiteView(view: v, round: ReaderView.round) }
+            case .shown: ReadSiteView(site: s, round: ReaderView.round)
             case .failed(let w): sorry(w)
             }
             if s.busy, s.stage == .shown { GeometryReader { g in Tone.accent.frame(width: g.size.width * s.progress, height: 2) }.frame(height: 2).accessibilityHidden(true) }

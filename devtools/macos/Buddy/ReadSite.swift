@@ -66,6 +66,8 @@ import WebKit
     /// Left. The view, its processes and what the page stored go with it.
     func end() {
         over = true; watch = []
+        // The keyboard is given up first: macOS's text input holds on to the view it last wrote into.
+        if let v = view, let w = v.window, let f = w.firstResponder as? NSView, f.isDescendant(of: v) { v.inputContext?.discardMarkedText(); v.inputContext?.deactivate(); w.makeFirstResponder(nil) }
         view?.stopLoading(); view?.navigationDelegate = nil; view?.uiDelegate = nil; view?.removeFromSuperview(); view = nil
     }
 
@@ -144,11 +146,13 @@ final class ReadWebView: WKWebView {
     override var mouseDownCanMoveWindow: Bool { false }
 }
 
+/// Holds the page's keeper, never its web view: SwiftUI may keep an old value for as long as it likes, and with it the memory.
 struct ReadSiteView: NSViewRepresentable {
-    var view: ReadWebView, round: CGFloat
+    var site: ReadSite, round: CGFloat
     func makeNSView(context: Context) -> NSView {
         let box = NSView(frame: CGRect(x: 0, y: 0, width: 600, height: 700))
         box.wantsLayer = true; box.layer?.masksToBounds = true; box.layer?.cornerRadius = round; box.layer?.cornerCurve = .continuous
+        guard let view = site.view else { return box }
         view.frame = box.bounds; view.autoresizingMask = [.width, .height]; box.addSubview(view)
         DispatchQueue.main.async { [weak view] in if let view { view.window?.makeFirstResponder(view) } }
         return box

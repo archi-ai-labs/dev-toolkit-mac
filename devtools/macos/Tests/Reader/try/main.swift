@@ -226,7 +226,23 @@ final class Door: @unchecked Sendable {
     ReadSite.pretend = { _ in "<title>y</title><script>var was=localStorage.getItem('was')</script>" }
     t.end(); let y = ReadSite(base); try? await Task.sleep(for: .seconds(1.5))
     let was = try? await y.view?.evaluateJavaScript("String(was)") as? String; check(was == "null", "what a page stored is gone with it (\(was ?? "?"))")
-    y.end(); print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
+    y.end()
+    // The window lets go of a page: with the focus in it, asked about, and turned back to the text.
+    ReadSite.pretend = { _ in "<title>z</title><input id=i>" }
+    let art = Article(title: "T", at: nil, blocks: [.text([.init(text: "words")])]), hs = [Headline(id: "1", title: "T", link: "https://bao.example/1", source: "", at: nil)]
+    for (name, focus, ask, panelled) in [("shown only", false, false, false), ("with the focus", true, false, false), ("asked about", false, true, false), ("both", true, true, false), ("both, in the panel", true, true, true)] {
+        let m = ReaderModel(), w: NSWindow = panelled ? ReadPanel() : NSWindow(contentRect: NSRect(x: 60, y: 60, width: 600, height: 700), styleMask: .borderless, backing: .buffered, defer: false)
+        w.alphaValue = 0.05; w.ignoresMouseEvents = true; w.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: ReaderView(m: m)); host.sizingOptions = []; w.contentView = host; w.orderFrontRegardless()
+        m.pretend(hs, .article(art), paged: true); try? await Task.sleep(for: .seconds(1.2))
+        weak var held = m.site?.view
+        if focus { w.makeFirstResponder(m.site?.view); _ = try? await m.site?.view?.evaluateJavaScript("document.getElementById('i').focus()") }
+        if ask { _ = await m.site?.writing(); m.site?.leaveBox() }
+        m.turnOver(); var late = 0; while held != nil, late < 30 { late += 1; try? await Task.sleep(for: .milliseconds(100)) }
+        check(held == nil, "a page is let go: \(name) (\(late * 100) ms), first responder \(type(of: w.firstResponder)), count \(held.map { CFGetRetainCount($0) } ?? 0)")
+        w.orderOut(nil); w.contentView = nil
+    }
+    print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
 }
 if args.contains("--guard") { Task { @MainActor in await guarded() }; app.run() }
 if let i = args.firstIndex(of: "--pages") { Task { @MainActor in await pages(URL(fileURLWithPath: args[i + 1]), Array(args[(i + 2)...])) }; app.run() }
@@ -288,7 +304,10 @@ if let i = args.firstIndex(of: "--pictures") { Task { @MainActor in await pictur
     check(r.model.turns == false, "with no text to turn to")
     _ = try? await web()?.evaluateJavaScript("document.querySelector('input').focus()"); await press(124); check(r.model.at == 8, "→ while writing in the page stays"); await press(53, "\u{1B}"); check(panel(true) != nil && r.model.at == 8, "Esc first leaves the box")
     weak var old = r.model.site?.view
-    await press(124); await wait(0.6); check(r.model.at == 9 && text() != nil && r.model.site == nil && old == nil, "→ goes on, back to text, and the web view is gone")
+    await press(124); await wait(0.6); check(r.model.at == 9 && text() != nil && r.model.site == nil, "→ goes on, back to text")
+    var late = 0; while old != nil, late < 50 { late += 1; await wait(0.1) }
+    check(old == nil, "and the web view is let go (\(late * 100) ms later; \(old.map { CFGetRetainCount($0) } ?? 0) hold it)")
+    if old != nil { let id = old?.value(forKey: "_webProcessIdentifier") as? Int32 ?? 0; print("      its process \(id): \(kill(id, 0) == 0 || errno == EPERM ? "alive" : "gone")") }
     await press(15, "r", [.command, .shift]); await wait(1.2); check(web()?.title == "Tin" && text() == nil, "⇧⌘R: the paper's page of this one"); let z = web()?.pageZoom ?? 0
     await press(24, "+", .command); check((web()?.pageZoom ?? 0) > z, "⌘+ there too"); await press(29, "0", .command)
     await press(15, "r", [.command, .shift]); await wait(0.4); check(text()?.string.hasPrefix("Tin thử số 9") == true && r.model.site == nil, "⇧⌘R again: the text"); check(shape != nil && shape == panel(true)?.frame, "and the window stands where it stood")
@@ -305,6 +324,7 @@ if let i = args.firstIndex(of: "--pictures") { Task { @MainActor in await pictur
     await press(124); await press(31, "o", .command); check(out.last == list[4].link, "and ⌘O from an article: its own address"); r.close()
     let app = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://bao.example/")!); check(app != nil, "macOS has a browser for it (\(app?.lastPathComponent ?? "-"))")
     ReadHere.on = false; check(!r.open(list[1], in: list, back: {}), "switched to the browser: not here"); ReadHere.on = true
+    print("      at the end the first web view is \(old == nil ? "gone" : "still held")")
     print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
 }
 
