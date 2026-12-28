@@ -869,6 +869,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     @objc func restartNowServer() { NowClient.restartServer { [weak self] in self?.refreshNowBadge() } }
 
     /// The NOW tab holds a live connection that keeps the server scanning; drop it while the panel is closed.
+    func popoverWillClose(_ n: Notification) { popoverClosingAt = ProcessInfo.processInfo.systemUptime }
     func popoverDidClose(_ n: Notification) {
         logPopoverClose()
         TermWindow.panelShut()
@@ -1511,7 +1512,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func applicationWillBecomeActive(_ n: Notification) { TermWindow.notePlace() }
 
     @objc func clicked(_ sender: NSStatusBarButton) {
-        if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
+        if NSApp.currentEvent?.type == .rightMouseUp { return showMenu() }
+        let pressed = ProcessInfo.processInfo.systemUptime - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
+        if IconPress.shutThePanel(closing: popoverClosingAt, pressed: pressed) { return }
+        toggle()
     }
 
     private var vaultReady = false
@@ -1541,6 +1545,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     private var popoverVia = ""
     private var popoverTabs: [String] = []
     private var popoverCloseReason: String?
+    private var popoverClosingAt: Double?   // IconPress
 
     /// Closes the popover and records why. Closing by clicking outside or Esc has no call site: "outside".
     func closePopover(reason: String) {

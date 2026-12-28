@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A click on the menu bar item closes the panel for good.** With a slow press, or over screen sharing, the same click opened it
+  again at once.
+
 ## [1.32.0] — 2026-12-28
 
 A light terminal of its own for servers and logs, two solid characters, a companion that runs after the pointer, notifications you
