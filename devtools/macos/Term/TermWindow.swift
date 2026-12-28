@@ -252,6 +252,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         title = names.indices.contains(at) ? names[at] : L("Terminal", "Terminal")
         side.show(shelf: space?.body == .start ? start.shelf : nil, counts: start.counts, screens: space?.panes.map { (Self.name($0), $0.ended != nil) } ?? [], front: space?.focus ?? 0)
         guard let s = space else { return }
+        root.onServer = s.current?.kind.server != nil
         if let c = s.current { aside.show(place: c.kind.id, local: c.kind == .local) }
         for p in stage.panes {
             p.show(.init(title: Self.name(p.session), server: p.session.kind != .local, many: s.panes.count > 1, front: p.session === s.current, together: s.together && p.session.pty != nil, big: s.big))
@@ -915,8 +916,11 @@ final class TermRoot: NSView {
     var sideHidden = false { didSet { strip.sideHidden = sideHidden; needsLayout = true } }
     /// Screens are in front: only then is there a panel.
     var able = false { didSet { if able != oldValue { over = false; needsLayout = true } } }
+    /// The screen in front is on a server.
+    var onServer = false { didSet { if onServer != oldValue { needsLayout = true } } }
     /// Open beside the terminal, as the person left it.
-    private var beside = TermAside.isOpen
+    private var chosen = TermAside.isOpen
+    private var beside: Bool { chosen ?? onServer }
     /// Open over the terminal, for the moment.
     var over = false {
         didSet {
@@ -936,11 +940,11 @@ final class TermRoot: NSView {
         TermAside.isOpen = !beside
         if beside {
             let was = aside.frame
-            slide { beside = false }
+            slide { chosen = false }
             aside.isHidden = false; aside.frame = was; strip.aside = false
             TermMotion.leave(aside, by: TermPanel.width + 40)
         } else {
-            slide { beside = true }
+            slide { chosen = true }
             TermMotion.glide(aside, from: aside.frame.offsetBy(dx: TermPanel.width + 40, dy: 0), scales: false)
         }
     }

@@ -26,6 +26,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Settings › Permissions leads to the same steps on 27.3.
 - **The companion beside the pointer sleeps quietly.** Its z's stand beside its head and no longer rise. While the Mac is busy it
   holds quite still instead of moving a few times a second.
+- **Terminal:** the panel at the right shows only your own commands and the history. The library stays at the Station, and turns
+  up on the panel only when you search. The panel is open by itself on a server; shut it once and it stays shut.
 
 ### Fixed
 
@@ -36,6 +38,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The companion beside the pointer no longer stutters in its sleep: it was drawn 20 times a second, and 8 while the Mac was busy.
 - Archi beside the pointer: with its back to you, or with the pointer right above or below it, the lightning came out of its
   body. It now lifts one arm, and the lightning leaves that hand.
+- **Terminal:** the text no longer blinks while you select it, and the view stands still while you select and copy, however much
+  a log writes meanwhile.
 
 ## [1.33.0] — 2026-12-28
 

@@ -144,7 +144,8 @@ final class TermView: NSView, NSTextInputClient {
     func show(_ s: TermSession?) {
         session?.watch(false); session?.onOutput = {}
         unmark()
-        session = s
+        session = s; held = false
+        for i in 0..<cols * rows { shown[i].ch = UInt32.max }   // nothing of the one before
         s?.onOutput = { [weak self] in self?.wake() }
         fit()
         s?.watch(canBeSeen)
@@ -190,9 +191,7 @@ final class TermView: NSView, NSTextInputClient {
     }
 
     private func redrawAll() {
-        guard rows > 0 else { needsDisplay = true; return }
-        for i in 0..<cols * rows { shown[i].ch = UInt32.max }   // unlike anything, so every row counts as changed
-        needsDisplay = true
+        needsDisplay = true   // with the text already there: this may be drawn before the next copy is taken
         wake()
     }
 
@@ -206,7 +205,7 @@ final class TermView: NSView, NSTextInputClient {
             screenCols = core.cols
             let screen = core.screenTop, first = core.firstRow
             end = screen
-            if let a = s.anchor { if core.isAlternate || a >= screen { s.anchor = nil } else if a < first { s.anchor = first } }
+            if let a = s.anchor { if core.isAlternate || (a >= screen && !held) { s.anchor = nil } else if a < first { s.anchor = first } }
             let top = s.anchor ?? screen
             var wraps = false
             if core.cols == cols { for r in 0..<rows { core.read(row: top + r, into: scratch + r * cols, wraps: &wraps) } }
@@ -217,6 +216,7 @@ final class TermView: NSView, NSTextInputClient {
                 for r in 0..<rows { core.read(row: top + r, into: line, wraps: &wraps); (scratch + r * cols).update(from: line, count: min(cols, core.cols)) }
             }
             cursor = core.cursorVisible && s.ended == nil ? (core.screenTop + core.y - top, core.x, core.cursorShape) : nil
+            if top != topRow, s.selection != nil || !marked.isEmpty { needsDisplay = true }   // the bands move, also over rows that read the same
             topRow = top
             return (first, screen)
         }
@@ -231,7 +231,8 @@ final class TermView: NSView, NSTextInputClient {
             if !composing.isEmpty { inputContext?.invalidateCharacterCoordinates() }
         }
         framesDrawn += 1
-        if followed != (s.anchor == nil) { followed.toggle(); onScrolled(!followed) }
+        let follows = s.anchor.map { $0 >= end } ?? true
+        if followed != follows { followed = follows; onScrolled(!follows) }
         bar(limits.0, limits.1)
     }
     private func mark(row r: Int) { if r >= 0, r < rows { setNeedsDisplay(rect(row: r)) } }
@@ -401,7 +402,7 @@ final class TermView: NSView, NSTextInputClient {
         if thumb.superlayer == nil { thumb.cornerRadius = 3; layer?.addSublayer(thumb) }
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        guard let a = session?.anchor, screen > first else { thumb.isHidden = true; return }
+        guard let a = session?.anchor, a < screen, screen > first else { thumb.isHidden = true; return }
         thumb.isHidden = false
         thumb.backgroundColor = colours.quiet.withAlphaComponent(0.7).cgColor
         thumb.frame = thumbRect(a)
@@ -417,10 +418,11 @@ final class TermView: NSView, NSTextInputClient {
         guard let s = session, n != 0 else { return }
         let (first, screen) = s.with { ($0.firstRow, $0.screenTop) }
         let to = max(first, (s.anchor ?? screen) + n)
-        s.anchor = to >= screen ? nil : to
+        held = dragTimer != nil   // picking on past the edge: it stays at the end rather than following
+        s.anchor = to < screen ? to : held ? screen : nil
         wake()
     }
-    func scrollToEnd() { session?.anchor = nil; wake() }
+    func scrollToEnd() { session?.anchor = nil; held = false; wake() }
     /// Brings a row into view, a third from the top.
     func reveal(row: Int) {
         guard let s = session else { return }
@@ -446,6 +448,19 @@ final class TermView: NSView, NSTextInputClient {
     // MARK: - Mouse
 
     private var anchorSpan: TermSelection?, unit = 1, dragTimer: Timer?
+    /// The view stands still while text is being picked, however much comes in below.
+    private var held = false
+    private func hold() {
+        guard let s = session, s.selection != nil, s.anchor == nil, !s.with({ $0.isAlternate }) else { return }
+        s.anchor = topRow; held = true
+    }
+    /// Picked and copied, or not wanted: it follows the output again, unless that has gone on meanwhile (then the arrow leads there).
+    private func letGo() {
+        guard held, let s = session else { return }
+        held = false
+        if let a = s.anchor, a >= s.with({ $0.screenTop }) { s.anchor = nil }
+        wake()
+    }
 
     private func spot(_ e: NSEvent) -> TermSpot {
         let p = convert(e.locationInWindow, from: nil)
@@ -469,6 +484,7 @@ final class TermView: NSView, NSTextInputClient {
         let span = whole(at)
         anchorSpan = span
         s.selection = unit == 1 ? nil : span
+        hold()
         redrawAll()
     }
     override func mouseDragged(with e: NSEvent) {
@@ -489,7 +505,7 @@ final class TermView: NSView, NSTextInputClient {
             }
         }
     }
-    override func mouseUp(with e: NSEvent) { thumbDrag = nil; dragTimer?.invalidate(); dragTimer = nil }
+    override func mouseUp(with e: NSEvent) { thumbDrag = nil; dragTimer?.invalidate(); dragTimer = nil; if session?.selection == nil { letGo() } }
 
     private func dragThumb(_ y: CGFloat) {
         guard let s = session, let a = s.anchor, let grip = thumbDrag else { return }
@@ -503,6 +519,7 @@ final class TermView: NSView, NSTextInputClient {
         guard let s = session, let a = anchorSpan else { return }
         let b = whole(at), (a0, a1) = a.ordered, (b0, b1) = b.ordered
         s.selection = b0 < a0 ? TermSelection(from: a1, to: b0) : TermSelection(from: a0, to: max(a1, b1))
+        hold()
         redrawAll()
     }
 
@@ -554,6 +571,7 @@ final class TermView: NSView, NSTextInputClient {
         guard !text.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+        letGo()
     }
     @objc func paste(_ sender: Any?) {
         guard let text = NSPasteboard.general.string(forType: .string) else { return }

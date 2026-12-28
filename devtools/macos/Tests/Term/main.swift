@@ -416,8 +416,6 @@ do {
     for i in 0..<(TermFolds.most + 20) { f.turn("commands/\(i)") }
     f.save(d)
     check(TermFolds.saved(d).shut.count == TermFolds.most && !f.isOpen("commands/\(TermFolds.most + 19)") && f.isOpen("commands/0"), "no more than so many are remembered")
-    var l = TermFolds(); let subject = TermFolds.library + "Docker"
-    check(!l.isOpen(subject) && l.isOpen(subject, searching: true), "the library is shut at first"); l.turn(subject); l.save(d); check(TermFolds.saved(d).isOpen(subject), "and stays open once opened")
     d.set(7, forKey: "terminalFolded")
     check(TermFolds.saved(d).shut.isEmpty, "something else in its place")
 }
