@@ -16,11 +16,12 @@ func all(_ list: [String], _ kind: CopyKind, target: String = "vi") { for t in l
 all(["The meeting has moved to Thursday afternoon.", "Please check the invoice before you send it to the customer",
      "La réunion est reportée à jeudi après-midi, merci de prévenir l’équipe.", "会議は木曜日の午後に変更されました", "会议改到星期四下午了，请通知大家",
      "Open the settings and choose the language you want to use."], .translate)
-all(["Cuộc họp dời sang chiều thứ Năm nhé mọi người", "Em đã merge PR và deploy lên staging rồi, anh check giúp em nhé", "được", "Nguyễn Văn An"], .reverse)
+all(["Cuộc họp dời sang chiều thứ Năm nhé mọi người", "Em đã merge PR và deploy lên staging rồi, anh check giúp em nhé", "được", "Nguyễn Văn An",
+     "em da sua xong loi hom qua roi anh nhe"], .reverse)   // the last one without its marks
 all(["La réunion est reportée à jeudi après-midi, merci de prévenir l’équipe."], .reverse, target: "fr")
 check(offer("password=Fak3Đượcrồi99") != .reverse && offer("Được!Fake2026") != .reverse, "a password is not sent anywhere")
 none(["hop luc 9h sang mai nhe",
-      "em da sua xong loi hom qua roi anh nhe", "0912 345 678", "ok", "hello", "John Smith", "New York City", "12,500,000",
+      "0912 345 678", "ok", "hello", "John Smith", "New York City", "12,500,000",
       "Dev Buddy 1.33.0", "/usr/local/bin/node modules", "https://example.com/a/b"], "ordinary text")
 none(["git push origin main", "npm install --save react motion", "const total = items.length;", "import React from 'react'\nconst a = 1;\nfunction go() {",
       "docker compose up -d", "func start() {\n    print(1)\n}", "SELECT id FROM users WHERE name = 'a'", "ls -la"], "code and commands")
