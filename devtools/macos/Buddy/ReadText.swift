@@ -84,6 +84,8 @@ import ImageIO
 final class ReadPictureCell: NSTextAttachmentCell {
     let picture: Article.Picture, pill: NSColor
     var shown: NSImage?
+    /// The width of the room it was made for.
+    var made: CGFloat = 0
     init(_ p: Article.Picture, pill: NSColor) { picture = p; self.pill = pill; super.init(imageCell: nil); setAccessibilityLabel(p.caption.isEmpty ? L("Picture", "Ảnh") : p.caption) }
     required init(coder: NSCoder) { fatalError() }
 
@@ -93,6 +95,10 @@ final class ReadPictureCell: NSTextAttachmentCell {
         let w = min(width, p.height == nil ? width : max(CGFloat(p.width ?? 0), 200)), h = min(w * shape, 520)
         return CGSize(width: width, height: max(40, h).rounded())
     }
+    nonisolated static func fit(_ s: CGSize, in room: CGSize) -> CGSize {
+        let k = min(room.width / s.width, room.height / s.height)
+        return CGSize(width: (s.width * k).rounded(), height: (s.height * k).rounded())
+    }
     override nonisolated func cellFrame(for c: NSTextContainer, proposedLineFragment f: NSRect, glyphPosition at: NSPoint, characterIndex i: Int) -> NSRect {
         MainActor.assumeIsolated { NSRect(origin: .zero, size: Self.room(picture, max(80, c.size.width - c.lineFragmentPadding * 2))) }
     }
@@ -101,12 +107,13 @@ final class ReadPictureCell: NSTextAttachmentCell {
         guard let s = shown, s.size.width > 0 else {
             pill.setFill(); NSBezierPath(roundedRect: f, xRadius: 10, yRadius: 10).fill(); return
         }
-        let k = min(f.width / s.size.width, f.height / s.size.height), fit = NSSize(width: s.size.width * k, height: s.size.height * k)
-        let to = NSRect(x: f.midX - fit.width / 2, y: f.midY - fit.height / 2, width: fit.width, height: fit.height)
+        let fit = Self.fit(s.size, in: f.size)
+        // On whole points: a picture made for this very size is then only copied, not worked out again for every frame.
+        let to = NSRect(x: (f.midX - fit.width / 2).rounded(), y: (f.midY - fit.height / 2).rounded(), width: fit.width, height: fit.height)
         NSGraphicsContext.saveGraphicsState()
         if !shape || fit.width < f.width - 2 { pill.setFill(); NSBezierPath(roundedRect: f, xRadius: 10, yRadius: 10).fill() }
         NSBezierPath(roundedRect: to.width > f.width - 2 && to.height > f.height - 2 ? f : to, xRadius: 10, yRadius: 10).addClip()
-        s.draw(in: to, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high.rawValue])
+        s.draw(in: to, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: (abs(fit.width - s.size.width) < 1 ? NSImageInterpolation.none : .medium).rawValue])
         NSGraphicsContext.restoreGraphicsState()
     }
     override func draw(withFrame f: NSRect, in v: NSView?, characterIndex i: Int, layoutManager m: NSLayoutManager) { draw(withFrame: f, in: v) }
@@ -124,6 +131,13 @@ enum ReadPicture {
             if let i = small(p.data) { return i }
         }
         return nil
+    }
+    /// Drawn once, away from the main thread, in the very pixels it will take on the screen and in the form the screen takes them.
+    static func ready(_ i: CGImage, room: CGSize, scale: CGFloat, colours: CGColorSpace? = nil) -> NSImage {
+        let size = ReadPictureCell.fit(CGSize(width: i.width, height: i.height), in: room), w = Int(size.width * scale), h = Int(size.height * scale)
+        guard w > 0, h > 0, let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: colours.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return NSImage(cgImage: i, size: size) }
+        c.interpolationQuality = .high; c.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return NSImage(cgImage: c.makeImage() ?? i, size: size)
     }
     /// Made small while it is read. A dot that only counts readers is no picture.
     static func small(_ d: Data, _ side: Int = 1200) -> CGImage? {

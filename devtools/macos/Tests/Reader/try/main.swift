@@ -8,11 +8,13 @@ import AppKit
 import Network
 import SwiftUI
 import WebKit
+import os
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let args = CommandLine.arguments
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+if args.count > 1, args[1] != "--news" { SecKeychainSetUserInteractionAllowed(false) }   // a test never brings up a question
 
 /// A made-up landscape, by code.
 func hills(_ w: Int, _ h: Int) -> CGImage {
@@ -62,7 +64,7 @@ func paper(_ title: String) -> String {
     func shot(_ name: String, _ size: CGSize, _ v: some View, down: CGFloat = 0, wait: Double = 0.5) async {
         let w = NSWindow(contentRect: NSRect(origin: CGPoint(x: -4000, y: 0), size: size), styleMask: .borderless, backing: .buffered, defer: false)
         w.appearance = BuddyTheme.now.appearance; w.isOpaque = false; w.backgroundColor = .clear
-        let h = NSHostingView(rootView: v); h.sizingOptions = []; h.frame = NSRect(origin: .zero, size: size); w.contentView = h; w.orderFrontRegardless()
+        let h = NSHostingView(rootView: v); h.sizingOptions = []; h.frame = NSRect(origin: .zero, size: size); w.contentView = h   // never shown
         try? await Task.sleep(for: .seconds(wait))
         // A web page is drawn by another process: its own picture of itself stands in its place.
         if let w = web(h), let i = try? await w.takeSnapshot(configuration: nil), let box = w.superview { let v = NSImageView(frame: w.frame); v.image = i; v.imageScaling = .scaleAxesIndependently; box.addSubview(v); w.isHidden = true }
@@ -78,10 +80,14 @@ func paper(_ title: String) -> String {
         let m = ReaderModel(); m.backTo = "Bản tin"; m.pretend(list, .article(art))
         await shot("article-\(name)", size, ReaderView(m: m))
         await shot("article-\(name)-below", size, ReaderView(m: m), down: 640)
+        let small = CGSize(width: 440, height: 400)
+        await shot("article-\(name)-narrow", small, ReaderView(m: m))
+        let usual = m.step; for _ in 0..<9 { m.bigger(1) }; await shot("article-\(name)-large", size, ReaderView(m: m)); m.step = usual
         if theme == .graphite { continue }
         for (s, n) in [(ReaderModel.Stage.loading, "waiting"), (.no(.locked), "locked"), (.no(.offline), "offline")] { m.pretend(list, s); await shot("\(n)-\(name)", size, ReaderView(m: m)) }
         ReadSite.pretend = { _ in paper(list[0].title) }
         m.pretend(list, .article(art), paged: true); await shot("page-\(name)", CGSize(width: 1040, height: 760), ReaderView(m: m), wait: 2)
+        await shot("page-\(name)-narrow", small, ReaderView(m: m), wait: 1)
         m.clear()
         let b = BriefModel(); b.pretend(on: [.news], weather: nil, news: list, follows: [], now: now); b.pretend(part: .news, page: .choose)
         await shot("choice-\(name)", ChatPanel.size, BriefView(m: b))
@@ -164,6 +170,105 @@ nonisolated(unsafe) var helpers: Set<Int32> = []
     exit(0)
 }
 
+/// Real long articles scrolled in a window that is never shown: what one frame costs, whether the page grows on the way, and how many
+/// pictures are there when they come by. One frame is: move, lay out, draw what is seen at the screen's scale.
+@MainActor func scroll(_ links: [String]) async {
+    app.setActivationPolicy(.prohibited)
+    ReadHere.browser = { _ in }
+    func mb() -> Int { whole(nil).mb }
+    func ms(_ t: DispatchTime) -> Double { Double(DispatchTime.now().uptimeNanoseconds - t.uptimeNanoseconds) / 1e6 }
+    for l in links { for (way, points, pace) in [("steady", CGFloat(50), 1.0 / 60), ("fling", CGFloat(0), 1.0 / 60)] {
+        ReadShelf.shared.forget()
+        let h = Headline(id: l, title: l, link: l, source: "", at: nil), n = Headline(id: "n", title: "n", link: links.first { $0 != l } ?? l, source: "", at: nil)
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 760), styleMask: .borderless, backing: .buffered, defer: false); win.isReleasedWhenClosed = false
+        let m = ReaderModel(), host = NSHostingView(rootView: ReaderView(m: m)); host.sizingOptions = []; win.contentView = host
+        let t = DispatchTime.now(); m.show(h, in: [h, n]); var s: NSScrollView?, slowest = 0.0
+        while ms(t) < 10_000 { host.layoutSubtreeIfNeeded(); s = ReadScroll.find(host); if let v = s?.documentView, v.frame.height > 300 { break }; if case .no = m.stage { break }; try? await Task.sleep(for: .milliseconds(2)) }
+        guard let s, let v = s.documentView as? ReadTextView else { print(URL(string: l)!.host!, "no text"); break }
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(s.contentView.bounds.width * 2), pixelsHigh: Int(s.contentView.bounds.height * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!.retagging(with: NSScreen.main?.colorSpace ?? .sRGB)!; rep.size = s.contentView.bounds.size
+        func frame() -> Double { let t = DispatchTime.now(); s.reflectScrolledClipView(s.contentView); host.layoutSubtreeIfNeeded(); v.cacheDisplay(in: s.contentView.bounds, to: rep); return ms(t) }
+        _ = frame(); let opened = ms(t), first = v.frame.height
+        try? await Task.sleep(for: .seconds(1.2)); let settled = v.frame.height
+        var costs: [Double] = [], gaps: [Double] = [], heights = Set([settled]), ready = 0, met = Set<Int>(), last = DispatchTime.now(), where_ = 0.0, was: CGFloat = -1, tall: CGFloat = 0
+        let end = max(1, v.frame.height - s.contentView.bounds.height), step = points > 0 ? points : end / 60
+        while s.contentView.bounds.maxY < v.frame.height - 1, costs.count < 2000 {
+            let a = DispatchTime.now()
+            s.contentView.setBoundsOrigin(CGPoint(x: 0, y: min(s.contentView.bounds.minY + step, v.frame.height - s.contentView.bounds.height)))
+            if s.contentView.bounds.minY == was, v.frame.height == tall { break }; was = s.contentView.bounds.minY; tall = v.frame.height
+            let c = frame(); costs.append(c); heights.insert(v.frame.height); if c > slowest { slowest = c; where_ = s.contentView.bounds.midY / v.frame.height }
+            gaps.append(ms(last)); last = DispatchTime.now()
+            // Pictures that came into view with this frame.
+            if let lm = v.layoutManager, let box = v.textContainer, let store = v.textStorage {
+                let r = lm.characterRange(forGlyphRange: lm.glyphRange(forBoundingRectWithoutAdditionalLayout: s.contentView.bounds.offsetBy(dx: 0, dy: -v.textContainerOrigin.y), in: box), actualGlyphRange: nil)
+                store.enumerateAttribute(.attachment, in: r) { x, at, _ in if let cell = (x as? NSTextAttachment)?.attachmentCell as? ReadPictureCell, met.insert(at.location).inserted, cell.shown != nil { ready += 1 } }
+            }
+            let left = pace - ms(a) / 1000; if left > 0 { try? await Task.sleep(for: .seconds(left)) } else { await Task.yield() }
+        }
+        let c = costs.sorted()
+        print(URL(string: l)!.host!, way, String(format: "| open %.0f ms | height %.0f, settled %.0f, end %.0f, %d heights | %d frames: median %.1f, worst %.0f ms at %.0f%%, longest gap %.0f, over 16.7: %d", opened, first, settled, v.frame.height, heights.count, c.count, c[c.count / 2], slowest, where_ * 100, gaps.max() ?? 0, c.filter { $0 > 16.7 }.count), "| pictures ready \(ready) of \(met.count) | \(mb()) MB")
+        m.clear(); win.contentView = nil
+    } }
+    exit(0)
+}
+if let i = args.firstIndex(of: "--scroll") { Task { @MainActor in await scroll(Array(args[(i + 1)...])) }; app.run() }
+
+/// A long made-up article in a window that is never shown: it stands still under the hand. Fails on the reader before 1.34.7.
+@MainActor func still() async {
+    app.setActivationPolicy(.prohibited); var bad = 0
+    func check(_ ok: Bool, _ what: String) { print(ok ? "ok   " : "FAIL ", what); if !ok { bad += 1 } }
+    let asked = OSAllocatedUnfairLock(initialState: 0); ReadPicture.pretend = { _ in asked.withLock { $0 += 1 }; return hills(1600, 1000) }
+    let words = String(repeating: "Câu chữ bịa để thử trang đọc, đủ dài để xuống dòng vài lần. ", count: 9)
+    let art = Article(title: "Bài dài", at: nil, blocks: (0..<40).flatMap { i -> [Article.Block] in [.text([.init(text: "\(i). " + words)]), .picture(.init(url: "https://bao.example/\(i).jpg", width: 1600, height: 1000))] })
+    let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 760), styleMask: .borderless, backing: .buffered, defer: false); win.isReleasedWhenClosed = false
+    let m = ReaderModel(), host = NSHostingView(rootView: ReaderView(m: m)); host.sizingOptions = []; win.contentView = host
+    m.pretend([Headline(id: "1", title: "Bài dài", link: "https://bao.example/1", source: "", at: nil)], .article(art)); host.layoutSubtreeIfNeeded(); try? await Task.sleep(for: .milliseconds(100)); host.layoutSubtreeIfNeeded()
+    guard let s = ReadScroll.find(host), let v = s.documentView as? ReadTextView, let store = v.textStorage else { print("FAIL  no text"); exit(1) }
+    func cells() -> [ReadPictureCell] { var l: [ReadPictureCell] = []; store.enumerateAttribute(.attachment, in: NSRange(location: 0, length: store.length)) { x, _, _ in if let c = (x as? NSTextAttachment)?.attachmentCell as? ReadPictureCell { l.append(c) } }; return l }
+    let first = v.frame.height; try? await Task.sleep(for: .seconds(1.5))
+    let ahead = cells().filter { $0.shown != nil }.count; check(ahead >= 20, "pictures come ahead of the reader (\(ahead) of 40 before any scrolling)")
+    var heights = Set([first]), steps = 0
+    while s.contentView.bounds.maxY < v.frame.height - 1, steps < 400 { steps += 1; s.contentView.setBoundsOrigin(CGPoint(x: 0, y: min(s.contentView.bounds.minY + 400, v.frame.height - s.contentView.bounds.height))); s.reflectScrolledClipView(s.contentView); host.layoutSubtreeIfNeeded(); heights.insert(v.frame.height); try? await Task.sleep(for: .milliseconds(5)) }
+    check(heights.count == 1 && first > 15_000, "the page is as long at the start as at the end (\(Int(first)), \(Int(v.frame.height)); \(heights.count) heights)")
+    try? await Task.sleep(for: .seconds(1))
+    let have = cells().compactMap(\.shown), held = have.reduce(0) { $0 + ($1.representations.first.map { $0.pixelsWide * $0.pixelsHigh * 4 } ?? 0) } / 1_000_000
+    check(held <= 84, "what is held stays within bounds (\(held) MB, \(have.count) pictures)"); check(cells().last?.shown != nil, "and the ones in view are there")
+    let room = v.textContainer!.size.width, scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2
+    check(have.allSatisfy { abs($0.size.width - room) < 1 && $0.representations.first?.pixelsWide == Int($0.size.width * scale) }, "each is made in the very pixels it takes")
+    // Wider letters, narrower window: laid out to the end again.
+    m.bigger(1); host.layoutSubtreeIfNeeded(); let large = v.frame.height; s.contentView.setBoundsOrigin(CGPoint(x: 0, y: large - s.contentView.bounds.height)); host.layoutSubtreeIfNeeded(); check(v.frame.height == large && large > first, "after ⌘+ too"); m.bigger(0)
+    win.setContentSize(NSSize(width: 440, height: 760)); host.layoutSubtreeIfNeeded(); try? await Task.sleep(for: .milliseconds(100)); host.layoutSubtreeIfNeeded(); let thin = v.frame.height; s.contentView.setBoundsOrigin(CGPoint(x: 0, y: thin - s.contentView.bounds.height)); host.layoutSubtreeIfNeeded(); check(v.frame.height == thin, "and in the narrowest window (\(Int(thin)))")
+    print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
+}
+if args.contains("--still") { Task { @MainActor in await still() }; app.run() }
+
+/// What opening costs on this Mac alone: the article is here already, and the time runs from the press to the first drawn screen.
+@MainActor func opening(_ links: [String]) async {
+    app.setActivationPolicy(.prohibited); ReadHere.browser = { _ in }
+    func ms(_ t: DispatchTime) -> Double { Double(DispatchTime.now().uptimeNanoseconds - t.uptimeNanoseconds) / 1e6 }
+    var rest: [Double] = []
+    func once(_ h: Headline) async -> (Double, Article)? {
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 760), styleMask: .borderless, backing: .buffered, defer: false); win.isReleasedWhenClosed = false
+        let m = ReaderModel(), host = NSHostingView(rootView: ReaderView(m: m)); host.sizingOptions = []; win.contentView = host; host.layoutSubtreeIfNeeded()
+        let t = DispatchTime.now(); m.show(h, in: [h]); defer { m.clear(); win.contentView = nil }
+        while ms(t) < 10_000 {
+            host.layoutSubtreeIfNeeded()
+            if case .article(let a) = m.stage, let s = ReadScroll.find(host), let v = s.documentView as? ReadTextView, v.frame.height > 300, let rep = s.contentView.bitmapImageRepForCachingDisplay(in: s.contentView.bounds) { v.cacheDisplay(in: s.contentView.bounds, to: rep); let shown = ms(t), u = DispatchTime.now(); v.whole(); rest.append(ms(u)); return (shown, a) }
+            if case .no = m.stage { return nil }
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        return nil
+    }
+    for l in links {
+        let h = Headline(id: l, title: l, link: l, source: "", at: nil); ReadShelf.shared.forget()
+        guard let (net, a) = await once(h) else { print(URL(string: l)!.host!, "no text"); continue }
+        var c: [Double] = []
+        for _ in 0..<15 { ReadShelf.shared.forget(); ReadShelf.shared.pretend(l, .whole(a)); if let x = await once(h) { c.append(x.0) }; try? await Task.sleep(for: .milliseconds(150)) }
+        c.sort(); print(URL(string: l)!.host!, String(format: "from the net once %.0f ms | on this Mac alone: median %.1f, worst %.1f ms, the rest of the page right after: %.1f ms", net, c[c.count / 2], c.last!, rest.sorted()[rest.count / 2])); rest = []
+    }
+    exit(0)
+}
+if let i = args.firstIndex(of: "--opening") { Task { @MainActor in await opening(Array(args[(i + 1)...])) }; app.run() }
+
 /// Listens on this Mac and counts who comes: what no page may reach.
 final class Door: @unchecked Sendable {
     let l = try! NWListener(using: .tcp, on: .any); private(set) var came: [String] = []; let q = DispatchQueue(label: "door")
@@ -195,7 +300,7 @@ final class Door: @unchecked Sendable {
     try{localStorage.setItem('was','here')}catch(e){}
     </script>
     """
-    let win = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 500, height: 400), styleMask: [.titled], backing: .buffered, defer: false); win.alphaValue = 0.05; win.ignoresMouseEvents = true; win.orderFrontRegardless()
+    let win = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 500, height: 400), styleMask: [.titled], backing: .buffered, defer: false); win.ignoresMouseEvents = true   // never shown
     // The same page without the rules: shows that the knocking is real.
     let plain = WKWebView(frame: win.contentView!.bounds, configuration: { let c = WKWebViewConfiguration(); c.websiteDataStore = .nonPersistent(); return c }())
     win.contentView!.addSubview(plain); plain.loadHTMLString(html, baseURL: URL(string: "http://bao.example/1")!); try? await Task.sleep(for: .seconds(2.5))
@@ -227,13 +332,17 @@ final class Door: @unchecked Sendable {
     t.end(); let y = ReadSite(base); try? await Task.sleep(for: .seconds(1.5))
     let was = try? await y.view?.evaluateJavaScript("String(was)") as? String; check(was == "null", "what a page stored is gone with it (\(was ?? "?"))")
     y.end()
+    // A page that keeps a key of its own: WebKit must take ours, never look in the Keychain.
+    ReadSite.pretend = { _ in "<title>k</title><script>var kept='?';crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt']).then(k=>{let o=indexedDB.open('d',1);o.onupgradeneeded=()=>o.result.createObjectStore('s');o.onsuccess=()=>{let t=o.result.transaction('s','readwrite');try{t.objectStore('s').put(k,'k')}catch(e){kept='refused '+e}t.oncomplete=()=>kept='yes';t.onabort=()=>kept='aborted'};o.onerror=()=>kept='no database'},e=>kept='no key '+e)</script>" }
+    let k = ReadSite(base); try? await Task.sleep(for: .seconds(2)); let kept = try? await k.view?.evaluateJavaScript("kept") as? String
+    check(ReadSite.keyed > 0 && kept == "yes", "a page's own key is wrapped with ours, not the Keychain's (asked \(ReadSite.keyed), \(kept ?? "?"))"); k.end()
     // The window lets go of a page: with the focus in it, asked about, and turned back to the text.
     ReadSite.pretend = { _ in "<title>z</title><input id=i>" }
     let art = Article(title: "T", at: nil, blocks: [.text([.init(text: "words")])]), hs = [Headline(id: "1", title: "T", link: "https://bao.example/1", source: "", at: nil)]
     for (name, focus, ask, panelled) in [("shown only", false, false, false), ("with the focus", true, false, false), ("asked about", false, true, false), ("both", true, true, false), ("both, in the panel", true, true, true)] {
         let m = ReaderModel(), w: NSWindow = panelled ? ReadPanel() : NSWindow(contentRect: NSRect(x: 60, y: 60, width: 600, height: 700), styleMask: .borderless, backing: .buffered, defer: false)
-        w.alphaValue = 0.05; w.ignoresMouseEvents = true; w.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: ReaderView(m: m)); host.sizingOptions = []; w.contentView = host; w.orderFrontRegardless()
+        w.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: ReaderView(m: m)); host.sizingOptions = []; w.contentView = host   // never shown
         m.pretend(hs, .article(art), paged: true); try? await Task.sleep(for: .seconds(1.2))
         weak var held = m.site?.view
         if focus { w.makeFirstResponder(m.site?.view); _ = try? await m.site?.view?.evaluateJavaScript("document.getElementById('i').focus()") }

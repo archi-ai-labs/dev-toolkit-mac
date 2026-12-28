@@ -124,6 +124,13 @@ import WebKit
     func webView(_ w: WKWebView, requestMediaCapturePermissionFor o: WKSecurityOrigin, initiatedByFrame f: WKFrameInfo, type: WKMediaCaptureType, decisionHandler go: @escaping (WKPermissionDecision) -> Void) { go(.deny) }
     func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler go: @escaping ([URL]?) -> Void) { go(nil) }
 
+    /// WebKit wants a key to wrap the keys a page makes for itself. Left alone it looks in the person's Keychain, and macOS may ask
+    /// them about it. It gets one made up here, for as long as the page is open. WebKit asks by these two names.
+    private let key = NSData(data: Data((0..<16).map { _ in UInt8.random(in: 0...255) }))
+    static var keyed = 0   // for a test: how often it asked
+    @objc(_webCryptoMasterKeyForWebView:) func masterKey(_ w: WKWebView) -> NSData? { Self.keyed += 1; return key }
+    @objc(_webCryptoMasterKeyForWebView:completionHandler:) func masterKey(_ w: WKWebView, done: @escaping (NSData?) -> Void) { Self.keyed += 1; done(key) }
+
     // MARK: How it goes
 
     func webView(_ w: WKWebView, didCommit n: WKNavigation!) { stage = .shown; w.pageZoom = zoom }

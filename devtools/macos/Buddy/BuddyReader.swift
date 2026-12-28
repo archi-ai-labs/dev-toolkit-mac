@@ -301,25 +301,23 @@ struct ReaderView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 2) {
-                Button { m.back() } label: {
-                    HStack(spacing: 6) { Image(systemName: "chevron.left").font(.system(size: 13, weight: .medium)); Text(m.backTo).font(.system(size: 14)) }
-                        .foregroundStyle(Tone.quiet).frame(minHeight: 32).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).hint(L("Back: Esc", "Quay lại: Esc")).accessibilityLabel(L("Back to \(m.backTo)", "Quay lại \(m.backTo)"))
-                Spacer(minLength: 12)
+            HStack(spacing: 4) {
+                ReadBarButton("chevron.left", L("Back: Esc", "Quay lại: Esc"), says: m.backTo) { m.back() }.accessibilityLabel(L("Back to \(m.backTo)", "Quay lại \(m.backTo)"))
+                Spacer(minLength: 8)
                 if m.list.count > 1 {
-                    IconButton("arrow.left", L("Previous: ←", "Bài trước: ←")) { m.go(-1) }.disabled(m.at == 0)
-                    IconButton("arrow.right", L("Next: →", "Bài tiếp: →")) { m.go(1) }.disabled(m.following == nil)
+                    ReadBarButton("arrow.left", L("Previous: ←", "Bài trước: ←")) { m.go(-1) }.disabled(m.at == 0)
+                    ReadBarButton("arrow.right", L("Next: →", "Bài tiếp: →")) { m.go(1) }.disabled(m.following == nil)
                         .onHover { if $0 { m.near() } }
+                    Color.clear.frame(width: 6, height: 1)
                 }
                 if m.turns {
-                    IconButton(m.site == nil ? "macwindow" : "text.alignleft", m.site == nil ? L("The paper's page: ⇧⌘R", "Trang của báo: ⇧⌘R") : L("Only the text: ⇧⌘R", "Chỉ chữ: ⇧⌘R")) { m.turnOver() }
+                    ReadBarButton(m.site == nil ? "macwindow" : "text.alignleft", m.site == nil ? L("The paper's page: ⇧⌘R", "Trang của báo: ⇧⌘R") : L("Only the text: ⇧⌘R", "Chỉ chữ: ⇧⌘R")) { m.turnOver() }
                 }
-                IconButton("safari", L("Open in the browser: ⌘O", "Mở trong trình duyệt: ⌘O")) { m.browser() }
+                ReadBarButton("safari", L("Open in the browser: ⌘O", "Mở trong trình duyệt: ⌘O")) { m.browser() }
             }
-            .padding(.leading, 16).padding(.trailing, 10).frame(height: 44)
-            .overlay { if let s = m.site { ReadPlace(s: s).padding(.horizontal, 150) } }
+            .padding(.horizontal, 10).frame(height: 56)
+            // In the middle of the window; in a narrow one in the room between the two sides.
+            .overlay { if let s = m.site { GeometryReader { g in ReadPlace(s: s).padding(.leading, g.size.width < 620 ? 118 : 200).padding(.trailing, 200).frame(width: g.size.width, height: g.size.height) } } }
             ZStack {
                 if let s = m.site { ReadSiteFace(s: s, waiting: waiting, sorry: { sorry($0, on: s) }).id(ObjectIdentifier(s)) } else { switch m.stage {
                 case .loading: waiting
@@ -371,11 +369,32 @@ struct ReaderView: View {
     }
 }
 
+/// A sign on the reader's bar: large enough to see and to hit, with a ground only under the pointer.
+private struct ReadBarButton: View {
+    var icon: String, name: String, says: String?, action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    @State private var over = false
+    init(_ icon: String, _ name: String, says: String? = nil, action: @escaping () -> Void) { self.icon = icon; self.name = name; self.says = says; self.action = action }
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: icon).font(.system(size: 17, weight: .medium))
+                if let says { Text(says).font(.system(size: 16, weight: .medium)).lineLimit(1) }
+            }
+            .foregroundStyle(Tone.ink.opacity(enabled ? 0.86 : 0.28))
+            .padding(.horizontal, says == nil ? 0 : 10).frame(minWidth: 38, minHeight: 38)
+            .background(Tone.ink.opacity(over && enabled ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        .buttonStyle(.plain).onHover { over = $0 }.hint(name).accessibilityLabel(name)
+    }
+}
+
 /// Whose page this really is, in the middle of the bar: what a person needs to know before writing anything into it.
 private struct ReadPlace: View {
     @ObservedObject var s: ReadSite
     var body: some View {
-        Text(s.here.host?.replacingOccurrences(of: "www.", with: "", options: .anchored) ?? "").font(.system(size: 13)).foregroundStyle(Tone.quiet).lineLimit(1).truncationMode(.head)
+        Text(s.here.host?.replacingOccurrences(of: "www.", with: "", options: .anchored) ?? "").font(.system(size: 14, weight: .medium)).foregroundStyle(Tone.quiet).lineLimit(1).truncationMode(.head)
             .accessibilityLabel(L("The page of \(s.here.host ?? "")", "Trang của \(s.here.host ?? "")")).allowsHitTesting(false)
     }
 }
@@ -400,7 +419,23 @@ private struct ReadSiteFace<Waiting: View, Sorry: View>: View {
 final class ReadTextView: NSTextView {
     /// Its words stay in a column in the middle, whatever the width.
     var column: CGFloat = 540
+    /// Whether the first screen has been drawn. It does not wait for the rest of the article.
+    private var begun = false
+    override func draw(_ r: NSRect) {
+        super.draw(r)
+        if !begun { begun = true; DispatchQueue.main.async { [weak self] in self?.whole() } }
+    }
+    /// Laid out to its end: right after the first screen, and at once whenever its width or its words change. macOS would do it bit
+    /// by bit while the person scrolls: the page then ends too early, waits, and grows under the hand.
+    func whole() {
+        guard begun, let m = layoutManager, let c = textContainer, frame.width > 100 else { return }
+        m.ensureLayout(for: c)
+        let h = (m.usedRect(for: c).height + textContainerInset.height * 2).rounded(.up)
+        if abs(frame.height - h) > 0.5 { super.setFrameSize(NSSize(width: frame.width, height: max(h, enclosingScrollView?.contentView.bounds.height ?? 0))) }
+    }
     override func setFrameSize(_ s: NSSize) {
+        let wide = s.width != frame.width
+        defer { if wide { whole() } }
         let side = max(36, ((s.width - column) / 2).rounded())
         if textContainerInset.width != side { textContainerInset = NSSize(width: side, height: 24) }
         super.setFrameSize(s)
@@ -415,39 +450,68 @@ struct ReadPage: NSViewRepresentable {
     @MainActor final class Keeper: NSObject, NSTextViewDelegate {
         var own: ReadPage
         weak var view: ReadTextView?
-        var cells: [ReadPictureCell] = [], asked: Set<ObjectIdentifier> = [], jobs: [Task<Void, Never>] = [], size: CGFloat = 0, told = false
+        /// Every picture and its place in the text, in order.
+        private(set) var cells: [(cell: ReadPictureCell, at: Int)] = []
+        private var asked: Set<ObjectIdentifier> = [], running = 0, full = false, seen = 0..<0
+        var jobs: [Task<Void, Never>] = [], size: CGFloat = 0, told = false
+        /// Pictures held for one article: as drawn, about 25 of them full width. And fetched ahead of the reader at a time.
+        static let most = 80_000_000, atOnce = 2
         init(_ o: ReadPage) { own = o }
 
         func fill() {
             guard let v = view, let store = v.textStorage else { return }
-            let old = Dictionary(cells.map { ($0.picture.url, $0) }) { a, _ in a }
-            cells = []; size = own.size; v.column = ReadText.column(own.size)
+            let old = Dictionary(cells.map { ($0.cell.picture.url, $0.cell) }) { a, _ in a }
+            size = own.size; v.column = ReadText.column(own.size)
             let pill = ReadText.paint.pill
-            store.setAttributedString(ReadText.make(own.article, from: own.from, size: own.size, next: own.next) { p in
-                let c = old[p.url] ?? ReadPictureCell(p, pill: pill)
-                self.cells.append(c); return c
-            })
+            store.setAttributedString(ReadText.make(own.article, from: own.from, size: own.size, next: own.next) { p in old[p.url] ?? ReadPictureCell(p, pill: pill) })
+            cells = []
+            store.enumerateAttribute(.attachment, in: NSRange(location: 0, length: store.length)) { x, r, _ in if let c = (x as? NSTextAttachment)?.attachmentCell as? ReadPictureCell { cells.append((c, r.location)) } }
             v.linkTextAttributes = [.cursor: NSCursor.pointingHand, .underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: ReadText.paint.quiet.withAlphaComponent(0.45)]
-            v.setFrameSize(v.frame.size)
+            v.setFrameSize(v.frame.size); v.whole()
         }
-        /// Pictures within a screen of what is seen; and the next article once most of this one has gone by.
+        /// What is seen changed: its pictures at once, then the others of the article, nearest first. And the next article once most
+        /// of this one has gone by.
         @objc func look() {
-            guard let v = view, let m = v.layoutManager, let c = v.textContainer, let s = v.enclosingScrollView, let store = v.textStorage, s.contentView.bounds.height > 0 else { return }
-            let seen = s.contentView.bounds
-            if !told, seen.maxY > v.frame.height * 0.6 { told = true; own.near() }
-            let wide = seen.insetBy(dx: 0, dy: -seen.height).offsetBy(dx: 0, dy: -v.textContainerOrigin.y)
-            let chars = m.characterRange(forGlyphRange: m.glyphRange(forBoundingRect: wide, in: c), actualGlyphRange: nil)
-            store.enumerateAttribute(.attachment, in: chars) { x, r, _ in
-                guard let cell = (x as? NSTextAttachment)?.attachmentCell as? ReadPictureCell, cell.shown == nil, asked.insert(ObjectIdentifier(cell)).inserted else { return }
-                let url = cell.picture.url
-                jobs.append(Task { [weak self, weak cell] in
-                    let got = await Task.detached(priority: .utility) { await ReadPicture.get(url) }.value
-                    guard !Task.isCancelled, let self, let cell, let got else { return }
-                    cell.shown = NSImage(cgImage: got, size: NSSize(width: got.width, height: got.height))
-                    self.drawn(cell)
-                })
+            guard let v = view, let m = v.layoutManager, let c = v.textContainer, let s = v.enclosingScrollView, s.contentView.bounds.height > 0 else { return }
+            let bounds = s.contentView.bounds
+            if !told, bounds.maxY > v.frame.height * 0.6 { told = true; own.near() }
+            guard !cells.isEmpty else { return }
+            let wide = bounds.insetBy(dx: 0, dy: -bounds.height).offsetBy(dx: 0, dy: -v.textContainerOrigin.y)
+            let r = m.characterRange(forGlyphRange: m.glyphRange(forBoundingRect: wide, in: c), actualGlyphRange: nil)
+            seen = r.location..<max(r.location + 1, NSMaxRange(r))
+            for x in cells where seen.contains(x.at) { ask(x.cell) }
+            ahead()
+        }
+        private func ahead() {
+            while running < Self.atOnce, !full, let n = cells.filter({ !asked.contains(ObjectIdentifier($0.cell)) }).min(by: { far($0.at) < far($1.at) }) { ask(n.cell) }
+        }
+        /// Below counts as nearer than above: that is where the reading goes.
+        private func far(_ at: Int) -> Int { at >= seen.upperBound ? at - seen.upperBound : at < seen.lowerBound ? (seen.lowerBound - at) * 2 : 0 }
+        private func ask(_ cell: ReadPictureCell) {
+            guard let c = view?.textContainer, c.size.width > 80 else { return }
+            let room = ReadPictureCell.room(cell.picture, c.size.width - c.lineFragmentPadding * 2)
+            // One made for a narrower column is made anew; until then it stays.
+            if let s = cell.shown, s.size.width < room.width * 0.9, s.size.height < room.height * 0.9, cell.made != room.width { asked.remove(ObjectIdentifier(cell)) }
+            guard asked.insert(ObjectIdentifier(cell)).inserted else { return }
+            let url = cell.picture.url, scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2, colours = (view?.window?.screen ?? NSScreen.main)?.colorSpace?.cgColorSpace
+            cell.made = room.width; running += 1
+            jobs.append(Task { [weak self, weak cell] in
+                let got = await Task.detached(priority: .utility) { () -> NSImage? in await ReadPicture.get(url).map { ReadPicture.ready($0, room: room, scale: scale, colours: colours) } }.value
+                guard !Task.isCancelled, let self else { return }
+                self.running -= 1
+                if let cell, let got { cell.shown = got; self.drawn(cell); self.fit() }
+                self.ahead()
+            })
+        }
+        /// Over the limit the farthest go, and come again when they are near.
+        private func fit() {
+            func bytes(_ i: NSImage) -> Int { i.representations.first.map { $0.pixelsWide * $0.pixelsHigh * 4 } ?? 0 }
+            var sum = cells.reduce(0) { $0 + ($1.cell.shown.map(bytes) ?? 0) }
+            while sum > Self.most, let x = cells.filter({ $0.cell.shown != nil && !seen.contains($0.at) }).max(by: { far($0.at) < far($1.at) }), let i = x.cell.shown {
+                full = true; sum -= bytes(i); x.cell.shown = nil; asked.remove(ObjectIdentifier(x.cell))
             }
         }
+        func stop() { jobs.forEach { $0.cancel() }; jobs = []; cells = [] }
         /// Only drawn anew where it stands: nothing is laid out again.
         private func drawn(_ cell: ReadPictureCell) {
             guard let v = view, let store = v.textStorage else { return }
@@ -489,7 +553,7 @@ struct ReadPage: NSViewRepresentable {
         let top = v.layoutManager.flatMap { m in v.textContainer.map { m.characterIndexForGlyph(at: m.glyphIndex(for: CGPoint(x: 0, y: max(0, s.contentView.bounds.minY - v.textContainerOrigin.y)), in: $0)) } } ?? 0
         k.fill()
         if s.contentView.bounds.minY > 0, let m = v.layoutManager, let c = v.textContainer {
-            m.ensureLayout(for: c); v.sizeToFit()
+            
             let r = m.boundingRect(forGlyphRange: m.glyphRange(forCharacterRange: NSRange(location: min(top, max(0, (v.textStorage?.length ?? 1) - 1)), length: 1), actualCharacterRange: nil), in: c)
             s.contentView.setBoundsOrigin(CGPoint(x: 0, y: r.minY + v.textContainerOrigin.y)); s.reflectScrolledClipView(s.contentView)
         }
@@ -497,6 +561,6 @@ struct ReadPage: NSViewRepresentable {
     }
     static func dismantleNSView(_ s: NSScrollView, coordinator k: Keeper) {
         NotificationCenter.default.removeObserver(k)
-        k.jobs.forEach { $0.cancel() }; k.cells = []
+        k.stop()
     }
 }
