@@ -96,6 +96,17 @@ do {
     wait.wait()
 }
 
+// What a real page may not fetch, by the address as WebKit writes it.
+do {
+    let rules = (try? JSONSerialization.jsonObject(with: Data(ReadRules.json.utf8))) as? [[String: Any]] ?? []
+    let filters = rules.compactMap { ($0["trigger"] as? [String: Any])?["url-filter"] as? String }
+    func stops(_ u: String) -> Bool { filters.contains { u.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil } }
+    check(rules.count == ReadRules.home.count + ReadRules.ads.count && filters.count == rules.count, "every rule is written")
+    for bad in ["http://localhost:4400/api", "http://localhost/", "ws://localhost:8123/", "http://127.0.0.1:11434/", "https://192.168.1.1/", "http://[::1]/", "http://router/", "http://router./", "http://printer.local/", "http://a.nas.lan:8080/", "https://me:pw@paper.example/",
+                "https://stats.g.doubleclick.net/x", "https://doubleclick.net/x"] { check(stops(bad), "a page may not fetch \(bad)") }
+    for good in ["https://s1.vnecdn.net/a.js", "https://paper.example/local/a.js?u=http://localhost/", "https://home.paper.example/", "https://1.paper.example/a.png", "https://notdoubleclick.net/x", "https://paper.example/a@2x.png"] { check(!stops(good), "but may \(good)") }
+}
+
 // Small ones.
 check(WebText.wide("https://cdn2.tuoitre.vn/zoom/80_50/471584752817336320/2026/a.jpg").first == "https://cdn2.tuoitre.vn/thumb_w/1200/471584752817336320/2026/a.jpg" && WebText.wide("https://a.example/471584752817336320/a.jpg").count == 1, "a picture as wide as it is drawn")
 

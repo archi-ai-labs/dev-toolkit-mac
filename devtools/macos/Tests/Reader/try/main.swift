@@ -2,8 +2,12 @@
 //   --news               the app itself, open on the news
 //   --pictures DIR       made-up articles, light and dark, drawn into files
 //   --time LINK...       real links, timed
+//   --pages DIR LINK...  real links as the paper's own page, timed; a picture of each into DIR (look, never commit)
+//   --guard              what a made-up hostile page can reach, beside the same page in a plain web view
 import AppKit
+import Network
 import SwiftUI
+import WebKit
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let args = CommandLine.arguments
@@ -25,6 +29,18 @@ func hills(_ w: Int, _ h: Int) -> CGImage {
     return c.makeImage()!
 }
 
+/// A made-up paper's page.
+func paper(_ title: String) -> String {
+    let p = "Sáng thứ Bảy, hơn hai trăm người có mặt ở bờ hồ từ lúc sương chưa tan. Họ mang theo cuốc, nước uống và những bó cây non vừa ươm xong."
+    return """
+    <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>\(title)</title>
+    <style>:root{color-scheme:light dark}body{margin:0;font:17px/1.6 Georgia,serif}header{background:#1d5c4d;color:#fff;padding:14px 24px;font:600 22px Georgia}nav{padding:10px 24px;border-bottom:1px solid #8884;font:14px -apple-system}
+    main{padding:20px 24px}h1{font-size:30px;line-height:1.2;margin:0 0 12px}.pic{height:230px;border-radius:4px;background:linear-gradient(#7394bd,#facc9e 60%,#365761 60%)}main{max-width:680px;margin:auto}</style>
+    <header>Báo Thử</header><nav>Thời sự &nbsp; Kinh tế &nbsp; Đời sống &nbsp; Khoa học</nav><main><h1>\(title)</h1><div class=pic></div><p>\(p)</p>
+    <p>\(p)</p><p>\(p)</p></main>
+    """
+}
+
 @MainActor func pictures(_ dir: URL) async {
     ReadPicture.pretend = { _ in hills(1200, 720) }
     Lang.override = .vi
@@ -42,11 +58,14 @@ func hills(_ w: Int, _ h: Int) -> CGImage {
         .quote([.init(text: "Cây lớn chậm, nhưng lũ năm nào cũng tới. Bắt đầu hôm nay vẫn hơn để sang năm.")]),
         .table([["Khu", "Số cây", "Người chăm"], ["Bờ đông", "4.200", "84 hộ"], ["Bờ tây", "5.800", "116 hộ"]]), .missing(.video),
         t("Đợt trồng tiếp theo dự kiến vào đầu xuân, khi đất đủ ẩm.")])
-    func shot(_ name: String, _ size: CGSize, _ v: some View, down: CGFloat = 0) async {
+    func web(_ v: NSView) -> WKWebView? { v as? WKWebView ?? v.subviews.lazy.compactMap { web($0) }.first }
+    func shot(_ name: String, _ size: CGSize, _ v: some View, down: CGFloat = 0, wait: Double = 0.5) async {
         let w = NSWindow(contentRect: NSRect(origin: CGPoint(x: -4000, y: 0), size: size), styleMask: .borderless, backing: .buffered, defer: false)
         w.appearance = BuddyTheme.now.appearance; w.isOpaque = false; w.backgroundColor = .clear
         let h = NSHostingView(rootView: v); h.sizingOptions = []; h.frame = NSRect(origin: .zero, size: size); w.contentView = h; w.orderFrontRegardless()
-        try? await Task.sleep(for: .milliseconds(500))
+        try? await Task.sleep(for: .seconds(wait))
+        // A web page is drawn by another process: its own picture of itself stands in its place.
+        if let w = web(h), let i = try? await w.takeSnapshot(configuration: nil), let box = w.superview { let v = NSImageView(frame: w.frame); v.image = i; v.imageScaling = .scaleAxesIndependently; box.addSubview(v); w.isHidden = true }
         if down > 0, let s = ReadScroll.find(h) { s.contentView.setBoundsOrigin(CGPoint(x: 0, y: down)); s.reflectScrolledClipView(s.contentView); try? await Task.sleep(for: .milliseconds(300)) }
         let r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         r.size = size; h.cacheDisplay(in: h.bounds, to: r)
@@ -60,7 +79,10 @@ func hills(_ w: Int, _ h: Int) -> CGImage {
         await shot("article-\(name)", size, ReaderView(m: m))
         await shot("article-\(name)-below", size, ReaderView(m: m), down: 640)
         if theme == .graphite { continue }
-        for (s, n) in [(ReaderModel.Stage.loading, "waiting"), (.no(.locked), "locked"), (.no(.offline), "offline"), (.no(.cut), "cut")] { m.pretend(list, s); await shot("\(n)-\(name)", size, ReaderView(m: m)) }
+        for (s, n) in [(ReaderModel.Stage.loading, "waiting"), (.no(.locked), "locked"), (.no(.offline), "offline")] { m.pretend(list, s); await shot("\(n)-\(name)", size, ReaderView(m: m)) }
+        ReadSite.pretend = { _ in paper(list[0].title) }
+        m.pretend(list, .article(art), paged: true); await shot("page-\(name)", CGSize(width: 1040, height: 760), ReaderView(m: m), wait: 2)
+        m.clear()
         let b = BriefModel(); b.pretend(on: [.news], weather: nil, news: list, follows: [], now: now); b.pretend(part: .news, page: .choose)
         await shot("choice-\(name)", ChatPanel.size, BriefView(m: b))
     }
@@ -79,6 +101,7 @@ func hills(_ w: Int, _ h: Int) -> CGImage {
     ReadShelf.shared.pretend("https://bao.example/0", .no(.cut))
     _ = r.open(Headline(id: "0", title: "0", link: "https://bao.example/0", source: "", at: nil), in: [], back: {})
     try? await Task.sleep(for: .seconds(1)); r.close(); try? await Task.sleep(for: .seconds(1))
+    ReadHere.browser = { _ in }
     print("before: \(Int(usage().mb)) MB")
     for h in list {
         let u = usage(), t = Date()
@@ -97,6 +120,116 @@ func hills(_ w: Int, _ h: Int) -> CGImage {
     print("closed: \(Int(usage().mb)) MB"); exit(0)
 }
 
+/// This app and the web view's own processes: how many, and their memory together.
+func whole(_ w: WKWebView?) -> (n: Int, mb: Int) {
+    func foot(_ pid: Int32) -> Double { var r = rusage_info_v4(); return withUnsafeMutablePointer(to: &r) { p in p.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) } } == 0 ? Double(r.ri_phys_footprint) / 1_048_576 : 0 }
+    if let w { for k in ["_webProcessIdentifier", "_networkProcessIdentifier", "_gpuProcessIdentifier"] where w.responds(to: NSSelectorFromString(k)) { if let n = w.value(forKey: k) as? Int32, n > 0 { helpers.insert(n) } } }
+    let live = helpers.filter { kill($0, 0) == 0 || errno == EPERM }
+    return (live.count + 1, Int(([getpid()] + live).reduce(0) { $0 + foot($1) }))
+}
+nonisolated(unsafe) var helpers: Set<Int32> = []
+
+@MainActor func pages(_ dir: URL, _ links: [String]) async {
+    // Hardly seen, and never given a key or a click: somebody may be working on this Mac meanwhile.
+    let m = ReaderModel(), win = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 1040, height: 760), styleMask: .borderless, backing: .buffered, defer: false)
+    win.alphaValue = 0.02; win.ignoresMouseEvents = true
+    var out = false; ReadHere.browser = { _ in out = true }   // told, not done
+    let host = NSHostingView(rootView: ReaderView(m: m)); host.sizingOptions = []; win.contentView = host; win.orderFrontRegardless()
+    try? await Task.sleep(for: .seconds(1)); print("before: \(whole(nil))")
+    for (i, l) in links.enumerated() {
+        let h = Headline(id: l, title: l, link: l, source: "", at: nil), t = Date(); var text = "", hosts: [String] = []
+        ReadSite.asked = { u, ok in hosts.append((ok ? "" : "NO:") + (u.host ?? u.absoluteString)) }
+        func ms() -> Int { Int(Date().timeIntervalSince(t) * 1000) }
+        out = false; m.show(h, in: [h])
+        var at = -1, shown = -1, chars = 0, auto = -1
+        while Date().timeIntervalSince(t) < 12 {
+            if out { break }
+            if text.isEmpty { if case .no(let w) = m.stage { text = "\(w)" } else if case .article = m.stage { text = "text"; m.page() } }
+            if let s = m.site {
+                if auto < 0 { auto = ms() }
+                if s.stage == .shown, shown < 0 { shown = ms() }
+                if case .failed(let w) = s.stage { text += " page failed: \(w)"; break }
+                if s.stage == .shown, let n = try? await s.view?.evaluateJavaScript("[...document.querySelectorAll('p,h1,h2,h3,a')].reduce((a,p)=>a+(p.offsetHeight>0&&p.getBoundingClientRect().top<innerHeight*3?p.innerText.length:0),0)") as? Int { chars = n; if n > 300 { at = ms(); break } }
+            }
+            try? await Task.sleep(for: .milliseconds(15))
+        }
+        try? await Task.sleep(for: .seconds(3))
+        let v = m.site?.view, all = whole(v), title = v?.title ?? ""
+        if let p = try? await v?.takeSnapshot(configuration: nil), let d = p.tiffRepresentation.flatMap({ NSBitmapImageRep(data: $0) })?.representation(using: .png, properties: [:]) { try? d.write(to: dir.appendingPathComponent("\(i).png")) }
+        print(i, URL(string: l)!.host!, "| reader said \(text) | page asked at \(auto), up at \(shown), readable at \(at) ms, \(chars) letters | \(all.n) processes \(all.mb) MB \(out ? "| TO THE BROWSER " : "")| \(hosts.joined(separator: " > ")) | \(title.prefix(60))")
+    }
+    weak var gone = m.site?.view
+    m.clear(); ReadShelf.shared.forget()
+    for s in [1, 5, 20] { try? await Task.sleep(for: .seconds(s)); print("closed, \(s) s more: \(whole(nil))", gone == nil ? "" : "VIEW STILL HERE") }
+    exit(0)
+}
+
+/// Listens on this Mac and counts who comes: what no page may reach.
+final class Door: @unchecked Sendable {
+    let l = try! NWListener(using: .tcp, on: .any); private(set) var came: [String] = []; let q = DispatchQueue(label: "door")
+    init() async {
+        l.newConnectionHandler = { c in c.start(queue: self.q); c.receive(minimumIncompleteLength: 1, maximumLength: 2000) { d, _, _, _ in
+            let line = String(decoding: d ?? Data(), as: UTF8.self).split(separator: "\r\n").first.map(String.init) ?? "?"; self.came.append(line)
+            c.send(content: Data("HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Type: text/html\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi".utf8), completion: .contentProcessed { _ in c.cancel() }) } }
+        await withCheckedContinuation { k in l.stateUpdateHandler = { if case .ready = $0 { self.l.stateUpdateHandler = nil; k.resume() } }; l.start(queue: q) }
+    }
+    var port: UInt16 { l.port!.rawValue }
+    func take() -> [String] { q.sync { defer { came = [] }; return came } }
+}
+@MainActor func guarded() async {
+    var bad = 0
+    func check(_ ok: Bool, _ what: String) { print(ok ? "ok   " : "FAIL ", what); if !ok { bad += 1 } }
+    let door = await Door(), n = door.port, base = URL(string: "https://bao.example/1")!
+    let html = """
+    <!doctype html><meta charset=utf-8><title>x</title><body><p>made up</p><input id=box value=secret>
+    <img src="http://127.0.0.1:\(n)/img"><img src="http://localhost:\(n)/img-name"><img src="http://127.1:\(n)/img-short"><img src="http://2130706433:\(n)/img-number"><iframe src="http://127.0.0.1:\(n)/frame"></iframe>
+    <a id=dl download=x.txt href="data:text/plain,hi">d</a><a id=home href="http://127.0.0.1:\(n)/link">h</a><a id=blank target=_blank href="http://127.0.0.1:\(n)/blank">b</a><a id=app href="x-apple.systempreferences:com.apple.preference.security">s</a><a id=mail href="mailto:a@paper.example">m</a><a id=file href="file:///etc/hosts">f</a>
+    <script>var got={};
+    fetch('http://127.0.0.1:\(n)/fetch').then(()=>got.fetch='yes',()=>got.fetch='no');
+    try{let w=new WebSocket('ws://127.0.0.1:\(n)/ws');w.onopen=()=>got.ws='yes'}catch(e){got.ws='no'}
+    fetch('file:///etc/hosts').then(()=>got.file='yes',()=>got.file='no');
+    got.bridge=!!(window.webkit&&window.webkit.messageHandlers&&Object.keys(window.webkit.messageHandlers).length);
+    got.popup=!!window.open('https://bao.example/pop');
+    if(navigator.geolocation)navigator.geolocation.getCurrentPosition(()=>got.place='yes',e=>got.place='no');else got.place='none';
+    if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia({audio:true,video:true}).then(()=>got.cam='yes',e=>got.cam='no');else got.cam='none';
+    try{localStorage.setItem('was','here')}catch(e){}
+    </script>
+    """
+    let win = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 500, height: 400), styleMask: [.titled], backing: .buffered, defer: false); win.alphaValue = 0.05; win.ignoresMouseEvents = true; win.orderFrontRegardless()
+    // The same page without the rules: shows that the knocking is real.
+    let plain = WKWebView(frame: win.contentView!.bounds, configuration: { let c = WKWebViewConfiguration(); c.websiteDataStore = .nonPersistent(); return c }())
+    win.contentView!.addSubview(plain); plain.loadHTMLString(html, baseURL: URL(string: "http://bao.example/1")!); try? await Task.sleep(for: .seconds(2.5))
+    let knocks = Set(door.take().map { $0.split(separator: " ").dropFirst().first.map(String.init) ?? $0 }); print("      without the rules it reaches:", knocks.sorted())
+    check(knocks.count >= 6, "the made-up page really knocks")
+    plain.loadHTMLString(html, baseURL: base); try? await Task.sleep(for: .seconds(2.5))
+    print("      and from an https page:", Set(door.take().map { $0.split(separator: " ").dropFirst().first.map(String.init) ?? $0 }).sorted())
+    plain.removeFromSuperview()
+    var asked: [(String, Bool)] = []
+    ReadSite.pretend = { u in u.path == "/1" ? html : "<title>other</title><p>other page</p>" }; ReadSite.asked = { asked.append(($0.absoluteString, $1)) }
+    let s = ReadSite(base)
+    for _ in 0..<100 { if s.stage == .shown { break }; try? await Task.sleep(for: .milliseconds(50)) }
+    guard let v = s.view else { print("FAIL  no view"); exit(1) }
+    v.frame = win.contentView!.bounds; win.contentView!.addSubview(v); try? await Task.sleep(for: .seconds(2.5))
+    let got = (try? await v.evaluateJavaScript("got")) as? [String: Any] ?? [:]; print("      the page says:", got)
+    check(got["fetch"] as? String == "no" && got["ws"] as? String != "yes", "no asking, no socket"); check(got["file"] as? String == "no", "no files"); check(got["bridge"] as? Bool == false, "no message handlers of the app")
+    check(got["popup"] as? Bool == false, "no window by itself"); check(got["place"] as? String != "yes" && got["cam"] as? String != "yes", "no place, camera or microphone")
+    for id in ["home", "blank", "app", "mail", "file", "dl"] { _ = try? await v.evaluateJavaScript("document.getElementById('\(id)').click()"); try? await Task.sleep(for: .milliseconds(350)) }
+    _ = try? await v.evaluateJavaScript("location.href='http://127.0.0.1:\(n)/script'"); try? await Task.sleep(for: .milliseconds(500))
+    check(v.url == base && v.title == "x", "it stays on its page (\(v.url?.absoluteString ?? "-"))")
+    check(asked.contains { $0.0.contains("/link") && !$0.1 } && asked.contains { $0.0.contains("/script") && !$0.1 }, "links and scripts to this Mac were turned away")
+    check(asked.contains { $0.0.hasPrefix("x-apple") && !$0.1 } && asked.contains { $0.0.hasPrefix("mailto") && !$0.1 }, "and those that open other apps")
+    let reached = door.take(); check(reached.isEmpty, "nothing of it reached this Mac \(reached)")
+    check(s.stage == .shown, "and the page is still shown")
+    _ = try? await v.evaluateJavaScript("document.getElementById('box').focus()"); check(await s.writing(), "knows that a box is written in"); s.leaveBox(); try? await Task.sleep(for: .milliseconds(200)); check(await !s.writing(), "and leaves it")
+    s.end(); let t = ReadSite(base); try? await Task.sleep(for: .seconds(1.5))
+    // The first page writes "was" at once: read before it, by a page of the same paper that writes nothing.
+    ReadSite.pretend = { _ in "<title>y</title><script>var was=localStorage.getItem('was')</script>" }
+    t.end(); let y = ReadSite(base); try? await Task.sleep(for: .seconds(1.5))
+    let was = try? await y.view?.evaluateJavaScript("String(was)") as? String; check(was == "null", "what a page stored is gone with it (\(was ?? "?"))")
+    y.end(); print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
+}
+if args.contains("--guard") { Task { @MainActor in await guarded() }; app.run() }
+if let i = args.firstIndex(of: "--pages") { Task { @MainActor in await pages(URL(fileURLWithPath: args[i + 1]), Array(args[(i + 2)...])) }; app.run() }
 if let i = args.firstIndex(of: "--pictures") { Task { @MainActor in await pictures(URL(fileURLWithPath: args[i + 1])) }; app.run() }
 /// The keys, the way back and what stays in place, pressed from inside with made-up articles.
 @MainActor func live() async {
@@ -121,6 +254,8 @@ if let i = args.firstIndex(of: "--pictures") { Task { @MainActor in await pictur
         NSApp.postEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, characters: s, charactersIgnoringModifiers: s, isARepeat: false, keyCode: code)!, atStart: false)
         await wait(0.35)
     }
+    func web() -> ReadWebView? { r.model.site?.view }
+    ReadSite.pretend = { _ in "<title>Tin</title><p>Trang bịa</p><input>" }
     func text() -> ReadTextView? { ReadScroll.find(panel(true)?.contentView)?.documentView as? ReadTextView }
     let s = scroll(panel(false)?.contentView)
     s?.contentView.setBoundsOrigin(CGPoint(x: 0, y: 500)); await wait(0.3)
@@ -128,8 +263,9 @@ if let i = args.firstIndex(of: "--pictures") { Task { @MainActor in await pictur
     refill(); b.model.read(list[8], in: list); await wait(0.6)
     check(panel(true)?.isKeyWindow == true && panel(false) == nil, "the reader stands in for the list and has the keyboard")
     check(text()?.string.hasPrefix("Tin thử số 8") == true, "with the article that was pressed")
-    check(r.model.list.count == 20, "headlines only a browser can open are passed over (\(r.model.list.count))")
-    let shape = panel(true)?.frame.size, tall = text()?.frame.height ?? 0
+    check(r.model.list.count == 21, "every headline can be read here (\(r.model.list.count))")
+    check(r.model.site == nil, "as text: no web view was made")
+    let shape = panel(true)?.frame, tall = text()?.frame.height ?? 0
     await press(49, " "); await wait(0.2)
     let down = ReadScroll.find(panel(true)?.contentView)?.contentView.bounds.minY ?? 0
     check(down > 300, "space goes a page on (\(Int(down)))")
@@ -145,14 +281,29 @@ if let i = args.firstIndex(of: "--pictures") { Task { @MainActor in await pictur
     await press(123); await press(123); check(text()?.string.hasPrefix("Tin thử số 7") == true, "← the one before")
     let had = text()?.frame.height ?? 0
     await wait(0.4); check(text()?.frame.height == had, "a picture that comes moves nothing")
-    ReadShelf.shared.pretend(list[8].link, .no(.locked)); await press(124)
-    check(r.model.stage == .no(.locked) && text() == nil, "a locked one shows no text")
-    check(shape != nil && shape == panel(true)?.frame.size, "and the window keeps its size")
+    ReadShelf.shared.pretend(list[8].link, .no(.none)); await press(124)
+    await wait(1.2)
+    check(r.model.stage == .no(.none) && text() == nil && r.model.site?.stage == .shown && web()?.title == "Tin", "one that cannot be drawn shows the paper's page")
+    check((panel(true)?.frame.width ?? 0) >= 1000 && NSScreen.screens.contains { $0.visibleFrame.contains(panel(true)?.frame ?? .zero) }, "wider for it, and all on the screen (\(Int(panel(true)?.frame.width ?? 0)))")
+    check(r.model.turns == false, "with no text to turn to")
+    _ = try? await web()?.evaluateJavaScript("document.querySelector('input').focus()"); await press(124); check(r.model.at == 8, "→ while writing in the page stays"); await press(53, "\u{1B}"); check(panel(true) != nil && r.model.at == 8, "Esc first leaves the box")
+    weak var old = r.model.site?.view
+    await press(124); await wait(0.6); check(r.model.at == 9 && text() != nil && r.model.site == nil && old == nil, "→ goes on, back to text, and the web view is gone")
+    await press(15, "r", [.command, .shift]); await wait(1.2); check(web()?.title == "Tin" && text() == nil, "⇧⌘R: the paper's page of this one"); let z = web()?.pageZoom ?? 0
+    await press(24, "+", .command); check((web()?.pageZoom ?? 0) > z, "⌘+ there too"); await press(29, "0", .command)
+    await press(15, "r", [.command, .shift]); await wait(0.4); check(text()?.string.hasPrefix("Tin thử số 9") == true && r.model.site == nil, "⇧⌘R again: the text"); check(shape != nil && shape == panel(true)?.frame, "and the window stands where it stood")
     await press(53, "\u{1B}"); await wait(0.3)
     let back = scroll(panel(false)?.contentView)?.contentView.bounds.minY ?? -2
     check(panel(true) == nil && panel(false)?.isKeyWindow == true && abs(back - y) < 1, "Esc: the list, where it was (\(Int(y)), \(Int(back)))")
     check(r.model.list.isEmpty, "and the reader holds nothing")
-    check(!r.open(list[20], in: list, back: {}), "Google News is for the browser")
+    check(r.open(list[20], in: list, back: {}), "Google News opens here"); await wait(1.2); check(r.model.site?.stage == .shown, "as a page at once"); r.close(); await wait(0.3); check(r.model.site == nil && panel(true) == nil, "closed: nothing left")
+    var out: [String] = []; ReadHere.browser = { out.append($0.absoluteString) }
+    b.open(.news); await wait(0.4); refill(); ReadShelf.shared.pretend(list[3].link, .no(.locked)); b.model.read(list[3], in: list); await wait(0.6)
+    check(out == [list[3].link] && panel(true) == nil && panel(false) != nil, "a locked one that is pressed: the browser at once, and the list is back \(out)")
+    out = []; b.model.read(list[2], in: list); await wait(0.6); await press(124); check(r.model.at == 3 && r.model.stage == .no(.locked) && r.model.site == nil && out.isEmpty && panel(true) != nil, "come by with the arrows it only says so")
+    await press(36, "\r"); check(out == [list[3].link], "and Return opens the browser"); out = []; await press(31, "o", .command); check(out == [list[3].link], "so does ⌘O")
+    await press(124); await press(31, "o", .command); check(out.last == list[4].link, "and ⌘O from an article: its own address"); r.close()
+    let app = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://bao.example/")!); check(app != nil, "macOS has a browser for it (\(app?.lastPathComponent ?? "-"))")
     ReadHere.on = false; check(!r.open(list[1], in: list, back: {}), "switched to the browser: not here"); ReadHere.on = true
     print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
 }

@@ -6,10 +6,12 @@
 #   run.sh pictures DIR         made-up articles in the reader, light and dark, and every way it says no, into DIR/pictures
 #   run.sh live DIR             the keys, the way back and what stays in place, with made-up articles; it shows for some seconds
 #   run.sh time DIR LINK...     open real links in it and print the time until the words are drawn, memory and processor time
+#   run.sh pages DIR SHOTS LINK...   the same links as the paper's own page: time, processes, memory; a picture of each into SHOTS
+#   run.sh guard DIR            what a made-up hostile page can reach
 # OPT=-Onone compiles faster.
 set -euo pipefail
 here=${0:A:h}; first=${here:h}/FirstRun/run.sh; do=${1:-}; out=${2:-}
-[[ -n "$out" ]] || { sed -n 2,10p "$0"; exit 2; }
+[[ -n "$out" ]] || { sed -n 2,12p "$0"; exit 2; }
 out=${out:A}; home="$out/home"; app="$out/Dev Buddy Reader Trial.app"; bin="$app/Contents/MacOS/DevBuddyTrial"; id=local.devtools.reader-trial
 case "$do" in
 build)
@@ -31,6 +33,8 @@ try)
   open "$app" --args --news ;;
 pictures) mkdir -p "$out/pictures"; CFFIXED_USER_HOME="$home" "$bin" --pictures "$out/pictures" ;;
 live) CFFIXED_USER_HOME="$home" "$bin" --live -buddy.out.news YES -buddy.out.count 20 -appLanguage vi ;;
+pages) shift 2; mkdir -p "$1"; CFFIXED_USER_HOME="$home" "$bin" --pages "$@" ;;
+guard) CFFIXED_USER_HOME="$home" "$bin" --guard ;;
 time) shift 2; CFFIXED_USER_HOME="$home" "$bin" --time "$@" ;;
-*) sed -n 2,10p "$0"; exit 2 ;;
+*) sed -n 2,12p "$0"; exit 2 ;;
 esac

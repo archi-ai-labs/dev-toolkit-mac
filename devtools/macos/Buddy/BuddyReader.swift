@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 // Reading a headline here instead of in the browser: one quiet window that takes the place of the list and gives it back. The page
-// is fetched (ReadFetch), its article taken out (ReadArticle) and drawn as text (ReadText). What cannot be shown whole says so in
-// one line and offers the browser. Nothing of what is read is kept, logged, or shown to an AI.
+// is fetched (ReadFetch), its article taken out (ReadArticle) and drawn as text (ReadText). What cannot be drawn whole is shown as the
+// paper's own page in the same window (ReadSite). Nothing of what is read is kept, logged, or shown to an AI.
 
 /// Whether headlines open here. Kept with the choices about the news.
 enum ReadHere {
@@ -12,9 +12,14 @@ enum ReadHere {
         get { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: key) }
     }
-    /// Google hides the paper's address behind a script, a film is no text, and a project's page is no article.
-    static func can(_ link: String) -> Bool {
-        guard let u = WebText.link(link), let h = u.host?.lowercased(), PublicPlace.url(u) != nil else { return false }
+    static func can(_ link: String) -> Bool { page(link) != nil }
+    static func page(_ link: String) -> URL? { WebText.link(link).flatMap(PublicPlace.url) }
+    /// The person's own browser. A test puts something else here.
+    @MainActor static var browser: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// Whether to look for an article at all. Google hides the paper's address behind a script, a film is no text, and a project's
+    /// page is no article: these are shown as pages at once.
+    static func text(_ link: String) -> Bool {
+        guard let h = page(link)?.host?.lowercased() else { return false }
         return !["news.google.com", "youtube.com", "youtu.be", "github.com", "x.com", "twitter.com", "facebook.com", "tiktok.com"].contains { h == $0 || h.hasSuffix("." + $0) }
     }
 }
@@ -26,7 +31,7 @@ enum ReadHere {
     private var jobs: [String: (task: Task<Article.Result, Never>, at: Double)] = [:]
 
     func want(_ link: String, ahead: Bool = false) -> Task<Article.Result, Never>? {
-        guard ReadHere.can(link), let u = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
+        guard ReadHere.text(link), let u = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
         let now = Date().timeIntervalSince1970
         if let j = jobs[link], now - j.at < Self.keeps { return j.task }
         while jobs.count >= Self.most, let old = jobs.min(by: { $0.value.at < $1.value.at }) { jobs[old.key] = nil }
@@ -52,40 +57,65 @@ enum ReadHere {
     @Published private(set) var list: [Headline] = []
     @Published private(set) var at = 0
     @Published private(set) var stage = Stage.loading
-    @Published var step = ReadText.usual { didSet { UserDefaults.standard.set(step, forKey: "buddy.out.readerSize") } }
+    /// The paper's own page, when that is what is shown.
+    @Published private(set) var site: ReadSite?
+    @Published var step = ReadText.usual { didSet { UserDefaults.standard.set(step, forKey: "buddy.out.readerSize"); site?.zoom = zoom } }
     var back: () -> Void = {}
     var backTo = ""
-    private var turn = 0
+    /// The window's room: a paper's page is made for a wider one than a column of text.
+    var room: (_ page: Bool) -> Void = { _ in }
+    private var turn = 0, chosen = false
 
     init() { if let s = UserDefaults.standard.object(forKey: "buddy.out.readerSize") as? Int, ReadText.sizes.indices.contains(s) { step = s } }
 
     var now: Headline? { list.indices.contains(at) ? list[at] : nil }
     var following: Headline? { list.indices.contains(at + 1) ? list[at + 1] : nil }
     var size: CGFloat { ReadText.sizes[step] }
+    private var zoom: CGFloat { size / ReadText.sizes[ReadText.usual] }
 
     func show(_ h: Headline, in all: [Headline]) {
         list = all.filter { $0.link == h.link || ReadHere.can($0.link) }
         at = list.firstIndex { $0.link == h.link } ?? 0
-        load()
+        load(pressed: true)
     }
     func go(_ by: Int) { guard list.indices.contains(at + by) else { return }; at += by; load() }
-    func load() {
-        turn += 1
+    /// `pressed`: this very headline was chosen, not come by with the arrows.
+    func load(pressed: Bool = false) {
+        turn += 1; chosen = pressed
         let mine = turn
-        guard let h = now, let job = ReadShelf.shared.want(h.link) else { stage = .no(.refused); return }
+        leave()
+        guard let h = now, let job = ReadShelf.shared.want(h.link) else { stage = .no(.none); page(); return }
         stage = .loading
         Task {
             let r = await job.value
             guard mine == turn else { return }   // gone on meanwhile
-            switch r { case .whole(let a): stage = .article(a); case .no(let w): stage = .no(w) }
+            switch r { case .whole(let a): stage = .article(a); room(false); case .no(.locked): shut(.locked); case .no(let w): stage = .no(w); if w != .offline { page() } }
         }
     }
+    /// The paper's own page in place of the text.
+    func page() {
+        guard site == nil, let u = now.flatMap({ ReadHere.page($0.link) }) else { return }
+        let s = ReadSite(u); s.zoom = zoom; site = s; room(true)
+        s.shut = { [weak self, weak s] in if let self, let s, self.site === s { self.shut(.refused) } }
+    }
+    /// For subscribers, or not let in here: the person's browser has their sign-ins, this window has none. The headline that was
+    /// pressed goes there at once and the list comes back; one come by with the arrows says so and waits, so no window jumps up.
+    private func shut(_ w: Article.Why) {
+        leave()
+        if case .article = stage { room(false); return }   // the words are here: only the page was not to be had
+        if chosen { browser(); back(); return }
+        room(false); stage = .no(w)
+    }
+    private func leave() { site?.end(); site = nil }
+    /// Between the text and the page. Without a text there is only the page.
+    func turnOver() { if site == nil { page() } else if case .article = stage { leave(); room(false) } }
+    var turns: Bool { if case .article = stage { true } else { false } }
     /// Far enough into this one that the next is likely.
     func near() { if let n = following { _ = ReadShelf.shared.want(n.link, ahead: true) } }
     func bigger(_ by: Int) { step = by == 0 ? ReadText.usual : min(max(step + by, 0), ReadText.sizes.count - 1) }
-    func browser() { if let u = now.flatMap({ WebText.link($0.link) }) { NSWorkspace.shared.open(u) } }
+    func browser() { if let u = site?.here ?? now.flatMap({ WebText.link($0.link) }) { ReadHere.browser(u) } }
     /// The window is gone: nothing is held.
-    func clear() { turn += 1; list = []; at = 0; stage = .loading }
+    func clear() { turn += 1; leave(); list = []; at = 0; stage = .loading }
 
     func from(_ a: Article?) -> String {
         guard let h = now else { return "" }
@@ -95,17 +125,10 @@ enum ReadHere {
         }
         return [h.source.isEmpty ? URL(string: h.link)?.host?.replacingOccurrences(of: "www.", with: "") : h.source, day].compactMap { $0 }.joined(separator: " · ")
     }
-    static func words(_ w: Article.Why) -> String {
-        switch w {
-        case .locked: L("This one is for the paper's subscribers.", "Bài này cần đăng nhập hoặc trả phí.")
-        case .video: L("This one is a video.", "Bài này là video.")
-        case .none, .cut: L("The whole article could not be read here.", "Không lấy được trọn bài này.")
-        case .refused: L("The paper only lets a browser read this.", "Báo này chỉ cho đọc bằng trình duyệt.")
-        case .offline: L("The paper does not answer.", "Báo chưa trả lời.")
-        }
-    }
+    /// When neither the text nor the page came.
+    static func words(_ w: Article.Why) -> String { w == .offline ? L("The paper does not answer.", "Báo chưa trả lời.") : w == .locked ? L("This one is for the paper's subscribers.", "Bài này cần đăng nhập hoặc trả phí.") : L("This page can only be opened in the browser.", "Trang này chỉ mở được bằng trình duyệt.") }
     /// For a test picture.
-    func pretend(_ l: [Headline], _ s: Stage) { turn += 1; list = l; at = 0; stage = s }
+    func pretend(_ l: [Headline], _ s: Stage, paged: Bool = false) { turn += 1; leave(); list = l; at = 0; stage = s; if paged { page() } }
 }
 
 // MARK: The window
@@ -136,13 +159,26 @@ final class ReadPanel: NSPanel {
     var onOpen: () -> Void = {}
     var visible: Bool { panel?.isVisible == true }
     var frame: CGRect? { visible ? panel?.frame : nil }
-    private static let sizeKey = "buddy.out.readerWindow"
+    private static let sizeKey = "buddy.out.readerWindow", pageKey = "buddy.out.readerPageWindow"
+    /// Where the window stood with the text, and where it was put for a page: unmoved since, it goes back to the very same place.
+    private var stood: (text: CGRect, page: CGRect)?
+    private static func kept(_ k: String, or s: CGSize) -> CGSize { (UserDefaults.standard.array(forKey: k) as? [Double]).flatMap { $0.count == 2 ? CGSize(width: $0[0], height: $0[1]) : nil } ?? s }
+    private func room(_ page: Bool) {
+        guard let p = panel, page != (stood != nil), let area = p.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return }
+        let was = p.frame
+        if !page, let s = stood, s.page == was { stood = nil; p.setFrame(s.text, display: true); return }
+        let want = page ? Self.kept(Self.pageKey, or: CGSize(width: 1040, height: was.height)) : Self.kept(Self.sizeKey, or: CGSize(width: 600, height: 760))
+        let size = CGSize(width: min(max(want.width, p.minSize.width), area.width - 40), height: min(max(want.height, p.minSize.height), area.height - 24))
+        // About the same middle and the same top, and all of it on the screen.
+        let to = CGRect(x: min(max(was.midX - size.width / 2, area.minX + 8), area.maxX - size.width - 8), y: max(was.maxY - size.height, area.minY + 8), width: size.width, height: size.height)
+        p.setFrame(to, display: true)
+        stood = page ? (was, p.frame) : nil
+    }
 
     /// False: this one is for the browser. `back` brings back what the headline was pressed in.
     func open(_ h: Headline, in all: [Headline], back: @escaping () -> Void) -> Bool {
         guard ReadHere.on, ReadHere.can(h.link), NSApp.currentEvent?.modifierFlags.contains(.command) != true else { return false }
         model.back = { [weak self] in self?.close(); back() }
-        model.show(h, in: all)
         if panel == nil {
             let p = ReadPanel()
             p.delegate = self
@@ -151,11 +187,13 @@ final class ReadPanel: NSPanel {
         }
         guard let p = panel else { return false }
         let area = (p.screen ?? NSScreen.main)?.visibleFrame.size ?? CGSize(width: 1200, height: 800)
-        let kept = (UserDefaults.standard.array(forKey: Self.sizeKey) as? [Double]).flatMap { $0.count == 2 ? CGSize(width: $0[0], height: $0[1]) : nil } ?? CGSize(width: 600, height: 760)
+        let kept = Self.kept(Self.sizeKey, or: CGSize(width: 600, height: 760))
         let was = p.isVisible
         if !was { p.setContentSize(CGSize(width: min(max(kept.width, p.minSize.width), area.width - 40), height: min(max(kept.height, p.minSize.height), area.height - 24))) }
-        dress(p)
         if !was, let o = spot(p.frame.size) { p.setFrameOrigin(o) }
+        model.room = { [weak self] in self?.room($0) }
+        model.show(h, in: all)
+        dress(p)
         onOpen()
         p.makeKeyAndOrderFront(nil)
         return true
@@ -169,10 +207,10 @@ final class ReadPanel: NSPanel {
     func restyle() { if let panel, panel.isVisible { dress(panel) } }
     func close() {
         guard let panel else { return }
-        panel.orderOut(nil); panel.contentView = nil; self.panel = nil
+        panel.orderOut(nil); panel.contentView = nil; self.panel = nil; stood = nil; model.room = { _ in }
         model.clear(); model.back = {}
     }
-    func windowDidEndLiveResize(_ n: Notification) { if let s = panel?.frame.size { UserDefaults.standard.set([Double(s.width), Double(s.height)], forKey: Self.sizeKey) } }
+    func windowDidEndLiveResize(_ n: Notification) { if let s = panel?.frame.size { UserDefaults.standard.set([Double(s.width), Double(s.height)], forKey: stood == nil ? Self.sizeKey : Self.pageKey) } }
 
     private func press(_ e: NSEvent) -> Bool {
         guard e.type == .keyDown else { return false }
@@ -183,8 +221,11 @@ final class ReadPanel: NSPanel {
             case "-", "_": model.bigger(-1)
             case "0": model.bigger(0)
             case "o": model.browser()
+            case "r" where mods.contains(.shift): model.turnOver()
             case "w": close()
-            case "[": model.back()
+            case "[": if model.site?.back() != true { model.back() }
+            case "v" where model.site != nil: NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
+            case "x" where model.site != nil: NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil)
             // Without a menu bar of its own the window has nobody to hand these to.
             case "c": NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil)
             case "a": NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
@@ -193,14 +234,31 @@ final class ReadPanel: NSPanel {
             return true
         }
         guard mods.subtracting(.shift).isEmpty else { return false }
+        if let s = model.site, s.view != nil, case .shown = s.stage { return press(e.keyCode, plain: mods.isEmpty, on: s) }
         switch e.keyCode {
         case 53: model.back()
         case 123: model.go(-1)
         case 124: model.go(1)
-        case 36: guard case .no(let w) = model.stage else { return false }; if w == .offline { model.load() } else { model.browser() }
+        case 36:
+            if let s = model.site { guard case .failed = s.stage else { return false }; s.again() } else { guard case .no(let w) = model.stage else { return false }; if w == .offline { model.load() } else { model.browser() } }
         default: return ReadScroll.move(panel?.contentView, e.keyCode, shift: mods.contains(.shift))
         }
         return true
+    }
+    /// On the paper's own page the keys are the page's. The three that lead away do so only when nobody is writing in it; Esc first
+    /// leaves the box that is written in, so a half-typed sign-in is not lost to one key.
+    private func press(_ key: UInt16, plain: Bool, on s: ReadSite) -> Bool {
+        guard plain, [53, 123, 124].contains(key) else { return false }
+        Task { [weak self] in
+            let writing = await s.writing()
+            guard let self, self.model.site === s else { return }
+            switch key {
+            case 53: if writing { s.leaveBox() } else { self.model.back() }
+            case 123: if !writing { self.model.go(-1) }
+            default: if !writing { self.model.go(1) }
+            }
+        }
+        return key == 53
     }
 }
 
@@ -237,7 +295,9 @@ final class ReadPanel: NSPanel {
 
 struct ReaderView: View {
     @ObservedObject var m: ReaderModel
-    private var ground: Color { BuddyTheme.now.seeThrough ? Tone.solid : Tone.surface }   // long words need a still ground
+    private static let edge: CGFloat = 6
+    /// The sheet's corner runs along the window's.
+    static var round: CGFloat { max(4, BuddyTheme.now.inner - edge) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -253,22 +313,30 @@ struct ReaderView: View {
                     IconButton("arrow.right", L("Next: →", "Bài tiếp: →")) { m.go(1) }.disabled(m.following == nil)
                         .onHover { if $0 { m.near() } }
                 }
+                if m.turns {
+                    IconButton(m.site == nil ? "macwindow" : "text.alignleft", m.site == nil ? L("The paper's page: ⇧⌘R", "Trang của báo: ⇧⌘R") : L("Only the text: ⇧⌘R", "Chỉ chữ: ⇧⌘R")) { m.turnOver() }
+                }
                 IconButton("safari", L("Open in the browser: ⌘O", "Mở trong trình duyệt: ⌘O")) { m.browser() }
             }
-            .padding(.leading, 18).padding(.trailing, 12).frame(height: 48)
+            .padding(.leading, 16).padding(.trailing, 10).frame(height: 44)
+            .overlay { if let s = m.site { ReadPlace(s: s).padding(.horizontal, 150) } }
             ZStack {
-                switch m.stage {
+                if let s = m.site { ReadSiteFace(s: s, waiting: waiting, sorry: { sorry($0, on: s) }).id(ObjectIdentifier(s)) } else { switch m.stage {
                 case .loading: waiting
-                case .article(let a): ReadPage(article: a, from: m.from(a), size: m.size, next: m.following?.title, near: { m.near() }, go: { m.go(1) }, page: { m.browser() }).id(m.now?.link)
+                case .article(let a): ReadPage(article: a, from: m.from(a), size: m.size, next: m.following?.title, near: { m.near() }, go: { m.go(1) }, page: { m.page() }).id(m.now?.link)
                 case .no(let w): sorry(w)
-                }
+                } }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(BuddyTheme.now.reader.sheet)
+            .clipShape(RoundedRectangle(cornerRadius: Self.round, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Self.round, style: .continuous).strokeBorder(Tone.ink.opacity(0.07)).allowsHitTesting(false))
+            .padding([.horizontal, .bottom], Self.edge)
         }
         .foregroundStyle(Tone.ink).buddyHints()
-        .background(ground)
+        .background(BuddyTheme.now.reader.frame)
         .clipShape(RoundedRectangle(cornerRadius: BuddyTheme.now.inner, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: BuddyTheme.now.inner, style: .continuous).strokeBorder(Tone.line))
+        .overlay(RoundedRectangle(cornerRadius: BuddyTheme.now.inner, style: .continuous).strokeBorder(Tone.ink.opacity(0.12)).allowsHitTesting(false))
         .environment(\.colorScheme, BuddyTheme.now.scheme)
         .accessibilityElement(children: .contain).accessibilityLabel(L("Reading", "Đọc báo"))
     }
@@ -287,19 +355,44 @@ struct ReaderView: View {
             top.padding(.bottom, 10)
             ForEach(0..<5, id: \.self) { i in RoundedRectangle(cornerRadius: 5).fill(Tone.pill).frame(height: 12).padding(.trailing, [0, 30, 12, 60, 180][i]) }
         }
-        .frame(maxWidth: column).padding(.horizontal, 36).padding(.top, 12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: column).padding(.horizontal, 36).padding(.top, 24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .ignore).accessibilityLabel(L("Reading the page", "Đang lấy bài"))
     }
-    private func sorry(_ w: Article.Why) -> some View {
+    private func sorry(_ w: Article.Why, on s: ReadSite? = nil) -> some View {
         VStack(alignment: .leading, spacing: 22) {
             top
             Text(ReaderModel.words(w)).font(.system(size: 15)).foregroundStyle(w == .offline ? Tone.warn : Tone.ink)
             HStack(spacing: 10) {
-                if w == .offline { Choice(L("Try again", "Thử lại"), main: true) { m.load() } }
+                if w == .offline { Choice(L("Try again", "Thử lại"), main: true) { if let s { s.again() } else { m.load() } } }
                 Choice(L("Open in the browser", "Mở trong trình duyệt"), main: w != .offline) { m.browser() }
             }
         }
-        .frame(maxWidth: column).padding(.horizontal, 36).padding(.top, 12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: column).padding(.horizontal, 36).padding(.top, 24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+/// Whose page this really is, in the middle of the bar: what a person needs to know before writing anything into it.
+private struct ReadPlace: View {
+    @ObservedObject var s: ReadSite
+    var body: some View {
+        Text(s.here.host?.replacingOccurrences(of: "www.", with: "", options: .anchored) ?? "").font(.system(size: 13)).foregroundStyle(Tone.quiet).lineLimit(1).truncationMode(.head)
+            .accessibilityLabel(L("The page of \(s.here.host ?? "")", "Trang của \(s.here.host ?? "")")).allowsHitTesting(false)
+    }
+}
+
+/// The paper's own page, under a thin line while it loads.
+private struct ReadSiteFace<Waiting: View, Sorry: View>: View {
+    @ObservedObject var s: ReadSite
+    var waiting: Waiting, sorry: (Article.Why) -> Sorry
+    var body: some View {
+        ZStack(alignment: .top) {
+            switch s.stage {
+            case .opening: waiting
+            case .shown: if let v = s.view { ReadSiteView(view: v, round: ReaderView.round) }
+            case .failed(let w): sorry(w)
+            }
+            if s.busy, s.stage == .shown { GeometryReader { g in Tone.accent.frame(width: g.size.width * s.progress, height: 2) }.frame(height: 2).accessibilityHidden(true) }
+        }
     }
 }
 
@@ -309,7 +402,7 @@ final class ReadTextView: NSTextView {
     var column: CGFloat = 540
     override func setFrameSize(_ s: NSSize) {
         let side = max(36, ((s.width - column) / 2).rounded())
-        if textContainerInset.width != side { textContainerInset = NSSize(width: side, height: 12) }
+        if textContainerInset.width != side { textContainerInset = NSSize(width: side, height: 24) }
         super.setFrameSize(s)
     }
     override var mouseDownCanMoveWindow: Bool { false }
@@ -364,7 +457,7 @@ struct ReadPage: NSViewRepresentable {
         }
         func textView(_ v: NSTextView, clickedOnLink link: Any, at i: Int) -> Bool {
             guard let s = link as? String else { return true }
-            if s == ReadText.next { own.go() } else if s == ReadText.page { own.page() } else if let u = WebText.link(s) { NSWorkspace.shared.open(u) }
+            if s == ReadText.next { own.go() } else if s == ReadText.page { own.page() } else if let u = WebText.link(s) { ReadHere.browser(u) }
             return true
         }
         func textView(_ v: NSTextView, willDisplayToolTip t: String, forCharacterAt i: Int) -> String? { t.hasPrefix("reader:") ? nil : URL(string: t)?.host }
