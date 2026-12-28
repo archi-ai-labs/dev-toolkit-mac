@@ -272,7 +272,7 @@ final class SelectionBadge {
     private var hovering = false, pointer = NSPoint.zero, menu: (() -> NSMenu?)?
     /// It is a card about a copy, not the pill after a selection.
     private(set) var note: BadgeNote?
-    private var hideTimer: Timer?
+    private var hideTimer: Timer?, until: TimeInterval = 0
     private var clicks: Any?
     private var onEnd: ((String, Int) -> Void)?
     private var shownAt: UInt64?
@@ -355,7 +355,8 @@ final class SelectionBadge {
         shownAt = UsageClock.now()
         // A card stays its time: people copy and click on at once, and it would be gone before it was read.
         if note == nil { clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.finish("dismissed") } }   // clicks need no permission
-        if !hovering { wait(NSWorkspace.shared.isVoiceOverEnabled ? Self.voiceOverLifetime : stay) }
+        wait(NSWorkspace.shared.isVoiceOverEnabled ? Self.voiceOverLifetime : stay)
+        if hovering { hideTimer?.invalidate() }
     }
 
     /// The result came: the card grows where it is and its time starts again.
@@ -366,7 +367,8 @@ final class SelectionBadge {
         put(hovering ? place : nil)
         hovering = hovering && panel.frame.contains(NSEvent.mouseLocation)   // smaller now, it may have left the pointer
         if leaving { leaving = false; fade(to: 1, 0.1) }
-        if !hovering { wait(NSWorkspace.shared.isVoiceOverEnabled ? Self.voiceOverLifetime : note.stay) }
+        wait(NSWorkspace.shared.isVoiceOverEnabled ? Self.voiceOverLifetime : note.stay)
+        if hovering { hideTimer?.invalidate() }
     }
 
     /// `kept`: the place it had. Its top edge stays there, so that what is being read does not move.
@@ -384,7 +386,7 @@ final class SelectionBadge {
     private func openMenu() -> NSMenu? {
         guard let m = menu?() else { return nil }
         hideTimer?.invalidate()
-        DispatchQueue.main.async { [weak self] in self?.wait(Self.afterHover) }   // runs once the menu is closed
+        DispatchQueue.main.async { [weak self] in self?.wait(Self.afterHover, atLeast: true) }   // runs once the menu is closed
         return m
     }
 
@@ -504,9 +506,12 @@ final class SelectionBadge {
         }, completionHandler: { MainActor.assumeIsolated { then?() } })
     }
 
-    private func wait(_ seconds: TimeInterval) {
+    /// `atLeast`: the time it was given still counts. A pointer that only crosses the badge must not shorten it.
+    private func wait(_ seconds: TimeInterval, atLeast: Bool = false) {
         hideTimer?.invalidate()
         guard shownAt != nil else { return }
+        let now = ProcessInfo.processInfo.systemUptime, seconds = atLeast ? max(seconds, until - now) : seconds
+        until = now + seconds
         hideTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.leave() }
         }
@@ -524,7 +529,7 @@ final class SelectionBadge {
         if on {
             hideTimer?.invalidate()
             if leaving { leaving = false; fade(to: 1, 0.1) }
-        } else if !leaving { wait(Self.afterHover) }
+        } else if !leaving { wait(Self.afterHover, atLeast: true) }
     }
 
     /// Hidden by a click or a key press elsewhere.
