@@ -25,7 +25,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         var keep: [SelectionBadge] = []
         let nothing: () -> Void = {}
         let press = { (k: CopyKind) in ClipController.copyPart(k, act: nothing) }
-        let small = [("speaker.wave.2", L("Listen", "Nghe")), ("doc.on.doc", L("Copy", "Chép")), ("arrow.up.left.and.arrow.down.right", L("More", "Xem thêm"))]
+        let small = [("speaker.wave.2", L("Listen", "Nghe")), ("arrow.up.left.and.arrow.down.right", L("More", "Xem thêm"))]
             .map { BadgePart(icon: BadgePart.symbol($0.0), title: $0.1, about: $0.1, outcome: "used", act: nothing) }
         let text = L("La réunion est reportée à jeudi après-midi.", "The meeting has moved to Thursday afternoon, please tell the others.")
         let target = L("en", "vi"), own = L("Buy milk and bread", "Mai họp lúc 9 giờ, nhớ mang tài liệu")
@@ -36,6 +36,11 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
             if result != .none { n.result = result }
             if let blanks = CopySecret.blanks(t, found) { n.warn = blanks }
             n.edit = nothing
+            switch n.result {
+            case .text: n.copies = .init { _ in }
+            case .rows where found.isEmpty: n.copies = .init(value: SelectionDecode.decode(t, disabled: [])?.copy ?? "") { _ in }
+            default: break
+            }
             return n
         }
         let result = L("The meeting has moved to Thursday afternoon.", "Cuộc họp đã dời sang chiều thứ Năm, vui lòng báo cho những người khác.")
@@ -48,6 +53,8 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         var changed = note(text, .text(result)), hidden = note(fake)
         changed.done = L("Changed: ⌘V pastes this", "Đã sửa: ⌘V dán bản này")
         hidden.edit = nil
+        var tookResult = note(text, .text(result)), tookOriginal = tookResult
+        tookResult.copies?.taken = .result; tookResult.copies?.resultIsOn = true; tookOriginal.copies?.taken = .original
         let all: [([BadgePart], BadgeNote)] = [
             ([], note("Dev Buddy")),
             (ClipController.languageParts(five) { _ in }, note(own)),
@@ -60,7 +67,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
             (open, note(json, .rows([.init(label: L("Formatted", "Đã định dạng"), value: "{ \"list\": [1, 2, 3], \"name\": \"made up\" }")]))),
             ([press(.send)], BadgeNote(what: .files([URL(fileURLWithPath: "/a"), URL(fileURLWithPath: "/b")]), head: L("Report.pdf, Photo.png", "Báo cáo.pdf, Ảnh.png"))),
             ([], BadgeNote(what: .picture, head: "1200 × 800")),
-            (small, changed), (ClipController.copiedParts(original: nothing), note(text, .text(result))),
+            (small, changed), (small, tookResult), (small, tookOriginal),
             ([press(.mask)], note(fake)), (ClipController.maskedParts(real: nothing), hidden), ([trim], note(" Fake!Pass2026\n")),
             ([press(.mask)], note("OPENAI_API_KEY=\(fake)\nDB=postgres://admin:Fak3Passw0rd@db.example.com/app\nADMIN_PASSWORD=Fake-Pass-12345")),
             ([press(.mask)], note((1...6).map { "KEY_\($0)_TOKEN=Fake\($0)value\($0)23456789" }.joined(separator: "\n"))),
@@ -112,7 +119,8 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     @MainActor func says() -> [String] {
         func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
         let own = Set(words())
-        return (badge()?.contentView.map(all) ?? []).filter { $0.identifier?.rawValue != "what" }.compactMap { ($0 as? NSTextField)?.stringValue }.filter { !own.contains($0) }
+        return (badge()?.contentView.map(all) ?? []).filter { $0.identifier?.rawValue != "what" }
+            .compactMap { ($0 as? NSTextField)?.stringValue ?? (String(describing: type(of: $0)).contains("FlowText") ? $0.accessibilityValue() as? String : nil) }.filter { !own.contains($0) }
     }
     /// The small line above it: what it is and how much.
     @MainActor func what() -> String {
@@ -122,6 +130,9 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     @MainActor func press(_ word: String) -> Bool {
         parts().first { $0.subviews.flatMap(\.subviews).contains { ($0 as? NSTextField)?.stringValue == word } }?.accessibilityPerformPress() ?? false
     }
+    /// The icons right after a text, by what VoiceOver says.
+    @MainActor func icon(_ label: String) -> Bool { parts().first { $0.accessibilityLabel() == label }?.accessibilityPerformPress() ?? false }
+    @MainActor func copies() -> [String] { parts().compactMap { $0.accessibilityLabel() }.filter { ["Copy the original", "Copy the result", "Copied"].contains($0) } }
     @MainActor func close() -> Bool { parts().first { $0.accessibilityLabel() == "Close" }?.accessibilityPerformPress() ?? false }
     var was: String?   // what the card before said: it may still be up
     @MainActor func copy(_ s: String, also: String? = nil) {
@@ -163,7 +174,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     check(await comes() != nil && says().first == english && what().hasPrefix("Copied · English · "), "English: what was copied is there at once, and what it is")
     for _ in 0..<40 where words().isEmpty { await wait(0.1) }
     print("     under it:", says().dropFirst(), words())
-    check(words() == ["Listen", "Copy", "More"] && says().count == 2 && says()[1] != english, "its translation under it, nothing pressed")
+    check(words() == ["Listen", "More"] && says().count == 2 && says()[1] != english, "its translation under it, nothing pressed")
     check(badge()?.isKeyWindow == false && badge()?.canBecomeKey == false && NSApp.keyWindow == nil && !NSApp.isActive, "it does not take the keyboard")
     check(NSWorkspace.shared.frontmostApplication?.processIdentifier == front, "the app in front stays in front (\(front ?? 0) → \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none"), ours \(getpid()))")
     let from = Date(); await gone(); let stayed = Date().timeIntervalSince(from)
@@ -174,15 +185,6 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     await wait(1); let one = badge()?.frame
     copy("A second sentence that some other app writes twice for one copy."); await wait(0.8)
     check(badge()?.frame == one, "the same copy written twice: one card, where it was")
-
-    // The result is taken, then the original comes back as it was.
-    let again = "The parcel will arrive on Monday before noon, please stay at home."
-    copy(again); _ = await comes()
-    for _ in 0..<60 where words() != ["Listen", "Copy", "More"] { await wait(0.1) }
-    check(press("Copy"), "pressed"); await wait(0.3)
-    check(board.string(forType: .string) != again && words() == ["Copied", "Copy the original"], "the translation is copied, the way back beside it \(words())")
-    check(press("Copy the original"), "pressed"); await wait(0.3)
-    check(board.string(forType: .string) == again && badge() == nil, "the original is on the clipboard again")
 
     let secret = "sk-ant-api03-" + String(repeating: "FAKEfake0123", count: 7) + "AA"
     copy(secret)
@@ -198,14 +200,14 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     check(board.string(forType: .string) == secret && badge() == nil, "the real one is back")
 
     copy("{\"name\": \"made up\", \"list\": [1, 2, 3], \"more\": {\"a\": true}}")
-    check(await comes() == ["Copy", "More"] && says().count > 2, "JSON: what is in it, nothing opens by itself")
+    check(await comes() == ["More"] && says().count > 2 && copies().count == 2, "JSON: what is in it, nothing opens by itself")
     let before = NSApp.windows.filter(\.isVisible).count
     check(press("More"), "pressed"); await wait(0.5)
     check(NSApp.windows.filter(\.isVisible).count >= before && NSApp.windows.contains { $0 is TranslatePanelWindow && $0.isVisible }, "the panel opens on it")
     NSApp.windows.filter { $0 is TranslatePanelWindow }.forEach { $0.orderOut(nil) }; await wait(0.3)
 
     copy("1767225600")
-    check(await comes() == ["Copy", "More"] && says().contains { $0.contains("2026") }, "a timestamp: its date")
+    check(await comes() == ["More"] && says().contains { $0.contains("2026") }, "a timestamp: its date")
 
     var sent: [URL] = []
     clip.canSend = { true }; clip.onSend = { sent = $0 }   // nothing leaves this Mac
@@ -224,12 +226,12 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     check(await comes() == langs && says() == [own], "Vietnamese: what was copied, and a button for each language")
     await wait(0.6); check(says() == [own], "it is not translated by itself")
     check(press("English"), "pressed")
-    for _ in 0..<60 where words().count != 8 { await wait(0.1) }
+    for _ in 0..<60 where words().count != 7 { await wait(0.1) }
     print("     under it:", says().dropFirst(), words())
-    check(words() == langs + ["Listen", "Copy", "More"] && says().first == own && says().last?.lowercased().contains("meeting") == true, "the English comes in the same card")
+    check(words() == langs + ["Listen", "More"] && says().first == own && says().last?.lowercased().contains("meeting") == true, "the English comes in the same card")
     let first = says().last
     check(press("Japanese"), "pressed"); await wait(0.1)
-    for _ in 0..<60 where words().count != 8 { await wait(0.1) }
+    for _ in 0..<60 where words().count != 7 { await wait(0.1) }
     print("     under it:", says().dropFirst())
     check(says().count == 2 && says().last != first && says().last?.unicodeScalars.contains { (0x3040...0x30FF).contains($0.value) } == true, "another language takes its place")
     check(press("More"), "pressed"); await wait(0.6)
@@ -263,6 +265,28 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     }
     @MainActor func rich(_ s: String) { was = says().first; board.clearContents(); board.setString("<b>\(s)</b>", forType: .html); board.setString(s, forType: .string) }
     @MainActor func history() -> [String] { (clip.snapshot()["items"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String } }
+
+    // The result is taken, then the original comes back as it was.
+    let again = "The parcel will arrive on Monday before noon, please stay at home."
+    copy(again); _ = await comes()
+    for _ in 0..<60 where words() != ["Listen", "More"] { await wait(0.1) }
+    check(what().hasPrefix("Copied · ") && copies() == ["Copy the original", "Copy the result"], "a copy button after each of the two")
+    let result = says().last ?? "", place = badge()?.frame
+    check(icon("Copy the result"), "pressed"); await wait(0.3)
+    check(board.string(forType: .string) == result && copies() == ["Copy the original", "Copied"] && words() == ["Listen", "More"] && what().hasPrefix("Original · "), "the translation is copied, the card stays \(copies())")
+    check(badge()?.frame.size == place?.size && says() == [again, result], "nothing moves, both are still there")
+    check(icon("Copy the original"), "pressed"); await wait(0.3)
+    check(board.string(forType: .string) == again && copies() == ["Copied", "Copy the result"] && what().hasPrefix("Copied · "), "the original is on the clipboard again")
+    check(icon("Copy the result"), "pressed"); await wait(0.3)
+    check(board.string(forType: .string) == result && Set(history().prefix(2)) == [result, again], "back and forth, none of it a new copy")
+    let styled = "The invoice was paid on Tuesday, so there is nothing left to do."
+    was = says().first; board.clearContents(); board.setString("<b>\(styled)</b>", forType: .html); board.setString(styled, forType: .string); _ = await comes()
+    for _ in 0..<60 where words().count != 2 { await wait(0.1) }
+    check(icon("Copy the result") && board.string(forType: .html) == nil && icon("Copy the original") && board.string(forType: .html) == "<b>\(styled)</b>", "the original comes back with its formatting")
+    _ = parts().first { $0.accessibilityLabel() == "Edit before pasting" }?.accessibilityPerformPress(); await wait(0.2); key(36, "\r"); await wait(0.3)
+    check(board.string(forType: .html) != nil && !says().contains("Something else was copied meanwhile"), "and can still be corrected")
+    _ = close(); await wait(0.2)
+
     let wrong = "The meating has moved\nto Friday morning, please tell everybody about it."
     let inFront = NSWorkspace.shared.frontmostApplication?.processIdentifier
     rich(wrong); _ = await comes()
@@ -290,7 +314,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     n = board.changeCount
     for _ in 0..<50 where words().isEmpty { await wait(0.1) }
     print("     after it:", says())
-    check(says().contains { $0.hasPrefix("Changed: ⌘V pastes this") && $0.contains("without formatting") } && says().last != wrong && words() == ["Listen", "Copy", "More"], "the card says so and translates the new text")
+    check(says().contains { $0.hasPrefix("Changed: ⌘V pastes this") && $0.contains("without formatting") } && says().last != wrong && words() == ["Listen", "More"], "the card says so and translates the new text")
     check(says().last?.contains("Friday") == false && says().last?.isEmpty == false && board.changeCount == n && Array(history().prefix(2)) == [right, wrong], "its own write is no new copy")
 
     rich("A sentence with a style that nobody changes in the end."); _ = await comes(); n = board.changeCount
