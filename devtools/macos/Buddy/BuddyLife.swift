@@ -405,7 +405,7 @@ import Vision
         guard BuddySettings.holidays, HolidaySeason.on(Date()) != nil, let view, let panel, let company, stepper == nil, view.canPlay(asked: true),
               ProcessInfo.processInfo.systemUptime - sceneOver >= HolidayVisit.pause, company.snoozedUntil == nil, company.focusUntil == nil else { return nil }
         let m = company.moment()
-        guard !m.presenting, !m.typing, !m.busy, undisturbed() else { return nil }
+        guard !m.eased, !m.presenting, !m.typing, !m.busy, undisturbed() else { return nil }
         return HolidayRoom.around(panel.frame, area: panel.screen?.visibleFrame ?? panel.frame, avoid: company.stripFrame, zoom: view.zoom).side
     }
     private func surprise() {

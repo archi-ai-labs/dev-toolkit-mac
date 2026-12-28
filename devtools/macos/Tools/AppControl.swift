@@ -212,7 +212,7 @@ enum AppControl {
                 if let p = Release.problem { about["updateProblem"] = p }
                 if let p = serverProblem { about["problem"] = p }
                 done(about.merging(["accessibility": accessibility, "notifications": notifications, "login": login, "missing": missing,
-                      "notices": notices, "server": !probeMissing && serverOn, "port": AppSettings.gatewayPort,
+                      "notices": notices, "effects": EaseChoice.load().rawValue, "server": !probeMissing && serverOn, "port": AppSettings.gatewayPort,
                       "cast": SavedCharacter.page, "castAgents": MainActor.assumeIsolated { AgentApp.changes(.characters) }, "pet": MainActor.assumeIsolated { PointerPet.shared.page }, "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && Permissions.granted(.screen),
                       "healthReadings": FileManager.default.fileExists(atPath: HealthCLI.agentURL.path),
                       "perms": Permissions.page(), "lockedKeys": Permissions.lockedKeys.count]) { $1 })
@@ -258,6 +258,8 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// The buddy's weather, for the Overview; nil while the buddy is off. `onWeather` switches it on.
     var outside: () -> BuddyOutside? = { nil }
     var onWeather: () -> Void = {}
+    /// How much is drawn while the Mac is in trouble; nil turns everything back on for this time (Tools/EaseBridge.swift).
+    var onEase: (EaseChoice?) -> Void = { _ in }
     var onMenuBar: ([String: Any]) -> [String: Any] = { _ in [:] }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
@@ -334,6 +336,8 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
         if let id = body["agentUndo"] as? String { AgentApp.undo(id); return reply() }
         if let on = body["pet"] as? Bool { if !AppControl.isTestCopy { MainActor.assumeIsolated { PointerPet.shared.set(on: on) } }; return reply() }
         if MainActor.assumeIsolated({ PointerPet.shared.take(body) }) { return reply() }
+        if body["effectsBack"] != nil { onEase(nil); return reply() }
+        if let c = (body["effects"] as? String).flatMap(EaseChoice.init) { onEase(c); return reply() }
         if let on = body["buddy"] as? Bool { onBuddy(on); return reply() }
         if let on = body["buddyAgent"] as? Bool { onBuddyAgent(on); return reply() }
         if let on = body["buddyInfo"] as? Bool { onBuddyInfo(on); return reply() }

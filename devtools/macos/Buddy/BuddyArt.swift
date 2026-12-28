@@ -225,7 +225,15 @@ enum BuddyArt {
         func stir(_ on: Bool) {
             guard on != stirring else { return }
             stirring = on
-            stage.removeAnimation(forKey: "float"); stage.removeAnimation(forKey: "bounce"); behind.removeAnimation(forKey: "turn")
+            // Drawn less because of the Mac: it comes to rest from where it is instead of jumping there.
+            let from = !on && Ease.now > .full ? stage.presentation()?.transform : nil, turned = from == nil ? nil : behind.presentation()?.value(forKeyPath: "transform.rotation.z") as? Double
+            stage.removeAnimation(forKey: "rest"); stage.removeAnimation(forKey: "float"); stage.removeAnimation(forKey: "bounce"); behind.removeAnimation(forKey: "turn")
+            if let from {
+                let a = CABasicAnimation(keyPath: "transform"); a.fromValue = NSValue(caTransform3D: from); a.toValue = NSValue(caTransform3D: stage.transform)
+                a.duration = 0.5; a.timingFunction = CAMediaTimingFunction(name: .easeOut); stage.add(a, forKey: "rest")
+            }
+            // The sun's rays stay where they are; they turn on from there.
+            if let turned, look.character == .sun { CATransaction.begin(); CATransaction.setDisableActions(true); behind.setValue(turned, forKeyPath: "transform.rotation.z"); CATransaction.commit() }
             guard on else { return }
             if look.character != .ghost {
                 // Squashes and stretches around its feet, so they stay on the ground.
@@ -248,7 +256,8 @@ enum BuddyArt {
             }
             if look.character == .sun {
                 let a = CABasicAnimation(keyPath: "transform.rotation.z")
-                a.fromValue = 0; a.toValue = -2 * Double.pi; a.duration = 48; a.repeatCount = .infinity
+                let at = behind.value(forKeyPath: "transform.rotation.z") as? Double ?? 0
+                a.fromValue = at; a.toValue = at - 2 * Double.pi; a.duration = 48; a.repeatCount = .infinity
                 a.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 20)
                 behind.add(a, forKey: "turn")
             }
@@ -256,6 +265,7 @@ enum BuddyArt {
                 let a = CABasicAnimation(keyPath: "transform.translation.y")
                 a.fromValue = -2; a.toValue = 4; a.duration = 1.9; a.autoreverses = true; a.repeatCount = .infinity
                 a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                a.timeOffset = 0.76   // where it passes its resting place, so it starts without a step
                 a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
                 stage.add(a, forKey: "float")
             }

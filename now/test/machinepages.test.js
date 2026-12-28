@@ -101,3 +101,35 @@ test('a real timestamp is still a time, never a port', () => {
   for (const q of ['1731200000', '1731200000000', '999999999']) { const a = answers(q, [row]); assert.deepEqual([a.r, a.date], [[], true], q) }
   for (const q of ['70000', '0', '20261224']) { const a = answers(q, [row]); assert.deepEqual([a.r, a.date], [[], false], q) }
 });
+
+/* Effects (macos/Stats/EaseOff.swift decides; the page obeys). */
+const easing = (rest, box) => run(`const L = (e, v) => v; ${cut('const stirs = ', 'function easePaint()')} ${rest}`, box);
+const easeBox = (reduce = false) => ({ REDUCE: { matches: reduce }, document: { body: { dataset: { tab: 'vault' } } }, woke: [], hints: [], easePaint() {}, });
+test('less moves when the app says so, and Reduce Motion always wins', () => {
+  const steps = `const aiScene = { wake() { woke.push(1) } }, vaultHint = v => hints.push(v), out = [];
+    for (const level of ['full', 'less', 'least', 'full']) { setEase({ level }); out.push([stirs(), document.body.dataset.ease ?? null]) }
+    return JSON.stringify([out, woke.length, hints.length])`;
+  assert.deepEqual(easing(steps, easeBox()), [[[true, null], [false, 'less'], [false, 'least'], [true, null]], 2, 2]);
+  assert.deepEqual(easing(steps, easeBox(true))[0].map(x => x[0]), [false, false, false, false]);
+});
+test('the line says why, and leads to what uses the most; none when the person chose it', () => {
+  const say = (e, app) => easing(`return JSON.stringify(easeText(${JSON.stringify(e)}, ${JSON.stringify(app)}))`, easeBox());
+  assert.equal(say({ level: 'less' }), null);
+  assert.equal(say(null), null);
+  assert.deepEqual(say({ level: 'less', cause: 'cpu', calming: false }, 'Xcode'), { say: 'Máy đang nặng, đã giảm hiệu ứng.', app: 'Xcode dùng nhiều nhất', to: 'cpu' });
+  assert.equal(say({ level: 'least', cause: 'memory' }, 'Xcode').to, 'ram');
+  assert.equal(say({ level: 'less', cause: 'cpu', calming: true }, 'Xcode').app, '');
+  assert.match(say({ level: 'less', cause: 'power' }).say, /nguồn điện thấp/);
+});
+test('the drawing of the Mac slows to rest and its loop ends; a new reading draws one picture', () => {
+  const frames = cut('const xrVisible = ', 'const rateSpeed') + cut('function xrFrame(now)', '\n\n  // package pulse') + '\n' + cut('  if (!amp && !stirs()) return;', '\n}') + '\n}';
+  const [moving, stopping, still, after, back] = run(`let calm = false, now = 0, queue = [];
+    const REDUCE = { matches: false }, stirs = () => !calm, performance = { now: () => now }, requestAnimationFrame = f => queue.push(f), setTimeout = (f, ms, g) => { queue.push(g); return 1 };
+    const document = { hidden: false, body: { dataset: { tab: 'sys' } }, addEventListener() {} }, XR = { built: true, S: { cpu: { total: 9 } }, raf: 0, last: 0, t: 0, amp: 1 };
+    ${frames}
+    const go = n => { let k = 0; while (queue.length && k < n) { now += 60; queue.shift()(now); k++ } return k }, out = [];
+    xrLoop(); out.push(go(50)); calm = true; out.push(go(50)); out.push([XR.amp, XR.raf]); xrLoop(); out.push(go(50)); calm = false; xrLoop(); out.push(go(50));
+    return JSON.stringify(out)`);
+  assert.equal(moving, 50); assert.ok(stopping >= 9 && stopping <= 12, String(stopping));
+  assert.deepEqual(still, [0, 0]); assert.equal(after, 1); assert.equal(back, 50);
+});

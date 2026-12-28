@@ -101,6 +101,8 @@ struct BuddyMoment: Equatable {
     /// Being dragged, the chat at work, or words already up.
     var busy = false
     var reduceMotion = false
+    /// The Mac is in trouble, or less was asked for (Ease): nothing strolls or plays by itself.
+    var eased = false
 }
 
 /// The one gate. Levels say what may happen; the rest keeps it from piling up: a gap and an hourly budget for tips,
@@ -127,7 +129,8 @@ struct BuddyManners: Equatable {
         switch c.kind {
         case .wordless:
             // A scene is for your eyes, and only when they are free; with Reduce Motion it is one still picture.
-            if c == .holiday { return m.presenting || m.away || m.typing || m.busy || snoozing || focus > t ? .later : .now(.face) }
+            if c == .holiday { return m.eased || m.presenting || m.away || m.typing || m.busy || snoozing || focus > t ? .later : .now(.face) }
+            if c == .stroll, m.eased { return .never }
             if c.moves, m.reduceMotion || m.presenting || snoozing { return .never }
             return .now(.face)
         case .asked:

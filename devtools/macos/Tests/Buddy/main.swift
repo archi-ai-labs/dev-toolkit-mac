@@ -1167,6 +1167,9 @@ do {
     check(b.verdict(.done, m) == .now(.bubble), "việc bạn nhờ báo cả khi đang gõ")
     m = calm; m.reduceMotion = true
     check(l.verdict(.stroll, m) == .never && l.verdict(.perch, m) == .never && l.verdict(.macMood, m) == .now(.face), "Giảm chuyển động: không đi lại, vẫn đổi nét mặt")
+    m = calm; m.eased = true
+    check(l.verdict(.stroll, m) == .never && b.verdict(.holiday, m) == .later, "máy nặng: không tự đi dạo hay diễn")
+    check(l.verdict(.perch, m) == l.verdict(.perch, calm) && b.verdict(.memory, m) == .now(.bubble) && b.verdict(.done, m) == .now(.bubble) && b.verdict(.session, m) == b.verdict(.session, calm), "máy nặng: chỗ ngồi giữ nguyên, lời cảnh báo và lời nhắc không bớt")
     m = calm; m.busy = true
     check(b.verdict(.quota, m) == .later, "đang có lời khác hay đang kéo: chờ")
 
@@ -2519,6 +2522,8 @@ do {
     check(Pace.next(.bored, stillFor: 1, moving: false) == Pace.still && Pace.next(.sleepy, stillFor: 1, moving: false) == Pace.still, "đứng yên hay ngủ: nhìn quanh thưa hơn")
     check(Pace.next(.bored, stillFor: 0.2, moving: false) == Pace.full && Pace.next(.bored, stillFor: 9, moving: true) == Pace.full, "vừa động đậy, hay đang bị xách: đủ nhịp")
     check(Mood.allCases.filter { !Pace.restful.contains($0) }.allSatisfy { Pace.next($0, stillFor: 9, moving: false) == Pace.full }, "đang nói, đọc, tập: giữ đủ nhịp")
+    check(Pace.next(.bored, stillFor: 0.2, moving: false, ease: .less) == Pace.eased && Pace.next(.bored, stillFor: 1, moving: false, ease: .less) == Pace.still
+        && Pace.next(.bored, stillFor: 0.2, moving: true, ease: .least) == Pace.full && Pace.next(.happy, stillFor: 0.2, moving: false, ease: .less) == Pace.full, "máy nặng: chỉ mắt nhìn theo là thưa hơn, xách hay nói vẫn đủ nhịp")
     check(!Pace.seen([CGVector(dx: 1, dy: 1)], [CGVector(dx: 1.1, dy: 0.9)]) && Pace.seen([CGVector(dx: 1, dy: 1)], [CGVector(dx: 1.3, dy: 1)]) && Pace.seen([.zero], []), "mắt lệch chưa tới một phần ba điểm ảnh thì không vẽ lại")
 
     let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: 300, y: 300), size: BuddyArt.size), styleMask: .borderless, backing: .buffered, defer: true)
