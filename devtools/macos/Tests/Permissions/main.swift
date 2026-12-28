@@ -12,12 +12,19 @@ func check(_ c: @autoclosure () -> Bool, _ m: String, line: Int = #line) {
 }
 
 let none = PermFeatures()
-var all = PermFeatures(); all.autoPaste = true; all.autoDecode = true; all.buddy = true; all.buddyAgent = true
+var all = PermFeatures(); all.translateKey = true; all.speakKey = true; all.sendKey = true; all.autoPaste = true; all.autoDecode = true; all.buddy = true; all.buddyAgent = true
 all.notifyWaiting = true; all.notifyHealth = true
 
 // Accessibility is always needed: the translate shortcut reads the selection.
-check(PermRules.usedBy(.accessibility, none) == ["translate the selection"], "accessibility always")
-check(PermRules.usedBy(.accessibility, all).count == 4, "accessibility lists every feature")
+check(PermRules.usedBy(.accessibility, none).isEmpty, "no shortcut that reads the selection: accessibility is not needed")
+var byKey = PermFeatures(); byKey.translateKey = true
+check(PermRules.usedBy(.accessibility, byKey) == ["translate the selection"], "with its shortcut on it is")
+byKey.translateKey = false; byKey.speakKey = true
+check(PermRules.usedBy(.accessibility, byKey) == ["read the selection aloud"], "the other one too")
+var noSend = all; noSend.sendKey = false
+check(PermRules.onFirstUse(.automation, noSend).isEmpty && !PermRules.onFirstUse(.automation, all).isEmpty, "Finder is asked only with the send-file shortcut")
+check(!PermUse.translate.ready("").contains("press") && !PermUse.speak.ready("").contains("press"), "a shortcut that is off is not named")
+check(PermRules.usedBy(.accessibility, all).count == 5, "accessibility lists every feature")
 // Others only when their feature is on.
 check(PermRules.usedBy(.notifications, none).isEmpty && PermRules.usedBy(.screen, none).isEmpty, "nothing on, nothing needed")
 check(PermRules.usedBy(.notifications, all) == ["Claude waiting", "Mac Health"], "notifications by switch")
@@ -51,7 +58,9 @@ check(PermRules.uses(.notifications, .on, all) == ["Claude waiting", "Mac Health
 check(PermRules.uses(.screen, .on, none).isEmpty, "granted and unused: no feature is named")
 
 // the count
-check(PermRules.missing(none) { _ in .ask } == 1, "fresh install: accessibility only")
+var fresh = PermFeatures(); fresh.autoPaste = true   // the four shortcuts start switched off
+check(PermRules.missing(fresh) { _ in .ask } == 1, "fresh install: accessibility only")
+check(PermRules.missing(none) { _ in .ask } == 0, "nothing that needs one: none is missing")
 check(PermRules.missing(all) { _ in .ask } == 3, "all on, none granted: accessibility, notifications, screen")
 check(PermRules.missing(all) { _ in .on } == 0, "all granted")
 let refused: (PermKind) -> PermState = { $0 == .notifications ? .off : .on }
@@ -59,7 +68,7 @@ check(PermRules.missing(all, refused) == 1 && PermRules.missing(none, refused) =
 check(PermRules.missing(all) { [.microphone, .automation].contains($0) ? .off : $0 == .speech ? .ask : .on } == 0, "first-use permissions never counted")
 
 // listed rows
-check(PermRules.listed(.accessibility, .ask, none), "accessibility always listed")
+check(PermRules.listed(.accessibility, .ask, fresh) && !PermRules.listed(.accessibility, .ask, none) && PermRules.listed(.accessibility, .on, none), "accessibility: when needed or granted")
 check(!PermRules.listed(.screen, .ask, none) && PermRules.listed(.screen, .on, none), "screen: when needed or granted")
 for k in [PermKind.microphone, .speech, .automation] {
     check(!PermRules.listed(k, .ask, none) && PermRules.listed(k, .ask, agentOff) && PermRules.listed(k, .off, agentOff), "\(k): while the buddy is on")
@@ -72,8 +81,8 @@ check(PermGroup.ears.kinds == [.microphone, .speech] && PermGroup.hands.kinds ==
 let full = PermRules.page(all) { _ in .ask }
 check(full.map(\.group) == PermGroup.allCases && full.allSatisfy { !$0.rows.isEmpty }, "all on: every group has rows, in order")
 check(full.flatMap(\.rows).filter { !PermRules.usedBy($0.kind, all).isEmpty && $0.state != .on }.count == PermRules.missing(all) { _ in .ask }, "as many marked rows as the gear counts")
-let idle = PermRules.page(none) { _ in .ask }
-check(idle.map(\.group) == PermGroup.allCases && idle.filter { !$0.rows.isEmpty }.map(\.group) == [.hands], "all off: only typing and clicking, the others nothing needs yet")
+let idle = PermRules.page(fresh) { _ in .ask }
+check(idle.map(\.group) == PermGroup.allCases && idle.filter { !$0.rows.isEmpty }.map(\.group) == [.hands], "a fresh install: only typing and clicking, the others nothing needs yet")
 check(PermRules.page(none) { $0 == .screen ? .on : .ask }[1].rows.map(\.kind) == [.screen], "a granted one stays listed when nothing uses it")
 
 // a click

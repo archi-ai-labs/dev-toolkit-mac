@@ -103,11 +103,13 @@ enum PermUse: String, CaseIterable {
         }
     }
 
-    /// The last word once everything is allowed. `key`: the shortcut as the person set it.
+    /// The last word once everything is allowed. `key`: the shortcut as the person set it, empty when it is off.
     func ready(_ key: String) -> String {
         switch self {
         case .paste, .vaultPaste: L("Next time, what you choose with \(key) is pasted for you.", "Từ lần sau, bạn chọn bằng \(key) là được dán luôn.")
         case .hands: L("Pasting, translating and reading aloud work now.", "Dán, dịch và đọc to dùng được rồi.")
+        case .translate where key.isEmpty: L("Translating the text you select works now.", "Dịch chữ bạn chọn dùng được rồi.")
+        case .speak where key.isEmpty: L("Reading the text you select aloud works now.", "Đọc to chữ bạn chọn dùng được rồi.")
         case .translate: L("Select some text and press \(key).", "Chọn chữ rồi bấm \(key).")
         case .speak: L("Select some text and press \(key).", "Chọn chữ rồi bấm \(key).")
         case .voice: L("Hold \(key) or press the mic, and speak.", "Giữ \(key) hoặc bấm nút micro, rồi nói.")

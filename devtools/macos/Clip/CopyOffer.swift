@@ -56,9 +56,12 @@ enum CopySecret {
     struct Suspect: Equatable {
         /// What it looks like; "could be" when only its form says so.
         var title: String
-        /// Its ends and its length: enough to see a wrong or a cut copy, too little to use.
-        var form: String
+        /// Its ends, enough to see a wrong or a cut copy and too little to use, and how long it is.
+        var ends: String, size: String
         var range: NSRange
+        /// A key that begins and does not end.
+        var cut = false
+        var form: String { ends + " · " + size + (cut ? L(", its end is missing", ", thiếu đoạn cuối") : "") }
         /// A key of several lines: its last line break belongs to it.
         var block = false
     }
@@ -71,29 +74,29 @@ enum CopySecret {
             switch f.kind {
             case .phrase:
                 let words = value.split(whereSeparator: \.isWhitespace).count, alone = SecretScan.isPhrase(text)
-                return Suspect(title: alone ? L("Could be a recovery phrase", "Có thể là cụm từ khôi phục") : f.kind.label, form: "\(dots) · " + L("\(words) words", "\(words) từ"), range: f.range)
+                return Suspect(title: alone ? L("Could be a recovery phrase", "Có thể là cụm từ khôi phục") : f.kind.label, ends: dots, size: L("\(words) words", "\(words) từ"), range: f.range)
             case .privateKey where value.contains(where: \.isNewline) || value.hasPrefix("-----BEGIN"):
                 let cut = value.hasPrefix("-----BEGIN") && !value.contains("-----END")
-                return Suspect(title: f.kind.label, form: "\(dots) · " + length(value) + (cut ? L(", its end is missing", ", thiếu đoạn cuối") : ""), range: f.range, block: true)
+                return Suspect(title: f.kind.label, ends: dots, size: length(value), range: f.range, cut: cut, block: true)
             default:
                 let link = f.kind == .password && ns.substring(to: f.range.location).range(of: #"://[^\s:/@"'<>]*:$"#, options: .regularExpression) != nil
-                return Suspect(title: link ? L("Password in a link", "Mật khẩu trong link") : f.kind.label, form: ends(value), range: f.range)
+                return Suspect(title: link ? L("Password in a link", "Mật khẩu trong link") : f.kind.label, ends: ends(value), size: length(value), range: f.range)
             }
         }
         if !found.isEmpty { return found }
         // What the detector leaves alone: with nothing around it to say so, it is a guess.
         let one = text.trimmingCharacters(in: .whitespacesAndNewlines), range = ns.range(of: one)
-        if isBarePassword(one) { return [Suspect(title: L("Could be a password", "Có thể là mật khẩu"), form: ends(one), range: range)] }
+        if isBarePassword(one) { return [Suspect(title: L("Could be a password", "Có thể là mật khẩu"), ends: ends(one), size: length(one), range: range)] }
         let digits = one.hasPrefix("0x") ? one.dropFirst(2) : one[...]
-        if digits.count == 64, digits.allSatisfy(\.isHexDigit) { return [Suspect(title: L("Transaction id or private key", "Mã giao dịch hoặc khoá riêng"), form: ends(one), range: range)] }
-        return known && !one.isEmpty ? [Suspect(title: L("Secret", "Bí mật"), form: ends(one), range: range)] : []
+        if digits.count == 64, digits.allSatisfy(\.isHexDigit) { return [Suspect(title: L("Transaction id or private key", "Mã giao dịch hoặc khoá riêng"), ends: ends(one), size: length(one), range: range)] }
+        return known && !one.isEmpty ? [Suspect(title: L("Secret", "Bí mật"), ends: ends(one), size: length(one), range: range)] : []
     }
 
     private static func length(_ s: String) -> String { L("\(s.count) characters", "\(s.count) ký tự") }
     /// The shorter it is, the less of it.
     static func ends(_ s: String) -> String {
         let n = s.count >= 20 ? 4 : s.count >= 12 ? 2 : 0
-        return "\(s.prefix(n))\(dots)\(s.suffix(n)) · \(length(s))"
+        return "\(s.prefix(n))\(dots)\(s.suffix(n))"
     }
 
     /// Whether the copy is this secret and nothing else, except for blanks around it.
@@ -204,12 +207,12 @@ enum CopyRules {
         return words.isEmpty ? 0 : Double(own.count) / Double(words.count)
     }
 
-    private static let commands: Set<Substring> = [
+    static let commands: Set<Substring> = [
         "git", "npm", "npx", "pnpm", "yarn", "bun", "node", "cd", "ls", "cat", "cp", "mv", "rm", "mkdir", "sudo", "brew", "docker", "kubectl", "curl", "wget",
         "ssh", "scp", "python", "python3", "pip", "cargo", "go", "swift", "make", "echo", "export", "grep", "find", "sed", "awk", "chmod", "open", "defaults",
         "launchctl", "psql", "mysql", "redis-cli", "gh", "ffmpeg", "tar", "kill", "source", "claude",
     ]
-    private static let codeMarks = ["=>", "->", "==", "!=", "&&", "||", "();", "()", "</", "/>", "::", " = ", ": {", "${"]
+    static let codeMarks = ["=>", "->", "==", "!=", "&&", "||", "();", "()", "</", "/>", "::", " = ", ": {", "${"]
     private static let codeStarts = ["import ", "const ", "let ", "var ", "def ", "func ", "function ", "class ", "return ", "if (", "for (", "SELECT ", "INSERT ",
                                      "UPDATE ", "#!", "//", "/*", "<", "@", "$ ", "public ", "private ", "    at "]
 

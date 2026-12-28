@@ -108,6 +108,10 @@ struct PermFeatures: Equatable {
     var buddyAgent = false
     var notifyWaiting = false
     var notifyHealth = false
+    /// The shortcuts that are switched on.
+    var translateKey = false
+    var speakKey = false
+    var sendKey = false
 }
 
 enum PermRules {
@@ -116,8 +120,9 @@ enum PermRules {
         var out: [String] = []
         switch kind {
         case .accessibility:
-            // ⌃⇧T T reads the selection with ⌘C, and that shortcut is always there.
-            out.append(L("translate the selection", "dịch chữ đang chọn"))
+            // Both shortcuts read the selection with ⌘C.
+            if f.translateKey { out.append(L("translate the selection", "dịch chữ đang chọn")) }
+            if f.speakKey { out.append(L("read the selection aloud", "đọc to chữ đang chọn")) }
             if f.autoPaste { out.append(L("auto-paste", "tự dán")) }
             if f.autoDecode { out.append(L("decode badge", "nút giải mã")) }
             if f.buddy && f.buddyAgent { out.append(L("buddy tasks", "giao việc cho nhân vật")) }
@@ -140,7 +145,7 @@ enum PermRules {
         return switch kind {
         case .microphone: [typing, talking, L("voice calls", "gọi thoại")]
         case .speech: [typing, talking]
-        case .automation: [L("the send-file shortcut", "phím tắt gửi file")]
+        case .automation: f.sendKey ? [L("the send-file shortcut", "phím tắt gửi file")] : []
         case .accessibility, .notifications, .screen: []
         }
     }

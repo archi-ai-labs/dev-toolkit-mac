@@ -94,9 +94,9 @@ check(CopySecret.shown(String(repeating: "a b ", count: 200)).count == 201, "a l
 
 // Its ends and its length, less of it the shorter it is.
 func forms(_ t: String) -> [String] { CopySecret.suspects(t).map { $0.title + "|" + $0.form } }
-check(CopySecret.ends(String(repeating: "x", count: 11)) == "\(dots) · 11 characters", "under 12: the length only")
-check(CopySecret.ends("abcdefghijkl") == "ab\(dots)kl · 12 characters" && CopySecret.ends("abcdefghijklmnopqrs") == "ab\(dots)rs · 19 characters", "12 to 19: two and two")
-check(CopySecret.ends("abcdefghijklmnopqrst") == "abcd\(dots)qrst · 20 characters", "from 20: four and four")
+check(CopySecret.ends(String(repeating: "x", count: 11)) == dots, "under 12: nothing of it")
+check(CopySecret.ends("abcdefghijkl") == "ab\(dots)kl" && CopySecret.ends("abcdefghijklmnopqrs") == "ab\(dots)rs", "12 to 19: two and two")
+check(CopySecret.ends("abcdefghijklmnopqrst") == "abcd\(dots)qrst", "from 20: four and four")
 check(forms(key) == ["API key|sk-p\(dots)IJKL · \(key.count) characters"], "a key: \(forms(key))")
 check(forms("Fake!Pass2026") == ["Could be a password|Fa\(dots)26 · 13 characters"], "a guess says so: \(forms("Fake!Pass2026"))")
 check(forms("p@ssw0rd99") == ["Could be a password|\(dots) · 10 characters"], "a short one shows nothing")
@@ -108,6 +108,7 @@ let block = "-----BEGIN " + "PRIVATE KEY-----\n" + String(repeating: "FAKEfake01
 let whole = block + "-----END " + "PRIVATE KEY-----"
 check(forms(whole) == ["Private key|\(dots) · \(whole.count) characters"], "a key of several lines: how long, nothing of it")
 check(CopySecret.suspects(block).first?.form.contains("end is missing") == true, "and whether its end was copied")
+check(CopySecret.suspects(whole).allSatisfy { !$0.cut } && CopySecret.suspects(block).allSatisfy(\.cut), "a key without its end")
 let seed = "apple river stone cloud window garden silver tiger ocean paper candle bridge"
 check(forms(seed) == ["Could be a recovery phrase|\(dots) · 12 words"], "a phrase: its words are counted, not shown")
 for t in ["two\n  lines", "Cuộc họp lúc 9 giờ!", String(repeating: "a b ", count: 200), "someone12@example.com"] { check(CopySecret.suspects(t).isEmpty, "nothing suspected: \(t.prefix(20))") }
@@ -120,6 +121,43 @@ check(blanks(" " + key) == "There is a space before it" && blanks("Fake!Pass2026
 check(blanks(" " + key + "\r\n") == "There is a space before it and a line break after it", "both")
 check(blanks("KEY=" + key + "\n") == nil && blanks(whole + "\n") == nil && blanks("plain words ") == nil, "not for a line of settings, a key file or plain text")
 check(blanks(seed + " ") == "There is a space after it", "a phrase too")
+
+// MARK: What it says was copied
+func what(_ t: String, _ target: String = "vi") -> CopyWhat {
+    CopyWhat.text(t, decoded: SelectionDecode.decode(t, disabled: [])?.kind, found: CopySecret.suspects(t), target: target) { ["en": "English", "vi": "Vietnamese", "fr": "French", "ja": "Japanese"][$0] }
+}
+for (t, line) in [
+    ("The meeting has moved to Thursday afternoon.", "English · 44 characters"), ("Cuộc họp dời sang chiều thứ Năm nhé mọi người", "Vietnamese · 45 characters"),
+    ("https://example.com/a/b?c=1", "Link"), ("someone12@example.com", "Email"), ("git push origin main", "Command · 20 characters"), ("ls -la", "Command · 6 characters"),
+    ("{\"a\": 1,\n \"b\": [1, 2]}", "JSON · 2 lines"), ("1767225600", "Number"), ("1.250.000", "Number"), ("/usr/local/bin/node", "Path"), ("~/Projects/made-up", "Path"),
+    ("func start() {\n    print(1)\n}", "Code · 3 lines"), ("const a = b.map((x) => x + 1);", "Code · 30 characters"),
+] { check(what(t).line == "Copied · " + line, "\(t.prefix(24)): \(what(t).line)") }
+// Not certain: only "Text".
+for t in ["Dev Buddy", "192.168.1.1", "v1.33.2-beta", "make sure it is open", "go home now", "let me know", "a/b", "yes; no", "@someone", "Total = 5", "SelectionBadge.swift"] { check(what(t).name == "Text", "only text: \(t) (\(what(t).name))") }
+check(what("The meeting has moved to Thursday afternoon.", "en").name == "English", "English for somebody who reads English")
+check(what(key).line == "Copied · API key · \(key.count) characters" && what(env).line == "Copied · Text with 3 secrets · 3 lines", "secrets by name and number: \(what(env).line)")
+check(what(jwt).line == "Copied · JWT · \(jwt.count) characters" && what("Fake!Pass2026").name == "Could be a password" && what(seed).size == "12 words", "and what is only a guess says so")
+check(Set(["Dev Buddy", "https://a.example", "git push -f", "{\"a\": 1}", "someone12@example.com", "/usr/local/bin", "1767225600", "let a = b.c();", key].map { what($0).symbol }).count == 9, "each kind has its own icon")
+check(CopyWhat.size(String(repeating: "a", count: 12_345)) == "12,345 characters" && CopyWhat.size("a\nb") == "2 lines", "how much")
+check(CopyWhat.files([URL(fileURLWithPath: "/a/b.txt")]).line == "Copied · 1 file" && CopyWhat.files([URL(fileURLWithPath: "/a", isDirectory: true), URL(fileURLWithPath: "/b", isDirectory: true)]).line == "Copied · 2 folders", "files and folders")
+
+// A long text shows both ends.
+let story = "It begins here " + String(repeating: "and goes on ", count: 80) + "until it ends there."
+let brief = CopyWhat.short(story)
+check(brief.hasPrefix("It begins here") && brief.hasSuffix("until it ends there.") && brief.contains(CopyWhat.gap) && brief.count < 165, "the beginning and the end: \(brief)")
+check(CopyWhat.short("short enough") == "short enough", "a short one is whole")
+let kanji = CopyWhat.short(String(repeating: "会議", count: 200))
+check(kanji.count < 85 && kanji.contains(CopyWhat.gap), "wide letters: fewer of them")
+check(!CopyWhat.short(CopySecret.shown(String(repeating: "words ", count: 60) + key, limit: .max)).contains("FAKE"), "the end of a long text hides a secret too")
+
+func strong(_ t: String) -> [String] { let l = CopyWhat.link(t); return l.strong.map { (l.text as NSString).substring(with: $0) } }
+check(strong("https://docs.example.com/guides/start/install?x=1#top") == ["docs.example.com", "install"], "a link: the site and the end of the path")
+check(strong("https://example.com") == ["example.com"] && strong("https://example.com/a/b/") == ["example.com", "b"], "without a path, and with a slash at the end")
+check(strong("https://bank.example@evil.example/login") == ["evil.example", "login"], "the site is what comes after the @")
+check(CopyWhat.link("https://example.com/a/b?c=1").text == "https://example.com/a/b?c=1", "a short link is whole")
+let far = "https://example.com/" + String(repeating: "folder/", count: 30) + "report-final.pdf?token_of_page=" + String(repeating: "x1", count: 60)
+check(CopyWhat.link(far).text.count < 90 && strong(far) == ["example.com", "report-final.pdf"], "a long one is cut in the middle: \(CopyWhat.link(far).text)")
+check(CopyWhat.link("see https://example.com").strong.isEmpty, "a link inside a text is text")
 
 // MARK: What is kept
 let suite = "copy-tests-\(UUID().uuidString)", d = UserDefaults(suiteName: suite)!

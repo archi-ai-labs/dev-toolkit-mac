@@ -28,42 +28,48 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         let small = [("speaker.wave.2", L("Listen", "Nghe")), ("doc.on.doc", L("Copy", "Chép")), ("arrow.up.left.and.arrow.down.right", L("More", "Xem thêm"))]
             .map { BadgePart(icon: BadgePart.symbol($0.0), title: $0.1, about: $0.1, outcome: "used", act: nothing) }
         let text = L("La réunion est reportée à jeudi après-midi.", "The meeting has moved to Thursday afternoon, please tell the others.")
-        let lock = BadgeNote(symbol: "lock", head: "API key")
-        let all: [([BadgePart], BadgeNote)] = [
-            ([], BadgeNote(symbol: CopyKind.plain.symbol, head: L("Buy milk and bread", "Dev Buddy"))),
-            (ClipController.languageParts([.en, .zh, .ja, .ko, .fr]) { _ in }, BadgeNote(symbol: CopyKind.plain.symbol, head: L("Buy milk and bread", "Mai họp lúc 9 giờ, nhớ mang tài liệu"))),
-            (small, BadgeNote(symbol: CopyKind.plain.symbol, head: text, result: .text(L("The meeting has moved to Thursday afternoon.", "Cuộc họp đã dời sang chiều thứ Năm, vui lòng báo cho những người khác.")))),
-            (ClipController.languageParts([.en, .zh, .ja, .ko, .fr, .de, .es, .th, .id, .ru], current: .en) { _ in } + small.map { var p = $0; p.line = 9; return p },
-             BadgeNote(symbol: CopyKind.plain.symbol, head: L("Buy milk and bread", "Mai họp lúc 9 giờ, nhớ mang tài liệu"), result: .text(L("牛乳とパンを買う", "Meeting at 9 tomorrow, remember to bring the documents")))),
-            (Array(small.dropFirst()), BadgeNote(symbol: CopyKind.plain.symbol, head: "1767225600", result: .rows((SelectionDecode.decode("1767225600", disabled: [])?.rows ?? [])))),
-            (ClipController.maskedParts(real: nothing), lock),
-            ([press(.send)], BadgeNote(symbol: "doc", head: L("Report.pdf, Photo.png", "Báo cáo.pdf, Ảnh.png"))),
-        ]
+        let target = L("en", "vi"), own = L("Buy milk and bread", "Mai họp lúc 9 giờ, nhớ mang tài liệu")
+        /// As the app itself makes it.
+        func note(_ t: String, _ result: BadgeNote.Result = .none) -> BadgeNote {
+            let found = CopySecret.suspects(t)
+            var n = ClipController.copyNote(t, decoded: SelectionDecode.decode(t, disabled: [])?.kind, found, target: target)
+            if result != .none { n.result = result }
+            if let blanks = CopySecret.blanks(t, found) { n.warn = blanks }
+            n.edit = nothing
+            return n
+        }
+        let result = L("The meeting has moved to Thursday afternoon.", "Cuộc họp đã dời sang chiều thứ Năm, vui lòng báo cho những người khác.")
+        let json = "{\n  \"name\": \"made up\",\n  \"list\": [1, 2, 3]\n}"
+        let long = L("La réunion commence à neuf heures dans la grande salle. ", "The meeting starts at nine in the big room on the second floor. ") + String(repeating: L("Merci d'apporter vos notes. ", "Please bring your notes. "), count: 14) + L("Le compte rendu suivra vendredi.", "The minutes will follow on Friday.")
         // Made-up secrets, cut in two so that no scanner takes this file for a leak.
         let fake = "sk-" + "a1FAKE" + String(repeating: "fake0", count: 8) + "9fQ2", block = "-----BEGIN " + "PRIVATE KEY-----\n" + String(repeating: "FAKEfake0123\n", count: 20)
-        func locked(_ text: String) -> BadgeNote {
-            let found = CopySecret.suspects(text)
-            var note = BadgeNote(symbol: "lock", head: CopySecret.shown(text, found))
-            ClipController.tell(found, in: text, on: &note)
-            note.warn = CopySecret.blanks(text, found); note.edit = nothing
-            return note
-        }
         let trim = BadgePart(icon: BadgePart.symbol("scissors"), title: L("Remove it", "Bỏ đi"), about: "", outcome: "", act: nothing)
-        let secrets: [([BadgePart], BadgeNote)] = [
-            ([press(.mask)], locked(fake)), ([trim], locked(" Fake!Pass2026\n")),
-            ([press(.mask)], locked("OPENAI_API_KEY=\(fake)\nDB=postgres://admin:Fak3Passw0rd@db.example.com/app\nADMIN_PASSWORD=Fake-Pass-12345")),
-            ([press(.mask)], locked((1...6).map { "KEY_\($0)_TOKEN=Fake\($0)value\($0)23456789" }.joined(separator: "\n"))),
-            ([press(.mask)], locked(block)), ([press(.mask)], locked("apple river stone cloud window garden silver tiger ocean paper candle bridge")),
-        ]
-        var changed = all[2].1
+        let last = small.map { var p = $0; p.line = 9; return p }, open = Array(small.dropFirst()), five: [TranslateLang] = [.en, .zh, .ja, .ko, .fr]
+        var changed = note(text, .text(result)), hidden = note(fake)
         changed.done = L("Changed: ⌘V pastes this", "Đã sửa: ⌘V dán bản này")
+        hidden.edit = nil
+        let all: [([BadgePart], BadgeNote)] = [
+            ([], note("Dev Buddy")),
+            (ClipController.languageParts(five) { _ in }, note(own)),
+            (small, note(text, .text(result))),
+            (ClipController.languageParts(five + [.de, .es, .th, .id, .ru], current: .en) { _ in } + last, note(own, .text(L("牛乳とパンを買う", "Meeting at 9 tomorrow, remember to bring the documents")))),
+            (small, note(long, .text(result))),
+            ([], note("https://docs.example.com/guides/getting-started/install-on-mac?from=mail")),
+            ([], note("git push origin main")),
+            (open, note("1767225600", .rows(SelectionDecode.decode("1767225600", disabled: [])?.rows ?? []))),
+            (open, note(json, .rows([.init(label: L("Formatted", "Đã định dạng"), value: "{ \"list\": [1, 2, 3], \"name\": \"made up\" }")]))),
+            ([press(.send)], BadgeNote(what: .files([URL(fileURLWithPath: "/a"), URL(fileURLWithPath: "/b")]), head: L("Report.pdf, Photo.png", "Báo cáo.pdf, Ảnh.png"))),
+            ([], BadgeNote(what: .picture, head: "1200 × 800")),
+            (small, changed),
+            ([press(.mask)], note(fake)), (ClipController.maskedParts(real: nothing), hidden), ([trim], note(" Fake!Pass2026\n")),
+            ([press(.mask)], note("OPENAI_API_KEY=\(fake)\nDB=postgres://admin:Fak3Passw0rd@db.example.com/app\nADMIN_PASSWORD=Fake-Pass-12345")),
+            ([press(.mask)], note((1...6).map { "KEY_\($0)_TOKEN=Fake\($0)value\($0)23456789" }.joined(separator: "\n"))),
+            ([press(.mask)], note(block)), ([press(.mask)], note("apple river stone cloud window garden silver tiger ocean paper candle bridge")),
+        ]
         let two = [BadgePart(icon: BadgePart.symbol("return"), title: L("Save", "Lưu"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Cancel", "Huỷ"), about: "", outcome: "", act: nothing)]
         let ask = [BadgePart(title: L("Use my text", "Dùng bản sửa"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Keep the new copy", "Giữ thứ mới"), about: "", outcome: "", act: nothing)]
-        let cards: [(SelectionBadge) -> NSView] = (all + [(all[2].0, changed)] + secrets).map { parts, note in { b in
-            var note = note
-            if note.symbol == CopyKind.plain.symbol { note.edit = nothing }
-            return b.picture(parts, note: note)
-        } } + [{ $0.picture(editing: text, hint: L("Saving drops the formatting", "Lưu sẽ bỏ định dạng"), two) },
+        let cards: [(SelectionBadge) -> NSView] = all.map { parts, note in { $0.picture(parts, note: note) } }
+               + [{ $0.picture(editing: text, hint: L("Saving drops the formatting", "Lưu sẽ bỏ định dạng"), two) },
                { $0.picture(editing: text, hint: L("Hidden: press Show to edit it", "Đang che: bấm Hiện để sửa"), two + [BadgePart(icon: BadgePart.symbol("eye"), title: L("Show", "Hiện"), about: "", outcome: "", act: nothing)], hidden: true) },
                { $0.picture(editing: text, hint: nil, ask, asks: L("Something else was copied meanwhile", "Vừa có thứ khác được chép")) }]
         for draw in cards {
@@ -106,7 +112,12 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     @MainActor func says() -> [String] {
         func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
         let own = Set(words())
-        return (badge()?.contentView.map(all) ?? []).compactMap { ($0 as? NSTextField)?.stringValue }.filter { !own.contains($0) }
+        return (badge()?.contentView.map(all) ?? []).filter { $0.identifier?.rawValue != "what" }.compactMap { ($0 as? NSTextField)?.stringValue }.filter { !own.contains($0) }
+    }
+    /// The small line above it: what it is and how much.
+    @MainActor func what() -> String {
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        return badge()?.contentView.map(all)?.first { $0.identifier?.rawValue == "what" }.flatMap { ($0 as? NSTextField)?.stringValue } ?? ""
     }
     @MainActor func press(_ word: String) -> Bool {
         parts().first { $0.subviews.flatMap(\.subviews).contains { ($0 as? NSTextField)?.stringValue == word } }?.accessibilityPerformPress() ?? false
@@ -149,7 +160,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
 
     let english = "The meeting has moved to Thursday afternoon, please tell the others."
     copy(english)
-    check(await comes() != nil && says().first == english, "English: what was copied is there at once")
+    check(await comes() != nil && says().first == english && what().hasPrefix("Copied · English · "), "English: what was copied is there at once, and what it is")
     for _ in 0..<40 where words().isEmpty { await wait(0.1) }
     print("     under it:", says().dropFirst(), words())
     check(words() == ["Listen", "Copy", "More"] && says().count == 2 && says()[1] != english, "its translation under it, nothing pressed")
@@ -166,7 +177,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
 
     let secret = "sk-ant-api03-" + String(repeating: "FAKEfake0123", count: 7) + "AA"
     copy(secret)
-    check(await comes() == ["Mask"] && says() == ["API key", CopySecret.ends(secret)], "a made-up key: its ends and its length, and Mask \(says())")
+    check(await comes() == ["Mask"] && says() == [CopySecret.ends(secret)] && what() == "Copied · API key · \(secret.count) characters", "a made-up key: its ends and its length, and Mask \(says())")
     check(press("Mask"), "pressed"); await wait(0.3)
     let masked = board.string(forType: .string) ?? ""
     check(!masked.isEmpty && masked != secret && !masked.contains("FAKEfake0123FAKE"), "⌘V now pastes it masked")
@@ -192,7 +203,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     let file = FileManager.default.temporaryDirectory.appendingPathComponent("made up.txt")
     try? Data("x".utf8).write(to: file)
     was = says().first; board.clearContents(); board.writeObjects([file as NSURL])
-    check(await comes() == ["Send"] && says() == ["made up.txt"], "a file: its name, and Send")
+    check(await comes() == ["Send"] && says() == ["made up.txt"] && what() == "Copied · 1 file", "a file: its name, and Send")
     check(press("Send") && sent.map(\.lastPathComponent) == ["made up.txt"], "it hands over that file")
     clip.canSend = { false }; await wait(0.3)
     was = says().first; board.clearContents(); board.writeObjects([FileManager.default.temporaryDirectory as NSURL])
@@ -229,9 +240,9 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     under.isReleasedWhenClosed = false; under.orderFrontRegardless()
     copy("Con trỏ đang nằm trên buddy"); check(await comes() == langs, "the pointer resting on a window of Dev Buddy: it still shows")
     under.orderOut(nil)
-    copy("Fake!Pass2026"); check(await comes() == [] && says() == ["Could be a password", "Fa\(CopySecret.dots)26 · 13 characters"], "a password alone: a guess, with its ends")
+    copy("Fake!Pass2026"); check(await comes() == [] && says() == ["Fa\(CopySecret.dots)26"] && what() == "Copied · Could be a password · 13 characters", "a password alone: a guess, with its ends")
     let picture = NSImage(size: NSSize(width: 40, height: 30), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
-    was = says().first; board.clearContents(); board.writeObjects([picture]); check(await comes() == [] && says().first?.hasPrefix("Picture") == true, "a picture: its size (\(says()))")
+    was = says().first; board.clearContents(); board.writeObjects([picture]); check(await comes() == [] && what() == "Copied · Picture" && says().first?.contains(" × ") == true, "a picture: its size (\(says()))")
 
     // Correcting the text on the card.
     @MainActor func field() -> SelectionBadge.EditView? { badge()?.firstResponder as? SelectionBadge.EditView }
@@ -331,7 +342,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     check(board.string(forType: .string) == "Fake!Pass2027" && !says().contains("There is a line break after it") && Array(history().prefix(2)) == ["Fake!Pass2027", "Fake!Pass2027\n"], "one press: gone, the original under it")
     copy("Fake!Pass2028 "); _ = await comes()
     board.clearContents(); board.setString("private", forType: .string); board.setString("", forType: .init("org.nspasteboard.ConcealedType")); await wait(0.8)
-    check(says().first == "Could be a password", "a private copy shows no card")
+    check(what().contains("Could be a password"), "a private copy shows no card")
     check(press("Remove it"), "pressed"); await wait(0.3)
     check(board.string(forType: .string) == "private" && says().contains("Something else was copied meanwhile") && !everything().contains("private"), "and is not overwritten by an older card")
     copy((1...6).map { "KEY_\($0)_TOKEN=Fake\($0)value\($0)23456789" }.joined(separator: "\n")); _ = await comes()

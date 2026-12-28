@@ -176,12 +176,12 @@ import SwiftUI
 
     // MARK: Showing
 
-    /// The feature's shortcut as the person set it.
+    /// The feature's shortcut as the person set it; empty when it is switched off.
     var key: String {
         switch flow.use {
         case .paste, .vaultPaste: HotkeyPrefs.binding(HotkeyPrefs.clip).label
-        case .translate: HotkeyPrefs.binding(HotkeyPrefs.translate).label
-        case .speak: HotkeyPrefs.binding(HotkeyPrefs.speak).label
+        case .translate: HotkeyPrefs.isOn(HotkeyPrefs.translate) ? HotkeyPrefs.binding(HotkeyPrefs.translate).label : ""
+        case .speak: HotkeyPrefs.isOn(HotkeyPrefs.speak) ? HotkeyPrefs.binding(HotkeyPrefs.speak).label : ""
         case .voice: "⌃⌥V"
         default: ""
         }
