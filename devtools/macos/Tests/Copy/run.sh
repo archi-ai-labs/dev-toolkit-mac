@@ -40,7 +40,7 @@ live)
   CFFIXED_USER_HOME="$home" "$bin" --live -setupShown YES -start.simple NO -appLanguage en -clip.clearOnLock NO ;;
 pictures)
   own
-  mkdir -p "$out/pictures"; "$bin" --badges "$out/pictures"
+  mkdir -p "$out/pictures"; "$bin" --badges "$out/pictures"; "$bin" --panels "$out/pictures"
   data="$home/Library/Application Support/Dev Tools/usage"; mkdir -p "$data"
   python3 - "$data/$(date +%Y-%m).jsonl" <<'PY'
 import json, sys, time

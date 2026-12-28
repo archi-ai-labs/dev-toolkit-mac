@@ -125,10 +125,10 @@ final class PanelRowView: NSView {
         self.value = value
         super.init(frame: .zero)
         wantsLayer = true
-        let key = TranslatePanel.label(label, size: 12, color: TranslatePanel.Palette.quiet)
+        let key = TranslatePanel.label(label, size: 13, color: TranslatePanel.Palette.quiet)
         key.lineBreakMode = .byTruncatingTail
         key.toolTip = index <= 9 ? L("\(label) · press \(index) to copy", "\(label) · phím \(index) để chép") : label
-        let val = TranslatePanel.wrapping(value, size: 13, mono: true, width: width - 112 - 16 - 46)
+        let val = TranslatePanel.wrapping(value, size: 14, mono: true, width: width - 132 - 24 - 50)
         val.isSelectable = false   // the whole row is the copy target: a click must not start a text selection
         icon.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
         icon.contentTintColor = TranslatePanel.Palette.quiet
@@ -136,14 +136,14 @@ final class PanelRowView: NSView {
         icon.isHidden = true   // shown on hover: the row itself says it can be copied
         for v in [key, val, icon] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
         NSLayoutConstraint.activate([
-            key.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            key.widthAnchor.constraint(equalToConstant: 112),
+            key.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            key.widthAnchor.constraint(equalToConstant: 132),
             key.firstBaselineAnchor.constraint(equalTo: val.firstBaselineAnchor),
             val.leadingAnchor.constraint(equalTo: key.trailingAnchor, constant: 8),
-            val.topAnchor.constraint(equalTo: topAnchor, constant: 6),
-            val.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
+            val.topAnchor.constraint(equalTo: topAnchor, constant: 9),
+            val.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -9),
             icon.leadingAnchor.constraint(greaterThanOrEqualTo: val.trailingAnchor, constant: 8),
-            icon.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+            icon.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: 16),
         ])
@@ -332,12 +332,14 @@ final class PanelFillButton: NSButton {
 /// Full-width pill that opens a link ([globe] Tronscan · mainnet ↗). Under the pointer it takes an indigo tint and
 /// border and its arrow turns indigo, so the user sees which one a click (or its key) will open.
 final class PanelPillButton: NSButton {
-    private let normal: NSAttributedString
-    private let hot: NSAttributedString
+    private var normal: NSAttributedString
+    private var hot: NSAttributedString
+    private let radius: CGFloat
     private var tracking: NSTrackingArea?
     private var hover = false { didSet { guard hover != oldValue else { return }; Motion.crossfade(layer); paint() } }
 
-    init(title: NSAttributedString, hot: NSAttributedString, target: AnyObject?, action: Selector) {
+    init(title: NSAttributedString, hot: NSAttributedString, height: CGFloat = 34, target: AnyObject?, action: Selector) {
+        radius = height / 2
         normal = title; self.hot = hot
         super.init(frame: .zero)
         self.target = target; self.action = action
@@ -345,13 +347,13 @@ final class PanelPillButton: NSButton {
         wantsLayer = true
         attributedTitle = title
         translatesAutoresizingMaskIntoConstraints = false
-        heightAnchor.constraint(equalToConstant: 34).isActive = true
+        heightAnchor.constraint(equalToConstant: height).isActive = true
     }
     required init?(coder: NSCoder) { fatalError() }
 
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() {
-        layer?.cornerRadius = 17
+        layer?.cornerRadius = radius
         layer?.backgroundColor = cg(hover ? TranslatePanel.Palette.pillHot : TranslatePanel.Palette.pill, in: self)
         layer?.borderWidth = 1
         layer?.borderColor = hover ? cg(TranslatePanel.Palette.indigo.withAlphaComponent(0.55), in: self) : NSColor.clear.cgColor
@@ -370,6 +372,8 @@ final class PanelPillButton: NSButton {
     override func mouseExited(with event: NSEvent) { hover = false }
     override func mouseDown(with event: NSEvent) { Motion.press(self); super.mouseDown(with: event) }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+
+    func say(_ title: NSAttributedString, hot: NSAttributedString) { normal = title; self.hot = hot; paint() }
 
     /// Its key (O / N) was pressed: light it up and dip it as if clicked, so the keyboard gets the same feedback.
     func flash() {
@@ -428,11 +432,13 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     /// Whether "Open in Dev Buddy" has a page for this kind.
     var canOpen: (Decoded) -> Bool = { _ in true }
 
-    static let width: CGFloat = 560
-    private static let maxBody: CGFloat = 470
+    static let width: CGFloat = 700
+    /// Around the cards, and inside each of them.
+    private static let edge: CGFloat = 20, pad: CGFloat = 18
+    private static let maxBody: CGFloat = 640
     private static let maxSource = 2_000
-    private static let headerHeight: CGFloat = 46
-    private static let footerHeight: CGFloat = 30
+    private static let headerHeight: CGFloat = 54
+    private static let footerHeight: CGFloat = 38
 
     // MARK: Colours (dynamic: resolved when drawn, so light and dark mode both work)
 
@@ -531,7 +537,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         present(resetPosition: resetPosition)
     }
 
-    private var inner: CGFloat { Self.width - 24 - 24 }   // body inset 12, card inset 12
+    private var inner: CGFloat { Self.width - 2 * Self.edge - 2 * Self.pad }
 
     private func seconds(_ t: TimeInterval) -> String {
         Lang.current == .vi ? String(format: "%.1f giây", t).replacingOccurrences(of: ".", with: ",") : String(format: "%.1f s", t)
@@ -551,14 +557,14 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
             let words = source.split(whereSeparator: \.isWhitespace).count
             let shown = source.count > Self.maxSource ? String(source.prefix(Self.maxSource)) + "…" : source
             let speak = iconButton("speaker.wave.2", L("Listen", "Nghe câu gốc"), #selector(speakSource))
-            addCard(title: L("Original · \(words) \(words == 1 ? "word" : "words")", "Gốc · \(words) từ"), tools: [speak],
-                    body: [Self.wrapping(shown.trimmingCharacters(in: .whitespacesAndNewlines), size: 13, color: Palette.soft, width: inner)])
+            addCard(title: L("Original · \(words) \(words == 1 ? "word" : "words")", "Gốc · \(words) từ"), tools: [speak, copySource()],
+                    body: [Self.wrapping(shown.trimmingCharacters(in: .whitespacesAndNewlines), size: 15, color: Palette.soft, width: inner)])
         }
 
         if let notice {
-            addCard(title: nil, accent: Palette.teal, tools: [], body: [Self.wrapping(notice, size: 14, color: Palette.ink, width: inner)])
+            addCard(title: nil, accent: Palette.teal, tools: [], body: [Self.wrapping(notice, size: 15, color: Palette.ink, width: inner)])
         } else if slots.isEmpty {
-            let body = Self.wrapping("⚠︎ " + (error ?? L("Translating…", "Đang dịch…")), size: 13.5, color: error == nil ? Palette.quiet : Palette.warn, width: inner)
+            let body = Self.wrapping("⚠︎ " + (error ?? L("Translating…", "Đang dịch…")), size: 15, color: error == nil ? Palette.quiet : Palette.warn, width: inner)
             addCard(title: nil, accent: error == nil ? Palette.teal : Palette.warn, tools: [], body: [body])
         } else {
             addEngineSwitch()
@@ -580,7 +586,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         openButton.isHidden = onOpen == nil || !canOpen(d)   // only kinds with a page tool (time, JWT, JSON…)
 
         let shown = source.count > 400 ? String(source.prefix(400)) + "…" : source
-        addCard(title: L("Original", "Gốc"), tools: [], body: [Self.wrapping(shown, size: 12.5, color: Palette.soft, mono: true, width: inner)])
+        addCard(title: L("Original", "Gốc"), tools: [copySource()], body: [Self.wrapping(shown, size: 14, color: Palette.soft, mono: true, width: inner)])
         if let c = d.swatch, c.count == 4 { addSwatch(NSColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: c[3])) }
 
         // The main card holds what ↩ copies: the first row when that is the copy target (a time), otherwise the
@@ -591,7 +597,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         let mainValue = isMain ? first.value : d.copy
         let long = mainValue.count > 80 || mainValue.contains("\n")
         let copy = primaryButton(L("Copy", "Chép"), accent: Palette.indigoFill) { [weak self] in self?.copyMain() }
-        let mainField = Self.wrapping(mainValue, size: long ? 12.5 : 15, weight: long ? .regular : .semibold, color: Palette.ink, mono: true, width: inner)
+        let mainField = Self.wrapping(mainValue, size: long ? 14 : 17, weight: long ? .regular : .semibold, color: Palette.ink, mono: true, width: inner)
         let mainCard = addCard(title: mainTitle, accent: Palette.indigo, tools: [copy], body: [mainField])
         copyOnClick(mainCard, copy, text: mainField)
         if !d.links.isEmpty { addLinks(d.links, caution: d.caution) }
@@ -606,11 +612,11 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         let list = NSStackView()
         list.orientation = .vertical; list.spacing = 0; list.alignment = .leading
         for (i, r) in rest.enumerated() {
-            let row = PanelRowView(index: i + 1, label: r.label, value: r.value, width: Self.width - 32)
+            let row = PanelRowView(index: i + 1, label: r.label, value: r.value, width: Self.width - 2 * Self.edge - 8)
             row.onCopy = { [weak self] v in self?.onCopy?(v) }
             row.translatesAutoresizingMaskIntoConstraints = false
             list.addArrangedSubview(row)
-            row.widthAnchor.constraint(equalToConstant: Self.width - 32).isActive = true
+            row.widthAnchor.constraint(equalToConstant: Self.width - 2 * Self.edge - 8).isActive = true
             rows.append(row)
         }
         addCard(title: nil, tools: [], body: [list], inset: 4)
@@ -634,16 +640,16 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         for g in e.groups {
             out.append(Self.attr("\n" + Self.posLabel(g.pos), size: 11.5, color: Palette.wordClass, weight: .semibold))
             for (i, sense) in g.senses.enumerated() {
-                out.append(Self.attr("\n\(i + 1). ", size: 13, color: Palette.quiet))
-                out.append(Self.attr(sense.text, size: 13, color: Palette.ink, indent: 16))
+                out.append(Self.attr("\n\(i + 1). ", size: 14, color: Palette.quiet))
+                out.append(Self.attr(sense.text, size: 14, color: Palette.ink, indent: 16))
                 if let ex = sense.example {
-                    out.append(Self.attr("\n" + ex, size: 12, color: Palette.soft, italic: true, indent: 16, first: 16))
+                    out.append(Self.attr("\n" + ex, size: 13, color: Palette.soft, italic: true, indent: 16, first: 16))
                 }
             }
         }
         if let syn = e.synonyms {
-            out.append(Self.attr(L("\nSynonyms: ", "\nĐồng nghĩa: "), size: 12, color: Palette.quiet))
-            out.append(Self.attr(syn, size: 12, color: Palette.soft))
+            out.append(Self.attr(L("\nSynonyms: ", "\nĐồng nghĩa: "), size: 13, color: Palette.quiet))
+            out.append(Self.attr(syn, size: 13, color: Palette.soft))
         }
         return Self.wrapping(out, width: inner)
     }
@@ -722,7 +728,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     /// The footer: each shortcut drawn as a key with a border, then what it does.
     private func setHint(_ items: [(keys: [String], text: String)]) {
         let out = NSMutableAttributedString()
-        let text: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.quiet]
+        let text: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: Palette.quiet]
         for (i, item) in items.enumerated() {
             if i > 0 { out.append(NSAttributedString(string: "     ", attributes: text)) }
             for (k, key) in item.keys.enumerated() {
@@ -795,7 +801,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         selectChosen()
         engineSwitch.constraints.filter { $0.firstAttribute == .width }.forEach { $0.isActive = false }
         engineSwitch.widthAnchor.constraint(equalToConstant: inner).isActive = true
-        let note = Self.label(L("Every highlighted model translates.", "Mỗi model đang bật đều được dịch."), size: 11, color: Palette.quiet)
+        let note = Self.label(L("Every highlighted model translates.", "Mỗi model đang bật đều được dịch."), size: 12.5, color: Palette.quiet)
         addCard(title: nil, tools: [], body: [note, engineSwitch])
     }
 
@@ -811,23 +817,23 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         let body: NSView
         let accent: NSColor
         if let message = slot.error {
-            body = Self.wrapping("⚠︎ " + message, size: 13.5, color: Palette.warn, width: inner)
+            body = Self.wrapping("⚠︎ " + message, size: 15, color: Palette.warn, width: inner)
             accent = Palette.warn
         } else if let text = slot.text {
-            body = Self.wrapping(text, size: 16, weight: .semibold, color: Palette.ink, width: inner)
+            body = Self.wrapping(text, size: 18, weight: .semibold, color: Palette.ink, width: inner)
             accent = Palette.teal
         } else {
-            body = Self.wrapping(L("Translating…", "Đang dịch…"), size: 14, color: Palette.quiet, width: inner)
+            body = Self.wrapping(L("Translating…", "Đang dịch…"), size: 15, color: Palette.quiet, width: inner)
             accent = Palette.teal
         }
         var parts = [body]
         if !slot.terms.isEmpty {
             let s = NSMutableAttributedString()
-            s.append(Self.attr(L("Other readings", "Góc dịch khác"), size: 11, color: Palette.quiet, weight: .semibold))
+            s.append(Self.attr(L("Other readings", "Góc dịch khác"), size: 12.5, color: Palette.quiet, weight: .semibold))
             for t in slot.terms {
                 s.append(Self.attr("\n", size: 6, color: .clear))
-                s.append(Self.attr(t.term, size: 13, color: Palette.ink, weight: .semibold))
-                s.append(Self.attr("  " + t.meaning, size: 13, color: Palette.soft))
+                s.append(Self.attr(t.term, size: 14, color: Palette.ink, weight: .semibold))
+                s.append(Self.attr("  " + t.meaning, size: 14, color: Palette.soft))
             }
             parts.append(Self.wrapping(s, width: inner))
         }
@@ -839,26 +845,26 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     }
 
     @discardableResult
-    private func addCard(title: String?, accent: NSColor? = nil, tools: [NSView], body: [NSView], inset: CGFloat = 12) -> PanelCardView {
+    private func addCard(title: String?, accent: NSColor? = nil, tools: [NSView], body: [NSView], inset: CGFloat = 18) -> PanelCardView {
         let card = PanelCardView()
         card.accent = accent
         card.wantsLayer = true
         card.translatesAutoresizingMaskIntoConstraints = false
         let col = NSStackView()
-        col.orientation = .vertical; col.alignment = .leading; col.spacing = 6
-        col.edgeInsets = NSEdgeInsets(top: inset == 12 ? 8 : 4, left: inset, bottom: inset == 12 ? 11 : 4, right: inset)
+        col.orientation = .vertical; col.alignment = .leading; col.spacing = 10
+        col.edgeInsets = NSEdgeInsets(top: inset == Self.pad ? 14 : 4, left: inset, bottom: inset == Self.pad ? 18 : 4, right: inset)
         col.translatesAutoresizingMaskIntoConstraints = false
         if let title {
             let head = NSStackView()
             head.orientation = .horizontal; head.spacing = 4; head.alignment = .centerY
-            head.addArrangedSubview(Self.label(title, size: 11, weight: .semibold, color: Palette.quiet))
+            head.addArrangedSubview(Self.label(title, size: 12.5, weight: .semibold, color: Palette.quiet))
             let spacer = NSView(); spacer.setContentHuggingPriority(.init(1), for: .horizontal)
             head.addArrangedSubview(spacer)
             tools.forEach { head.addArrangedSubview($0) }
             head.translatesAutoresizingMaskIntoConstraints = false
             col.addArrangedSubview(head)
             head.widthAnchor.constraint(equalToConstant: inner).isActive = true
-            head.heightAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
+            head.heightAnchor.constraint(greaterThanOrEqualToConstant: 30).isActive = true
         }
         body.forEach { col.addArrangedSubview($0) }
         card.addSubview(col)
@@ -867,7 +873,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
             col.leadingAnchor.constraint(equalTo: card.leadingAnchor), col.trailingAnchor.constraint(equalTo: card.trailingAnchor),
         ])
         stack.addArrangedSubview(card)
-        card.widthAnchor.constraint(equalToConstant: Self.width - 24).isActive = true
+        card.widthAnchor.constraint(equalToConstant: Self.width - 2 * Self.edge).isActive = true
         return card
     }
 
@@ -884,6 +890,28 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         card.setAccessibilityRole(.button)
         card.setAccessibilityLabel(L("Copy: ", "Chép: ") + text.stringValue)
         card.updateTrackingAreas()
+    }
+
+    /// The whole original, also what is cut off on the card. The panel stays, the translation can still be taken.
+    private func copySource() -> NSButton {
+        func face(_ symbol: String, _ word: String, _ color: NSColor) -> NSAttributedString {
+            let t = NSMutableAttributedString(string: "\u{00A0}\u{00A0}")
+            t.append(Self.symbol(symbol, size: 12, color: color))
+            t.append(NSAttributedString(string: "  " + word + "\u{00A0}\u{00A0}\u{00A0}", attributes: [.font: NSFont.systemFont(ofSize: 12.5, weight: .medium), .foregroundColor: color]))
+            return t
+        }
+        let word = L("Copy original", "Chép gốc"), done = L("Copied", "Đã chép")
+        let b = PanelPillButton(title: face("doc.on.doc", word, Palette.soft), hot: face("doc.on.doc", word, Palette.ink), height: 28, target: self, action: #selector(linkPressed(_:)))
+        b.toolTip = L("Copy the original text", "Chép lại đoạn gốc")
+        b.setAccessibilityLabel(L("Copy the original text", "Chép lại đoạn gốc"))
+        primaryActions[ObjectIdentifier(b)] = { [weak self, weak b] in
+            guard let self, let b else { return }
+            self.onCopy?(self.source)
+            b.say(face("checkmark", done, Palette.ink), hot: face("checkmark", done, Palette.ink))
+            NSAccessibility.post(element: b, notification: .announcementRequested, userInfo: [.announcement: done, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak b] in b?.say(face("doc.on.doc", word, Palette.soft), hot: face("doc.on.doc", word, Palette.ink)) }
+        }
+        return b
     }
 
     private func iconButton(_ symbol: String, _ tip: String, _ action: Selector) -> NSButton {
@@ -963,7 +991,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         var font = mono ? NSFont.monospacedSystemFont(ofSize: size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
         if italic { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
         let p = NSMutableParagraphStyle()
-        p.lineSpacing = 2
+        p.lineSpacing = 4
         p.headIndent = indent          // wrapped lines of a sense or an example line up under its text
         p.firstLineHeadIndent = first
         return NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: p])
@@ -1075,7 +1103,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         // header band
         headerIcon.contentTintColor = .white
         headerIcon.symbolConfiguration = .init(pointSize: 14, weight: .semibold)
-        titleLabel.font = .systemFont(ofSize: 13, weight: .semibold); titleLabel.textColor = .white
+        titleLabel.font = .systemFont(ofSize: 15, weight: .semibold); titleLabel.textColor = .white
         subtitleLabel.font = .systemFont(ofSize: 12); subtitleLabel.textColor = NSColor.white.withAlphaComponent(0.88)
         subtitleLabel.lineBreakMode = .byTruncatingTail
         subtitleLabel.setContentCompressionResistancePriority(.init(200), for: .horizontal)
@@ -1108,13 +1136,13 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         let bar = NSStackView(views: [headerIcon, titleLabel, subtitleLabel, flex, openButton, pinButton, closeButton])
         bar.orientation = .horizontal; bar.spacing = 7; bar.alignment = .centerY
         bar.setCustomSpacing(10, after: subtitleLabel)
-        bar.edgeInsets = NSEdgeInsets(top: 0, left: 14, bottom: 0, right: 8)
+        bar.edgeInsets = NSEdgeInsets(top: 0, left: Self.edge, bottom: 0, right: 12)
         bar.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(bar)
 
         // body
-        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 10
-        stack.edgeInsets = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 14
+        stack.edgeInsets = NSEdgeInsets(top: Self.edge, left: Self.edge, bottom: Self.edge, right: Self.edge)
         stack.translatesAutoresizingMaskIntoConstraints = false
         let doc = FlippedView()
         doc.translatesAutoresizingMaskIntoConstraints = false
@@ -1126,7 +1154,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         scrollView.borderType = .noBorder
 
         // footer
-        hintLabel.font = .systemFont(ofSize: 11)
+        hintLabel.font = .systemFont(ofSize: 12)
         hintLabel.textColor = Palette.quiet
         let footLine = NSBox(); footLine.boxType = .separator
 
@@ -1156,7 +1184,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
             footLine.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             footLine.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             footLine.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -Self.footerHeight),
-            hintLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 14),
+            hintLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: Self.edge),
             hintLabel.centerYAnchor.constraint(equalTo: root.bottomAnchor, constant: -Self.footerHeight / 2),
         ])
     }
@@ -1164,7 +1192,9 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     private func present(resetPosition: Bool) {
         stack.layoutSubtreeIfNeeded()
         let bodyHeight = ceil(stack.fittingSize.height)
-        let clampedBody = min(max(bodyHeight, 60), Self.maxBody)
+        // Tall texts scroll; on a small screen sooner.
+        let room = (Self.mouseScreen?.visibleFrame.height ?? 900) - 40 - Self.headerHeight - Self.footerHeight
+        let clampedBody = min(max(bodyHeight, 60), Self.maxBody, max(room, 200))
         let height = Self.headerHeight + clampedBody + Self.footerHeight + 1
 
         let opening = !panel.isVisible
@@ -1207,13 +1237,16 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         }
     }
 
+    private static var mouseScreen: NSScreen? {
+        let mouse = NSEvent.mouseLocation
+        return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+    }
     private static func originNearMouse(size: NSSize) -> NSPoint {
         let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let visible = mouseScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         var origin = NSPoint(x: mouse.x - 40, y: mouse.y - size.height - 16)
         origin.x = min(max(origin.x, visible.minX + 8), visible.maxX - size.width - 8)
-        if origin.y < visible.minY + 8 { origin.y = min(mouse.y + 16, visible.maxY - size.height - 8) }
+        if origin.y < visible.minY + 8 { origin.y = max(min(mouse.y + 16, visible.maxY - size.height - 8), visible.minY + 8) }
         return origin
     }
 

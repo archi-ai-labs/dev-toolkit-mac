@@ -571,6 +571,7 @@ final class ClipController: NSObject {
             return shows
         }) else { return }
 
+        cardCount = fact.count
         let bare = note
         var note = note, parts: [BadgePart] = []
         if fact.edited { note.done = L("Changed: ⌘V pastes this", "Đã sửa: ⌘V dán bản này") + (fact.lostStyle ? L(", without formatting", ", không còn định dạng") : "") }
@@ -597,7 +598,7 @@ final class ClipController: NSObject {
         case .decode:
             if let decoded {
                 note.result = .rows(decoded.rows.map { .init(label: $0.label, value: CopySecret.shown($0.value)) })
-                parts = [copyResult(decoded.copy), Self.expand { [weak self] in self?.openDecoded(text) }]
+                parts = [copyResult(decoded.copy, of: text, note), Self.expand { [weak self] in self?.openDecoded(text) }]
             } else { parts = [press] }
         }
         if let blanks = fact.blanks {
@@ -716,7 +717,7 @@ final class ClipController: NSObject {
                 self.tabCache[.apple] = (text, from.rawValue + ">" + to.rawValue, result, [])
                 self.onDid?(.translate)
                 note.result = .text(result)
-                var actions = [self.listen(others ? result : text, others ? to : from), self.copyResult(result), Self.expand(open)]
+                var actions = [self.listen(others ? result : text, others ? to : from), self.copyResult(result, of: text, note), Self.expand(open)]
                 for i in actions.indices { actions[i].line = 9 }   // under the languages
                 self.badge.update(languages + actions, note: note)
             } else {   // the language is not on this Mac yet: the panel says how to get it, once asked
@@ -766,10 +767,25 @@ final class ClipController: NSObject {
             NowSpeaker.shared.toggle(String(text.prefix(600)), owner: "copy", language: from.speech)
         }
     }
-    private func copyResult(_ result: String) -> BadgePart {
+    /// The result takes the clipboard; the way back to what was copied stays on the card, as after masking.
+    private func copyResult(_ result: String, of text: String, _ note: BadgeNote) -> BadgePart {
         BadgePart(icon: BadgePart.symbol("doc.on.doc"), title: L("Copy", "Chép"), about: L("Copy the result", "Chép kết quả"), outcome: "used") { [weak self] in
-            self?.store.push(result); self?.watcher.write(result)
+            guard let self else { return }
+            // With its fonts and links while it is still there; else its words.
+            let before = self.watcher.isStill(self.cardCount) ? self.watcher.snapshot() : nil
+            self.store.push(result); self.watcher.write(result)
+            self.badge.show(Self.copiedParts { [weak self] in
+                guard let self else { return }
+                if let before { self.watcher.restore(before) } else { self.watcher.write(text) }
+                self.store.push(text)
+            }, note: note, about: text, stay: SelectionBadge.pressLifetime, keepPlace: true) { _, _ in }
         }
+    }
+    /// The change count of the copy the card is about.
+    private var cardCount = -1
+    static func copiedParts(original: @escaping () -> Void) -> [BadgePart] {
+        [BadgePart(icon: BadgePart.symbol("checkmark"), title: L("Copied", "Đã chép"), look: .done, about: L("Copied: ⌘V pastes the result", "Đã chép: ⌘V dán kết quả"), outcome: ""),
+         BadgePart(icon: BadgePart.symbol("arrow.uturn.backward"), title: L("Copy the original", "Chép lại bản gốc"), about: L("Put the original back on the clipboard", "Đưa bản gốc trở lại clipboard"), outcome: "original", act: original)]
     }
     private static func expand(_ act: @escaping () -> Void) -> BadgePart {
         BadgePart(icon: BadgePart.symbol("arrow.up.left.and.arrow.down.right"), title: L("More", "Xem thêm"), about: L("Open it in the panel", "Mở trong bảng đầy đủ"), outcome: "used", act: act)
