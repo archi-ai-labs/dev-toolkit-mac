@@ -62,21 +62,31 @@ check(twice.isNew(2, at: 11.6), "something else is a new copy")
 check(twice.isNew(1, at: 11.7), "and so is the first after it")
 check(twice.isNew(1, at: 20), "the same much later is a new copy")
 
-// MARK: Rarer when ignored
+// MARK: Rarer when closed by hand
 var h = CopyHabit(), shown = 0
-for _ in 0..<5 { if h.shows() { shown += 1; h.ended(used: false, ms: 2_000) } }
-check(shown == 5 && h.every == 3, "five times ignored: from then on one in three")
+for _ in 0..<5 { if h.shows() { shown += 1; h.ended("closed") } }
+check(shown == 5 && h.every == 3, "five times closed: from then on one in three")
 shown = 0
-for _ in 0..<15 { if h.shows() { shown += 1; h.ended(used: false, ms: 2_000) } }
-check(shown == 5 && h.every == 10, "ignored five times more: one in ten")
+for _ in 0..<15 { if h.shows() { shown += 1; h.ended("closed") } }
+check(shown == 5 && h.every == 10, "closed five times more: one in ten")
 shown = 0
 for _ in 0..<20 where h.shows() { shown += 1 }
-check(shown == 2, "twenty copies, two buttons")
-h.ended(used: true, ms: 900)
-check(h.every == 1 && h.shows(), "one click brings it back")
+check(shown == 2, "twenty copies, two cards")
+h.ended("used")
+check(h.every == 1 && h.shows(), "one use brings it back")
 h = CopyHabit()
-for _ in 0..<20 { _ = h.shows(); h.ended(used: false, ms: 200) }
-check(h.every == 1, "gone before it could be seen is not ignored")
+for _ in 0..<20 { _ = h.shows(); h.ended("timeout"); h.ended("dismissed") }
+check(h.every == 1, "read and gone by itself changes nothing")
+
+// MARK: What a card may show
+let dots = CopySecret.dots
+check(CopySecret.shown("  two\n  lines ") == "two lines", "on one line")
+check(CopySecret.shown("key: \(key) end").contains(dots) && !CopySecret.shown("key: \(key) end").contains("FAKE"), "a key is dots")
+check(!CopySecret.shown("password=Fake-Pass-12345").contains("Fake"), "a named password too")
+for p in ["Fake!Pass2026", "tr0ub4dor&3", "p@ssw0rd99"] { check(CopySecret.shown(p) == dots, "a password alone: \(p)") }
+for p in ["SelectionBadge.swift", "iPhone15Pro", "someone12@example.com", "https://example.com/a?b=1", "v1.33.2-beta", "#ff00aa12", "2026-12-28T10:00:00Z", "Cuộc họp lúc 9 giờ!"] { check(CopySecret.shown(p) == p, "shown as it is: \(p)") }
+check(CopySecret.shown(String(repeating: "ab12", count: 16)) == "ab12ab…ab12", "64 hex digits: only the ends")
+check(CopySecret.shown(String(repeating: "a b ", count: 200)).count == 201, "a long text is cut")
 
 // MARK: What is kept
 let suite = "copy-tests-\(UUID().uuidString)", d = UserDefaults(suiteName: suite)!
@@ -85,7 +95,7 @@ check(memory.on, "on until switched off")
 memory.keep(CopyHabit(ignored: 6, passed: 1), .translate, "com.example.reader")
 memory.keep(CopyHabit(ignored: 1, passed: 0), .decode, "com.example.notes")
 check(memory.habit(.translate, "com.example.reader") == CopyHabit(ignored: 6, passed: 1), "kept")
-check(memory.habit(.mask, "com.example.reader") == CopyHabit(), "one kind ignored says nothing about another")
+check(memory.habit(.mask, "com.example.reader") == CopyHabit(), "one kind closed says nothing about another")
 memory.set("com.example.chat", on: false)
 check(memory.apps.map(\.id) == ["com.example.chat", "com.example.reader", "com.example.notes"], "off first, then the rarer ones")
 check(memory.apps[0].off && memory.apps[1].rarer == [.translate] && memory.apps[2].rarer.isEmpty, "and why")
@@ -121,13 +131,13 @@ UserDefaults().removePersistentDomain(forName: suite)
 func ev(_ e: String, _ p: [String: Any]) -> [String: Any] { p.merging(["e": e, "t": Int(Date().timeIntervalSince1970 * 1000)]) { a, _ in a } }
 let sum = UsageSummary.make([
     ev("copy.shown", ["kind": "translate", "app": "a"]), ev("copy.shown", ["kind": "translate", "app": "a"]), ev("copy.shown", ["kind": "mask", "app": "b"]),
-    ev("copy.outcome", ["kind": "translate", "app": "a", "outcome": "used"]), ev("copy.outcome", ["kind": "translate", "app": "a", "outcome": "ignored"]),
+    ev("copy.outcome", ["kind": "translate", "app": "a", "outcome": "used"]), ev("copy.outcome", ["kind": "translate", "app": "a", "outcome": "closed"]),
     ev("copy.outcome", ["kind": "mask", "app": "b", "outcome": "used"]), ev("copy.quiet", ["kind": "translate", "app": "a"]),
     ev("hotkey.send", [:]), ev("hotkey.palette", [:]), ev("hotkey.palette", [:]), ev("hotkey.speak", [:]), ev("popover.open", ["via": "hotkey"]), ev("popover.open", ["via": "icon"]),
 ], days: 7, end: Date())
 let copy = sum["copy"] as? [String: Any] ?? [:], kinds = copy["kinds"] as? [[String: Any]] ?? [], apps = copy["apps"] as? [[String: Any]] ?? []
-check(copy["shown"] as? Int == 3 && copy["used"] as? Int == 2 && copy["ignored"] as? Int == 1 && copy["quiet"] as? Int == 1, "shown, used, ignored, kept quiet")
-check(kinds.first?["key"] as? String == "translate" && kinds.first?["shown"] as? Int == 2 && kinds.first?["used"] as? Int == 1 && kinds.first?["ignored"] as? Int == 1, "per kind")
+check(copy["shown"] as? Int == 3 && copy["used"] as? Int == 2 && copy["closed"] as? Int == 1 && copy["quiet"] as? Int == 1, "shown, used, closed, kept quiet")
+check(kinds.first?["key"] as? String == "translate" && kinds.first?["shown"] as? Int == 2 && kinds.first?["used"] as? Int == 1 && kinds.first?["closed"] as? Int == 1, "per kind")
 check(apps.map { $0["key"] as? String } == ["a", "b"] && apps[1]["used"] as? Int == 1, "per app")
 let keys = sum["hotkey"] as? [String: Any] ?? [:]
 check(keys["send"] as? Int == 1 && keys["palette"] as? Int == 2 && keys["speak"] as? Int == 1 && keys["open"] as? Int == 1, "every shortcut is counted")

@@ -4376,7 +4376,7 @@ function startSteps() {
         <div class="st-r">${say.map((t, i) => { const ok = START.copied.has(i); return `<button type="button" class="btn" data-copy-line="${i}"${ok ? ' data-ok' : ''}><svg class="i" aria-hidden="true"><use href="#${ok ? 'i-check' : 'i-copy'}"/></svg>${esc(t)}</button>` }).join('')}
         <input class="inp" id="startBox" aria-label="${esc(L('Paste here', 'Dán vào đây'))}" placeholder="${esc(L('Paste here', 'Dán vào đây'))}" autocomplete="off" spellcheck="false"></div>`, lines: say },
     translate: { name: L('Translate text in any app', 'Dịch chữ ở bất kỳ app nào'), keys: startKeyOn('translate') ? startKeys('translate') : '⌘C',
-      body: `<p>${!startKeyOn('translate') ? L(`Click the sentence to select it, then press ${kbdKeys('⌘C')}. A small button shows beside the pointer: click <b>Translate</b>.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys('⌘C')}. Một nút nhỏ hiện cạnh con trỏ: bấm <b>Dịch</b>.`) : L(`Click the sentence to select it, then press ${kbdKeys(startKeys('translate'))}.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys(startKeys('translate'))}.`)}</p><p class="st-q" lang="${LANG === 'vi' ? 'en' : 'fr'}">${LANG === 'vi' ? 'The meeting has moved to Thursday afternoon.' : 'La réunion est reportée à jeudi après-midi.'}</p>` },
+      body: `<p>${!startKeyOn('translate') ? L(`Click the sentence to select it, then press ${kbdKeys('⌘C')}. The translation shows beside the pointer.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys('⌘C')}. Bản dịch hiện ngay cạnh con trỏ.`) : L(`Click the sentence to select it, then press ${kbdKeys(startKeys('translate'))}.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys(startKeys('translate'))}.`)}</p><p class="st-q" lang="${LANG === 'vi' ? 'en' : 'fr'}">${LANG === 'vi' ? 'The meeting has moved to Thursday afternoon.' : 'La réunion est reportée à jeudi après-midi.'}</p>` },
     mac: { name: L('See how your Mac is doing', 'Xem máy đang thế nào'),
       body: `<dl class="st-m" id="startMac"></dl><button type="button" class="btn" data-start-go="mac">${esc(L('See more', 'Xem kỹ hơn'))}</button>` },
     open: { name: L('Open Dev Buddy from anywhere', 'Mở Dev Buddy từ bất kỳ đâu'), keys: startKeyOn('open') ? startKeys('open') : '',
@@ -4536,7 +4536,7 @@ function clipPaint() {
     : `<li class="clip-empty" role="presentation">${st.items.length ? L('No items match the filter.', 'Không mục nào khớp bộ lọc.')
       : `<b>${L('Nothing here yet', 'Chưa có mục nào')}</b><span>${L(`Copy something (${kbdKeys('⌘C')}) in any app and it shows here.`, `Chép gì đó (${kbdKeys('⌘C')}) ở bất kỳ app nào, nó sẽ hiện ở đây.`)}</span>
         <span>${L(`Hold ${kbdKeys(st.shortcut)} in any app to open this list quickly.`, `Giữ ${kbdKeys(st.shortcut)} ở bất kỳ app nào để mở nhanh danh sách này.`)}</span>
-        <span>${!st.translateShortcut ? L('Copy foreign text and a Translate button shows beside the pointer.', 'Chép chữ tiếng nước ngoài, nút Dịch sẽ hiện cạnh con trỏ.') : L(`Select English text and press ${kbdKeys(st.translateShortcut)} to translate it.`, `Bôi đen chữ tiếng Anh rồi bấm ${kbdKeys(st.translateShortcut)} để dịch.`)}</span>`}</li>`;
+        <span>${!st.translateShortcut ? L('Copy foreign text and its translation shows beside the pointer.', 'Chép chữ tiếng nước ngoài, bản dịch sẽ hiện cạnh con trỏ.') : L(`Select English text and press ${kbdKeys(st.translateShortcut)} to translate it.`, `Bôi đen chữ tiếng Anh rồi bấm ${kbdKeys(st.translateShortcut)} để dịch.`)}</span>`}</li>`;
   const c = st.items[clipSel] && items.length ? { ...st.items[clipSel], n: clipSel + 1 } : null;
   $('#clipPv').innerHTML = c ? `<div class="clip-pv-h"><span class="kd">${clipKindMark(c)}${esc(c.kind)}</span>
       <span>${L(`${c.text.length.toLocaleString(LOC)} ${plural(c.text.length, 'character')} · ${clipWords(c.text).toLocaleString(LOC)} ${plural(clipWords(c.text), 'word')}${clipLines(c.text) > 1 ? ` · ${clipLines(c.text)} lines` : ''}`, `${c.text.length.toLocaleString(LOC)} ký tự · ${clipWords(c.text).toLocaleString(LOC)} từ${clipLines(c.text) > 1 ? ` · ${clipLines(c.text)} dòng` : ''}`)}</span><span class="sp"></span><span>${c.n === 1 ? L('Newest', 'Mới nhất') : L(`#${c.n} from the top`, `Thứ ${c.n} từ trên`)}</span></div>
@@ -4568,7 +4568,7 @@ function clipPaint() {
   swap.setAttribute('aria-disabled', String(from === 'auto'));
   swap.dataset.tip = from === 'auto' ? L('Pick a source language to swap.\nDetect only works as the source.', 'Chọn ngôn ngữ nguồn để đảo.\nTự nhận chỉ dùng được ở bên nguồn.') : L('Swap languages', 'Đảo chiều');
   $('#clipLangLabel').innerHTML = st.translateShortcut ? `${esc(L('Select text, then press', 'Bôi đen chữ rồi bấm'))} <kbd>${esc(st.translateShortcut)}</kbd>`
-    : esc(st.copyButton?.on ? L('Copy text, then click Translate beside the pointer', 'Chép chữ, rồi bấm Dịch cạnh con trỏ') : L('The shortcut is off: Settings › Shortcuts', 'Phím tắt đang tắt: Cài đặt › Phím tắt'));
+    : esc(st.copyButton?.on ? L('Copy text and the translation shows beside the pointer', 'Chép chữ là bản dịch hiện cạnh con trỏ') : L('The shortcut is off: Settings › Shortcuts', 'Phím tắt đang tắt: Cài đặt › Phím tắt'));
   const engines = st.engines && st.engines.length ? st.engines : [st.engine];
   const short = { apple: 'Apple', haiku: 'Haiku', openrouter: 'OpenRouter' };
   const names = engines.map(e => short[e] || e).join(' + ');
@@ -4594,14 +4594,14 @@ function clipPaint() {
   $('#clipHelp').dataset.tip = L('History lives in RAM only: quitting Dev Buddy clears it too.', 'Lịch sử chỉ nằm trong RAM: thoát Dev Buddy cũng mất.');
   tipSync($('#clipset'));
 }
-/* The small button after a plain ⌘C (Clip/CopyOffer.swift). An app is listed once the button has shown there. */
+/* The small card after a plain ⌘C (Clip/CopyOffer.swift). An app is listed once the button has shown there. */
 function copyPaint(c) {
   const box = $('#copyCard'); box.hidden = !c; if (!c) return;
   const at = box.contains(document.activeElement) ? document.activeElement.id : '';
   const row = (id, name, note, on, more) => `<div class="krow2"><label class="kt" for="${id}">${esc(name)}</label>${note ? `<span class="kfx">${esc(note)}</span>` : ''}<button class="tgl" type="button" role="switch" aria-checked="${on}" id="${id}" ${more}></button></div>`;
   box.innerHTML = `<h2 class="card-h" id="ksCopy">${esc(L('After you copy', 'Sau khi chép'))}<kbd>⌘C</kbd></h2>`
-    + row('copyOn', L('Show a small button', 'Hiện nút nhỏ cạnh con trỏ'), L('only when it can translate, mask, send or decode', 'chỉ khi dịch, che, gửi hay giải mã được'), c.on, 'data-copy-on')
-    + (c.on ? c.apps.map((a, i) => row('copyApp' + i, a.name, !a.on ? L('off here', 'đang tắt ở app này') : a.rarer.length ? L(`shows less often, because you skip it: ${a.rarer.join(', ')}`, `tự hiện thưa hơn vì bạn hay bỏ qua: ${a.rarer.join(', ')}`) : '', a.on, `data-copy-app="${esc(a.id)}"`)).join('') : '');
+    + row('copyOn', L('Show what was copied', 'Hiện thứ vừa chép'), L('with its translation or decoding below; secrets are hidden', 'kèm bản dịch hoặc giải mã ngay bên dưới; bí mật thì che'), c.on, 'data-copy-on')
+    + (c.on ? c.apps.map((a, i) => row('copyApp' + i, a.name, !a.on ? L('off here', 'đang tắt ở app này') : a.rarer.length ? L(`shows less often, because you close it: ${a.rarer.join(', ')}`, `tự hiện thưa hơn vì bạn hay đóng: ${a.rarer.join(', ')}`) : '', a.on, `data-copy-app="${esc(a.id)}"`)).join('') : '');
   if (at) document.getElementById(at)?.focus({ preventScroll: true });
 }
 $('#copyCard').onclick = e => {
@@ -10646,8 +10646,8 @@ function usagePaint(u) {
   const since = u.since ? new Date(u.since).toLocaleDateString(LOC) : '';
   heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), big: nInt(u.events), unit: L('events', 'sự kiện'),
     subs: [[L('Selections', 'Bôi đen'), nInt(sel.total)], [L('Opened Dev Buddy', 'Mở Dev Buddy'), nInt(p.opens)]], ctx: since && L('Since ' + since, 'Từ ' + since) });
-  const c = u.copy, copyRows = (rows, name) => usTable([['', 0], [L('Shown', 'Hiện'), 1], [L('Used', 'Dùng'), 1], [L('Ignored', 'Bỏ qua'), 1]], rows.map(r => [name(r.key), nInt(r.shown), nInt(r.used), nInt(r.ignored)]));
-  const copyKind = k => ({ translate: L('Translate', 'Dịch'), mask: L('Mask', 'Che'), send: L('Send', 'Gửi'), decode: L('Decode', 'Giải mã') })[k] || k, hot = id => HOT[id]?.label || HOT_DEFAULT[id].label;
+  const c = u.copy, copyRows = (rows, name) => usTable([['', 0], [L('Shown', 'Hiện'), 1], [L('Used', 'Dùng'), 1], [L('Closed', 'Đóng tay'), 1]], rows.map(r => [name(r.key), nInt(r.shown), nInt(r.used), nInt(r.closed)]));
+  const copyKind = k => ({ translate: L('Translate', 'Dịch'), mask: L('Mask', 'Che'), send: L('Send', 'Gửi'), decode: L('Decode', 'Giải mã'), plain: L('Only shown', 'Chỉ hiện') })[k] || k, hot = id => HOT[id]?.label || HOT_DEFAULT[id].label;
   const insight = usInsight(u);
   const kpi = (label, value, note) => `<div class="us-kpi"><small>${esc(label)}</small><b>${esc(value)}</b><em>${esc(note || '')}</em></div>`;
   const outcomes = ['decode', 'translate', 'timeout', 'dismissed'].map(k => ({ key: k, n: b[k] || 0 })).filter(r => r.n);
@@ -10672,9 +10672,9 @@ function usagePaint(u) {
       <div class="us-sec"><h3>${esc(L('⌃⇧T presses', 'Lần bấm ⌃⇧T'))}</h3>
         <p class="help">${esc(L('A single press that never became a double may mean the double tap is hard to hit.', 'Bấm một lần mà không thành bấm đúp có thể là do bấm đúp khó.'))}</p>
         ${usBars([{ key: 'double', n: h.translateDouble }, { key: 'single', n: h.translateSingle }].filter(r => r.n), k => k === 'double' ? L('Double (opened)', 'Bấm đúp (mở panel)') : L('Single only', 'Chỉ một lần'))}</div>
-      <div class="us-sec"><h3>${esc(L('Button after ⌘C', 'Nút sau ⌘C'))}</h3>
-        <p class="help">${esc(L(`Kept quiet ${nInt(c.quiet)} times where it is usually skipped.`, `Tự nhường ${nInt(c.quiet)} lần ở nơi hay bị bỏ qua.`))}</p>${copyRows(c.kinds, copyKind)}</div>
-      <div class="us-sec"><h3>${esc(L('Button after ⌘C, per app', 'Nút sau ⌘C, theo app'))}</h3>${copyRows(c.apps, k => k)}</div>
+      <div class="us-sec"><h3>${esc(L('Card after ⌘C', 'Thẻ sau ⌘C'))}</h3>
+        <p class="help">${esc(L(`Kept quiet ${nInt(c.quiet)} times where it is usually closed.`, `Tự nhường ${nInt(c.quiet)} lần ở nơi hay bị đóng.`))}</p>${copyRows(c.kinds, copyKind)}</div>
+      <div class="us-sec"><h3>${esc(L('Card after ⌘C, per app', 'Thẻ sau ⌘C, theo app'))}</h3>${copyRows(c.apps, k => k)}</div>
       <div class="us-sec"><h3>${esc(L('Shortcut presses', 'Lần bấm phím tắt'))}</h3>${usBars([['clip', h.clip], ['translate', h.translateDouble], ['open', h.open], ['speak', h.speak], ['send', h.send], ['palette', h.palette]].map(([key, n]) => ({ key, n })), hot, 0, true)}</div>
       <div class="us-sec"><h3>${esc(L('⌘⇧V panel', 'Bảng ⌘⇧V'))}</h3>${usBars(h.clipOutcomes, usLabel)}</div>
       <div class="us-sec"><h3>${esc(L('Decoded kinds', 'Loại giải mã'))}</h3>${usBars(sel.kinds.slice(0, 8), k => k, 0, true)}</div>
@@ -11628,7 +11628,7 @@ function paintKeys() {
   // Offered to somebody who had them all; their shortcuts change only on their press.
   const less = $('#keyLess');
   less.hidden = !HOT_OPTIONAL.every(id => (HOT[id] || {}).on !== false) || LS.get('dt.hotkeys.keep') === '1';
-  less.innerHTML = less.hidden ? '' : `<p>${esc(L('The button after ⌘C now does most of this. Switch off the four extra shortcuts? ⌘⇧V stays.', 'Nút sau ⌘C giờ làm được phần lớn việc này. Tắt bốn phím tắt phụ? ⌘⇧V vẫn giữ.'))}</p><button type="button" class="btn sm pri" data-less="off">${esc(L('Switch off four', 'Tắt bốn phím'))}</button><button type="button" class="btn sm" data-less="keep">${esc(L('Keep them', 'Giữ lại'))}</button>`;
+  less.innerHTML = less.hidden ? '' : `<p>${esc(L('The card after ⌘C now does most of this. Switch off the four extra shortcuts? ⌘⇧V stays.', 'Thẻ sau ⌘C giờ làm được phần lớn việc này. Tắt bốn phím tắt phụ? ⌘⇧V vẫn giữ.'))}</p><button type="button" class="btn sm pri" data-less="off">${esc(L('Switch off four', 'Tắt bốn phím'))}</button><button type="button" class="btn sm" data-less="keep">${esc(L('Keep them', 'Giữ lại'))}</button>`;
   const pal = HOT.palette || HOT_DEFAULT.palette;
   $('#palHot').textContent = pal.label;
   $('#palBtn').setAttribute('aria-label', L('Command bar', 'Thanh lệnh') + ' (' + pal.label + ')');

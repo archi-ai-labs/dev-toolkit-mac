@@ -56,6 +56,12 @@ final class PasteboardWatcher {
     /// The files on the pasteboard.
     func files() -> [URL] { pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? [] }
 
+    /// Of the picture on the pasteboard, in pixels.
+    func pictureSize() -> (Int, Int)? {
+        guard let r = NSImage(pasteboard: pasteboard)?.representations.first, r.pixelsWide > 0 else { return nil }
+        return (r.pixelsWide, r.pixelsHigh)
+    }
+
     /// Treats the current pasteboard state as already seen (nothing recorded).
     /// Used after the translate feature's temporary ⌘C + restore.
     func resync() {

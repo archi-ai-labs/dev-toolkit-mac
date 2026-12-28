@@ -284,7 +284,9 @@ final class ClipController: NSObject {
         }
         else if let on = body["copyButton"] as? Bool { copyMemory.on = on; if !on { badge.hide() } }
         else if let app = body["copyApp"] as? String, app.count < 200, let on = body["on"] as? Bool { copyMemory.set(app, on: on) }
-        else if let text = body["tryCopy"] as? String, text.count < 500 { offerCopy(.translate, text, [], app: "") }   // the start page's sentence, copied on that page
+        else if let text = body["tryCopy"] as? String, text.count < 500 {
+            copySeen += 1; showCopy(.translate, text, [], BadgeNote(symbol: CopyKind.plain.symbol, head: text), nil, app: "")
+        }   // the start page's sentence, copied on that page
         else if body["grant"] != nil { grantAccessibility() }
         else if let e = body["engine"] as? String, let picked = TranslateEngine(rawValue: e) {
             toggle(picked)
@@ -478,55 +480,107 @@ final class ClipController: NSObject {
         let files = types.contains("public.file-url") ? watcher.files() : []
         var key = Hasher(); key.combine(text); key.combine(files)
         guard copyTwice.isNew(key.finalize(), at: ProcessInfo.processInfo.systemUptime) else { return }
-        if let text, text == badge.shownText { return }   // said already
+        if let text, badge.note != nil, text == badge.shownText { return }   // said already
         if let text, files.isEmpty, warnCommand(text, selected: false) { return }
         let decoded = files.isEmpty ? text.flatMap { $0.utf8.count <= CopyRules.maxBytes ? SelectionDecode.decode($0, disabled: decodeRulesOff) : nil } : nil
         guard copyMemory.on, !copyMemory.offApps.contains(app), CopyRules.mayOffer(types: types, app: app, ours: ours) else {
             if let text { onCopied?(text) }
             return
         }
+        let picture = text == nil && files.isEmpty && types.contains { ["public.tiff", "public.png"].contains($0) } ? watcher.pictureSize() : nil
         // Looking for secrets in a long text takes a tenth of a second: not on the main thread.
         let mine = copySeen, sendable = canSend(), target = targetLang.rawValue
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let kind = CopyRules.offer(text: text, files: files.count, canSend: sendable, decoded: decoded, target: target)
+            let kind = CopyRules.offer(text: text, files: files.count, canSend: sendable, decoded: decoded, target: target) ?? .plain
+            let head = !files.isEmpty ? files.prefix(3).map(\.lastPathComponent).joined(separator: ", ") + (files.count > 3 ? " +\(files.count - 3)" : "")
+                : text.map { CopySecret.shown($0) } ?? picture.map { L("Picture \($0.0) × \($0.1)", "Ảnh \($0.0) × \($0.1)") } ?? ""
             DispatchQueue.main.async { MainActor.assumeIsolated {
-                guard let self, mine == self.copySeen else { return }   // something newer was copied meanwhile
-                if let kind { self.offerUnlessQuiet(kind, text, files, app: app) } else if let text { self.onCopied?(text) }
+                guard let self, mine == self.copySeen, !head.isEmpty else { return }   // something newer was copied meanwhile
+                let symbol = !files.isEmpty ? "doc" : picture != nil ? "photo" : head.contains(CopySecret.dots) ? "lock" : CopyKind.plain.symbol
+                self.showCopy(kind, text ?? "", files, BadgeNote(symbol: symbol, head: head), decoded, app: app)
             } }
         }
     }
 
-    private func offerUnlessQuiet(_ kind: CopyKind, _ text: String?, _ files: [URL], app: String) {
+    private func showCopy(_ wanted: CopyKind, _ text: String, _ files: [URL], _ note: BadgeNote, _ decoded: Decoded?, app: String) {
         // Said already by the panel that opened on it.
-        if let text, translatePanel.isShowing && translatePanel.currentSource == text { return }
-        var habit = copyMemory.habit(kind, app)
-        let shows = habit.shows()
-        copyMemory.keep(habit, kind, app)
-        guard shows else { return UsageLog.shared.log("copy.quiet", ["kind": kind.rawValue, "app": app]) }
-        offerCopy(kind, text ?? "", files, app: app)
-    }
+        if !text.isEmpty, translatePanel.isShowing, translatePanel.currentSource == text { return }
+        // Closed by hand too often here: first without the result, then not at all.
+        guard let kind = [wanted, .plain].first(where: { kind in
+            var habit = copyMemory.habit(kind, app)
+            let shows = app.isEmpty || habit.shows()
+            if !app.isEmpty { copyMemory.keep(habit, kind, app) }
+            if !shows { UsageLog.shared.log("copy.quiet", ["kind": kind.rawValue, "app": app]) }
+            return shows
+        }) else { return }
 
-    private func offerCopy(_ kind: CopyKind, _ text: String, _ files: [URL], app: String) {
-        let part = Self.copyPart(kind) { [weak self] in
-            guard let self else { return }
+        var note = note, parts: [BadgePart] = []
+        let press = Self.copyPart(kind) { [weak self] in
             switch kind {
-            case .translate: self.onDid?(.translate); Task { await self.translate(text) }
-            case .decode: self.openDecoded(text)
-            case .send: self.onSend?(files)
-            case .mask: self.maskCopied(text)
+            case .translate: self?.onDid?(.translate); self?.translateText(text)
+            case .decode: self?.openDecoded(text)
+            case .send: self?.onSend?(files)
+            case .mask: self?.maskCopied(text, note.head)
+            case .plain: break
             }
         }
-        badge.show([part], about: text, stay: app.isEmpty ? SelectionBadge.lifetime : SelectionBadge.copyLifetime,
+        let from = TranslateLang.resolve(text, preference: sourceLang), to = targetLang
+        // By itself only on this Mac. A cloud model gets a text when somebody presses, never because it was copied.
+        let here = kind == .translate && from != to && engines.contains(.apple) && text.count <= Self.translateAtOnce
+        switch kind {
+        case .plain: break
+        case .send, .mask: parts = [press]
+        case .translate:
+            if here { note.result = .loading(L("Translating…", "Đang dịch…")) } else { parts = [press] }
+        case .decode:
+            if let decoded {
+                note.result = .rows(decoded.rows.map { .init(label: $0.label, value: CopySecret.shown($0.value)) })
+                parts = [copyResult(decoded.copy), Self.expand { [weak self] in self?.openDecoded(text) }]
+            } else { parts = [press] }
+        }
+        badge.show(parts, note: note, about: text, stay: parts.isEmpty || kind == .decode ? note.stay : 4,
                    menu: { [weak self] in app.isEmpty ? nil : self?.copyMenu(app) }) { [weak self] outcome, ms in
             guard let self else { return }
-            let used = outcome == "used", seen = used || ms >= CopyHabit.seen
-            UsageLog.shared.log("copy.outcome", ["kind": kind.rawValue, "app": app, "outcome": used ? "used" : seen ? "ignored" : "unseen", "ms": ms])
+            UsageLog.shared.log("copy.outcome", ["kind": kind.rawValue, "app": app, "outcome": outcome, "ms": ms])
             guard !app.isEmpty else { return }
             var habit = self.copyMemory.habit(kind, app)
-            habit.ended(used: used, ms: ms)
+            habit.ended(outcome)
             self.copyMemory.keep(habit, kind, app)
         }
         UsageLog.shared.log("copy.shown", ["kind": kind.rawValue, "app": app])
+        guard here else { return }
+        let mine = copySeen
+        Task { [weak self] in
+            guard let self else { return }
+            let result = try? await self.appleTranslator.translate(text, from: from, to: to)
+            guard mine == self.copySeen, self.badge.note != nil, self.badge.shownText == text else { return }
+            if let result {
+                self.tabCache[.apple] = (text, from.rawValue + ">" + to.rawValue, result, [])
+                self.onDid?(.translate)
+                note.result = .text(result)
+                self.badge.update([self.listen(text, from), self.copyResult(result), Self.expand { [weak self] in self?.translateText(text) }], note: note)
+            } else {   // the language is not on this Mac yet: the panel says how to get it, once asked
+                note.result = .none
+                self.badge.update([press], note: note)
+            }
+        }
+    }
+
+    /// Longer ones wait for a press: nobody reads a page in a small card.
+    private static let translateAtOnce = 1_500
+
+    private func listen(_ text: String, _ from: TranslateLang) -> BadgePart {
+        BadgePart(icon: BadgePart.symbol("speaker.wave.2"), title: L("Listen", "Nghe"), about: L("Read what you copied aloud", "Đọc to đoạn vừa chép"), outcome: "used", stays: true) {
+            NowSpeaker.shared.toggle(String(text.prefix(600)), owner: "copy", language: from.speech)
+        }
+    }
+    private func copyResult(_ result: String) -> BadgePart {
+        BadgePart(icon: BadgePart.symbol("doc.on.doc"), title: L("Copy", "Chép"), about: L("Copy the result", "Chép kết quả"), outcome: "used") { [weak self] in
+            self?.store.push(result); self?.watcher.write(result)
+        }
+    }
+    private static func expand(_ act: @escaping () -> Void) -> BadgePart {
+        BadgePart(icon: BadgePart.symbol("arrow.up.left.and.arrow.down.right"), title: L("More", "Xem thêm"), about: L("Open it in the panel", "Mở trong bảng đầy đủ"), outcome: "used", act: act)
     }
 
     static func copyPart(_ kind: CopyKind, act: @escaping () -> Void) -> BadgePart {
@@ -538,10 +592,10 @@ final class ClipController: NSObject {
     }
 
     /// The masked text takes the clipboard, so a plain ⌘V pastes it. The history keeps the real one, first in ⌘⇧V.
-    private func maskCopied(_ text: String) {
+    private func maskCopied(_ text: String, _ head: String) {
         guard let masked = CopySecret.masked(text) else { return }
         watcher.write(masked)
-        badge.show(Self.maskedParts { [weak self] in self?.watcher.write(text); UsageLog.shared.log("copy.real") }, about: text, stay: SelectionBadge.lifetime, keepPlace: true) { _, _ in }
+        badge.show(Self.maskedParts { [weak self] in self?.watcher.write(text); UsageLog.shared.log("copy.real") }, note: BadgeNote(symbol: "lock", head: head), about: text, stay: SelectionBadge.lifetime, keepPlace: true) { _, _ in }
     }
 
     /// On a right click: not in this app, or not at all.

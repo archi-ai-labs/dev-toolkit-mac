@@ -1,7 +1,7 @@
-// The whole app under another name (run.sh beside this folder), to try the button after ⌘C.
+// The whole app under another name (run.sh beside this folder), to try the card after ⌘C.
 //   (nothing)            the app itself, on the real clipboard
-//   --live               made-up copies on a clipboard of its own; the button is checked and pressed from inside
-//   --badges DIR         every button, light and dark, Vietnamese and English, drawn into files
+//   --live               made-up copies on a clipboard of its own; the card is checked and pressed from inside
+//   --badges DIR         every card, light and dark, Vietnamese and English, drawn into files
 //   --made-up-habits     settings as after a few weeks, for the pictures
 //   --probe-tab …        a page into a file (DevTools.swift)
 import AppKit
@@ -15,7 +15,7 @@ if let look = UserDefaults.standard.string(forKey: "look") { app.appearance = NS
 
 extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPasteboard(name: .init("local.devtools.copy-trial")) } }
 
-/// All of them on one sheet, large enough to look at.
+/// Every card on one sheet, large enough to look at.
 @MainActor func badges(_ dir: URL) {
     for lang in Lang.allCases { for dark in [false, true] {
         Lang.override = lang
@@ -24,9 +24,20 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         sheet.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         var keep: [SelectionBadge] = []
         let nothing: () -> Void = {}
-        let all = CopyKind.allCases.map { [ClipController.copyPart($0, act: nothing)] } + [ClipController.maskedParts(real: nothing)]
-        for parts in all {
-            let b = SelectionBadge(), v = b.picture(parts), size = v.frame.size
+        let press = { (k: CopyKind) in ClipController.copyPart(k, act: nothing) }
+        let small = [("speaker.wave.2", L("Listen", "Nghe")), ("doc.on.doc", L("Copy", "Chép")), ("arrow.up.left.and.arrow.down.right", L("More", "Xem thêm"))]
+            .map { BadgePart(icon: BadgePart.symbol($0.0), title: $0.1, about: $0.1, outcome: "used", act: nothing) }
+        let text = L("La réunion est reportée à jeudi après-midi.", "The meeting has moved to Thursday afternoon, please tell the others.")
+        let lock = BadgeNote(symbol: "lock", head: CopySecret.dots)
+        let all: [([BadgePart], BadgeNote)] = [
+            ([], BadgeNote(symbol: CopyKind.plain.symbol, head: L("Buy milk and bread", "Mai họp lúc 9 giờ, nhớ mang tài liệu"))),
+            (small, BadgeNote(symbol: CopyKind.plain.symbol, head: text, result: .text(L("The meeting has moved to Thursday afternoon.", "Cuộc họp đã dời sang chiều thứ Năm, vui lòng báo cho những người khác.")))),
+            (Array(small.dropFirst()), BadgeNote(symbol: CopyKind.plain.symbol, head: "1767225600", result: .rows((SelectionDecode.decode("1767225600", disabled: [])?.rows ?? [])))),
+            ([press(.mask)], lock), (ClipController.maskedParts(real: nothing), lock),
+            ([press(.send)], BadgeNote(symbol: "doc", head: L("Report.pdf, Photo.png", "Báo cáo.pdf, Ảnh.png"))),
+        ]
+        for (parts, note) in all {
+            let b = SelectionBadge(), v = b.picture(parts, note: note), size = v.frame.size
             keep.append(b)
             v.removeFromSuperview(); v.translatesAutoresizingMaskIntoConstraints = false
             v.widthAnchor.constraint(equalToConstant: size.width).isActive = true
@@ -60,11 +71,20 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
         return badge()?.contentView.map(all)?.filter { String(describing: type(of: $0)).contains("PartView") } ?? []
     }
-    @MainActor func words() -> [String] { parts().flatMap { $0.subviews.flatMap(\.subviews) }.compactMap { ($0 as? NSTextField)?.stringValue } }
+    @MainActor func words() -> [String] { parts().flatMap { $0.subviews.flatMap(\.subviews) }.compactMap { ($0 as? NSTextField)?.stringValue } }   // the buttons
+    /// What the card says above its buttons.
+    @MainActor func says() -> [String] {
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        let own = Set(words())
+        return (badge()?.contentView.map(all) ?? []).compactMap { ($0 as? NSTextField)?.stringValue }.filter { !own.contains($0) }
+    }
     @MainActor func press(_ word: String) -> Bool {
         parts().first { $0.subviews.flatMap(\.subviews).contains { ($0 as? NSTextField)?.stringValue == word } }?.accessibilityPerformPress() ?? false
     }
-    func copy(_ s: String, also: String? = nil) {
+    @MainActor func close() -> Bool { parts().first { $0.accessibilityLabel() == "Close" }?.accessibilityPerformPress() ?? false }
+    var was: String?   // what the card before said: it may still be up
+    @MainActor func copy(_ s: String, also: String? = nil) {
+        was = says().first
         board.clearContents(); board.setString(s, forType: .string)
         if let also { board.setString("", forType: .init(also)) }
     }
@@ -72,7 +92,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     /// Waits for the button; nil when none came in the time it would have taken.
     @MainActor func comes() async -> [String]? {
         let at = Date()
-        for _ in 0..<14 { await wait(0.1); if badge() != nil { slowest = max(slowest, Date().timeIntervalSince(at)); return words() } }
+        for _ in 0..<14 { await wait(0.1); if badge() != nil, says().first != was { slowest = max(slowest, Date().timeIntervalSince(at)); return words() } }
         print("       none in \(String(format: "%.1f", Date().timeIntervalSince(at))) s, in front \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"), pointer \(NSEvent.mouseLocation)")
         return nil
     }
@@ -97,25 +117,27 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
     print("     in front:", NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")
 
-    func why() { let m = NSEvent.mouseLocation; print("     key", NSApp.keyWindow as Any, "active", NSApp.isActive, "recorded", (clip.snapshot()["items"] as? [Any])?.count ?? -1, "under the pointer", NSApp.windows.filter { $0.isVisible && NSMouseInRect(m, $0.frame, false) }.map { "\(type(of: $0)) \($0.ignoresMouseEvents) \($0.alphaValue)" }) }
-    copy("The meeting has moved to Thursday afternoon, please tell the others.")
-    check(await comes() == ["Translate"], "English: Translate")
-    if bad > 0 { why(); exit(1) }   // the rest would only say the same
+    let english = "The meeting has moved to Thursday afternoon, please tell the others."
+    copy(english)
+    check(await comes() != nil && says().first == english, "English: what was copied is there at once")
+    for _ in 0..<40 where words().isEmpty { await wait(0.1) }
+    print("     under it:", says().dropFirst(), words())
+    check(words() == ["Listen", "Copy", "More"] && says().count == 2 && says()[1] != english, "its translation under it, nothing pressed")
     check(badge()?.isKeyWindow == false && badge()?.canBecomeKey == false && NSApp.keyWindow == nil && !NSApp.isActive, "it does not take the keyboard")
     check(NSWorkspace.shared.frontmostApplication?.processIdentifier == front, "the app in front stays in front")
     let from = Date(); await gone(); let stayed = Date().timeIntervalSince(from)
-    check(stayed > 1.5 && stayed < 3.2, "left alone it goes by itself (\(String(format: "%.1f", stayed)) s)")
+    check(stayed > 3 && stayed < 8, "left alone it goes by itself (\(String(format: "%.1f", stayed)) s)")
 
     copy("A second sentence that some other app writes twice for one copy.")
     check(await comes() != nil, "English again: it shows")
-    let one = badge()?.frame
+    await wait(1); let one = badge()?.frame
     copy("A second sentence that some other app writes twice for one copy."); await wait(0.8)
-    check(badge()?.frame == one, "the same copy written twice: one button, where it was")
+    check(badge()?.frame == one, "the same copy written twice: one card, where it was")
     await gone()
 
     let secret = "sk-ant-api03-" + String(repeating: "FAKEfake0123", count: 7) + "AA"
     copy(secret)
-    check(await comes() == ["Mask"], "a made-up key: Mask")
+    check(await comes() == ["Mask"] && says() == [CopySecret.dots], "a made-up key: dots, and Mask")
     check(press("Mask"), "pressed"); await wait(0.3)
     let masked = board.string(forType: .string) ?? ""
     check(!masked.isEmpty && masked != secret && !masked.contains("FAKEfake0123FAKE"), "⌘V now pastes it masked")
@@ -127,39 +149,43 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     check(board.string(forType: .string) == secret && badge() == nil, "the real one is back")
 
     copy("{\"name\": \"made up\", \"list\": [1, 2, 3], \"more\": {\"a\": true}}")
-    check(await comes() == ["Decode"], "JSON: Decode, and nothing opens by itself")
+    check(await comes() == ["Copy", "More"] && says().count > 2, "JSON: what is in it, nothing opens by itself")
     let before = NSApp.windows.filter(\.isVisible).count
-    check(press("Decode"), "pressed"); await wait(0.5)
+    check(press("More"), "pressed"); await wait(0.5)
     check(NSApp.windows.filter(\.isVisible).count >= before && NSApp.windows.contains { $0 is TranslatePanelWindow && $0.isVisible }, "the panel opens on it")
     NSApp.windows.filter { $0 is TranslatePanelWindow }.forEach { $0.orderOut(nil) }; await wait(0.3)
 
     copy("1767225600")
-    check(await comes() == ["Decode"], "a timestamp: Decode")
+    check(await comes() == ["Copy", "More"] && says().contains { $0.contains("2026") }, "a timestamp: its date")
     await gone()
 
     var sent: [URL] = []
     clip.canSend = { true }; clip.onSend = { sent = $0 }   // nothing leaves this Mac
     let file = FileManager.default.temporaryDirectory.appendingPathComponent("made up.txt")
     try? Data("x".utf8).write(to: file)
-    board.clearContents(); board.writeObjects([file as NSURL])
-    check(await comes() == ["Send"], "a file: Send")
+    was = says().first; board.clearContents(); board.writeObjects([file as NSURL])
+    check(await comes() == ["Send"] && says() == ["made up.txt"], "a file: its name, and Send")
     check(press("Send") && sent.map(\.lastPathComponent) == ["made up.txt"], "it hands over that file")
     clip.canSend = { false }; await wait(0.3)
-    board.clearContents(); board.writeObjects([FileManager.default.temporaryDirectory as NSURL])
-    check(await comes() == nil, "a file with nobody to send to: nothing")
+    was = says().first; board.clearContents(); board.writeObjects([FileManager.default.temporaryDirectory as NSURL])
+    check(await comes() == [] && says().count == 1, "a file with nobody to send to: only its name")
 
     for (what, text) in [("Vietnamese", "Cuộc họp đã dời sang chiều thứ Năm, nhớ báo mọi người nhé."), ("a name", "Dev Buddy"), ("a command", "git push origin main"), ("one word", "meeting")] {
-        copy(text); check(await comes() == nil, "\(what): nothing")
+        copy(text); check(await comes() == [] && says() == [text], "\(what): only what was copied")
     }
     for type in ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"] {
         copy("The quick brown fox jumps over the lazy dog today.", also: type)
         check(await comes() == nil, "marked \(type.split(separator: ".").last!): nothing")
     }
 
-    // English was left alone twice so far; three more make it rarer.
-    for i in 0..<3 { copy("This is made up sentence number \(i) that nobody wants to translate."); check(await comes() != nil, "ignored again (\(i + 3))"); await gone() }
+    copy("Fake!Pass2026"); check(await comes() == [] && says() == [CopySecret.dots], "a password alone: dots")
+    let picture = NSImage(size: NSSize(width: 40, height: 30), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
+    was = says().first; board.clearContents(); board.writeObjects([picture]); check(await comes() == [] && says().first?.hasPrefix("Picture") == true, "a picture: its size (\(says()))")
+
+    for i in 0..<5 { copy("This is made up sentence number \(i) that nobody wants to translate."); check(await comes() != nil, "shown (\(i + 1))"); check(close(), "closed by hand"); await wait(0.2) }
     copy("This is one more made up sentence that nobody wants to translate.")
-    check(await comes() == nil, "after five times it keeps quiet")
+    check(await comes() == [] && says().count == 1, "closed five times: no translation by itself, only what was copied")
+    await gone()
     let state = clip.snapshot()["copyButton"] as? [String: Any], apps = state?["apps"] as? [[String: Any]] ?? []
     check(apps.contains { ($0["rarer"] as? [String]) == ["Translate"] }, "and the settings say so")
     await settings()

@@ -11,23 +11,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- **Copy as usual, and one small button may show beside the pointer** when there is something worth doing: Translate for foreign
-  text, Mask for a secret, Send for files, Decode for code, timestamps, JSON, Base64 and the like. Vietnamese and ordinary text
-  show nothing. It goes away after two seconds, waits while the pointer is on it, never takes the keyboard, and needs no
-  permission. ⌘C itself is untouched.
-- **Mask** puts a masked copy on the clipboard, so ⌘V pastes it hidden. **Use the real one** beside it brings the real value
-  back, and ⌘⇧V still has it.
-- The button gets rarer by itself in an app where you keep ignoring it, and Clipboard › Settings says where it did. A right click
+- **Copy as usual, and a small card beside the pointer shows what you copied**, with its translation or what it decodes to right
+  under it, without a press. Secrets show as dots. Ordinary text shows for two seconds; a result stays long enough to read. The
+  card waits while the pointer is on it, never takes the keyboard, and needs no permission. ⌘C itself is untouched.
+- The translation that comes by itself is Apple's, made on this Mac. Claude Haiku and OpenRouter get a copied text only when you
+  press. **Listen**, **Copy** and **More** are under the result; copied files have **Send**.
+- **Mask**, for a secret, puts a masked copy on the clipboard, so ⌘V pastes it hidden. **Use the real one** beside it brings the
+  real value back, and ⌘⇧V still has it.
+- Close the card by hand again and again in one app and it gets rarer there; Clipboard › Settings says where it did. A right click
   on it switches it off for that app or everywhere; the settings have both too. Copies marked private, copies from password
   managers and Dev Buddy's own copies never show it.
 - Each of ⌃⌥T, ⌃⇧T T, ⌃⇧S and ⌃⇧F has a switch in Settings › Shortcuts.
-- Usage counts the button (shown, used, ignored, per kind and per app; never what was copied), and ⌃⇧F and ⌘K.
+- Usage counts the card (shown, used, closed, per kind and per app; never what was copied), and ⌃⇧F and ⌘K.
 
 ### Changed
 
 - For somebody new, those four shortcuts start switched off, and the start teaches ⌘C and the menu bar icon instead. If you had
   Dev Buddy before, they keep working; the settings offer to switch all four off, and change nothing until you press.
-- The badge after a selection and the button after a copy are one and the same now. It takes the first click, stays on the
+- The badge after a selection and the card after a copy are drawn by the same code now. It takes the first click, stays on the
   screen near an edge, and waits while the pointer is on it.
 
 ## [1.33.0] — 2026-12-28

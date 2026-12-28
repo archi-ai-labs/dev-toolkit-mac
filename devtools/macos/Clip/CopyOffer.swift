@@ -1,12 +1,12 @@
 import Foundation
 
-// One plain ⌘C, then a small button beside the pointer when there is something worth doing with what was copied.
+// One plain ⌘C, then a small card beside the pointer: what was copied, and under it its translation or what it decodes to.
 // The rules, all pure and tested (Tests/Copy/main.swift). ClipController watches and acts, SelectionBadge draws.
 // Nothing here needs a permission, touches a key press, or stores or sends what was copied.
 
-/// What the button does.
+/// What the card has to say about a copy. `plain`: only what was copied.
 enum CopyKind: String, CaseIterable {
-    case translate, mask, send, decode
+    case translate, mask, send, decode, plain
 
     var title: String {
         switch self {
@@ -14,6 +14,7 @@ enum CopyKind: String, CaseIterable {
         case .mask: L("Mask", "Che")
         case .send: L("Send", "Gửi")
         case .decode: L("Decode", "Giải mã")
+        case .plain: L("What was copied", "Thứ vừa chép")
         }
     }
     /// What VoiceOver reads and the tooltip says.
@@ -23,6 +24,7 @@ enum CopyKind: String, CaseIterable {
         case .mask: L("Mask the secret you copied, so ⌘V pastes it hidden", "Che bí mật vừa chép, ⌘V sẽ dán bản đã che")
         case .send: L("Send the copied files to another Mac", "Gửi tệp vừa chép sang máy khác")
         case .decode: L("Decode what you copied", "Giải mã đoạn vừa chép")
+        case .plain: L("What was copied", "Thứ vừa chép")
         }
     }
     var symbol: String {
@@ -31,6 +33,7 @@ enum CopyKind: String, CaseIterable {
         case .mask: "eye.slash"
         case .send: "paperplane"
         case .decode: "curlybraces"
+        case .plain: "doc.on.clipboard"
         }
     }
 }
@@ -41,6 +44,28 @@ enum CopySecret {
     static func masked(_ text: String) -> String? {
         let found = SecretScan.find(text)
         return found.isEmpty ? nil : SecretScan.masked(text, found)
+    }
+
+    static let dots = "••••••••"
+    /// What a card may show of a copy, on one line: secrets as dots, never how long they are. It hides more than `masked` finds:
+    /// somebody may be looking at the screen, and a password copied alone has nothing around it that says so.
+    static func shown(_ text: String, limit: Int = 200) -> String {
+        let one = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isBarePassword(one) { return dots }
+        let out = NSMutableString(string: text)
+        for f in SecretScan.find(text).reversed() { out.replaceCharacters(in: f.range, with: dots) }
+        let flat = (out as String).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        // 64 hex digits: a transaction, or a private key.
+        if flat.count >= 64, flat.count <= 66, flat.drop(while: { $0 == "0" }).drop(while: { $0 == "x" }).allSatisfy(\.isHexDigit) { return "\(flat.prefix(6))…\(flat.suffix(4))" }
+        return flat.count > limit ? flat.prefix(limit) + "…" : flat
+    }
+
+    /// One word with letters, digits and a sign that names, paths, links and addresses do not have.
+    static func isBarePassword(_ s: String) -> Bool {
+        guard (8...64).contains(s.count), !s.contains(where: \.isWhitespace), !s.contains("://"), !s.contains("/"), !s.hasPrefix("#"), !s.hasPrefix("{"), !s.hasPrefix("["),
+              s.contains(where: \.isLetter), s.contains(where: \.isNumber), s.contains(where: { "!@#$%^&*?+~".contains($0) }) else { return false }
+        let at = s.split(separator: "@", omittingEmptySubsequences: false)   // an e-mail address
+        return !(at.count == 2 && at[1].contains(".") && !at[0].isEmpty)
     }
 }
 
@@ -141,9 +166,10 @@ struct CopyTwice {
     }
 }
 
-/// How often one kind of button shows in one app. Ignored again and again it comes less often; one click brings it back.
+/// How often one kind of card shows in one app. Closed by hand again and again it comes less often; one use brings it back.
+/// Going away by itself says nothing: it was read.
 struct CopyHabit: Equatable {
-    /// Times in a row it was seen and left alone.
+    /// Times in a row it was closed by hand.
     var ignored = 0
     /// Copies passed over since it last showed.
     var passed = 0
@@ -157,10 +183,8 @@ struct CopyHabit: Equatable {
         passed = 0
         return true
     }
-    /// Gone in less than this, it was not ignored: nobody had the time to see it.
-    static let seen = 700   // ms
-    mutating func ended(used: Bool, ms: Int) {
-        if used { self = CopyHabit() } else if ms >= Self.seen { ignored += 1 }
+    mutating func ended(_ outcome: String) {
+        if outcome == "used" { self = CopyHabit() } else if outcome == "closed" { ignored += 1 }
     }
 }
 

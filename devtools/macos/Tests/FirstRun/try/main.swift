@@ -174,7 +174,8 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     PermissionCard.shared.notNow()
     press(0x4445_5654, 1); await wait(1)
     check(await page("document.body.dataset.tab + START.done.has('open')") == "starttrue", "⌃⌥T opens on the start and is ticked")
-    check(await page("START.open") == "translate", "the next thing to try is open")
+    // The sentence was translated by itself when it was copied (where Apple has the language), so that step is done.
+    check(await page("START.open") == (await page("START.done.has('translate')") == "true" ? "mac" : "translate"), "the next thing to try is open")
     _ = await page("(palOpen(), goTab('habits'))"); await wait(0.3)
     check(await page(links) == "2", "a page opened by name stays in the column")
     _ = await page("$('#startAll').click()"); await wait(0.5)

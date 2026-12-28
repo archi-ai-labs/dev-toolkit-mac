@@ -1,5 +1,5 @@
 #!/bin/zsh
-# The button after ⌘C (Clip/CopyOffer.swift, SelectionBadge.swift) in a trial app beside the installed one: Tests/FirstRun/run.sh's
+# The card after ⌘C (Clip/CopyOffer.swift, SelectionBadge.swift) in a trial app beside the installed one: Tests/FirstRun/run.sh's
 # build, then its own name and bundle id. Nothing of the installed app is read or changed; nothing is installed.
 #   run.sh build DIR      compile "Dev Buddy Copy Trial.app" into DIR
 #   run.sh try DIR        open it, past the first-launch start; it watches the real clipboard, its ⌘⇧V is ⌃⌘V
@@ -9,7 +9,7 @@
 set -euo pipefail
 here=${0:A:h}; first=${here:h}/FirstRun/run.sh; do=${1:-}; out=${2:-}
 [[ -n "$out" ]] || { sed -n 2,9p "$0"; exit 2; }
-out=${out:A}; home="$out/home"; app="$out/Dev Buddy Copy Trial.app"; bin="$app/Contents/MacOS/DevBuddyTrial"; id=local.devtools.copy-trial
+out=${out:A}; home="$out/home"; app="$out/Dev Buddy Copy Trial.app"; bin="$app/Contents/MacOS/DevBuddyTrial"; id=${ID:-local.devtools.copy-trial}   # another ID: tests beside a trial somebody is using
 case "$do" in
 build)
   mkdir -p "$out"; TRY="$here/try/main.swift" "$first" build "$out"
@@ -19,6 +19,7 @@ build)
   plutil -replace CFBundleName -string "Dev Buddy Copy Trial" "$app/Contents/Info.plist"
   codesign --force -s - "$app" ;;
 try)
+  osascript -e 'quit app id "'$id'"' 2>/dev/null || true; sleep 1   # an older trial
   mkdir -p "$home/Library/Application Support" "$home/Library/Preferences" "$home/.now-dashboard"
   # The installed app holds the usual shortcuts: ⌃⌘ and a letter here.
   key() { print -rn -- "\"$1\":{\"keyCode\":$2,\"mods\":4352,\"code\":\"Key$3\",\"label\":\"⌃⌘$3${4:-}\",\"symbol\":\"⌃⌘\"}" }
@@ -34,16 +35,16 @@ pictures)
   python3 - "$data/$(date +%Y-%m).jsonl" <<'PY'
 import json, sys, time
 t = int(time.time() * 1000) - 3_600_000
-def rows(kind, app, used, ignored, quiet=0):
+def rows(kind, app, used, closed, quiet=0):
     both = {"kind": kind, "app": app}
-    return [{"e": "copy.shown", **both}] * (used + ignored) + [{"e": "copy.outcome", **both, "outcome": "used", "ms": 900}] * used \
-        + [{"e": "copy.outcome", **both, "outcome": "ignored", "ms": 2000}] * ignored + [{"e": "copy.quiet", **both}] * quiet
+    return [{"e": "copy.shown", **both}] * (used + closed) + [{"e": "copy.outcome", **both, "outcome": "used", "ms": 900}] * used \
+        + [{"e": "copy.outcome", **both, "outcome": "closed", "ms": 2000}] * closed + [{"e": "copy.quiet", **both}] * quiet
 all = rows("translate", "com.apple.Safari", 14, 9) + rows("translate", "com.apple.TextEdit", 0, 8, 21) + rows("mask", "com.apple.Terminal", 5, 1) \
     + rows("decode", "com.apple.Terminal", 6, 3) + rows("send", "com.apple.finder", 3, 2) + [{"e": "hotkey.clip"}] * 11 + [{"e": "hotkey.palette"}] * 4 + [{"e": "hotkey.send"}] * 2
 open(sys.argv[1], "w").write("".join(json.dumps({"t": t + i, **r}) + "\n" for i, r in enumerate(all)))
 PY
   defaults delete $id 2>/dev/null || true
-  "$bin" --made-up-habits   # TextEdit skipped again and again, Notes switched off
+  "$bin" --made-up-habits   # TextEdit closed again and again, Notes switched off
   for page in clipset set-keys set-usage; do for lang in vi en; do for look in light dark; do
     tab=$page; [[ $page == set-* ]] && tab="set' + (setSec = '${page#set-}', '') + '"   # it goes into setTab('…')
     CFFIXED_USER_HOME="$home" "$bin" --probe-tab "$tab" "$out/pictures/$page-$lang-$look.png" -look $look -appLanguage $lang -setupShown YES -start.simple NO > "$out/pictures/$page-$lang-$look.txt" &

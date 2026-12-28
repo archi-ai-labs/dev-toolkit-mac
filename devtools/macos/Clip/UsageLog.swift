@@ -202,13 +202,13 @@ enum UsageSummary {
                         "p50": percentile(ms, 0.5) ?? 0, "p90": percentile(ms, 0.9) ?? 0]
             }
 
-        // The button after ⌘C (Clip/CopyOffer.swift): shown, used, ignored, per kind and per app.
+        // The button after ⌘C (Clip/CopyOffer.swift): shown, used, closed by hand, per kind and per app.
         let copies = ev("copy.shown"), ends = ev("copy.outcome")
         func copyRows(_ field: String) -> [[String: Any]] {
             count(copies.map { str($0, field) }).map { row in
                 let key = row["key"] as? String ?? "", mine = ends.filter { str($0, field) == key }
                 return ["key": key, "shown": row["n"] ?? 0, "used": mine.filter { str($0, "outcome") == "used" }.count,
-                        "ignored": mine.filter { str($0, "outcome") == "ignored" }.count]
+                        "closed": mine.filter { str($0, "outcome") == "closed" }.count]
             }
         }
 
@@ -264,7 +264,7 @@ enum UsageSummary {
             "copy": [
                 "shown": copies.count,
                 "used": ends.filter { str($0, "outcome") == "used" }.count,
-                "ignored": ends.filter { str($0, "outcome") == "ignored" }.count,
+                "closed": ends.filter { str($0, "outcome") == "closed" }.count,
                 "quiet": ev("copy.quiet").count,
                 "real": ev("copy.real").count,
                 "kinds": copyRows("kind"),
