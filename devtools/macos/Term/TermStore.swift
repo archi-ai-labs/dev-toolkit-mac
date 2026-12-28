@@ -161,13 +161,11 @@ struct TermFolds: Equatable {
     private(set) var shut: [String] = []   // the latest last
     static let most = 500
     private static let name = "terminalFolded"
-    /// The library is there to be opened: its folders are shut until then, and what is kept of them is that they are open.
-    static let library = "library/"
 
     static func saved(_ d: UserDefaults = .standard) -> TermFolds { TermFolds(shut: Array((d.stringArray(forKey: name) ?? []).suffix(most))) }
     func save(_ d: UserDefaults = .standard) { d.set(shut, forKey: Self.name) }
     /// While something is searched for every group is open, so nothing found stays out of sight.
-    func isOpen(_ key: String, searching: Bool = false) -> Bool { searching || shut.contains(key) == key.hasPrefix(Self.library) }
+    func isOpen(_ key: String, searching: Bool = false) -> Bool { searching || !shut.contains(key) }
     mutating func turn(_ key: String) {
         if let i = shut.firstIndex(of: key) { shut.remove(at: i) } else { shut = (shut + [key]).suffix(Self.most) }
     }

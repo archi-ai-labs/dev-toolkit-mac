@@ -7,6 +7,8 @@ import Foundation
 enum PermUse: String, CaseIterable {
     /// ⌘⇧V with "paste for me" on; the same for a Vault item.
     case paste, vaultPaste
+    /// "Grant…" in the settings, for all of them at once.
+    case hands
     case translate, speak
     /// The talk key or the mic button; talking back and forth; a voice call.
     case voice, talk, call
@@ -15,7 +17,7 @@ enum PermUse: String, CaseIterable {
     /// Every permission it needs, in the order they are asked. The card lists them all at once.
     var kinds: [PermKind] {
         switch self {
-        case .paste, .vaultPaste, .translate, .speak: [.accessibility]
+        case .paste, .vaultPaste, .hands, .translate, .speak: [.accessibility]
         case .voice, .talk: [.microphone, .speech]
         case .call: [.microphone]
         case .sendFile: [.automation]
@@ -29,13 +31,14 @@ enum PermUse: String, CaseIterable {
     var extra: Bool {
         switch self {
         case .paste, .vaultPaste, .sendFile, .notices: true
-        case .translate, .speak, .voice, .talk, .call, .tasks: false
+        case .hands, .translate, .speak, .voice, .talk, .call, .tasks: false
         }
     }
 
     var icon: String {
         switch self {
         case .paste, .vaultPaste: "doc.on.clipboard"
+        case .hands: "keyboard"
         case .translate: "character.bubble"
         case .speak: "speaker.wave.2"
         case .voice, .talk: "mic"
@@ -49,6 +52,7 @@ enum PermUse: String, CaseIterable {
     var title: String {
         switch self {
         case .paste, .vaultPaste: L("Let Dev Buddy paste for you?", "Để Dev Buddy dán hộ bạn?")
+        case .hands: L("Let Dev Buddy type and click for you?", "Để Dev Buddy gõ và bấm hộ bạn?")
         case .translate: L("Translating needs your permission", "Dịch cần bạn cho phép")
         case .speak: L("Reading aloud needs your permission", "Đọc to cần bạn cho phép")
         case .voice: L("Voice typing needs your permission", "Gõ bằng giọng nói cần bạn cho phép")
@@ -64,6 +68,7 @@ enum PermUse: String, CaseIterable {
     var why: String {
         switch self {
         case .paste, .vaultPaste: L("Dev Buddy would press ⌘V in the app you are in, and macOS allows that only if you say so.", "Dev Buddy sẽ bấm ⌘V trong app bạn đang dùng, và macOS chỉ cho làm vậy khi bạn đồng ý.")
+        case .hands: L("To paste, to read the text you select, and for tasks you approve.", "Để dán, đọc chữ bạn chọn, và làm việc bạn đã duyệt.")
         case .translate, .speak: L("Dev Buddy has to read the text you select in another app, and macOS allows that only if you say so.", "Dev Buddy phải đọc chữ bạn chọn trong app khác, và macOS chỉ cho làm vậy khi bạn đồng ý.")
         case .voice, .talk: L("Dev Buddy has to hear you and turn what you say into words. It listens only while you talk to it.", "Dev Buddy phải nghe bạn và đổi lời nói thành chữ. Chỉ nghe khi bạn đang nói với nó.")
         case .call: L("The other person has to hear you. The microphone is on only during a call.", "Người bên kia phải nghe được bạn. Micro chỉ bật trong cuộc gọi.")
@@ -77,6 +82,7 @@ enum PermUse: String, CaseIterable {
     var still: String {
         switch self {
         case .paste, .vaultPaste: L("Already copied: press ⌘V to paste it yourself.", "Đã chép sẵn: bấm ⌘V để tự dán.")
+        case .hands: L("Without it you copy and paste yourself.", "Chưa cho phép thì bạn tự chép và tự dán.")
         case .translate: L("Without it: copy the text, then press Translate copied text.", "Chưa cho phép thì chép chữ đó, rồi dịch chữ vừa chép.")
         case .speak: L("Without it: copy the text, then press Read copied text.", "Chưa cho phép thì chép chữ đó, rồi nghe đọc chữ vừa chép.")
         case .voice, .talk: L("Without it, typing works as always.", "Chưa cho phép thì vẫn gõ chữ như thường.")
@@ -101,6 +107,7 @@ enum PermUse: String, CaseIterable {
     func ready(_ key: String) -> String {
         switch self {
         case .paste, .vaultPaste: L("Next time, what you choose with \(key) is pasted for you.", "Từ lần sau, bạn chọn bằng \(key) là được dán luôn.")
+        case .hands: L("Pasting, translating and reading aloud work now.", "Dán, dịch và đọc to dùng được rồi.")
         case .translate: L("Select some text and press \(key).", "Chọn chữ rồi bấm \(key).")
         case .speak: L("Select some text and press \(key).", "Chọn chữ rồi bấm \(key).")
         case .voice: L("Hold \(key) or press the mic, and speak.", "Giữ \(key) hoặc bấm nút micro, rồi nói.")
@@ -122,6 +129,67 @@ enum PermHow: Equatable {
     case settings
     /// The switch is on in System Settings, but was given to an earlier copy of the app, so macOS does not count it.
     case stale
+    /// macOS 27.3, "Choose Apps": allowed for a few apps, which is not enough to press keys.
+    case few
+}
+
+/// The buttons on macOS's own pages, in the Mac's language, which need not be Dev Buddy's.
+struct PaneWords: Equatable {
+    var pane, override, allow, choose, recent: String
+
+    static let en = PaneWords(pane: "System & App Protection Override", override: "Override System Protections",
+                              allow: "Allow System & App Protection Override", choose: "Choose Apps", recent: "Recently Requested")
+    static let vi = PaneWords(pane: "Ghi đè biện pháp bảo vệ hệ thống & ứng dụng", override: "Ghi đè biện pháp bảo vệ hệ thống",
+                              allow: "Cho phép Ghi đè biện pháp bảo vệ hệ thống & ứng dụng", choose: "Chọn ứng dụng", recent: "Đã yêu cầu gần đây")
+    private static let keys = ["ACCESSIBILITY", "ACCESSIBILITY_ADD_BYPASS", "ACCESSIBILITY_BYPASS_ALLOW", "ACCESSIBILITY_ADD_CHOOSE_APPS", "ACCESSIBILITY_ADD_MENU_RECENTLY_REQUESTED"]
+    static let file = "/System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex/Contents/Resources/Localizable.loctable"
+
+    /// `table`: System Settings' own words, by language. Anything missing there: the words above.
+    static func of(_ table: [String: Any]?, languages: [String]) -> PaneWords {
+        let tables = (table ?? [:]).compactMapValues { $0 as? [String: Any] }
+        let lang = Bundle.preferredLocalizations(from: tables.keys.sorted() + (tables.isEmpty ? ["en", "vi"] : []), forPreferences: languages).first ?? "en"
+        let w = keys.compactMap { tables[lang]?[$0] as? String }
+        guard w.count == keys.count else { return lang.hasPrefix("vi") ? vi : en }
+        return PaneWords(pane: w[0], override: w[1], allow: w[2], choose: w[3], recent: w[4])
+    }
+
+    /// Read once, when a card first needs it. Pictures set another one.
+    nonisolated(unsafe) static var mac: PaneWords = {
+        let langs = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String]
+        return of(NSDictionary(contentsOfFile: file) as? [String: Any], languages: langs ?? Locale.preferredLanguages)
+    }()
+}
+
+/// macOS 27.3 has no switch: what the person does in System Settings, one step at a time on the card. Nothing here says to
+/// ignore the warning; it says what the permission is used for, and that Cancel is an answer.
+enum PermStep: Equatable {
+    case remove, add, whole, warning, allow
+
+    static func list(_ pane: AxPane, _ how: PermHow) -> [PermStep] {
+        guard pane == .override, how != .on else { return [] }
+        return (how == .few || how == .stale ? [.remove] : []) + [.add, .whole, .warning, .allow]
+    }
+
+    func title(_ w: PaneWords) -> String {
+        switch self {
+        case .remove: L("Take Dev Buddy off the list", "Gỡ Dev Buddy khỏi danh sách")
+        case .add: L("Press +, then choose Dev Buddy", "Bấm +, rồi chọn Dev Buddy")
+        case .whole: L("Press “\(w.override)”", "Bấm “\(w.override)”")
+        case .warning: L("Read the red warning", "Đọc cảnh báo màu đỏ")
+        case .allow: L("Press “\(w.allow)”", "Bấm “\(w.allow)”")
+        }
+    }
+
+    func text(_ w: PaneWords) -> String {
+        switch self {
+        case .remove: L("In the window that opened, choose Dev Buddy in the list, then press −.", "Trong cửa sổ vừa mở, chọn Dev Buddy trong danh sách, rồi bấm −.")
+        case .add: L("In the window that opened, under the list. Dev Buddy is below “\(w.recent)”.", "Trong cửa sổ vừa mở, ngay dưới danh sách. Dev Buddy nằm dưới dòng “\(w.recent)”.")
+        case .whole: L("With “\(w.choose)”, Dev Buddy cannot press ⌘V and ⌘C for you.", "Nếu chọn “\(w.choose)”, Dev Buddy không bấm hộ ⌘V và ⌘C được.")
+        case .warning: L("It lists what any app allowed here could do. Dev Buddy uses it to press ⌘V and ⌘C, read the text you select, and do tasks you approve. If you agree, press OK on each line; if not, Cancel.",
+                         "macOS kể mọi điều một app được phép ở đây có thể làm. Dev Buddy dùng quyền này để bấm ⌘V, ⌘C, đọc chữ bạn chọn, và làm việc bạn đã duyệt. Đồng ý thì bấm OK ở từng dòng, không thì bấm Hủy.")
+        case .allow: L("Then Touch ID or your password. This card notices by itself.", "Rồi dùng Touch ID hoặc mật khẩu. Xong, thẻ này tự biết.")
+        }
+    }
 }
 
 enum PermAsk {
@@ -139,8 +207,9 @@ enum PermAsk {
         return madeFor != now
     }
 
-    static func how(_ kind: PermKind, _ state: PermState, stale: Bool) -> PermHow {
+    static func how(_ kind: PermKind, _ state: PermState, stale: Bool, few: Bool = false) -> PermHow {
         if state == .on { return .on }
+        if few, kind == .accessibility { return .few }
         if stale, kind == .accessibility { return .stale }
         return state == .ask ? .ask : .settings
     }

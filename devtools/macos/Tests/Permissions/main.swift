@@ -1,5 +1,7 @@
 import Foundation
 
+AxPane.current = .accessibility   // the same on every Mac
+
 // Tests for Tools/PermissionRules.swift: which feature needs which permission, the count on the gear, what a click does.
 
 var failures = 0, checks = 0
@@ -127,5 +129,53 @@ check(f.press()?.kind == .accessibility, "what is allowed already is not asked a
 has = [.screen: .on, .accessibility: .on]
 check(PermFlow(.tasks, how).stage == .ready, "nothing missing: ready at once")
 
+// MARK: Where macOS keeps it, by version
+
+func mac(_ a: Int, _ b: Int, _ c: Int = 0) -> AxPane { .of(OperatingSystemVersion(majorVersion: a, minorVersion: b, patchVersion: c)) }
+check(mac(15, 7) == .accessibility && mac(26, 0) == .accessibility && mac(26, 9) == .accessibility, "26 and earlier")
+check(mac(27, 0) == .device && mac(27, 2, 9) == .device, "27.0 to 27.2")
+check(mac(27, 3) == .override && mac(27, 3, 1) == .override && mac(27, 10) == .override && mac(28, 0) == .override, "27.3 and later")
+
+check(AxGrant.of(trusted: false, everywhere: nil, post: false) == .none && AxGrant.of(trusted: true, everywhere: nil, post: false) == .all, "before 27.3: yes or no")
+check(AxGrant.of(trusted: true, everywhere: true, post: false) == .all, "27.3: every app, also before the app is reopened")
+check(AxGrant.of(trusted: true, everywhere: false, post: false) == .few, "27.3: Choose Apps is not enough")
+check(AxGrant.of(trusted: true, everywhere: false, post: true) == .all, "may press keys: nothing is taken away")
+
+check(PermAsk.how(.accessibility, .off, stale: true, few: true) == .few && PermAsk.how(.accessibility, .on, stale: false, few: true) == .on, "a few apps")
+for pane in [AxPane.accessibility, .device] {
+    check(PermHow.allHows.allSatisfy { PermStep.list(pane, $0).isEmpty }, "\(pane): a switch, no steps")
+}
+check(PermStep.list(.override, .ask) == [.add, .whole, .warning, .allow] && PermStep.list(.override, .settings) == PermStep.list(.override, .ask), "27.3: four steps")
+check(PermStep.list(.override, .few) == [.remove, .add, .whole, .warning, .allow] && PermStep.list(.override, .stale).first == .remove, "27.3: off the list first")
+check(PermStep.list(.override, .on).isEmpty, "allowed: none")
+
+for pane in [AxPane.accessibility, .device, .override] {
+    AxPane.current = pane
+    Lang.override = .en; let e = PermKind.accessibility.name; Lang.override = .vi
+    check(e != PermKind.accessibility.name, "\(pane): named in both languages")
+    check(PermRules.step(.off, .accessibility) == (pane == .override ? .ask : .settings) && PermRules.step(.off, .microphone) == .settings && PermRules.step(.on, .accessibility) == .none, "\(pane): the button in the settings")
+}
+AxPane.current = .override
+Lang.override = .en
+check(PermKind.accessibility.name == "System & App Protection Override", "27.3's name")
+let steps: [PermStep] = [.remove, .add, .whole, .warning, .allow]
+let inEn = steps.map { [$0.title(.en), $0.text(.en)] }
+Lang.override = .vi
+check(zip(inEn, steps).allSatisfy { $0[0] != $1.title(.en) && $0[1] != $1.text(.en) }, "every step in both languages")
+check(PermStep.whole.title(.en).contains("Override System Protections"), "Dev Buddy in Vietnamese on an English Mac: the button as it is there")
+check(PermStep.warning.text(.vi).contains("Hủy"), "the warning step says how to refuse")
+
+// System Settings' own words.
+let keys = ["ACCESSIBILITY", "ACCESSIBILITY_ADD_BYPASS", "ACCESSIBILITY_BYPASS_ALLOW", "ACCESSIBILITY_ADD_CHOOSE_APPS", "ACCESSIBILITY_ADD_MENU_RECENTLY_REQUESTED"]
+let fr = Dictionary(uniqueKeysWithValues: keys.map { ($0, "fr " + $0) })
+check(PaneWords.of(["fr": fr, "en": fr], languages: ["fr-CA"]).pane == "fr ACCESSIBILITY", "the Mac's language, whichever it is")
+check(PaneWords.of(nil, languages: ["vi-VN"]) == .vi && PaneWords.of(nil, languages: ["en-VN", "vi-VN"]) == .en && PaneWords.of(["fr": [:]], languages: ["fr"]) == .en, "not found: the words we know")
+if AxPane.of(ProcessInfo.processInfo.operatingSystemVersion) == .override, let t = NSDictionary(contentsOfFile: PaneWords.file) as? [String: Any] {
+    check(PaneWords.of(t, languages: ["en"]) == .en && PaneWords.of(t, languages: ["vi"]) == .vi, "the words we know are the ones on this Mac")
+}
+AxPane.current = .accessibility; Lang.override = .en
+
 print(failures == 0 ? "Permission tests: \(checks) passed" : "Permission tests: \(failures) of \(checks) FAILED")
 exit(failures == 0 ? 0 : 1)
+
+extension PermHow { static var allHows: [PermHow] { [.on, .ask, .settings, .stale, .few] } }

@@ -802,7 +802,7 @@ final class ClipController: NSObject {
         autoPaste.toggle()
         if autoPaste && !Paster.hasPermission { PermissionCard.shared.want(.paste) }
     }
-    @objc private func grantAccessibility() { Permissions.request(.accessibility) }
+    @objc private func grantAccessibility() { PermissionCard.shared.grant(.accessibility) }
     @objc private func toggleClearOnLock() { clearOnLock.toggle() }
 
     /// A Vault item wins over a key typed into the Keychain. Both are kept after the first read.
