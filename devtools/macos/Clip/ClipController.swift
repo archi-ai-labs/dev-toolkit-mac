@@ -481,11 +481,23 @@ final class ClipController: NSObject {
         if let text, text == badge.shownText { return }   // said already
         if let text, files.isEmpty, warnCommand(text, selected: false) { return }
         let decoded = files.isEmpty ? text.flatMap { $0.utf8.count <= CopyRules.maxBytes ? SelectionDecode.decode($0, disabled: decodeRulesOff) : nil } : nil
-        guard copyMemory.on, !copyMemory.offApps.contains(app), CopyRules.mayOffer(types: types, app: app, ours: ours),
-              let kind = CopyRules.offer(text: text, files: files.count, canSend: canSend(), decoded: decoded, target: targetLang.rawValue) else {
+        guard copyMemory.on, !copyMemory.offApps.contains(app), CopyRules.mayOffer(types: types, app: app, ours: ours) else {
             if let text { onCopied?(text) }
             return
         }
+        // Looking for secrets in a long text takes a tenth of a second: not on the main thread.
+        let mine = copySeen, sendable = canSend(), target = targetLang.rawValue
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let kind = CopyRules.offer(text: text, files: files.count, canSend: sendable, decoded: decoded, target: target)
+            DispatchQueue.main.async { MainActor.assumeIsolated {
+                guard let self, mine == self.copySeen else { return }   // something newer was copied meanwhile
+                if let kind { self.offerUnlessQuiet(kind, text, files, app: app) } else if let text { self.onCopied?(text) }
+            } }
+        }
+    }
+
+    private func offerUnlessQuiet(_ kind: CopyKind, _ text: String?, _ files: [URL], app: String) {
+        // Said already by the panel that opened on it.
         if let text, translatePanel.isShowing && translatePanel.currentSource == text { return }
         var habit = copyMemory.habit(kind, app)
         let shows = habit.shows()
