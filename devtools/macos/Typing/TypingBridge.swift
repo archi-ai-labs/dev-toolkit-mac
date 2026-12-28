@@ -32,6 +32,7 @@ final class TypingBridge: NSObject, WKScriptMessageHandlerWithReply {
         if let rule = body["rule"] as? String, let app = body["app"] as? String, !app.isEmpty {
             keeper.edit { $0.set(app, rule == "learn" ? .learn : rule == "leave" ? .leave : .always(rule)) }
         }
+        if body["tryOwn"] != nil { TryTyping.shared.open() }
         if body["openKeyboard"] != nil, let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") { NSWorkspace.shared.open(url) }
         if let yes = body["keep"] as? Bool, let s = suggestion {
             if yes { keeper.edit { $0.set(s.app, .always(s.source)) } } else { TypingPrefs.passed.insert(TypingNumbers.key(s.app, s.source)) }

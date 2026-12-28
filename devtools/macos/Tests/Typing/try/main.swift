@@ -2,6 +2,7 @@
 //   (nothing)      the app itself, beside the installed one
 //   --masks DIR    the stack holding a made-up secret, and the line after a masked paste, drawn into files; nothing is shown
 //   --live         a masked paste for real, a few seconds on the screen: a clipboard of its own, a made-up secret, nothing typed
+//   --own DIR      the window of the own keyboard, typed into and drawn into a file; not shown
 //   --keeper       only the keyboard switching, for real, until killed; it says each change it made
 //   --probe-tab …  a page into a file (DevTools.swift)
 import AppKit
@@ -72,6 +73,30 @@ if args.contains("--keeper") {
     }
     app.run()
 }
+/// Typing in the window of the own keyboard, key by key, and a picture of it.
+@MainActor func own(_ dir: URL) {
+    Lang.override = .vi
+    let v = TryTyping.shared.view!, f = TryTyping.shared.field!
+    func send(_ s: String) {
+        for c in s {
+            let code: UInt16 = c == "\u{7F}" ? 51 : c == "\u{1B}" ? 53 : c == "\r" ? 36 : 0
+            f.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: c.isUppercase ? .shift : [], timestamp: 0, windowNumber: 0, context: nil, characters: String(c), charactersIgnoringModifiers: String(c), isARepeat: false, keyCode: code)!)
+        }
+    }
+    func check(_ want: String, _ what: String) { print(f.string == want ? "ok   " : "FAIL ", what, f.string == want ? "" : f.string); if f.string != want { exit(1) } }
+    send("tieengs Vieetj, text user expect. "); check("tiếng Việt, text user expect. ", "words, a comma, English")
+    send("hoaf\u{7F}\u{7F}\u{7F}"); check("tiếng Việt, text user expect. ", "backspace to the start of the word")
+    send("\u{7F}\u{7F}"); check("tiếng Việt, text user expect", "and on into what was there")
+    f.setSelectedRange(NSRange(location: 6, length: 4)); send("Nam "); check("tiếng Nam , text user expect", "over a selection")
+    f.setSelectedRange(NSRange(location: 0, length: 0)); send("has\u{1B} "); check("has tiếng Nam , text user expect", "Esc")
+    f.selectAll(nil); send("Mootj cumj tuwf tieengs Vieetj, khoong caanf tawts booj gox: text, expect, user, feature branch."); check("Một cụm từ tiếng Việt, không cần tắt bộ gõ: text, expect, user, feature branch.", "a sentence")
+    v.layoutSubtreeIfNeeded()
+    let r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: r)
+    try! r.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent("own-keyboard.png"))
+    exit(0)
+}
+if let i = args.firstIndex(of: "--own") { MainActor.assumeIsolated { own(URL(fileURLWithPath: args[i + 1])) } }
+
 /// The shortcut as macOS would hand it to the app; no key is pressed.
 @MainActor func press(_ signature: OSType, _ id: UInt32) {
     var e: EventRef?, key = EventHotKeyID(signature: signature, id: id)
@@ -118,6 +143,12 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     check(board.string(forType: .string) == real && notice() == nil, "switched off: as it was before")
     TypingPrefs.mask = true
     board.clearContents(); board.releaseGlobally()
+    d.show(via: "launch", home: true)
+    _ = try? await d.web.evaluateJavaScript("setTab('clipset'); 1"); await wait(1.2)
+    _ = try? await d.web.evaluateJavaScript("document.querySelector('[data-ty=own]').click(); 1"); await wait(0.8)
+    check(TryTyping.shared.field?.window?.isKeyWindow == true && TryTyping.shared.field?.window?.firstResponder === TryTyping.shared.field, "Try it on the settings page opens the box of the own keyboard, ready to type")
+    TryTyping.shared.field?.window?.close(); await wait(0.2)
+    check(TryTyping.shared.field == nil, "closed: what was typed is gone")
     print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
 }
 if args.contains("--live") {   // before the app looks at the clipboard for the first time

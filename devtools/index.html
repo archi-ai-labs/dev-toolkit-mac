@@ -4617,7 +4617,8 @@ function tyPaint() {
     + (st.language && st.suggestion ? `<p class="kb-tip"><span>${L(`<b>${esc(st.suggestion.app)}</b>: you changed to ${esc(st.suggestion.source)} ${st.suggestion.times} times. Always use it there?`, `<b>${esc(st.suggestion.app)}</b>: bạn đã đổi sang ${esc(st.suggestion.source)} ${st.suggestion.times} lần. Luôn dùng ở đó?`)}</span><button class="btn sm pri" type="button" data-ty="keep">${esc(L('Always use it', 'Luôn dùng'))}</button><button class="btn sm" type="button" data-ty="no">${esc(L('Not now', 'Bỏ qua'))}</button></p>` : '')
     + (st.language && two ? (shown.length ? `<ul class="kb-apps">${shown.map(a => `<li data-app="${esc(a.id)}"><span class="nm">${esc(a.name)}</span><select class="sel" aria-label="${esc(a.name)}">${choice(a)}</select></li>`).join('')}</ul>`
         : `<p class="khint">${esc(L('Terminal and code editors start in English. Change the keyboard in any app and it is remembered.', 'Terminal và app viết code bắt đầu bằng tiếng Anh. Đổi bộ gõ ở app nào, app đó được nhớ.'))}</p>`)
-        + (rest > 0 || tyMore ? `<div><button class="btn sm" type="button" data-ty="more" aria-expanded="${tyMore}">${esc(tyMore ? L('Show fewer', 'Thu gọn') : L(`${rest} more ${plural(rest, 'app')}`, `Thêm ${rest} app`))}</button></div>` : '') : '');
+        + (rest > 0 || tyMore ? `<div><button class="btn sm" type="button" data-ty="more" aria-expanded="${tyMore}">${esc(tyMore ? L('Show fewer', 'Thu gọn') : L(`${rest} more ${plural(rest, 'app')}`, `Thêm ${rest} app`))}</button></div>` : '') : '')
+    + `<div class="krow2 kb-own"><span class="kt">${esc(L("Dev Buddy's own keyboard", 'Bộ gõ của Dev Buddy'))}</span><span class="kfx">${esc(L('trial, in its own box', 'thử nghiệm, trong một ô riêng'))}</span><button class="btn sm" type="button" data-ty="own">${esc(L('Try it', 'Gõ thử'))}</button></div>`;
   document.querySelectorAll('#kbCard select.sel').forEach(ddEnhance);
   $('#maskRow').hidden = false;
   $('#maskRow label').textContent = L('Mask secrets when pasting', 'Che secret khi dán');
@@ -4635,6 +4636,7 @@ $('#kbCard').addEventListener('click', e => {
   const act = e.target.closest('[data-ty]')?.dataset.ty;
   if (act === 'more') { tyMore = !tyMore; tyPaint(); $('#kbCard [data-ty=more]')?.focus() }
   else if (act === 'keys') tySend({ openKeyboard: true });
+  else if (act === 'own') tySend({ tryOwn: true });
   else if (act) { tySend({ keep: act === 'keep' }).then(() => $('#kbOn')?.focus()) }
 });
 $('#kbCard').addEventListener('change', e => { const app = e.target.closest('[data-app]')?.dataset.app; if (app) tySend({ app, rule: e.target.value }) });

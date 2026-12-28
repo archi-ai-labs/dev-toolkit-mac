@@ -32,7 +32,7 @@ PY
   telex=com.apple.inputmethod.VietnameseIM.VietnameseSimpleTelex abc=com.apple.keylayout.ABC
   memory="{\"learned\":{\"com.google.Chrome\":\"$telex\",\"com.apple.Notes\":\"$telex\",\"com.apple.Terminal\":\"$abc\"},\"rules\":{\"com.apple.Terminal\":{\"always\":{\"_0\":\"$abc\"}},\"com.apple.Safari\":{\"leave\":{}}},\"usual\":\"$telex\"}"
   hex=$(print -rn -- "$memory" | xxd -p | tr -d '\n')
-  "$bin" --masks "$out/pictures"
+  "$bin" --masks "$out/pictures"; "$bin" --own "$out/pictures"
   for lang in vi en; do for look in light dark; do for on in YES NO; do
     [[ $on == NO && ( $lang == en || $look == dark ) ]] && continue
     CFFIXED_USER_HOME="$home" "$bin" --probe-tab clipset "$out/pictures/settings-$lang-$look-$on.png" -look $look -appLanguage $lang -setupShown YES -typing.language $on -typing.languageMemory "<$hex>" > "$out/pictures/settings-$lang-$look-$on.txt" &

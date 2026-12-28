@@ -171,5 +171,7 @@ var ruled = LanguageMemory(); ruled.set(chrome, .always(telex))
 check(TypingNumbers.make(events, memory: ruled, sources: all).suggestion == nil, "nothing to suggest once it is so")
 check(TypingNumbers.make([], memory: LanguageMemory(), sources: all) == .init(), "nothing yet")
 
+engineTests { ok, what in check(ok, what) }
+
 print(failures == 0 ? "OK — \(checks) typing checks passed" : "\(failures)/\(checks) typing checks FAILED")
 exit(failures == 0 ? 0 : 1)
