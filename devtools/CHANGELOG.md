@@ -11,10 +11,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- **Archi has a helper for sliders.** Drag a slider or a scroll bar with Archi beside the pointer, and he calls a little golem out of
-  the ground: dark boulders with green fire between them, a stern brow and glowing claws. It takes the knob in both hands and toils
-  at it, teeth gritted, while he gives the orders, and sinks back when you let go. It needs the permission Dev Buddy has for
-  pasting, to see that it is a slider; only the kind of control is asked for.
+- **Archi has a helper for sliders.** Drag a slider or a scroll bar with Archi beside the pointer, and he stays where he is and calls a
+  little golem out of the ground: dark boulders with green fire between them, a stern brow and glowing claws. It stands behind
+  the knob and pushes, teeth gritted, vaults over it when you turn back, and sinks away when you let go. It needs the permission
+  Dev Buddy has for pasting, to see that it is a slider and where its knob is; nothing else is asked for.
 
 ### Changed
 

@@ -1,26 +1,82 @@
 import simd
 
 /// The little golem Archi calls out of the ground while a slider or a scroll bar is dragged: dark boulders held together by green
-/// fire, a round bald head with a stern brow, a low mane of flames and glowing claws. It stands between Archi and the pointer, throws
-/// itself at the knob with both hands and toils: leans, grits its teeth, sweats and digs in its heels.
-extension Creature {
-    /// The middle of the golem from the middle of Archi, and the pointer from there: how far aside, and how high above the ground.
-    static let golemAway: Float = 37, golemReach = SIMD2<Float>(62, 13)
+/// fire, a round bald head with a stern brow, a low mane of flames and glowing claws. It stands behind the knob, whichever way that goes,
+/// throws itself at it with both hands and toils: leans, grits its teeth, sweats and digs in its heels. When the hand turns back it vaults
+/// over the knob to the other side. Knows nothing about the Mac. Points, y down, as Creature.
+struct Golem {
+    typealias Piece = Creature.Piece
+    /// The middle of the knob from the middle of the golem: how far aside, and how high above the ground.
+    static let reach = SIMD2<Float>(25, 13)
     /// Smaller than the work it is given.
-    static let golemSize: Float = 0.74
-    /// How far the pointer goes in one shove.
-    static let shove: Float = 20
+    static let size: Float = 0.74
+    /// How far the knob goes in one shove, how high it vaults, and how wide the vault is in time.
+    static let shove: Float = 20, vault: Float = 24, turn: Float = 0.3
 
-    /// `risen`: how far out of the ground it is, 0...1. It shoves once for every half turn of `tug`, as far as the pointer is dragged.
-    func golemShape(_ risen: Float) -> [Piece] {
-        let m = Self.golemSize, k = risen * m   // every size is measured in `k`
-        let way = golemWay, rock = 0x5A5554, light = 0x858080, dim = 0x3E3A3A, fire = 0x35C92B, hot = 0xB9FF3A, white = 0xF6FFD2, dark = 0x1E1B1C, line: Float = 1.1
-        let heave = abs(sin(tug)), base = Self.foot + SIMD2(way * Self.golemAway, 0), glow = 0.88 + 0.12 * sin(time * 5)
+    /// How far out of the ground it is, 0...1.
+    private(set) var risen: Float = 0
+    /// The side it is on: 1 pushes to the right, -1 to the left, in between it is over the knob.
+    private(set) var way: Float = 1
+    /// The middle of the knob, and the ground under the golem, which comes after it.
+    private(set) var knob = SIMD2<Float>.zero, ground = SIMD2<Float>.zero
+    /// How hard the work is (0...1), and how far it has shoved: a half turn for every shove.
+    private(set) var toil: Float = 0, tug: Float = 0
+    private var wayTo: Float = 0, tugTo: Float = 0, went: Float = 0, stays: Float = 0, holds = false
+    private var time: Float = 0, phase: Float = 0, step: Float = 0
+
+    var here: Bool { risen > 0 }
+    /// Which side it is going to, 0 while nothing has moved yet.
+    var side: Float { wayTo }
+
+    /// `knob`: where the middle of the knob is, nil when nothing is dragged. `upright`: a slider that goes up and down; then it stands on the
+    /// side with more room, `room` being the width of the screen.
+    mutating func step(_ dt: Float, knob at: SIMD2<Float>?, upright: Bool = false, room: Float = .infinity) {
+        var left = min(max(dt, 0.001), 0.1); let from = knob, whole = left
+        if let at, !holds {   // a new knob: it comes out of the ground there
+            if simd_distance(at, knob) > 12 || risen == 0 { risen = 0; wayTo = 0; tug = 0; tugTo = 0; toil = 0; knob = at }
+            went = 0; holds = true
+        } else if at == nil { holds = false }
+        let start = holds && risen == 0 && wayTo == 0 ? knob : from
+        while left > 0 { let h = min(left, 1 / 120); left -= h; move(h, at.map { start + ($0 - start) * (1 - left / whole) }, upright, room) }
+    }
+    private mutating func move(_ dt: Float, _ at: SIMD2<Float>?, _ upright: Bool, _ room: Float) {
+        func eased(_ v: Float, _ to: Float, _ rate: Float) -> Float { v + (to - v) * (1 - exp(-rate * dt)) }
+        time += dt
+        let d = (at ?? knob) - knob, gone = upright ? d.y : d.x
+        if let at {
+            knob = at
+            went = went * gone < 0 ? gone : went + gone
+            if abs(went) > (wayTo == 0 ? 1.5 : 4) {
+                let first = wayTo == 0
+                wayTo = upright ? (first ? (at.x > 130 || room < 260 ? 1 : -1) : wayTo) : went > 0 ? 1 : -1
+                if first { way = wayTo; ground = at + SIMD2(-way * Self.reach.x, Self.reach.y) }
+            }
+        }
+        stays = at != nil && wayTo != 0 ? 0.25 : max(0, stays - dt)
+        risen = stays > 0 ? min(1, risen + dt / 0.3) : max(0, risen - dt / 0.3)
+        if risen == 0, at == nil { wayTo = 0 }
+        guard wayTo != 0 else { return }
+        way = wayTo > way ? min(wayTo, way + 2 * dt / Self.turn) : max(wayTo, way - 2 * dt / Self.turn)
+        // It walks as the knob goes; its hands are there already.
+        let goal = knob + SIMD2(-way * Self.reach.x, Self.reach.y), was = ground
+        ground += (goal - ground) * (1 - exp(-32 * dt)); let late = goal - ground, m = simd_length(late); if m > 9 { ground = goal - late * (9 / m) }
+        let fast = abs(way) < 1 ? 0 : simd_distance(ground, was) / dt
+        step = eased(step, min(fast / 90, 1), 14); phase += min(fast * 0.13, 17) * dt
+        toil = eased(toil, at != nil ? min(abs(gone) / dt / 60, 1) : 0, 7)
+        tugTo = min(tugTo + abs(gone) * .pi / Self.shove, tug + 2.5); tug += min((tugTo - tug) * (1 - exp(-14 * dt)), 13 * dt)
+    }
+
+    func shape() -> Creature.Shape { var out = Creature.Shape(); if risen > 0.01 { out.pieces = pieces() }; return out }
+
+    private func pieces() -> [Piece] {
+        let risen = self.risen * self.risen * (3 - 2 * self.risen), m = Self.size, k = risen * m   // every size is measured in `k`
+        let rock = 0x5A5554, light = 0x858080, dim = 0x3E3A3A, fire = 0x35C92B, hot = 0xB9FF3A, white = 0xF6FFD2, dark = 0x1E1B1C, line: Float = 1.1
+        let floor_ = Creature.foot, over = (1 - way * way) * Self.vault, base = floor_ - SIMD2(0, over), heave = abs(sin(tug)), glow = 0.88 + 0.12 * sin(time * 5)
         let bob = abs(sin(phase)) * 1.5 * step + sin(time * 3) * 0.35, shut = time.truncatingRemainder(dividingBy: 3.7) < 0.13
         var out: [Piece] = []
-        /// x: towards the pointer, z: up. The feet stay, the body leans into it when it pushes and back when it pulls, the head a little more.
+        /// x: towards the knob, z: up. The feet stay, the body leans into it, the head a little more.
         func at(_ x: Float, _ z: Float) -> SIMD2<Float> { base + SIMD2(way * x * m * (0.55 + 0.45 * risen), -z * k) }
-        let lean = push * (7 + 4.5 * heave) + 1.5, shake = toil * heave * sin(time * 46) * 0.35
+        let lean = toil * (7 + 4.5 * heave) + 1.5, shake = toil * heave * sin(time * 46) * 0.35
         func up(_ x: Float, _ z: Float) -> SIMD2<Float> { at(x + lean * min(z / 24, 1.7) + shake, z + bob - (1 + 2.2 * heave * toil) * min(z / 20, 1.3)) }
         func stone(_ p: [(Float, Float)], _ r: Float, _ hex: Int, _ line: Float = 0, part: Float = 0) { out.append(Piece(p.map { up($0.0, $0.1) }, r * k, hex, line: line * k, part: line > 0 ? part : 0)) }
         func ball(_ c: SIMD2<Float>, _ r: Float, _ hex: Int, _ line: Float = 0, part: Float = 0) { out.append(Piece([c, c], r * k, hex, line: line * k, part: part)) }
@@ -32,10 +88,12 @@ extension Creature {
             }
         }
 
+        let knob = floor_ + (self.knob - ground)
+
         // The ground glows where it came out; hardly while it walks along.
-        let open = k * (1 - 0.75 * step) * 1.1
+        let open = k * (1 - 0.75 * step) * abs(way) * 1.1
         for (wide, hex, line) in [(18, dark, 0.8), (15.5, fire, 0), (11, hot, 0)] as [(Float, Int, Float)] {
-            out.append(Piece((0..<12).map { i in let a = Float(i) * .pi / 6, w = wide * open * (i % 2 == 0 ? 1.06 : 0.86); return base + SIMD2(cos(a) * w, sin(a) * w * 0.3) }, 0.4, hex, line: line * open, part: line > 0 ? 50 : 0))
+            out.append(Piece((0..<12).map { i in let a = Float(i) * .pi / 6, w = wide * open * (i % 2 == 0 ? 1.06 : 0.86); return floor_ + SIMD2(cos(a) * w, sin(a) * w * 0.3) }, 0.4, hex, line: line * open, part: line > 0 ? 50 : 0))
         }
 
         // A low, quiet fire behind its head, highest in the middle, and a small flame on each shoulder.
@@ -45,7 +103,7 @@ extension Creature {
 
         // Thick legs: a thigh, fire at the knee, a boot of rock with three toes.
         for s: Float in [-1, 1] {
-            let ph = phase + (s > 0 ? 0 : .pi), foot = at(s * 9 - push * 5 + cos(ph) * 4 * step, 2.6 + max(0, -sin(ph)) * 3.5 * step), knee = foot + SIMD2(0, -4.6 * k)
+            let ph = phase + (s > 0 ? 0 : .pi), foot = at(s * 9 - toil * 5 + cos(ph) * 4 * step, 2.6 + max(0, -sin(ph)) * 3.5 * step), knee = foot + SIMD2(0, -4.6 * k)
             out += [Piece([up(s * 5.6, 12.5), knee], 3.5 * k, to: 3.2 * k, dim, line: line * k, part: s > 0 ? 52 : 53), Piece([knee + SIMD2(-2.7, 0.4) * k, knee + SIMD2(2.7, 0.4) * k], 1.3 * k, hot),
                     Piece([foot + SIMD2(-2, -2.6) * k, foot + SIMD2(2, -2.6) * k, foot + SIMD2(3, 0) * k, foot + SIMD2(-3, 0) * k], 2.4 * k, rock, line: line * 0.7 * k),
                     Piece([foot + SIMD2(-2, -3.4) * k, foot + SIMD2(1, -3.6) * k], 0.9 * k, light)]
@@ -78,7 +136,7 @@ extension Creature {
         func finger(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ c: SIMD2<Float>) {   // a joint of rock, then the claw
             out += [Piece([b, c], 2 * k, to: 0.5 * k, fire, line: 0.7 * k), Piece([b, b + (c - b) * 0.65], 1.25 * k, to: 0.5 * k, hot), Piece([a, b], 2.3 * k, to: 2 * k, rock, line: 0.7 * k)]
         }
-        let knob = Self.foot + (was.at - body), hold = 0.6 * heave
+        let hold = 0.6 * heave
         for (shoulder, place, d, part) in [(up(-12, 20), SIMD2(-way * 7, 5), SIMD2(way * 0.97, 0.24), 56), (up(14.5, 21), SIMD2(-way * 6, -5.5), SIMD2(way * 0.9, 0.44), 57)] as [(SIMD2<Float>, SIMD2<Float>, SIMD2<Float>, Float)] {
             let hand = shoulder + (knob + place - shoulder) * risen, n = SIMD2(-d.y * way, abs(d.x))
             for t: Float in [1, -1, 0] {   // three fingers over the knob, closing with every shove
@@ -89,7 +147,7 @@ extension Creature {
         }
 
         // The head: round, bald and too big for it.
-        let to = SIMD2(was.at.x - body.x, was.at.y - body.y) + Self.foot - up(1, 37), look = to / max(simd_length(to), 1) * 1.1 * k
+        let to = knob - up(1, 37), look = to / max(simd_length(to), 1) * 1.1 * k
         out.append(Piece([up(-1.6, 40.4), up(1.6, 40.4), up(3.4, 35.8), up(-3.4, 35.8)], 8.8 * k, rock, line: line * k, part: 55))
         stone([(-5, 46), (1.2, 47), (2.6, 43.6), (-2.6, 42.8)], 1, light)
         for p in [[(-9, 42), (-6.8, 45), (-5.6, 41.8)], [(4.6, 46.4), (8, 43.6), (5.4, 42.6)]] as [[(Float, Float)]] { stone(p, 0.7, 0x6E6968) }

@@ -2,7 +2,7 @@ import simd
 
 /// Archi beside the pointer (Buddy/BuddyArchi.swift, flat and small). It follows as the cat does but has manners of its
 /// own: it runs heavily, stands guard with its arms crossed, lets a green flame burn in its palm, sleeps on a throne that rises under it, strikes with a
-/// small red bolt where you click, sweats at a heavy chain while you scroll, calls a little golem to pull the sliders you drag (CreatureGolem.swift), and when the hand goes round and round it roars and strikes
+/// small red bolt where you click, sweats at a heavy chain while you scroll, orders a little golem to push the sliders you drag (CreatureGolem.swift), and when the hand goes round and round it roars and strikes
 /// the pointer with lightning.
 extension Creature {
     /// 0...1 for some seconds of its watch, while it plays with the flame.
@@ -13,7 +13,7 @@ extension Creature {
         typealias Joint = SIMD3<Float>   // f, s, z, as in Creature.swift
         func mix(_ a: Joint, _ b: Joint, _ t: Float) -> Joint { a + (b - a) * t }
         func smooth(_ t: Float) -> Float { let u = min(max(t, 0), 1); return u * u * (3 - 2 * u) }
-        let hurry = min(max(length - 1, 0) / 0.5, 1), step = self.step, rage = max(dizzy, call), pound = roll, orders = smooth(golem), flame = smooth(self.flame)
+        let hurry = min(max(length - 1, 0) / 0.5, 1), step = self.step, rage = max(dizzy, call), pound = roll, orders = smooth(self.orders), flame = smooth(self.flame)
         let seat = smooth(lie), strike = reeling > 0 ? smooth(min((Self.strikeAt + 0.3 - reeling) / 0.25, reeling / 0.35)) : 0
         // With its back to the viewer a hand before its chest cannot be seen: it points past its body instead, or the bolt would leave its back.
         let unseen = smooth((-sin(chest) - 0.1) / 0.3) * pat * (1 - carry) * (1 - roll)
@@ -58,8 +58,8 @@ extension Creature {
             let link = ground(square, [chainAt.x - 2 * free, chainAt.y - chainSide * 3 * free, 0])
             palm = mix(palm, [simd_dot(link, chestFrame.f), simd_dot(link, chestFrame.s), chainAt.z + 6.5 * cos(turn)], pound)
             // Sends the golem to work: one arm stretched out to it with fire in the palm, the other fist on its hip.
-            let sends = s == -golemWay
-            palm = mix(palm, sends ? [breast.x + 5, s * 19, breast.z + 2 + 1.4 * sin(tug)] : [breast.x + 2, s * 9.5, pelvis.z + 1.4], orders); out_ = mix(out_, sends ? [0, s * 0.5, -1.4] : [-1.5, s * 6, 0.4], orders)
+            let sends = s == -ordersWay
+            palm = mix(palm, sends ? [breast.x + 5, s * 19, breast.z + 2 + 1.4 * sin(time * 7)] : [breast.x + 2, s * 9.5, pelvis.z + 1.4], orders); out_ = mix(out_, sends ? [0, s * 0.5, -1.4] : [-1.5, s * 6, 0.4], orders)
             palm = mix(palm, [breast.x + 4, s * 14.8, breast.z - 5 + 3 * call], rage)
             // On its throne: one fist under its chin, the other hand on the arm of the seat.
             palm = mix(palm, s > 0 ? [skull.x + 7, 8, skull.z - 9.6] : [7.5, -13.4, 16], seat)
@@ -132,7 +132,6 @@ extension Creature {
         let tailInFront = hipsFrame.f.y < -0.25
         if !tailInFront { before.append((seat > 0.3 ? -130 : -60, tailPieces)) }
         if seat > 0.02 { before.append((-120, throne(seat) { at(hipsFrame, $0) })) }
-        if golem > 0.01 { out.pieces += golemShape(orders) }
         for (_, p) in before.sorted(by: { $0.0 < $1.0 }) { out.pieces += p }
 
         // MARK: Body

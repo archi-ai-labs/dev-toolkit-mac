@@ -297,28 +297,40 @@ do {
     for _ in 0..<120 { c.step(1 / 60, .init(at: .zero, scrolled: -14)); longest = max(longest, part(9)?.place.z ?? 0, part(10)?.place.z ?? 0) }
     check(has(47) && longest > 5 && longest < 8.8 / 2 + 4, "out of burning ground, with arms no longer than they are (\(longest))")
     run(&c, 5) { t in .init(at: SIMD2(sin(t) * 3, 0)) }; check(!has(44) && !has(46) && !has(47) && c.doing != .roll, "and lets go of it, and dries")
-    // A golem pulls a slider for it, on either side of the pointer; not for any other drag, nor for the wheel.
-    check(!has(55) && c.golem == 0, "no golem for the wheel")
-    run(&c, 0.6) { t in .init(at: SIMD2(t * 100, 0), pressed: true) }; check(c.doing == .carry && !has(55), "nor for what is not a slider")
-    for (from, way) in [(Float(-300), SIMD2<Float>(1, 0)), (300, SIMD2(1, 0)), (-300, SIMD2(0, 1)), (300, SIMD2(0, -1))] {
-        var c = Creature(at: SIMD2(from, 0), kind: .archi); run(&c, 1.2) { t in .init(at: SIMD2(from * max(0, 1 - t * 1.5), 0)) }
-        var before = c.shape(), worst: Float = 0, name: Float = 0, edge: Float = 1e3, most = 0, p = SIMD2<Float>.zero, seen: Float = 0, hands: Float = 0
-        for i in 0..<600 {
-            p += way * (i < 180 ? 1.5 : i < 300 ? -2 : i < 360 ? 0 : 1)
-            let was = c.tug; c.step(1 / 120, .init(at: p, pressed: i < 420, slider: i < 420)); if i > 345, i < 360 { hands = max(hands, abs(c.tug - was)) }
-            let now = c.shape(); most = max(most, now.pieces.count); seen = max(seen, c.golem)
+    // While a slider is dragged it stands still and gives orders; not for any other drag, nor for the wheel.
+    check(c.orders == 0, "no orders for the wheel")
+    run(&c, 0.6) { t in .init(at: SIMD2(t * 100, 0), pressed: true) }; check(c.doing == .carry && c.orders == 0, "nor for what is not a slider")
+    c = Creature(at: SIMD2(300, 0), kind: .archi); run(&c, 1.5) { t in .init(at: SIMD2(300 * max(0, 1 - t * 2), 0)) }
+    let stood = c.body, sideBefore = c.ordersWay; run(&c, 1.6) { t in .init(at: SIMD2(t * 250, 0), pressed: true, knob: SIMD2(t * 250, 0)) }
+    check(simd_distance(c.body, stood) < 4 && c.orders == 1, "it stays where it is, however far the slider goes (\(simd_distance(c.body, stood)))")
+    check(sideBefore != c.ordersWay || c.ordersWay == 1, "and points to where the knob is")
+    var leap: Float = 0, bodyWas = c.body; for _ in 0..<360 { c.step(1 / 120, .init(at: SIMD2(400, 0))); leap = max(leap, simd_distance(c.body, bodyWas)); bodyWas = c.body }
+    check(leap < 16 && simd_distance(c.body, SIMD2(400, 0)) < 60 && c.orders == 0, "afterwards it walks back to the pointer, without a jump (\(leap))")
+
+    // The golem always stands behind the knob and pushes, with its hands on the knob itself.
+    for way: Float in [1, -1] {
+        var g = Golem(), before = g.shape(), worst: Float = 0, name: Float = 0, edge: Float = 1e3, most = 0, x: Float = 500, wrong = 0, high: Float = 0
+        g.step(1 / 120, knob: SIMD2(x, 300)); check(!g.here && g.shape().pieces.isEmpty, "no golem before the knob moves")
+        for i in 0..<840 {
+            x += way * (i < 180 ? 1.2 : i < 360 ? -1.5 : i < 420 ? 0 : i < 600 ? 4 : 0)
+            let ground = g.ground; g.step(1 / 120, knob: i < 700 ? SIMD2(x, 300) : nil)
+            if [170, 590].contains(i), (g.knob.x - g.ground.x) * way < 14 { wrong += 1 }; if i == 350, (g.knob.x - g.ground.x) * way > -14 { wrong += 1 }
+            if i < 700, g.knob != SIMD2(x, 300) { wrong += 1 }   // the hands
+            high = max(high, abs(g.way) < 1 ? 1 : 0)
+            let now = g.shape(), went = g.ground - ground; most = max(most, now.pieces.count)
             for q in now.pieces where q.more.w > 0 {
-                let r = q.place.z; if q.place.w >= 50 { edge = min(edge, q.place.x - r, q.place.y - r, Float(Creature.side) - q.place.x - r, Float(Creature.side) - q.place.y - r) }
-                if q.place.w >= 52, let was = before.pieces.first(where: { $0.place.w == q.place.w }) { let d = simd_distance(SIMD2(q.place.x, q.place.y), SIMD2(was.place.x, was.place.y)); if d > worst { worst = d; name = q.place.w } }
+                let r = q.place.z; edge = min(edge, q.place.x - r, q.place.y - r, Float(Creature.side) - q.place.x - r, Float(Creature.side) - q.place.y - r)
+                if i > 2, q.place.w >= 52, let was = before.pieces.first(where: { $0.place.w == q.place.w }) { let d = simd_distance(SIMD2(q.place.x, q.place.y) + went, SIMD2(was.place.x, was.place.y)); if d > worst { worst = d; name = q.place.w } }
             }
             before = now
         }
-        check(seen == 1 && worst < 5 && edge > 3 && most < 250, "the golem comes, is all to be seen, and nothing of it jumps (\(worst) at \(name), edge \(edge), \(most) pieces)")
-        check(hands < 0.03 && c.golem == 0, "its hands rest when the hand does, and it is gone after (\(hands), \(c.golem))")
+        check(wrong == 0 && high == 1, "it stands behind the knob and vaults over it when the hand turns back (\(wrong) wrong)")
+        check(worst < 9 && edge > 3 && most < 160, "all of it is to be seen and nothing jumps (\(worst) at \(name), edge \(edge), \(most) pieces)")
+        check(!g.here, "it is gone after")
     }
-    for (x, way) in [(Float(60), Float(-1)), (1900, 1)] {
-        var c = Creature(at: SIMD2(x == 60 ? 200 : 1700, 500), kind: .archi); run(&c, 1.5) { t in .init(at: SIMD2(x + min(t * 20, 20), 1070), pressed: true, slider: true, screen: SIMD2(1920, 1080)) }
-        check(c.golemWay == way && c.body.x > 60 && c.body.x < 1860 && c.body.y < 1080, "at the edge of the screen it stands where it can be seen (\(c.body))")
+    for x: Float in [40, 1000] {
+        var g = Golem(); for i in 0..<120 { g.step(1 / 120, knob: SIMD2(x, 300 + Float(i)), upright: true, room: 1020) }
+        check(g.here && g.side == (x == 40 ? -1 : 1), "at an upright slider it stands where there is room")
     }
     c = Creature(at: SIMD2(70, 0), kind: .archi); var roared: Float?, struck: Float?, t: Float = 0
     while t < 7 { t += 1 / 60; let a = min(t, 2.4) * 10; c.step(1 / 60, .init(at: SIMD2(cos(a) * 70, sin(a) * 70))); if roared == nil, c.calls == 1 { roared = t }; if struck == nil, c.strikes == 1 { struck = t } }

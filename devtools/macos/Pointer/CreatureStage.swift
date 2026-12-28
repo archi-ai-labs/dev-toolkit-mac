@@ -16,8 +16,10 @@ import QuartzCore
     private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
     private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), snores: [CALayer] = [], stars: [CALayer] = [], link: CADisplayLink?, later: Timer?, monitors: [Any] = []
     private var strike: BoltStrike?, muzzle = CGPoint.zero   // Archi's lightning, and the hand it leaves from, on the screen
-    /// Where the button went down, until it is asked what is there; and whether it is a slider.
-    private var downAt: CGPoint?, slides = false, drags = 0
+    /// The golem at the slider that is dragged, on a layer of its own: Archi stays where it is.
+    private var golem = Golem(), worker = CAMetalLayer()
+    /// Where the button went down, until it is asked what is there; the slider that is there, and where its knob is.
+    private var downAt: CGPoint?, startedAt = CGPoint.zero, handle: SliderWatch.Handle?, slides = false, upright = false, knob: CGPoint?, asks = false, drags = 0
     private var scrolled: Float = 0, louder = false
     private var last: CFTimeInterval = 0, looked: CFTimeInterval = 0, seed: Int32?
     private var waiting = false, text = false, overLink = false, pretend: CFTimeInterval = 0
@@ -28,8 +30,8 @@ import QuartzCore
     var pretendPointer: (() -> CGPoint)?
     /// And other fingers: whether they press, and how far they scroll.
     var pretendHand: (() -> (pressed: Bool, scrolled: Float))?
-    /// And what they press is a slider.
-    var pretendSlider = false
+    /// And what they press is a slider, whose knob is here.
+    var pretendKnob: (() -> CGPoint?)?
 
     init(server: SystemPointers, painter: CreaturePainter) {
         self.server = server; self.painter = painter
@@ -76,11 +78,14 @@ import QuartzCore
         let view = NSView(frame: CGRect(origin: .zero, size: screen.frame.size)); view.wantsLayer = true; w.contentView = view
         let scale = screen.backingScaleFactor
         mark = CreatureArt.mark(scale: scale); calls = [CreatureArt.bubble(kind, loud: false, scale: scale), CreatureArt.bubble(kind, loud: true, scale: scale)]
-        animal = CAMetalLayer(); animal.device = painter.device; animal.pixelFormat = CreaturePainter.format; animal.isOpaque = false; animal.framebufferOnly = true
-        animal.presentsWithTransaction = true; animal.contentsScale = scale; animal.colorspace = CGColorSpace(name: CGColorSpace.sRGB); animal.opacity = 0
-        animal.bounds = CGRect(x: 0, y: 0, width: Creature.side, height: Creature.side); animal.drawableSize = CGSize(width: (Creature.side * scale).rounded(), height: (Creature.side * scale).rounded())
-        animal.anchorPoint = CGPoint(x: CGFloat(Creature.foot.x) / Creature.side, y: 1 - CGFloat(Creature.foot.y) / Creature.side)
-        view.layer?.addSublayer(animal)
+        func figure() -> CAMetalLayer {
+            let l = CAMetalLayer(); l.device = painter.device; l.pixelFormat = CreaturePainter.format; l.isOpaque = false; l.framebufferOnly = true
+            l.presentsWithTransaction = true; l.contentsScale = scale; l.colorspace = CGColorSpace(name: CGColorSpace.sRGB); l.opacity = 0
+            l.bounds = CGRect(x: 0, y: 0, width: Creature.side, height: Creature.side); l.drawableSize = CGSize(width: (Creature.side * scale).rounded(), height: (Creature.side * scale).rounded())
+            l.anchorPoint = CGPoint(x: CGFloat(Creature.foot.x) / Creature.side, y: 1 - CGFloat(Creature.foot.y) / Creature.side)
+            view.layer?.addSublayer(l); return l
+        }
+        animal = figure(); worker = figure(); golem = Golem()
         snore = CALayer(); snores = [CALayer(), CALayer(), CALayer()]; let z = CreatureArt.snore(scale: scale)
         for (l, p) in [(bubble, nil)] + snores.map({ ($0, z) }) {
             l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = scale; l.contents = p; l.opacity = 0; (p == nil ? animal : snore).addSublayer(l)
@@ -109,15 +114,26 @@ import QuartzCore
             scrolled += Float(abs(y) >= abs(x) ? y : x) * (event.hasPreciseScrollingDeltas ? 1 : 10)   // a wheel counts lines
         }
         switch event?.type {
-        case .leftMouseDown: downAt = NSEvent.mouseLocation; slides = false; drags += 1
-        case .leftMouseUp: downAt = nil; slides = false; drags += 1
+        case .leftMouseDown: letGo(); downAt = NSEvent.mouseLocation; startedAt = NSEvent.mouseLocation
+        case .leftMouseUp: letGo()
         case .leftMouseDragged where kind == .archi:   // asked once for each drag, not for a click
-            if let at = downAt { downAt = nil; let n = drags; SliderWatch.look(at: at) { [weak self] found in if let self, self.drags == n { self.slides = found } } }
+            if let at = downAt { downAt = nil; let n = drags; SliderWatch.look(at: at) { [weak self] found in if let self, self.drags == n, let found { self.handle = found; self.slides = true; self.upright = found.upright } } }
         default: break
         }
         ease()
         if stays != nil, creature?.gone == true { scrolled = 0; return }
         if link?.isPaused == true { last = 0; link?.isPaused = false }
+    }
+
+    private func letGo() { downAt = nil; handle = nil; slides = false; upright = false; knob = nil; drags += 1 }
+
+    /// Where the knob is now. macOS says it for most sliders; else it is where the hand is, along the way the slider goes.
+    private func lookAtKnob() -> CGPoint? {
+        if let pretendKnob { return pretendKnob() }
+        guard slides, stays == nil else { return nil }
+        guard let handle else { let m = NSEvent.mouseLocation; return CGPoint(x: m.x, y: startedAt.y) }
+        if !asks { asks = true; let n = drags; SliderWatch.knob(of: handle) { [weak self] p in guard let self else { return }; self.asks = false; if self.drags == n { if let p { self.knob = p } else if self.knob == nil { self.handle = nil } } } }
+        return knob
     }
 
     private func lookAtPointer(_ now: CFTimeInterval) {
@@ -140,7 +156,13 @@ import QuartzCore
         lookAtPointer(now)
         let at = place(on: screen)
         let hand = stays != nil ? (pressed: false, scrolled: 0) : pretendHand?() ?? (pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled)
-        c.step(Float(dt), .init(at: at, pressed: hand.pressed, slider: slides || pretendSlider, screen: SIMD2(Float(screen.frame.width), Float(screen.frame.height)), scrolled: hand.scrolled, louder: louder && stays == nil, waiting: stays == nil && waiting || now < pretend, text: text, link: overLink))
+        // A drag that changes the volume is one at a slider, even where the app does not say so.
+        if louder, kind == .archi, hand.pressed, c.carries, !slides { slides = true; knob = nil }
+        if !hand.pressed, slides { letGo() }
+        let held = kind == .archi ? lookAtKnob().map { SIMD2(Float($0.x - screen.frame.minX), Float(screen.frame.maxY - $0.y)) } : nil
+        if held != nil { louder = false }   // it has its hands full, and does not call out as well
+        c.step(Float(dt), .init(at: at, pressed: hand.pressed, knob: held, scrolled: hand.scrolled, louder: louder && stays == nil, waiting: stays == nil && waiting || now < pretend, text: text, link: overLink))
+        golem.step(Float(dt), knob: held, upright: upright, room: Float(screen.frame.width))
         scrolled = 0; louder = false
         creature = c
         let shape = c.shape(), scale = screen.backingScaleFactor
@@ -158,6 +180,9 @@ import QuartzCore
             }
             bubble.contents = calls[c.call > 0.75 ? 1 : 0]; bubble.opacity = min(1, c.call * 3); bubble.setAffineTransform(.init(scaleX: CGFloat(0.5 + 0.5 * c.call), y: CGFloat(0.5 + 0.5 * c.call)))
         }
+        if golem.here {
+            painter.draw(golem.shape(), on: worker) { worker.position = CGPoint(x: whole(CGFloat(golem.ground.x)), y: whole(screen.frame.height - CGFloat(golem.ground.y))); worker.opacity = 1 }
+        } else if worker.opacity != 0 { CATransaction.begin(); CATransaction.setDisableActions(true); worker.opacity = 0; CATransaction.commit() }
         if animal.opacity != c.strength { animal.opacity = c.strength }                                   // fades by itself
         if c.clicks != clicks { leaveMark(CGPoint(x: CGFloat(at.x), y: screen.frame.height - CGFloat(at.y))) }
         muzzle = CGPoint(x: screen.frame.minX + CGFloat(c.body.x + shape.muzzle.x - Creature.foot.x), y: screen.frame.maxY - CGFloat(c.body.y + shape.muzzle.y - Creature.foot.y))
@@ -171,7 +196,7 @@ import QuartzCore
         // In trouble: 30 pictures while it does something, and else it holds quite still: a few pictures a second only look like a Mac that
         // stutters. It looks again when it is time to sit down, to sleep or to go. 30 is a whole part of both 60 and 120; at 40 a
         // screen with 60 a second stays at 60.
-        let still = Ease.now > .full && c.holds, pace = still ? 0 : Ease.now == .full ? c.pace : min(c.pace, 30)
+        let still = Ease.now > .full && c.holds && !golem.here, pace = still ? 0 : Ease.now == .full ? max(c.pace, golem.here ? 120 : 0) : min(golem.here ? 30 : c.pace, 30)
         link.isPaused = pace == 0
         later?.invalidate(); later = nil
         if still, let wait = c.changesIn {

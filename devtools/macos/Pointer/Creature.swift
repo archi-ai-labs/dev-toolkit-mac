@@ -10,8 +10,8 @@ import simd
 /// viewer is lower on the screen: x = X, y = 0.6 D - z, where X and D are f and s turned by the way it looks (0 right, 90° to the viewer).
 struct Creature {
     /// `scrolled`: how far since the last time, in points, less than 0 on the way down a page.
-    /// `slider`: what is pressed is the handle of a slider or a scroll bar. `screen`: its size, when there are edges to keep away from.
-    struct Input { var at: SIMD2<Float>; var pressed = false; var slider = false; var screen: SIMD2<Float>?; var scrolled: Float = 0; var louder = false; var waiting = false; var text = false; var link = false }
+    /// `knob`: the middle of the knob, while what is dragged is a slider or a scroll bar.
+    struct Input { var at: SIMD2<Float>; var pressed = false; var knob: SIMD2<Float>?; var scrolled: Float = 0; var louder = false; var waiting = false; var text = false; var link = false }
 
     /// Two balls and everything between them. Same layout as in Creature.metal.
     struct Bone { var a: SIMD4<Float>, b: SIMD4<Float>; var skin: SIMD4<Float> }   // x, y, depth, radius; skin: how softly it melts in, whether it is the head
@@ -47,10 +47,10 @@ struct Creature {
     private var armTo: Float = 0.3
     /// 0...1: how much it sweats from hauling the chain; dries slowly.
     private(set) var sweat: Float = 0
-    /// The golem Archi calls to pull a slider: how far out of the ground it is (0...1), on which side the pointer is, how far
-    /// it has shoved, whether it pushes (1) or pulls (-1), and how hard the work is (0...1).
-    private(set) var golem: Float = 0, golemWay: Float = 1, tug: Float = 0, push: Float = 0, toil: Float = 0
-    private var golemFor: Float = 0, tugTo: Float = 0
+    /// Archi while a slider is dragged: stands where it is and orders the golem (CreatureGolem.swift) about. How far it is into that
+    /// (0...1), and the side it points to: it lowers its arm before it changes sides.
+    private(set) var orders: Float = 0, ordersWay: Float = 1
+    private var leash = Self.reach
     private var wound: Float = 0, handWay = SIMD2<Float>.zero, handWas: SIMD2<Float>?
     static let turnsToReel: Float = 3, reelTime: Float = 3.2
     /// How often it called of its own accord, which can be heard: twice when it is stroked (the hand goes quickly to and fro), once when
@@ -90,7 +90,7 @@ struct Creature {
     /// Asleep enough to breathe evenly: that is all there is to see then, and it is gone in a quarter of a minute.
     var pace: Float {
         if gone { return 0 }
-        let settled = !going && simd_length(speed) < 3 && doing != .pat && doing != .carry && doing != .dizzy && doing != .roll && spin == 0 && golem == 0 && doing != .call && abs(turnRate) < 0.05 && abs(length - 1) < 0.01 && blown.allSatisfy { $0 < 0.02 }
+        let settled = !going && simd_length(speed) < 3 && doing != .pat && doing != .carry && doing != .dizzy && doing != .roll && spin == 0 && orders == 0 && doing != .call && abs(turnRate) < 0.05 && abs(length - 1) < 0.01 && blown.allSatisfy { $0 < 0.02 }
             && [sit, lie, pat, carry, roll, wait, dizzy, shy].allSatisfy { $0 < 0.01 || $0 > 0.99 }
         return !settled ? 120 : lie > 0.5 ? 60 : 20   // the tail goes about a pixel in a picture
     }
@@ -128,23 +128,11 @@ struct Creature {
     private mutating func move(_ dt: Float, at: SIMD2<Float>) {
         time += dt; patting = max(0, patting - dt); rolling = max(0, rolling - dt); calling = max(0, calling - dt)
 
-        // The golem: it shoves as long as the hand moves the knob.
-        if kind == .archi {
-            let works = carries && was.slider
-            if works {
-                if golem == 0 {
-                    golemWay = at.x < body.x ? -1 : 1; tug = 0; tugTo = 0
-                    if let screen = was.screen { if at.x > screen.x - 130 { golemWay = 1 } else if at.x < 130 { golemWay = -1 } }
-                }
-                golemFor = 0.25
-            } else { golemFor = max(0, golemFor - dt) }
-            golem = golemFor > 0 ? min(1, golem + dt / 0.35) : max(0, golem - dt / 0.3)
-            push = eased(push, works ? min(max(handWay.x * golemWay / 70, -1), 1) : 0, 9, dt)
-            toil = eased(toil, works ? min(simd_length(handWay) / 70, 1) : 0, 9, dt)
-            if golem > 0 {
-                let d = at - (handWas ?? at); if works { tugTo += (abs(d.x) > abs(d.y) ? d.x : d.y) * .pi / Self.shove }
-                tugTo = min(max(tugTo, tug - 2.5), tug + 2.5); tug += min(max((tugTo - tug) * (1 - exp(-14 * dt)), -13 * dt), 13 * dt)
-            }
+        let commands = kind == .archi && was.pressed && was.knob != nil
+        if commands || orders > 0 {
+            let side: Float = commands ? (was.knob!.x < body.x - 6 ? -1 : was.knob!.x > body.x + 6 ? 1 : ordersWay) : ordersWay
+            orders = commands && side == ordersWay ? min(1, orders + dt / 0.3) : max(0, orders - dt / 0.22)
+            if orders == 0 { ordersWay = side }
         }
 
         // Its own calls.
@@ -160,7 +148,7 @@ struct Creature {
         handWay += (handWent - handWay) * (1 - exp(-30 * dt))
         if simd_length(handWay) > 150, simd_length(wayBefore) > 150 { let d = Self.turn(atan2(wayBefore.y, wayBefore.x), atan2(handWay.y, handWay.x)); if abs(d) < 0.5 { wound += d }; wound *= exp(-0.12 * dt) } else { wound *= exp(-2.5 * dt) }
         let reeled = reeling; reeling = max(0, reeling - dt)
-        if kind == .archi, reeled > Self.strikeAt, reeling <= Self.strikeAt, !carries { strikes += 1 }
+        if kind == .archi, reeled > Self.strikeAt, reeling <= Self.strikeAt, !carries, !commands { strikes += 1 }
         sweat = eased(sweat, rolling > 0 ? 1 : 0, rolling > 0 ? 1.6 : 0.8, dt); if rolling == 0, sweat < 0.02 { sweat = 0 }
         if reeling > 0 || was.pressed { wound = 0 } else if abs(wound) > Self.turnsToReel * 2 * .pi { wound = 0; reeling = Self.reelTime; if kind == .archi { owed = 0; calls += 1; calling = 1.2; sinceCall = 0 } }
         dizzy = eased(dizzy, reeling > 0 && roll < 0.05 ? 1 : 0, 7, dt); if reeling == 0, dizzy < 0.005 { dizzy = 0 }
@@ -183,26 +171,25 @@ struct Creature {
         let far = 1 / simd_length(way / room), clear = abs(home.x) > 18 || home.y * rollWay > 0
         shift = eased(shift, rolling > 0 && clear ? rollWay * 30 : 0, 5, dt)
         var goal = roll > 0.05 ? at + home + SIMD2(0, shift) : at - way * far + SIMD2(sin(time * 3.7), 0.4 * cos(time * 2.9)) * 9 * (kind == .archi ? 0 : dizzy)   // rolls some way up or down beside the pointer
-        if golem > 0 {   // room for the golem between itself and the pointer, which is in the golem's hands
-            let low = min(Self.golemReach.y, (was.screen?.y ?? .infinity) - at.y - 8), u = golem * golem * (3 - 2 * golem)
-            goal += (at + SIMD2(-golemWay * Self.golemReach.x, low) - goal) * u
-        }
+        if commands { goal = body }   // it does not run along
         let off = simd_distance(goal, body)
-        if carries || off > 9 { going = true } else if off < 1 && simd_length(speed) < 12 { going = false }
+        if carries && !commands || off > 9 { going = true } else if off < 1 && simd_length(speed) < 12 { going = false }
         let firm: Float = carries ? 3600 : 420
         if going { speed += ((goal - body) * firm - speed * 2 * sqrt(firm) * 0.95) * dt } else { speed *= exp(-14 * dt) }
+        if leash > Self.reach, simd_length(speed) > 1100 { speed *= 1100 / simd_length(speed) }
         body += speed * dt
         let d = body - at, m = simd_length(d)
-        if m > Self.reach { let n = d / m, out = simd_dot(speed, n); body = at + n * Self.reach; if out > 0 { speed -= n * out } }
+        leash = commands ? max(Self.reach, m) : max(Self.reach, min(leash, m))   // left behind, it walks back
+        if m > leash { let n = d / m, out = simd_dot(speed, n); body = at + n * leash; if out > 0 { speed -= n * out } }
         let fast = simd_length(speed)
 
         // What it does, and how far it is into each posture.
-        doing = kind == .archi && reeling > 0 && !carries ? .dizzy : calling > 0 ? .call : carries ? .carry : reeling > 0 ? .dizzy : was.waiting ? .wait : rolling > 0 ? .roll : going && fast > 25 ? .go : was.pressed || patting > 0 ? .pat
+        doing = commands ? .rest : kind == .archi && reeling > 0 && !carries ? .dizzy : calling > 0 ? .call : carries ? .carry : reeling > 0 ? .dizzy : was.waiting ? .wait : rolling > 0 ? .roll : going && fast > 25 ? .go : was.pressed || patting > 0 ? .pat
             : idle > Self.sleepAfter ? .sleep : idle > Self.sitAfter ? .sit : .rest
         let calm = !going || fast < 60
         sit = eased(sit, calm && (doing == .sit || doing == .wait) ? 1 : 0, calm ? 7 : 16, dt)
         lie = eased(lie, doing == .sleep ? 1 : 0, idle > Self.sleepAfter ? 3.5 : 12, dt)
-        pat = eased(pat, doing == .pat ? 1 : 0, 26, dt); carry = eased(carry, carries ? 1 : 0, 14, dt)
+        pat = eased(pat, doing == .pat ? 1 : 0, 26, dt); carry = eased(carry, carries && !commands ? 1 : 0, 14, dt)
         roll = eased(roll, doing == .roll || spin != 0 ? 1 : 0, 12, dt); wait = eased(wait, was.waiting ? 1 : 0, 9, dt)
         // Rolls as long as the hand scrolls, then on to the next time its feet are down.
         if doing == .roll { spinRate = eased(spinRate, rollWay * side * rollSpeed * roll, 12, dt); spin += spinRate * dt } else if spin != 0 {
@@ -220,7 +207,7 @@ struct Creature {
         var aim = simd_length(look) > 4 ? atan2(look.y, look.x) : head
         if sit > 0.4 || lie > 0.1 { let s: Float = way.x < 0 ? 1 : -1; aim = .pi / 2 + s * (lie > 0.1 ? (kind == .archi ? 0.2 : 0.75) : 0.3) }
         if roll > 0.05 { aim = side < 0 ? .pi / 2 + 0.2 : .pi / 2 - 0.2 }
-        if golemFor > 0 { aim = .pi / 2 - 0.35 * golemWay }   // half to the golem it commands
+        if commands { aim = .pi / 2 - 0.35 * ordersWay }   // half to the golem it orders about
         if dizzy > 0.3 { aim = .pi / 2 + (kind == .archi ? 0 : sin(time * 4.3) * 0.5) }   // Archi does not reel, it is furious
         var rest = Self.turn(head, aim)
         if abs(rest) > 2.5 { rest = Self.turn(head, .pi / 2) >= 0 ? abs(rest) : -abs(rest) }   // straight back: turns with its face to the viewer
