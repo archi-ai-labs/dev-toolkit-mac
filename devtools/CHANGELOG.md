@@ -9,12 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.34.0] — 2026-12-28
+
+A small card after ⌘C that shows what you copied, lets you correct it before you paste, and hides secrets; the right steps for
+the permission to paste on macOS 27.3; and a terminal that holds still while you copy.
+
 ### Added
 
-- **Archi has a helper for sliders.** Drag a slider or a scroll bar with Archi beside the pointer, and he stays where he is and calls a
-  little golem out of the ground: dark boulders with green fire between them, a stern brow and glowing claws. It stands behind
-  the knob and pushes, teeth gritted, vaults over it when you turn back, and sinks away when you let go. It needs the permission
-  Dev Buddy has for pasting, to see that it is a slider and where its knob is; nothing else is asked for.
 - **Copy as usual, and a small card beside the pointer shows what you copied**, with its translation or what it decodes to right
   under it, without a press. Secrets are hidden. Ordinary text shows for five seconds; a result stays long enough to read. The
   card stays while you click and type elsewhere, waits while the pointer is on it, never takes the keyboard, and needs no permission. ⌘C itself is untouched.
@@ -42,6 +43,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   you were; what runs in it keeps running. The keys can be changed or switched off in Settings › Shortcuts.
 - Each of ⌃⌥T, ⌃⇧T T, ⌃⇧S and ⌃⇧F has a switch in Settings › Shortcuts.
 - Usage counts the card (shown, used, closed, per kind and per app; never what was copied), and ⌃⇧F and ⌘K.
+- **Archi has a helper for sliders.** Drag a slider or a scroll bar with Archi beside the pointer, and he stays where he is and calls a
+  little golem out of the ground: dark boulders with green fire between them, a stern brow and glowing claws. It stands behind
+  the knob and pushes, teeth gritted, vaults over it when you turn back, and sinks away when you let go. It needs the permission
+  Dev Buddy has for pasting, to see that it is a slider and where its knob is; nothing else is asked for.
 
 ### Changed
 
