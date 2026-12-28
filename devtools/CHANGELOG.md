@@ -18,7 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   earlier goes on working.
 - Settings › Permissions leads to the same steps on 27.3.
 - **Terminal:** the panel at the right shows only your own commands and the history. The library stays at the Station, and turns
-  up on the panel only when you search.
+  up on the panel only when you search. The panel is open by itself on a server; shut it once and it stays shut.
 
 ### Fixed
 
@@ -26,6 +26,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   settings now say that it covers a few apps only.
 - On macOS 27.3 Dev Buddy no longer clears an old permission by itself: macOS does not ask again there. The card shows how to
   take it off the list and add it again.
+- **Terminal:** the text no longer blinks while you select it, and the view stands still while you select and copy, however much
+  a log writes meanwhile.
 
 ## [1.33.0] — 2026-12-28
 
