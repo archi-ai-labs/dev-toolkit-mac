@@ -9,6 +9,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **The original can be copied again after a translation**: "Copy original" on its card in the translate panel, all of it even
+  when the card shows only the beginning; and on the card after ⌘C, the way back once the translation was copied.
+
+### Changed
+- The translate and decode panel is wider and taller, with larger words and more room around them.
+- Translating and decoding look the same now: a neutral panel with one accent, in place of a teal and an indigo one.
+
 ## [1.34.0] — 2026-12-28
 
 A small card after ⌘C that shows what you copied, lets you correct it before you paste, and hides secrets; the right steps for

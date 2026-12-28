@@ -60,7 +60,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
             (open, note(json, .rows([.init(label: L("Formatted", "Đã định dạng"), value: "{ \"list\": [1, 2, 3], \"name\": \"made up\" }")]))),
             ([press(.send)], BadgeNote(what: .files([URL(fileURLWithPath: "/a"), URL(fileURLWithPath: "/b")]), head: L("Report.pdf, Photo.png", "Báo cáo.pdf, Ảnh.png"))),
             ([], BadgeNote(what: .picture, head: "1200 × 800")),
-            (small, changed),
+            (small, changed), (ClipController.copiedParts(original: nothing), note(text, .text(result))),
             ([press(.mask)], note(fake)), (ClipController.maskedParts(real: nothing), hidden), ([trim], note(" Fake!Pass2026\n")),
             ([press(.mask)], note("OPENAI_API_KEY=\(fake)\nDB=postgres://admin:Fak3Passw0rd@db.example.com/app\nADMIN_PASSWORD=Fake-Pass-12345")),
             ([press(.mask)], note((1...6).map { "KEY_\($0)_TOKEN=Fake\($0)value\($0)23456789" }.joined(separator: "\n"))),
@@ -174,6 +174,15 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     await wait(1); let one = badge()?.frame
     copy("A second sentence that some other app writes twice for one copy."); await wait(0.8)
     check(badge()?.frame == one, "the same copy written twice: one card, where it was")
+
+    // The result is taken, then the original comes back as it was.
+    let again = "The parcel will arrive on Monday before noon, please stay at home."
+    copy(again); _ = await comes()
+    for _ in 0..<60 where words() != ["Listen", "Copy", "More"] { await wait(0.1) }
+    check(press("Copy"), "pressed"); await wait(0.3)
+    check(board.string(forType: .string) != again && words() == ["Copied", "Copy the original"], "the translation is copied, the way back beside it \(words())")
+    check(press("Copy the original"), "pressed"); await wait(0.3)
+    check(board.string(forType: .string) == again && badge() == nil, "the original is on the clipboard again")
 
     let secret = "sk-ant-api03-" + String(repeating: "FAKEfake0123", count: 7) + "AA"
     copy(secret)
@@ -388,6 +397,26 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
 }
 
+/// The translate panel, as it opens on a text and on a decoded value.
+@MainActor func panels(_ dir: URL) {
+    for lang in Lang.allCases { for dark in [false, true] {
+        Lang.override = lang; app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let text = "The meeting has moved to Thursday afternoon. Please tell the others, and bring the printed plan with you."
+        let entry = DictEntry(head: "meeting", ipa: "ˈmiːtɪŋ", groups: [.init(pos: "danh từ", senses: [.init(text: "cuộc họp, cuộc gặp", example: "a meeting of the board"), .init(text: "cuộc mít tinh", example: nil)])], synonyms: "gathering, assembly")
+        let slots = [TranslateSlot(engine: .apple, text: "Cuộc họp đã dời sang chiều thứ Năm. Vui lòng báo cho những người khác và mang theo bản kế hoạch đã in.", terms: [], error: nil, loading: false)]
+        for (name, act) in [("translate", { (p: TranslatePanel) in p.showSlots(source: text, slots: slots, entry: entry, direction: L("English → Vietnamese", "Anh → Việt"), speech: "en-US", notice: nil) }),
+                            ("decode", { p in if let d = SelectionDecode.decode("1767225600", disabled: []) { p.showDecoded(source: "1767225600", d, takeKeys: false) } })] {
+            let p = TranslatePanel(); p.onEngines = { _, _ in }; act(p)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.9))
+            if let v = app.windows.first(where: { $0 is TranslatePanelWindow && $0.isVisible })?.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("panel-\(name)-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
+            }
+            p.close()
+        }
+    } }
+}
+if let i = args.firstIndex(of: "--panels") { MainActor.assumeIsolated { panels(URL(fileURLWithPath: args[i + 1])) }; exit(0) }
 if let i = args.firstIndex(of: "--badges") {
     MainActor.assumeIsolated { badges(URL(fileURLWithPath: args[i + 1])) }; exit(0)
 }
