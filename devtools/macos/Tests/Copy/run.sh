@@ -9,7 +9,14 @@
 set -euo pipefail
 here=${0:A:h}; first=${here:h}/FirstRun/run.sh; do=${1:-}; out=${2:-}
 [[ -n "$out" ]] || { sed -n 2,9p "$0"; exit 2; }
-out=${out:A}; home="$out/home"; app="$out/Dev Buddy Copy Trial.app"; bin="$app/Contents/MacOS/DevBuddyTrial"; id=${ID:-local.devtools.copy-trial}   # another ID: tests beside a trial somebody is using
+out=${out:A}; home="$out/home"; app="$out/Dev Buddy Copy Trial.app"; bin="$app/Contents/MacOS/DevBuddyTrial"; id=local.devtools.copy-trial
+# The tests run in a copy with an id of its own: they clear and change settings, and somebody may be using the trial.
+own() {
+  id=local.devtools.copy-check; home="$out/check/home"; mkdir -p "$home"
+  ditto "$app" "$out/check/Dev Buddy Copy Check.app"; app="$out/check/Dev Buddy Copy Check.app"; bin="$app/Contents/MacOS/DevBuddyTrial"
+  plutil -replace CFBundleIdentifier -string $id "$app/Contents/Info.plist"
+  codesign --force -s - "$app"
+}
 case "$do" in
 build)
   mkdir -p "$out"; TRY="$here/try/main.swift" "$first" build "$out"
@@ -27,9 +34,11 @@ try)
   defaults write $id setupShown -bool true; defaults write $id appLanguage vi; defaults write $id start.simple -bool false
   open "$app" ;;
 live)
+  own
   defaults delete $id 2>/dev/null || true
   CFFIXED_USER_HOME="$home" "$bin" --live -setupShown YES -start.simple NO -appLanguage en -clip.clearOnLock NO ;;
 pictures)
+  own
   mkdir -p "$out/pictures"; "$bin" --badges "$out/pictures"
   data="$home/Library/Application Support/Dev Tools/usage"; mkdir -p "$data"
   python3 - "$data/$(date +%Y-%m).jsonl" <<'PY'
