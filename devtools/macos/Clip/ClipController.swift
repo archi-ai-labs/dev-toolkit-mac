@@ -468,9 +468,11 @@ final class ClipController: NSObject {
         }
     }
 
-    /// Copied by Dev Buddy itself: it is in front, has the keyboard, or the pointer is on one of its windows (a Copy button there).
+    /// Copied by Dev Buddy itself: it is in front, has the keyboard, or one of its windows was just clicked (a Copy button there).
+    /// The pointer resting on the buddy or on the menu bar icon says nothing.
     private func isOurs(_ front: NSRunningApplication?) -> Bool {
         if front?.processIdentifier == getpid() || NSApp.isActive || NSApp.keyWindow != nil { return true }
+        guard CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseUp) < 1.2 else { return false }
         let mouse = NSEvent.mouseLocation
         return NSApp.windows.contains { !badge.isIts($0) && $0.isVisible && !$0.ignoresMouseEvents && $0.alphaValue > 0 && NSMouseInRect(mouse, $0.frame, false) }
     }

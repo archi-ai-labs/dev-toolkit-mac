@@ -178,6 +178,11 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         check(await comes() == nil, "marked \(type.split(separator: ".").last!): nothing")
     }
 
+    // A window of the app under the resting pointer, like the buddy or the menu bar icon.
+    let m = NSEvent.mouseLocation, under = NSPanel(contentRect: NSRect(x: m.x - 20, y: m.y - 20, width: 40, height: 40), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    under.isReleasedWhenClosed = false; under.orderFrontRegardless()
+    copy("Con trỏ đang nằm trên buddy"); check(await comes() == [], "the pointer resting on a window of Dev Buddy: it still shows")
+    under.orderOut(nil)
     copy("Fake!Pass2026"); check(await comes() == [] && says() == [CopySecret.dots], "a password alone: dots")
     let picture = NSImage(size: NSSize(width: 40, height: 30), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
     was = says().first; board.clearContents(); board.writeObjects([picture]); check(await comes() == [] && says().first?.hasPrefix("Picture") == true, "a picture: its size (\(says()))")
