@@ -17,6 +17,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   macOS shows a red warning, what Dev Buddy uses the permission for, and that Cancel is an answer. A permission you gave
   earlier goes on working.
 - Settings › Permissions leads to the same steps on 27.3.
+- **Terminal:** the panel at the right shows only your own commands and the history. The library stays at the Station, and turns
+  up on the panel only when you search.
 
 ### Fixed
 
