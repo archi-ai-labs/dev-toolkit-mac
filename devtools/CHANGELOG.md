@@ -18,7 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Secrets are masked when pasted from ⌘⇧V.** Keys, tokens, private keys, passwords in `NAME=value` lines and connection
   strings, and wallet recovery phrases show masked in the stack and in the history. Into a chat or AI app the masked text is
   pasted; into a terminal, a browser or anything else, the real one. The box says which, and `M` or a click changes it. After a
-  masked paste a small line says so, with the real one a click away. Plain ⌘V is macOS's own and is not covered.
+  masked paste a small line says so, with the real one a click away. Plain ⌘V is macOS's own and is not covered by itself.
 - **Thirty days in three numbers**: keyboards switched for you, how often you changed one back, masked pastes; and one
   suggestion when you keep changing the same app to the same keyboard. Counted on this Mac only, never what you type or copy.
 

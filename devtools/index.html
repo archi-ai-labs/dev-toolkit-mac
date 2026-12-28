@@ -4621,7 +4621,7 @@ function tyPaint() {
   document.querySelectorAll('#kbCard select.sel').forEach(ddEnhance);
   $('#maskRow').hidden = false;
   $('#maskRow label').textContent = L('Mask secrets when pasting', 'Che secret khi dán');
-  $('#maskRow .kfx').textContent = L(`${startKeys('clip')} only, ⌘V is not covered`, `chỉ với ${startKeys('clip')}, ⌘V không che`);
+  $('#maskRow .kfx').textContent = L(`${startKeys('clip')} only, ⌘V does not mask by itself`, `chỉ với ${startKeys('clip')}, ⌘V không tự che`);
   $('#maskOn').setAttribute('aria-checked', String(!!st.mask));
   const kpi = (n, t) => `<div class="us-kpi"><b>${n.toLocaleString(LOC)}</b><small>${esc(t)}</small></div>`;
   $('#tyNums').hidden = false;
