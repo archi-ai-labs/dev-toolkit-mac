@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Archi has a helper for sliders.** Drag a slider or a scroll bar with Archi beside the pointer, and he stays where he is and calls a
+  little golem out of the ground: dark boulders with green fire between them, a stern brow and glowing claws. It stands behind
+  the knob and pushes, teeth gritted, vaults over it when you turn back, and sinks away when you let go. It needs the permission
+  Dev Buddy has for pasting, to see that it is a slider and where its knob is; nothing else is asked for.
+
 ### Changed
 
 - **The permission to paste and read selected text, as each macOS has it.** macOS 27.0 to 27.2 calls it "Device Control and
@@ -17,6 +24,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   macOS shows a red warning, what Dev Buddy uses the permission for, and that Cancel is an answer. A permission you gave
   earlier goes on working.
 - Settings › Permissions leads to the same steps on 27.3.
+- **The companion beside the pointer sleeps quietly.** Its z's stand beside its head and no longer rise. While the Mac is busy it
+  holds quite still instead of moving a few times a second.
 - **Terminal:** the panel at the right shows only your own commands and the history. The library stays at the Station, and turns
   up on the panel only when you search. The panel is open by itself on a server; shut it once and it stays shut.
 
@@ -26,6 +35,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   settings now say that it covers a few apps only.
 - On macOS 27.3 Dev Buddy no longer clears an old permission by itself: macOS does not ask again there. The card shows how to
   take it off the list and add it again.
+- The companion beside the pointer no longer stutters in its sleep: it was drawn 20 times a second, and 8 while the Mac was busy.
+- Archi beside the pointer: with its back to you, or with the pointer right above or below it, the lightning came out of its
+  body. It now lifts one arm, and the lightning leaves that hand.
 - **Terminal:** the text no longer blinks while you select it, and the view stands still while you select and copy, however much
   a log writes meanwhile.
 
