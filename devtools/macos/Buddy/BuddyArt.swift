@@ -33,13 +33,24 @@ enum BuddyArt {
     /// From the canvas to the window (y up).
     static func place(_ p: CGPoint) -> CGPoint { CGPoint(x: corner.x + p.x * zoom, y: size.height - corner.y - p.y * zoom) }
 
+    /// The canvas in a picture of `part` of the window, `scale` pixels a point.
+    private static func canvas(_ part: CGRect, _ scale: CGFloat) -> CGAffineTransform {
+        CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: corner.x - part.minX, y: size.height - corner.y - part.minY).scaledBy(x: zoom, y: -zoom)
+    }
+    /// A solid character for the screen, made and kept by the graphics processor. nil: draw it as a `picture`.
+    static func film(_ film: Buddy3D.Film, scale: CGFloat, _ look: BuddyLook, part: CGRect, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double, _ beat: Double) -> IOSurface? {
+        let who = look.character
+        guard p.rest <= 0.4, let model = Buddy3D.model(who) else { return nil }   // asleep, its Zs are drawn over it
+        let (p, gaze) = who.mannered(mood, p, gaze, beat)
+        return model.film(film, Int(part.width * scale), Int(part.height * scale), at: canvas(part, scale), scale: scale, turn: who.turns[look.tint], who, mood, p, gaze, blink, beat)
+    }
+
     /// `part`: only this piece of the window, in points.
     static func picture(scale: CGFloat, _ look: BuddyLook, shadow: Bool = false, part: CGRect = CGRect(origin: .zero, size: size), _ draw: (BuddyPen) -> Void) -> CGImage? {
         let c = CGContext(data: nil, width: Int(part.width * scale), height: Int(part.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
                           space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)   // the screen's own layout
         guard let c else { return nil }
-        c.scaleBy(x: scale, y: scale)
-        c.translateBy(x: corner.x - part.minX, y: size.height - corner.y - part.minY); c.scaleBy(x: zoom, y: -zoom)
+        c.concatenate(canvas(part, scale))
         // A small dark shadow keeps light characters visible on a light wallpaper. Its size is in pixels.
         if shadow { c.setShadow(offset: CGSize(width: 0, height: -1.5 * scale), blur: 5 * scale, color: BuddyPen.rgb(0x000000, 0.28)); c.beginTransparencyLayer(auxiliaryInfo: nil) }
         draw(BuddyPen(c: c, turn: look.character.turns[look.tint]))
@@ -127,7 +138,7 @@ enum BuddyArt {
         private var shown: (mood: Mood, params: FaceParams, gaze: [CGVector], blink: Double, beat: Double)
         private var pose: [Double] = [], hold: [Double] = []   // what the body and the hands were last drawn for
         private var whole: (mood: Mood, params: FaceParams, gaze: [CGVector], blink: Double, beat: Double)?   // the same for a solid character
-        private var outline: CGImage?
+        private var outline: CGImage?, film = Buddy3D.Film(), filmed: IOSurface?
 
         init(_ look: BuddyLook = BuddyLook()) {
             self.look = look
@@ -173,10 +184,11 @@ enum BuddyArt {
                 // On the bar the hands are above the window, and come into view as the figure hangs lower.
                 let part = CGRect(x: 0, y: 0, width: BuddyArt.size.width, height: BuddyArt.size.height + (p.bar > 0.02 ? Self.reach : 0))
                 if body.frame != part { body.frame = part }
-                let drawn = picture(scale: scale, look, shadow: true, part: part) { solid ? look.character.drawWhole($0, mood, p, gaze, blink, beat) : look.character.drawBody($0, p) }
-                body.contents = drawn
+                let made = solid ? BuddyArt.film(film, scale: scale, look, part: part, mood, p, gaze, blink, beat) : nil
+                let drawn = made != nil ? nil : picture(scale: scale, look, shadow: true, part: part) { solid ? look.character.drawWhole($0, mood, p, gaze, blink, beat) : look.character.drawBody($0, p) }
+                body.contents = made ?? drawn
                 // What a click may land on: the body as it stands, in the window's own size.
-                outline = p.bar > 0.02 ? outline : drawn
+                if p.bar <= 0.02 { outline = drawn; filmed = made }
             }
             // Awake, only the piece with the face is drawn: it goes to the window server on every frame.
             let part = p.rest > 0 ? root.bounds : look.character.faceFrame
@@ -363,7 +375,13 @@ enum BuddyArt {
 
         /// Whether there is something of the body at this point of the window.
         func covers(_ p: CGPoint) -> Bool {
-            guard let outline, CGRect(origin: .zero, size: BuddyArt.size).contains(p) else { return false }
+            guard CGRect(origin: .zero, size: BuddyArt.size).contains(p) else { return false }
+            if let filmed {
+                filmed.lock(options: .readOnly, seed: nil); defer { filmed.unlock(options: .readOnly, seed: nil) }
+                let x = min(filmed.width - 1, Int(p.x * scale)), y = min(filmed.height - 1, max(0, Int((BuddyArt.size.height - p.y) * scale)))
+                return filmed.baseAddress.load(fromByteOffset: y * filmed.bytesPerRow + x * 4 + 3, as: UInt8.self) > 110
+            }
+            guard let outline else { return false }
             var pixel: [UInt8] = [0, 0, 0, 0]
             let c = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
             c?.draw(outline, in: CGRect(x: -p.x, y: -p.y, width: BuddyArt.size.width, height: BuddyArt.size.height))

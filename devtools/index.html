@@ -898,6 +898,38 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt-tag{back
 .nt-days .s,.nt-days .u{border:1.5px dashed var(--mute)}.nt-days .t{box-shadow:inset 0 0 0 1.5px var(--mute)}
 /* Watch dial: one arc a habit, the next thing in the middle, the rest as small switches under it. */
 .subnav a .cnt:empty{display:none}
+/* ---------- Start: four things to try, one open at a time; beside it only the basic pages ("simple") ---------- */
+body[data-tab=start] #start{display:block}
+.rail [data-rest]{display:none}
+.subnav #startAll{margin-top:auto;color:var(--mute);font-weight:450}
+.subnav #startAll[hidden]{display:none}
+.st{max-width:640px;padding:20px 20px 32px;box-sizing:border-box}
+.st ol{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);overflow:hidden}
+.st li+li{border-top:1px solid var(--rule)}
+.st-h{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;cursor:pointer;font:500 14px/1.4 var(--sans);color:var(--ink)}
+.st-h:hover{background:var(--hover)}
+.st-h:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:var(--r-ctrl)}
+.st-h>span:nth-child(2){flex:1;min-width:0}
+.st-h[aria-expanded=true]{font-weight:650}
+.st-n{flex:none;width:24px;height:24px;display:grid;place-items:center;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--faint);font:600 12px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--mute)}
+.st-n[data-ok]{border:0;background:var(--img-ok) center/24px no-repeat;color:transparent}
+.st-k{flex:none;display:flex;align-items:center;gap:3px;color:var(--mute)}
+.st kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;box-sizing:border-box;padding:0 5px;border-radius:5px;font:500 12px/1 var(--sans);color:var(--ink)}
+.st-b{padding:0 16px 18px 52px}
+.st-b p{margin:0 0 12px;font-size:13px;line-height:1.7;color:var(--mute)}
+.st-b p kbd{margin:0 1px;vertical-align:middle}
+.st-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.st-b .btn{min-height:30px}
+.st-b .btn[data-ok] .i{color:var(--ok)}
+.st-b .inp{flex:1 1 220px;min-width:0;font:13.5px var(--sans)}
+.st-q{margin:0;padding:12px 14px;border-radius:var(--r-ctrl);background:var(--field);border:1px solid var(--line);font:500 15px/1.5 var(--sans);color:var(--ink);-webkit-user-select:all;user-select:all;cursor:text}
+.st-m{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 14px}
+.st-m div{display:flex;flex-direction:column}
+.st-m dt{font-size:12.5px;color:var(--mute)}
+.st-m dd{margin:0;font:600 22px/1.3 var(--sans);font-variant-numeric:tabular-nums}
+.st-f{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:20px}
+.st-f p{flex:1 1 260px;margin:0;font-size:13px;line-height:1.5;color:var(--mute)}
+@media (max-width:600px){.st{padding:16px 12px 24px}.st-b{padding-left:16px}}
 .subnav a #todayNav{color:var(--mute);font-weight:500}
 .nt-face{position:relative;width:320px;height:320px;margin:4px auto 0;display:grid;place-items:center}
 .nt-face svg.arcs{position:absolute;inset:0;width:100%;height:100%}
@@ -2214,6 +2246,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <a href="#" data-g="sys" data-ext="activity" title="Open macOS Activity Monitor" hidden><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>Activity Monitor<span class="ext" aria-hidden="true">↗</span></a>
   <a href="#clip" data-tab="clip" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>History</a>
   <a href="#vault" data-tab="vault" data-g="clip" id="navVault" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Vault</a>
+  <a href="#start" data-tab="start" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Start</a>
   <a href="#home" data-tab="home" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Overview</a>
   <a href="#today" data-tab="habittoday" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Today<span class="cnt" id="todayNav"></span></a>
   <a href="#habits" data-tab="habits" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Habits</a>
@@ -2236,6 +2269,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <span class="subnav-sep" data-g="set" hidden>Info</span>
   <a href="#settings" data-tab="set" data-g="set" data-sec="usage" hidden><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Usage</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="about" id="navAbout" hidden><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>About<span class="cnt" id="updNav"></span></a>
+  <button type="button" id="startAll" hidden><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg>Show everything</button>
 </nav>
 <div class="content" id="content">
 <div class="more-hint" id="moreHint" aria-hidden="true"><button type="button" tabindex="-1" title="More below"><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg></button></div>
@@ -2494,6 +2528,12 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <div class="result" id="chAmtOut"></div>
   </section>
   </div>
+</main>
+
+<!-- ================= START (four things to try, for someone new; startPaint) ================= -->
+<main id="start" class="view" aria-labelledby="startH" data-no-tr>
+  <section class="hero pg" id="h-start"><div class="hero-top"><div class="seg" role="group" aria-label="Language · Ngôn ngữ"><button type="button" data-lang="vi" lang="vi">Tiếng Việt</button><button type="button" data-lang="en" lang="en">English</button></div></div><h1 id="startH"><b></b> · <span data-hl></span></h1><span class="hero-big empty" data-big></span><div class="hero-sub"><span data-sub></span></div></section>
+  <div class="st"><ol id="startList"></ol><div class="st-f" id="startFoot"></div></div>
 </main>
 
 <!-- ================= PERSONAL › OVERVIEW (tiles the user picks; homeBuild) ================= -->
@@ -2814,6 +2854,11 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <div class="krow2"><label class="kt" for="appLogin">Open when the Mac starts</label><span class="kfx" id="appLoginFx" hidden>waiting for your OK in System Settings</span><button class="tgl" type="button" role="switch" aria-checked="false" id="appLogin"></button></div>
       <div class="krow2"><span class="kt">Open again after quitting</span><span class="kfx"><kbd data-no-tr>⌘</kbd><kbd data-no-tr>Space</kbd><span>then type</span><b data-no-tr>Dev Buddy</b></span></div>
       <div class="krow2"><span class="kt"><span class="tipped" tabindex="0" data-tip="Quit closes the menu bar app.&#10;The NOW server and Mac Health readings keep running.&#10;Turn off completely stops those too.">Quit</span></span><button type="button" class="btn sm" id="appQuit">Quit Dev Buddy</button><button type="button" class="btn sm" id="appOff">Turn off completely…</button></div>
+    </div>
+    <div class="kblk">
+      <h2>What is shown</h2>
+      <div class="krow2"><label class="kt" for="startSimple">Only the basic pages</label><span class="kfx">Mac, Clip and Settings; ⌘K still finds the rest</span><button class="tgl" type="button" role="switch" aria-checked="false" id="startSimple"></button></div>
+      <div class="krow2"><span class="kt">Four things to try</span><button type="button" class="btn sm" id="startAgain">See the start again</button></div>
     </div>
     <div class="kblk"><button type="button" class="lab-go" id="appNotices"><span class="kt">Notifications</span><span class="kfx">Personal</span><span class="lab-ch" aria-hidden="true">›</span></button></div>
   </section>
@@ -3311,6 +3356,8 @@ const LOC = LANG === 'vi' ? 'vi-VN' : 'en-GB';   // numbers and dates, same choi
 const plural = (n, one, many = one + 's') => n === 1 ? one : many;
 document.documentElement.lang = LANG;
 const VI_STATIC = {
+  "Start": "Bắt đầu", "Show everything": "Hiện tất cả", "What is shown": "Hiện những gì", "Only the basic pages": "Chỉ các trang cơ bản",
+  "Mac, Clip and Settings; ⌘K still finds the rest": "Máy, Kho và Cài đặt; ⌘K vẫn tìm được phần còn lại", "Four things to try": "Bốn việc để thử", "See the start again": "Xem lại phần bắt đầu",
   "More about this": "Giải thích thêm",
   "Habits": "Thói quen",
   "Personal": "Cá nhân",
@@ -4261,6 +4308,108 @@ function clipRail(st) {
   railBadge('clip', st.clipboardDenied ? 1 : 0, w.filter(Boolean).length, [st.clipboardDenied && L('macOS is blocking clipboard access', 'macOS chặn đọc clipboard'), ...w]);
 }
 
+/* ================= Start =================
+   For someone who has just installed Dev Buddy (Tools/FirstRun.swift): four things done for real, and only the basic pages
+   in the rail and the column until "Show everything". A page outside the basics opened from ⌘K or a link stays from then
+   on. Someone who had Dev Buddy before has `simple` false: nothing is hidden, and this page is one press away in Settings. */
+const START = { simple: !!window.APP_START?.simple, done: new Set(window.APP_START?.done), shown: new Set(window.APP_START?.shown), open: null, copied: new Set() };
+const START_BASIC = new Set(['start', 'sys', 'health', 'clip', 'clipset', 'set-app', 'set-perm', 'set-lang', 'set-theme', 'set-keys', 'set-about']);
+const START_STEPS = ['clip', 'translate', 'mac', 'open'];
+const startSend = body => appCtl()?.postMessage({ start: body }).catch(() => {});
+const homeTab = () => START.simple ? 'start' : 'home';
+const startKey = (t, sec) => t === 'set' ? 'set-' + sec : t;
+/* A line of the column that waits: outside the basics and never opened. */
+function startHides(a, t) {
+  if (a.id === 'startAll') return !START.simple;
+  if (a.dataset.tab === 'start') return !START.simple && t !== 'start';
+  if (!START.simple) return false;
+  if (!a.dataset.tab) return true;   // headings between groups, links out of the app
+  const k = startKey(a.dataset.tab, a.dataset.sec);
+  return !START_BASIC.has(k) && !START.shown.has(k);
+}
+function startOpened(t) {
+  const k = startKey(t, setSec);
+  if (START.simple && !START_BASIC.has(k) && !START.shown.has(k)) { START.shown.add(k); startSend({ shown: k }) }
+  startRail();
+}
+function startRail() {
+  const waits = g => START.simple && ![...START.shown].some(k => TAB_GRP[k] === g);
+  $('#ngAi').toggleAttribute('data-rest', waits('ai'));
+  $('#devBtn').toggleAttribute('data-rest', waits('dev'));
+  $('#aboutBtn')?.toggleAttribute('data-rest', START.simple && !$('#aboutBtn .rb'));   // back when a new version is out
+  $('#startAll').hidden = !START.simple;
+}
+function startSimple(on) {
+  START.simple = on; if (on) START.shown.clear();
+  startSend({ simple: on }); startRail();
+}
+function startAll() { startSimple(false); goTab('home'); toast(L('Every page is here now. To go back: Settings › General', 'Mọi trang đã hiện. Muốn gọn lại: Cài đặt › Chung')) }
+/* The app says so when one of them really happened, on this page or anywhere else. */
+window.startDid = id => {
+  if (!START_STEPS.includes(id) || START.done.has(id)) return;
+  START.done.add(id);
+  // What was just done stays open so that its result can be seen; the next one opens when this one was not the one open.
+  if (document.body.dataset.tab === 'start') startPaint();
+};
+const startNext = () => START_STEPS.find(s => !START.done.has(s)) || null;
+const startKeys = id => window.APP_HOTKEYS?.[id]?.label || ({ clip: '⌘⇧V', translate: '⌃⇧T T', open: '⌃⌥T' })[id];
+function startSteps() {
+  const clip = startKeys('clip'), hold = window.APP_HOTKEYS?.clip?.symbol || '⌘⇧', last = clip.replace(hold, '');
+  const say = [L('Meeting at 9 tomorrow', 'Mai họp lúc 9 giờ'), L('Buy milk and bread', 'Mua sữa và bánh mì')];
+  return {
+    clip: { name: L('Paste something you copied earlier', 'Dán lại thứ đã chép lúc trước'), keys: clip,
+      body: `<p>${L(`Copy both lines. Then hold ${kbdKeys(hold)} and press ${kbdKeys(last)}: once for the newest, again for the one before. Let go to choose.`, `Chép cả hai câu. Rồi giữ ${kbdKeys(hold)} và nhấn ${kbdKeys(last)}: một lần là câu mới nhất, thêm lần nữa là câu trước đó. Thả tay để chọn.`)}</p>
+        <div class="st-r">${say.map((t, i) => { const ok = START.copied.has(i); return `<button type="button" class="btn" data-copy-line="${i}"${ok ? ' data-ok' : ''}><svg class="i" aria-hidden="true"><use href="#${ok ? 'i-check' : 'i-copy'}"/></svg>${esc(t)}</button>` }).join('')}
+        <input class="inp" id="startBox" aria-label="${esc(L('Paste here', 'Dán vào đây'))}" placeholder="${esc(L('Paste here', 'Dán vào đây'))}" autocomplete="off" spellcheck="false"></div>`, lines: say },
+    translate: { name: L('Translate text in any app', 'Dịch chữ ở bất kỳ app nào'), keys: startKeys('translate'),
+      body: `<p>${L(`Click the sentence to select it, then press ${kbdKeys(startKeys('translate'))}.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys(startKeys('translate'))}.`)}</p><p class="st-q" lang="${LANG === 'vi' ? 'en' : 'fr'}">${LANG === 'vi' ? 'The meeting has moved to Thursday afternoon.' : 'La réunion est reportée à jeudi après-midi.'}</p>` },
+    mac: { name: L('See how your Mac is doing', 'Xem máy đang thế nào'),
+      body: `<dl class="st-m" id="startMac"></dl><button type="button" class="btn" data-start-go="mac">${esc(L('See more', 'Xem kỹ hơn'))}</button>` },
+    open: { name: L('Open Dev Buddy from anywhere', 'Mở Dev Buddy từ bất kỳ đâu'), keys: startKeys('open'),
+      body: `<p style="margin:0">${L(`Press ${kbdKeys(startKeys('open'))} to close this window, and again to bring it back. The icon in the menu bar does the same.`, `Nhấn ${kbdKeys(startKeys('open'))} để đóng cửa sổ này, nhấn lần nữa để mở lại. Biểu tượng trên thanh menu cũng vậy.`)}</p>` },
+  };
+}
+function startPaint() {
+  const n = START_STEPS.filter(s => START.done.has(s)).length, all = n === START_STEPS.length, steps = startSteps(), next = startNext();
+  if (START.open == null) START.open = next || '';
+  heroSet('start', { title: L('Start', 'Bắt đầu'), label: all ? '' : L('try these', 'thử mấy việc này'), big: `${n}/${START_STEPS.length}`, unit: L('done', 'xong') });
+  document.querySelectorAll('#h-start [data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === LANG)));
+  const had = document.activeElement?.closest?.('#startList') ? document.activeElement : null, at = had?.id || had?.dataset?.start, typed = $('#startBox')?.value;
+  $('#startList').innerHTML = START_STEPS.map((id, i) => {
+    const s = steps[id], ok = START.done.has(id), open = START.open === id;
+    return `<li><button type="button" class="st-h" data-start="${id}" aria-expanded="${open}" aria-controls="st-${id}"><span class="st-n"${ok ? ' data-ok' : ''}><span aria-hidden="${ok}">${i + 1}</span>${ok ? `<span class="vh">${esc(L('Done', 'Xong'))}</span>` : ''}</span><span>${esc(s.name)}</span>${s.keys ? `<span class="st-k">${kbdKeys(s.keys)}</span>` : ''}</button><div class="st-b" id="st-${id}"${open ? '' : ' hidden'}>${s.body}</div></li>`;
+  }).join('');
+  if (typed) $('#startBox').value = typed;
+  if (at) (document.getElementById(at) || document.querySelector(`#startList [data-start="${at}"]`))?.focus({ preventScroll: true });
+  $('#startFoot').innerHTML = START.simple
+    ? `<p>${esc(all ? L('That is the core. AI spending, habits, the Vault and developer tools are here when you want them.', 'Vậy là đủ dùng. Tiền AI, thói quen, Két và công cụ lập trình có sẵn khi bạn cần.') : L('There is more: AI spending, habits, the Vault, developer tools. It can wait.', 'Còn tiền AI, thói quen, Két, công cụ lập trình. Khi nào cần hãy mở.'))}</p><button type="button" class="btn${all ? ' pri' : ''}" data-start-go="all">${esc(L('Show everything', 'Hiện tất cả'))}</button>`
+    : `<p></p><button type="button" class="btn" data-start-go="home">${esc(L('Back to Overview', 'Về Tổng quan'))}</button>`;
+  startMac();
+}
+function startMac() {
+  const box = $('#startMac'); if (!box || document.body.dataset.tab !== 'start') return;
+  const s = SYS.last; if (!s) { box.innerHTML = `<div><dt>${esc(L('Reading…', 'Đang đọc…'))}</dt><dd>–</dd></div>`; return }
+  const free = s.ram.total ? `${nVi((s.ram.total - s.ram.used) / 1073741824, 1)} GB` : '–';
+  box.innerHTML = [['CPU', `${Math.round(s.cpu.total)}%`], [L('Memory in use', 'Bộ nhớ đang dùng'), `${Math.round(s.ram.percent)}%`], [L('Memory left', 'Bộ nhớ còn'), free]].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+}
+$('#start').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.lang) return pickLang(b.dataset.lang);
+  if (b.dataset.start) { START.open = START.open === b.dataset.start ? '' : b.dataset.start; return startPaint() }
+  if (b.dataset.copyLine) {
+    const i = +b.dataset.copyLine;
+    try { await navigator.clipboard.writeText(startSteps().clip.lines[i]) } catch { return toast(L('Could not copy', 'Không chép được')) }
+    START.copied.add(i); startPaint();
+    if (START.copied.size === 2) $('#startBox').focus();   // the next press goes there
+    return;
+  }
+  if (b.dataset.startGo === 'mac') { startDid('mac'); startSend({ did: 'mac' }); START.open = null; goTab('sys') }
+  if (b.dataset.startGo === 'all') startAll();
+  if (b.dataset.startGo === 'home') goTab('home');
+});
+$('#startSimple').onclick = () => { startSimple(!START.simple); setTab('set') };
+$('#startAgain').onclick = () => { START.open = null; goTab('start') };
+
 /* ================= tabs ================= */
 function setTab(t) {
   if (t === 'habitweek' && themeId() === 'smoke') t = 'habittoday';   // Smoked glass folds the week into Today
@@ -4279,12 +4428,13 @@ function setTab(t) {
   if (t === 'now' || t === 'nowsess') heroAi();
   if (t === 'aiport') aiLoad();
   const grp = TAB_GRP[t] || 'dev';
+  startOpened(t);
   document.body.dataset.grp = grp;
   const mark = (a, on) => on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.querySelectorAll('.nav a').forEach(a => mark(a, a.dataset.grp === grp));
   const setBtn = $('#setBtn');
   mark($('#devBtn'), grp === 'dev'); mark(setBtn, grp === 'set' && setSec !== 'about'); mark($('#aboutBtn'), grp === 'set' && setSec === 'about');
-  document.querySelectorAll('.subnav [data-g]').forEach(a => { a.hidden = a.dataset.g !== grp; if (a.tagName === 'A') mark(a, grp === 'set' ? a.dataset.sec === setSec : a.dataset.tab === t) });
+  document.querySelectorAll('.subnav [data-g]').forEach(a => { a.hidden = a.dataset.g !== grp || startHides(a, t); if (a.tagName === 'A') mark(a, grp === 'set' ? a.dataset.sec === setSec : a.dataset.tab === t) });
   $('#subnavH').textContent = GRP_HEAD[grp][0]; $('#subnav').setAttribute('aria-label', GRP_HEAD[grp][1]);
   if (t === 'json' && J.tab === 'viewer') buildViewer();
   $('#content').scrollTop = 0;
@@ -4293,6 +4443,7 @@ function setTab(t) {
   NOW_VIEW[t] ? nowWake() : nowSleep();
   t === 'habits' ? habitWake() : habitSleep();
   if (t === 'home') homeLoad();
+  if (t === 'start') startPaint();
   if (t !== 'home') cnClose();
   if (t === 'habittoday' || t === 'habitweek') ntLoad();
   if (t === 'menubar') mbLoad();
@@ -7655,8 +7806,8 @@ $('#ytSum').onclick = async () => {
 };
 $('#ytSumCopy').onclick = () => copy($('#ytSumText').textContent, L('summary', 'bản tóm tắt'));
 $('#ytSumSave').onclick = () => ytSave(`# ${YT?.title || ''}\n\n${$('#ytSumText').textContent}\n`, 'md');
-const HASH_TAB = { '#dev': 'dev', '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#characters': 'cast', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#corner': 'home', '#home': 'home', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#notices': 'notice', '#menubar': 'menubar', '#settings': 'set' };
-const TAB_GRP = { dev: 'dev', ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', cast: 'clip', clipset: 'clip', home: 'me', habittoday: 'me', habits: 'me', habitweek: 'me', notice: 'me', menubar: 'me', set: 'set' };
+const HASH_TAB = { '#start': 'start', '#dev': 'dev', '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#characters': 'cast', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#corner': 'home', '#home': 'home', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#notices': 'notice', '#menubar': 'menubar', '#settings': 'set' };
+const TAB_GRP = { dev: 'dev', ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', cast: 'clip', clipset: 'clip', home: 'me', start: 'me', habittoday: 'me', habits: 'me', habitweek: 'me', notice: 'me', menubar: 'me', set: 'set' };
 /* '#corner' was a page of its own for a day; its links land on the Overview. TAB_HASH keeps the last name of a tab. */
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
@@ -7669,7 +7820,7 @@ const tabFromHash = () => (location.hash === '#ai-node' || location.hash === '#a
 /* Rail and column links switch in place and keep the address in step, so a hash that is already current still switches.
    A rail button opens the first page of its group. */
 function goTab(t) { if (setTab(t) === false) return; history.replaceState(null, '', TAB_HASH[t] || '#') }
-document.querySelectorAll('.nav a[data-grp]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); goTab(firstOf(a.dataset.grp)) }));
+document.querySelectorAll('.nav a[data-grp]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); goTab(a.dataset.grp === 'me' ? homeTab() : firstOf(a.dataset.grp)) }));
 /* The terminal is a window of the app: a plain browser has none. */
 const hasTerminal = !!window.webkit?.messageHandlers?.sys;
 const openTerminal = () => window.webkit.messageHandlers.sys.postMessage('terminal');
@@ -7677,6 +7828,7 @@ if (!hasTerminal) $('#subnav [data-ext=terminal]').remove();
 $('#subnav').addEventListener('click', e => {
   const a = e.target.closest('a,button'); if (!a) return;
   e.preventDefault();
+  if (a.id === 'startAll') { startAll(); return }
   if (a.dataset.ext === 'terminal') { openTerminal(); return }
   if (a.dataset.ext === 'activity') { window.webkit?.messageHandlers?.sys?.postMessage('activityMonitor'); return }
   if (a.dataset.sec) { setSec = a.dataset.sec; goTab('set'); return }
@@ -9891,7 +10043,7 @@ function expirePublicIP(s) {
 window.setStats = s => {
   setEase(s.ease);
   const was = SYS.last && memLv(SYS.last);
-  SYS.last = s; expirePublicIP(s);
+  SYS.last = s; expirePublicIP(s); startMac();
   if (HEALTH && was !== memLv(s) && document.body.dataset.tab === 'health') healthPaint(HEALTH);   // the two pages never disagree on memory
   $('#ngSys').hidden = false;
   // Which Mac, and how long it has been on. Cores and memory are in the drawing; the full list is the tooltip.
@@ -10644,6 +10796,7 @@ async function appSend(body) {
   $('#permNav').innerHTML = n ? `<span class="pv review" title="${esc(say)}">${n}</span>` : '';
   railBadgeOn($('#aboutBtn'), 0, s.update ? 1 : 0, [L(`Version ${s.update} is out`, `Có bản ${s.update}`)]);
   $('#updNav').innerHTML = s.update ? `<span class="pv review" title="${esc(L(`Version ${s.update} is out`, `Có bản ${s.update}`))}">1</span>` : '';
+  startRail();
   appPaint();
   return s;
 }
@@ -10665,6 +10818,7 @@ function appPaint() {
   if (setSec === 'lab') return labPaint();
   if (setSec === 'perm') return permPaint();
   if (setSec !== 'app') return;
+  $('#startSimple').setAttribute('aria-checked', String(START.simple));
   const s = appState, title = L('Settings', 'Cài đặt'), label = L('General', 'Chung');
   if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
   heroSet('set', { title, label, big: s.server ? L('NOW on', 'NOW bật') : L('NOW off', 'NOW tắt'), word: true, subs: [] });
@@ -11904,7 +12058,7 @@ function homeOpen() {
   if (!habitBridge()) return;
   if (document.body.dataset.tab === 'aiport' && (aiNodeDirty() || aiEditDirty() || aiKeyDirty() || aiModelsDirty())) return;
   if (!palEl.hidden) palClose(false);
-  homeEdit = false; goTab('home');
+  homeEdit = false; START.open = null; goTab(homeTab());
 }
 function homeAct(id, act) {
   const shown = homeTiles.filter(t => HOME[t[0]].here()), i = shown.findIndex(t => t[0] === id), t = shown[i], w = HOME[id];
@@ -12204,7 +12358,7 @@ $('#mbBody').addEventListener('click', async e => {
 setInterval(() => { if (nowPanel && document.body.dataset.tab === 'menubar') mbLoad() }, 3000);
 
 /* The panel opens on the Overview; Dev is a click away. */
-{ const t = tabFromHash() || (habitBridge() ? 'home' : 'dev'); const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) || (g === 'me' && !habitBridge()) ? 'dev' : t) }
+{ const t = tabFromHash() || (habitBridge() ? homeTab() : 'dev'); const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) || (g === 'me' && !habitBridge()) ? 'dev' : t) }
 $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) { $('#navVault').remove(); $('#navCast').remove() }
 if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navNotice').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }

@@ -27,7 +27,11 @@ enum Permissions {
         }
     }
 
+    /// A trial or a picture answers in place of macOS, and nothing is asked. nil in the app.
+    nonisolated(unsafe) static var pretend: ((PermKind) -> PermState)?
+
     static func state(_ kind: PermKind) -> PermState {
+        if let pretend { return pretend(kind) }
         switch kind {
         // AX trust is the truth: reading what a button says needs it, and it is read live. (Paster also accepts the
         // post-event answer, which macOS caches for the life of the process.)
@@ -89,6 +93,7 @@ enum Permissions {
     /// One click on a "Grant…" button anywhere. `done` runs on the main thread once macOS has answered (or System
     /// Settings is open).
     static func request(_ kind: PermKind, done: @escaping () -> Void = {}) {
+        if pretend != nil { if state(kind) != .ask { done() }; return }   // not answered yet
         let finish = { DispatchQueue.main.async { refresh { onChange(); done() } } }
         switch PermRules.step(state(kind)) {
         case .none:
@@ -124,6 +129,44 @@ enum Permissions {
         request(kind) { MainActor.assumeIsolated { done(granted(kind)) } }
     }
 
+    // MARK: A grant that no longer counts
+
+    /// macOS ties Accessibility to the app's signature: after a change of signature the switch still looks on, and does
+    /// nothing. The signature it was granted to is noted while it works, so the card can tell this from "never allowed".
+    private static let madeForKey = "permissions.madeFor"
+    private static let signature: String? = {
+        var me: SecCode?, still: SecStaticCode?, rule: SecRequirement?, text: CFString?
+        guard SecCodeCopySelf([], &me) == errSecSuccess, let me,
+              SecCodeCopyStaticCode(me, [], &still) == errSecSuccess, let still,
+              SecCodeCopyDesignatedRequirement(still, [], &rule) == errSecSuccess, let rule,
+              SecRequirementCopyString(rule, [], &text) == errSecSuccess else { return nil }
+        return text as String?
+    }()
+
+    static func noteGrant() {
+        guard pretend == nil, AXIsProcessTrusted(), let signature else { return }
+        UserDefaults.standard.set(signature, forKey: madeForKey)
+    }
+
+    static func how(_ kind: PermKind) -> PermHow {
+        let s = state(kind)
+        let old = kind == .accessibility && PermAsk.stale(madeFor: UserDefaults.standard.string(forKey: madeForKey), now: signature, on: s == .on)
+        return PermAsk.how(kind, s, stale: old)
+    }
+
+    /// Clears this app's own old line in Accessibility, so that macOS asks afresh. Only on the person's press.
+    static func startOver(done: @escaping () -> Void) {
+        guard pretend == nil, let me = Bundle.main.bundleIdentifier else { return done() }
+        DispatchQueue.global(qos: .userInitiated).async {
+            AppControl.exec("/usr/bin/tccutil", ["reset", "Accessibility", me])
+            DispatchQueue.main.async {
+                UserDefaults.standard.removeObject(forKey: madeForKey)
+                UserDefaults.standard.removeObject(forKey: askedKey + PermKind.accessibility.rawValue)
+                request(.accessibility, done: done)
+            }
+        }
+    }
+
     static func openSettings(_ kind: PermKind) {
         let pane = switch kind {
         case .accessibility: "com.apple.preference.security?Privacy_Accessibility"
@@ -153,7 +196,7 @@ enum Permissions {
         watchers[kind] = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { t in
             let finish = { t.invalidate(); watchers[kind] = nil }
             if kind == .notifications { refresh() }
-            if granted(kind) { finish(); onChange(); onGranted(kind) } else if Date() > until { finish() }
+            if granted(kind) { finish(); noteGrant(); onChange(); onGranted(kind) } else if Date() > until { finish() }
         }
     }
 

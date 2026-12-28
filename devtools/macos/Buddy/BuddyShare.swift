@@ -130,16 +130,14 @@ import CryptoKit
 
     /// The send shortcut: the files selected in Finder when Finder is in front, else a file picker.
     func quickSend() {
-        if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder" {
-            switch Self.finderSelection() {
-            case .files(let urls): return send(urls)
-            case .denied:
-                company?.say(L("Finder did not answer", "Finder chưa cho đọc"),
-                    L("Allow Dev Buddy for Finder in System Settings › Privacy & Security › Automation, or pick the file here.",
-                      "Cho phép Dev Buddy với Finder trong System Settings › Privacy & Security › Automation, hoặc chọn file ở đây."))
-            case .none: break
-            }
+        guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder" else { return pickFiles() }
+        PermissionCard.shared.need(.sendFile, instead: { [weak self] in self?.pickFiles() }) { [weak self] o in
+            guard o.ok else { return }   // the card's other button opens the picker
+            if case .files(let urls) = Self.finderSelection() { self?.send(urls) } else { self?.pickFiles() }
         }
+    }
+
+    private func pickFiles() {
         let p = NSOpenPanel()
         p.allowsMultipleSelection = true; p.canChooseDirectories = true; p.canChooseFiles = true
         p.prompt = L("Send", "Gửi")

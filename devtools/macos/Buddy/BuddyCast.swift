@@ -160,10 +160,15 @@ enum BuddyCharacter: String, CaseIterable {
         return solid ? Beat.smooth(mood, t) : Beat.at(mood, t)
     }
 
+    /// What its own little acts do to its face.
+    func mannered(_ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ beat: Double) -> (FaceParams, [CGVector]) {
+        self == .archi ? SolidArchi.manner(mood, p, gaze, beat) : (p, gaze)
+    }
+
     /// Body and face in one: a solid character turns its head, so the two cannot be drawn apart. Without a graphics
     /// processor it falls back to the flat drawing.
     func drawWhole(_ pen: BuddyPen, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double, _ beat: Double = 0) {
-        let (p, gaze) = self == .archi ? SolidArchi.manner(mood, p, gaze, beat) : (p, gaze)
+        let (p, gaze) = mannered(mood, p, gaze, beat)
         if solid, let model = Buddy3D.model(self), model.draw(pen, self, mood, p, gaze, blink, beat) {
             if p.rest > 0.4 { snore(pen, CGFloat(p.rest)) }
             return

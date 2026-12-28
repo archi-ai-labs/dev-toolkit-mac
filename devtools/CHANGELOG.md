@@ -9,6 +9,39 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.33.0] — 2026-12-28
+
+A simple start for somebody new, one clear card when a permission is missing, a menu bar item that closes the panel with one
+click, and solid characters that cost less to draw.
+
+### Added
+
+- **A start for somebody new.** The first launch opens on four things to try for real: paste something you copied earlier,
+  translate in any app, see how the Mac is doing, open Dev Buddy from anywhere. Each is ticked when you have done it. Only
+  the Mac, the clipboard and the settings that matter show beside it; **Show everything** brings out the rest, and a page
+  opened from search stays. Settings › General has both: only the basic pages, and the start again. It starts in Vietnamese
+  when the Mac does. If you had Dev Buddy before, nothing changes and nothing is hidden.
+- **One card when a permission is missing**, where you press: what the feature needs, why, what works without it, and one
+  button. It leads to macOS's question, or to the right page of System Settings when you refused before, or renews a
+  permission given to an older copy of the app. It notices the switch by itself.
+
+### Changed
+
+- Nothing asks for a permission at launch, and the first launch no longer opens on the permissions.
+- After **Not now**, what works without the permission goes on, with one small line instead of the card: ⌘⇧V still copies,
+  sending a file still lets you pick one, news still waits in Dev Buddy. The card returns only when you ask for it.
+- **Archi and Cat 3D cost less to draw.** Their pictures now stay on the graphics processor all the way to the screen, shadow and
+  colours included, and look the same. Archi's little acts while it stands about come less often, after rests of 12 to 29 seconds
+  instead of always 10, and its slow ones (the breath, looking over the shoulders, fists on the hips) take 20 pictures a second
+  instead of 30. Standing about, drawing Archi takes about half of the processor time it did or less. A touch, a poke, a drag and
+  the lightning are as quick as before.
+
+### Fixed
+
+- ⌘⇧V with "paste for me" on but Accessibility missing no longer copies without a word.
+- **A click on the menu bar item closes the panel for good.** With a slow press, or over screen sharing, the same click opened it
+  again at once.
+
 ## [1.32.0] — 2026-12-28
 
 A light terminal of its own for servers and logs, two solid characters, a companion that runs after the pointer, notifications you

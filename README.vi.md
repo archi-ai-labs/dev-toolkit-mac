@@ -31,9 +31,8 @@ Cần máy Mac chip Apple (M1 trở lên) và macOS 26 trở lên. Xem ở  › 
 
    Lệnh tải bản mới nhất, kiểm file, đặt **Dev Buddy** vào `~/Applications` rồi mở lên. Không cần Xcode, không hỏi mật khẩu. Xong thì Terminal ghi `Done. Dev Buddy … is open in the menu bar`.
 3. **Tìm icon:** góc trên bên phải màn hình, trên thanh menu. Bảng Dev Buddy tự mở.
-4. **Đổi sang tiếng Việt** (app mặc định tiếng Anh): Settings › Language.
-5. **Cấp quyền Trợ năng:** lần đầu bảng mở ở **Cài đặt › Chung**. Bấm **Cấp quyền…** (hoặc **Mở Cài đặt hệ thống…**), rồi bật **Dev Buddy** trong cửa sổ macOS mở ra. Quyền này để tự dán và đọc chữ đang bôi đen.
-6. **Bật nhân vật nổi** (tuỳ chọn): **Cài đặt › Thử nghiệm**.
+4. **Thử bốn việc:** lần đầu bảng mở ở **Bắt đầu** (góc trên bên phải đổi được Tiếng Việt, English). Việc nào cần quyền thì một thẻ nhỏ nói cần gì, vì sao, kèm một nút. **Hiện tất cả** đưa ra các trang còn lại.
+5. **Bật nhân vật nổi** (tuỳ chọn): **Cài đặt › Thử nghiệm**.
 
 Lệnh báo lỗi thì xem dòng cuối:
 
@@ -66,7 +65,9 @@ Mỗi ngày một lần, bản tải về hỏi GitHub danh sách bản phát h�
 
 ## Lần chạy đầu
 
-Bảng tự mở. Lần đầu, nó mở ở **Cài đặt › Chung**, nơi bạn cấp quyền và bật được "Mở cùng macOS".
+Bảng tự mở ở **Bắt đầu**: bốn việc để thử, bên cạnh chỉ có các trang cơ bản. **Hiện tất cả** ở cuối cột trái đưa ra phần còn lại; Cài đặt › Chung có cả công tắc này lẫn nút xem lại phần bắt đầu. "Mở cùng macOS" cũng ở đó.
+
+Lúc mở app không hỏi quyền nào. Bấm vào thứ cần quyền thì mới có thẻ hỏi, và thẻ nói rõ chưa cho phép thì vẫn làm được gì:
 
 - **Trợ năng:** tự dán và đọc chữ đang bôi đen.
 - **Ghi màn hình:** chỉ khi bạn bật giao việc cho [nhân vật nổi](#nhân-vật-nổi-thử-nghiệm). Không phần nào khác dùng quyền này.
@@ -77,7 +78,7 @@ Bảng tự mở. Lần đầu, nó mở ở **Cài đặt › Chung**, nơi b�
 Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
 
 - **Dịch bằng Claude Haiku** cần API key Anthropic của bạn. Nhập ở Dev Buddy › Kho › Cài đặt; key được cất trong Keychain của macOS, không bao giờ nằm trong file. Chỉ đoạn chữ bạn bôi đen được gửi lên Anthropic. Bộ dịch Apple Translation chạy offline, không cần key.
-- **Ngôn ngữ:** mặc định tiếng Anh; đổi sang tiếng Việt ở Settings › Language.
+- **Ngôn ngữ:** tiếng Việt nếu máy đang để tiếng Việt, không thì tiếng Anh; đổi ngay ở trang Bắt đầu hoặc Settings › Language.
 
 ## Mở, thoát, tắt hẳn
 

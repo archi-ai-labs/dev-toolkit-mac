@@ -9,6 +9,12 @@ func check(_ ok: Bool, _ what: String, line: UInt = #line) {
 }
 typealias Look = MenuBarLook
 
+// MARK: The click that shuts the panel
+
+check(IconPress.shutThePanel(closing: 100.02, pressed: 100) && IconPress.shutThePanel(closing: 99.98, pressed: 100), "shut by this very press, however long it is held: stays shut")
+check(!IconPress.shutThePanel(closing: 99, pressed: 100), "shut a moment before: the next click opens it")
+check(!IconPress.shutThePanel(closing: nil, pressed: 100), "never open yet: the first click opens it")
+
 // MARK: Kept
 
 let name = "devtools.menubar-test", d = UserDefaults(suiteName: name)!

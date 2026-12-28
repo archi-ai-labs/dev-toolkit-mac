@@ -407,6 +407,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         NSApp.servicesProvider = BuddyService(buddy: buddy)
         NSUpdateDynamicServices()
         AppSettings.seedDefaults()
+        FirstRun.look()
         if !AppControl.isTestCopy { AISpend.shared.begin() }   // counting starts today, not with the first question
         buildMainMenu()
         if !AppControl.isTestCopy {
@@ -440,9 +441,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.addScriptMessageHandler(HealthBridge(), contentWorld: .page, name: "health")
         ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
         let appBridge = AppControlBridge()
-        Permissions.onGranted = { [weak self] _ in self?.openPermissions(via: "granted") }
+        Permissions.onGranted = { [weak self] _ in if !PermissionCard.shared.saysSo { self?.openPermissions(via: "granted") } }
+        PermissionCard.shared.onWait = { [weak self] in self?.closePopover(reason: "permission") }
+        Permissions.noteGrant()
         Permissions.onChange = { [weak self] in self?.web?.evaluateJavaScript("window.appLoad && appLoad()") }
         Permissions.unlockKeys = { AiVaultPush.pushSaved(quiet: false) }   // one click: Touch ID once for all of them
+        appBridge.onStart = { [weak self] in self?.installPageScripts(now: false) }   // a page made again starts from what is kept now
+        clipController.onShortcut = { [weak self] in self?.holdStart() }
+        clipController.onDid = { [weak self] in self?.did($0.rawValue) }
         appBridge.onNotice = { [weak self] in self?.setNotice($0, $1) }
         appBridge.onNoticeOpen = { [weak self] e in self?.openNotice(id: e.id, category: e.category, session: e.session, via: "history") }
         appBridge.onServer = { [weak self] on, done in self?.setServer(on, done) ?? done(false) }
@@ -599,7 +605,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         Release.startChecking()
         // Someone opened the app: show the panel, or a launch looks like nothing happened. Silent at login.
         if AppControl.openedByPerson() {
-            if AppControl.takeSetupTurn() { runInPage("setSec = 'perm'; goTab('set')") }
             showWhenLoaded = true
         }
     }
@@ -620,7 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     /// Scripts that run before each page's own code: the clipboard bridge and the display language.
     /// Re-installed on a language change, then the pages reload and pick the new value up.
-    func installPageScripts() {
+    func installPageScripts(now: Bool = true) {
         let lang = Lang.current.rawValue
         let theme = AppSettings.load().theme
         let themeJS = (theme != nil && AppSettings.themes.contains(theme!)) ? "window.APP_THEME = '\(theme!)';" : ""
@@ -632,9 +637,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
           }});
           window.APP_LANG = '\(lang)'; document.documentElement.lang = '\(lang)';
           \(themeJS)
+          window.APP_START = \(FirstRun.js);
           window.APP_HOTKEYS = \(Self.hotkeyJSON());
           """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        installNowScripts(force: true)
+        installNowScripts(force: now)
     }
 
     /// The buddy the NOW overview shows, as drawn for its last install (nil: not drawn yet).
@@ -869,6 +875,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     @objc func restartNowServer() { NowClient.restartServer { [weak self] in self?.refreshNowBadge() } }
 
     /// The NOW tab holds a live connection that keeps the server scanning; drop it while the panel is closed.
+    func popoverWillClose(_ n: Notification) { popoverClosingAt = ProcessInfo.processInfo.systemUptime }
     func popoverDidClose(_ n: Notification) {
         logPopoverClose()
         TermWindow.panelShut()
@@ -1179,7 +1186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             let on = param("on") == "1"
             if on, !NoticeKind.all() { setNotice(nil, true) }   // that page has only this one switch
             setNotice(.waiting, on)
-            if param("on") == "1", Permissions.state(.notifications) == .ask { Permissions.request(.notifications) }
+            if on { PermissionCard.shared.need(.notices) { _ in } }
         case ("now", "claude-login"):
             // The quota note's button when the Claude Code token expired: open Terminal running `claude`,
             // which refreshes the token. Only this fixed command; the page cannot pass one in.
@@ -1511,7 +1518,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func applicationWillBecomeActive(_ n: Notification) { TermWindow.notePlace() }
 
     @objc func clicked(_ sender: NSStatusBarButton) {
-        if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
+        if NSApp.currentEvent?.type == .rightMouseUp { return showMenu() }
+        let pressed = ProcessInfo.processInfo.systemUptime - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
+        if IconPress.shutThePanel(closing: popoverClosingAt, pressed: pressed) { return }
+        toggle()
     }
 
     private var vaultReady = false
@@ -1532,6 +1542,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
 
+    private var holding: Timer?
+    /// A shortcut tried on the start page opens a window that takes the keyboard, which would close the panel and the
+    /// text to try it on. There the panel stays until that window is gone, then has the keyboard again.
+    private func holdStart() {
+        guard popover.isShown, popoverTabs.last == "start" else { return }
+        popover.behavior = .applicationDefined
+        let from = Date()
+        holding?.invalidate()
+        holding = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self else { return t.invalidate() }
+                let key = NSApp.keyWindow, panel = self.web?.window
+                if self.popover.isShown, Date().timeIntervalSince(from) < 0.6 || (key != nil && key !== panel) { return }
+                t.invalidate(); self.holding = nil
+                if !PopupRoom.shared.busy { self.popover.behavior = .transient }
+                if self.popover.isShown, NSApp.isActive { panel?.makeKey() }
+            }
+        }
+    }
+
+    /// One of the start page's things was done for real, on that page or anywhere else.
+    func did(_ what: String) {
+        guard FirstRun.did(what) else { return }
+        installPageScripts(now: false)
+        web?.evaluateJavaScript("window.startDid && startDid('\(what)')")
+    }
+
     func toggle(via: String = "icon") {
         if popover.isShown { closePopover(reason: via) } else { show(via: via, home: true) }
     }
@@ -1541,6 +1578,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     private var popoverVia = ""
     private var popoverTabs: [String] = []
     private var popoverCloseReason: String?
+    private var popoverClosingAt: Double?   // IconPress
 
     /// Closes the popover and records why. Closing by clicking outside or Esc has no call site: "outside".
     func closePopover(reason: String) {
@@ -1965,7 +2003,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &key)
             guard key.signature == OSType(0x44455654) else { return OSStatus(eventNotHandledErr) }
             let me = Unmanaged<AppDelegate>.fromOpaque(ctx!).takeUnretainedValue()
-            DispatchQueue.main.async { me.toggle(via: "hotkey") }
+            DispatchQueue.main.async { me.toggle(via: "hotkey"); if me.popover.isShown { me.did("open") } }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
         _ = registerOpen(HotkeyPrefs.binding(HotkeyPrefs.open))

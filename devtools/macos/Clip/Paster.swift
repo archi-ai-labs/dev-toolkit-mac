@@ -7,7 +7,10 @@ import Carbon.HIToolbox
 enum Paster {
     /// Read live on every call. `CGPreflightPostEventAccess()` alone is cached for the life of
     /// the process, so a permission granted while the app runs was only seen after a restart.
-    static var hasPermission: Bool { AXIsProcessTrusted() || CGPreflightPostEventAccess() }
+    static var hasPermission: Bool {
+        if let pretend = Permissions.pretend { return pretend(.accessibility) == .on }
+        return AXIsProcessTrusted() || CGPreflightPostEventAccess()
+    }
 
     /// Shows the system prompt (only once per app identity; afterwards use Settings).
     @discardableResult

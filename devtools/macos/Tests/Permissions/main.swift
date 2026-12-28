@@ -85,5 +85,47 @@ Lang.override = .en
 let en = PermGroup.allCases.map { [$0.name, $0.about] } + PermKind.allCases.map { [$0.name] }
 check(zip(vi, en).allSatisfy { zip($0, $1).allSatisfy { $0 != $1 && !$0.isEmpty && !$1.isEmpty } }, "every group and permission is named in both languages")
 
+// MARK: The card (Tools/PermissionAsk.swift)
+
+for u in PermUse.allCases {
+    let words = { [u.title, u.why, u.still, u.ready("⌘⇧V"), u.instead ?? "-"] }
+    let e = words(); Lang.override = .vi; let v = words(); Lang.override = .en
+    check(zip(e, v).allSatisfy { ($0 != $1 || $0 == "-") && !$0.isEmpty && !$1.isEmpty }, "\(u): the card is written in both languages")
+    check(!u.kinds.isEmpty && !u.icon.isEmpty, "\(u) needs something")
+}
+check(Set(PermUse.allCases.flatMap(\.kinds)) == Set(PermKind.allCases), "every permission has a feature whose card asks for it")
+
+let nothing: (PermKind) -> PermState = { _ in .ask }, everything: (PermKind) -> PermState = { _ in .on }
+check(PermUse.allCases.allSatisfy { PermAsk.answer($0, everything, later: Set(PermUse.allCases)) == .go }, "allowed: no card, whatever was said before")
+check(PermUse.allCases.allSatisfy { PermAsk.answer($0, nothing, later: []) == .card }, "first press without it: the card")
+check(PermUse.allCases.filter { PermAsk.answer($0, nothing, later: Set(PermUse.allCases)) == .quiet } == [.paste, .vaultPaste, .sendFile, .notices], "after not now: what works without it goes on quietly")
+check(PermAsk.answer(.vaultPaste, nothing, later: [.paste]) == .card, "not now is for one feature")
+check(PermAsk.answer(.voice, { $0 == .microphone ? .on : .off }, later: []) == .card, "one of two is not enough")
+
+check(PermAsk.stale(madeFor: "a", now: "b", on: false), "granted to another signature")
+check(!PermAsk.stale(madeFor: "a", now: "a", on: false) && !PermAsk.stale(madeFor: nil, now: "b", on: false) && !PermAsk.stale(madeFor: "a", now: "b", on: true) && !PermAsk.stale(madeFor: "a", now: nil, on: false), "switched off by hand, never known, working, unsigned: not that")
+check(PermAsk.how(.accessibility, .off, stale: true) == .stale && PermAsk.how(.screen, .off, stale: true) == .settings && PermAsk.how(.microphone, .ask, stale: false) == .ask && PermAsk.how(.accessibility, .on, stale: true) == .on, "what one press does")
+
+var has: [PermKind: PermHow] = [:]
+let how: (PermKind) -> PermHow = { has[$0] ?? .ask }
+// Two of macOS's questions, one press.
+var f = PermFlow(.voice, how)
+check(f.press()?.kind == .microphone && f.stage == .waiting(.microphone), "the microphone first")
+check(f.read(how) == nil && f.stage == .waiting(.microphone), "nothing new: goes on waiting")
+has[.microphone] = .on
+check(f.answered(.microphone, how)?.kind == .speech && f.stage == .waiting(.speech), "allowed: the next one, without another press")
+has[.speech] = .settings
+check(f.read(how) == nil && f.answered(.speech, how) == nil && f.stage == .ask && f.next?.how == .settings, "refused: back to the card, which now leads to System Settings")
+check(f.press()?.how == .settings && f.answered(.speech, how) == nil && f.stage == .waiting(.speech), "System Settings open: waits for the switch")
+has[.speech] = .on
+check(f.read(how) == nil && f.stage == .ready, "the switch: ready")
+// Accessibility has no yes or no of its own: the answer to macOS's box is the switch.
+has = [:]; f = PermFlow(.paste, how); _ = f.press(); has[.accessibility] = .settings
+check(f.answered(.accessibility, how) == nil && f.stage == .waiting(.accessibility), "Accessibility: asked is not refused")
+has = [.screen: .on]; f = PermFlow(.tasks, how)
+check(f.press()?.kind == .accessibility, "what is allowed already is not asked again")
+has = [.screen: .on, .accessibility: .on]
+check(PermFlow(.tasks, how).stage == .ready, "nothing missing: ready at once")
+
 print(failures == 0 ? "Permission tests: \(checks) passed" : "Permission tests: \(failures) of \(checks) FAILED")
 exit(failures == 0 ? 0 : 1)

@@ -1,5 +1,13 @@
 import Foundation
 
+/// A click on the item while the panel is open. macOS shuts the panel as the button goes down; the click counts as it comes up,
+/// and with a slow press (or over screen sharing) the panel is gone by then, so the same click would open it again.
+enum IconPress {
+    /// `closing`: when the panel last began to shut. `pressed`: when the button went down. Both in seconds of uptime.
+    /// A little slack, as the two clocks are read a moment apart.
+    static func shutThePanel(closing: Double?, pressed: Double) -> Bool { closing.map { $0 >= pressed - 0.05 } ?? false }
+}
+
 /// What Dev Buddy's item in the menu bar shows (Personal › Menu bar): an icon, and the parts beside it, each in a style of
 /// its own. Any mix works. The order of the parts is fixed.
 struct MenuBarLook: Equatable {
