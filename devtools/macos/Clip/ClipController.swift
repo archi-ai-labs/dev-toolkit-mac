@@ -288,7 +288,7 @@ final class ClipController: NSObject {
             copyLangs = copyLangs.filter { $0 != lang } + (on ? [lang] : [])
         }
         else if let text = body["tryCopy"] as? String, text.count < 500 {
-            copySeen += 1; showCopy(.translate, text, [], BadgeNote(symbol: CopyKind.plain.symbol, head: text), nil, app: "")
+            copySeen += 1; showCopy(.translate, text, [], BadgeNote(symbol: CopyKind.plain.symbol, head: text), nil, CopyFact(count: watcher.count), app: "")
         }   // the start page's sentence, copied on that page
         else if body["grant"] != nil { grantAccessibility() }
         else if let e = body["engine"] as? String, let picked = TranslateEngine(rawValue: e) {
@@ -421,7 +421,7 @@ final class ClipController: NSObject {
     /// It translates only when that is pressed (cloud models then get the text), never reaches the clip history,
     /// and otherwise sends nothing over the network. Logs a `selection` event: kind and size, never the text.
     private func selectionChanged(_ text: String) {
-        guard text != badge.shownText else { return }
+        guard text != badge.shownText, !badge.isEditing else { return }
         let decoded = SelectionDecode.decode(text, disabled: decodeRulesOff)
         let offer = decoded.flatMap { TranslateOffer.text(source: text, decoded: $0.copy, target: targetLang.rawValue) }
         UsageLog.shared.log("selection", [
@@ -467,7 +467,7 @@ final class ClipController: NSObject {
         let mine = copySeen, app = NSWorkspace.shared.frontmostApplication, ours = isOurs(app)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self, mine == self.copySeen, self.watcher.isStill(count) else { return }
-            self.look(types, text, app: app?.bundleIdentifier ?? "", ours: ours)
+            self.look(types, text, count, app: app?.bundleIdentifier ?? "", ours: ours)
         }
     }
 
@@ -481,7 +481,8 @@ final class ClipController: NSObject {
     }
 
     /// Whatever has something to say about a copy speaks here, one at a time: the warning, the button, else the buddy.
-    private func look(_ types: [String], _ text: String?, app: String, ours: Bool) {
+    private func look(_ types: [String], _ text: String?, _ count: Int, app: String, ours: Bool) {
+        guard !badge.isEditing else { return }   // it asks when it is saved
         let files = types.contains("public.file-url") ? watcher.files() : []
         var key = Hasher(); key.combine(text); key.combine(files)
         guard copyTwice.isNew(key.finalize(), at: ProcessInfo.processInfo.systemUptime) else { return }
@@ -493,34 +494,57 @@ final class ClipController: NSObject {
             return
         }
         let picture = text == nil && files.isEmpty && types.contains { ["public.tiff", "public.png"].contains($0) } ? watcher.pictureSize() : nil
+        present(text, files, picture, decoded, CopyFact(count: count, rich: PasteboardWatcher.isRich(types)), app: app)
+    }
+
+    /// What the card has to know about the copy besides the text.
+    private struct CopyFact {
+        /// Its place in the pasteboard's count: another number there means that something else was copied since.
+        var count: Int
+        var rich = false
+        /// Holds a secret, or could not be told: not edited here.
+        var hidden = false
+        /// It was corrected on the card, or the card is back from there: it shows whatever the habit is.
+        var edited = false, again = false
+        var lostStyle = false
+    }
+
+    private func present(_ text: String?, _ files: [URL], _ picture: (Int, Int)?, _ decoded: Decoded?, _ fact: CopyFact, app: String) {
         // Looking for secrets in a long text takes a tenth of a second: not on the main thread.
         let mine = copySeen, sendable = canSend(), target = targetLang.rawValue
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let kind = CopyRules.offer(text: text, files: files.count, canSend: sendable, decoded: decoded, target: target) ?? .plain
             let head = !files.isEmpty ? files.prefix(3).map(\.lastPathComponent).joined(separator: ", ") + (files.count > 3 ? " +\(files.count - 3)" : "")
                 : text.map { CopySecret.shown($0) } ?? picture.map { L("Picture \($0.0) × \($0.1)", "Ảnh \($0.0) × \($0.1)") } ?? ""
-            DispatchQueue.main.async { MainActor.assumeIsolated {
+            var fact = fact
+            fact.hidden = text.map { $0.utf8.count > CopyRules.maxBytes || CopySecret.isHidden($0) } ?? true
+            DispatchQueue.main.async { [fact] in MainActor.assumeIsolated {
                 guard let self, mine == self.copySeen, !head.isEmpty else { return }   // something newer was copied meanwhile
                 let symbol = !files.isEmpty ? "doc" : picture != nil ? "photo" : head.contains(CopySecret.dots) ? "lock" : CopyKind.plain.symbol
-                self.showCopy(kind, text ?? "", files, BadgeNote(symbol: symbol, head: head), decoded, app: app)
+                self.showCopy(kind, text ?? "", files, BadgeNote(symbol: symbol, head: head), decoded, fact, app: app)
             } }
         }
     }
 
-    private func showCopy(_ wanted: CopyKind, _ text: String, _ files: [URL], _ note: BadgeNote, _ decoded: Decoded?, app: String) {
+    private func showCopy(_ wanted: CopyKind, _ text: String, _ files: [URL], _ note: BadgeNote, _ decoded: Decoded?, _ fact: CopyFact, app: String) {
+        guard !badge.isEditing else { return }
         // Said already by the panel that opened on it.
         if !text.isEmpty, translatePanel.isShowing, translatePanel.currentSource == text { return }
         let wanted = wanted == .reverse && copyLangs.isEmpty ? .plain : wanted
         // Closed by hand too often here: first without the result, then not at all.
         guard let kind = [wanted, .plain].first(where: { kind in
             var habit = copyMemory.habit(kind, app)
+            if fact.edited || fact.again { return true }
             let shows = app.isEmpty || habit.shows()
             if !app.isEmpty { copyMemory.keep(habit, kind, app) }
             if !shows { UsageLog.shared.log("copy.quiet", ["kind": kind.rawValue, "app": app]) }
             return shows
         }) else { return }
 
+        let bare = note
         var note = note, parts: [BadgePart] = []
+        if fact.edited { note.done = L("Changed: ⌘V pastes this", "Đã sửa: ⌘V dán bản này") + (fact.lostStyle ? L(", without formatting", ", không còn định dạng") : "") }
+        if !text.isEmpty, files.isEmpty, !fact.hidden { note.edit = { [weak self] in self?.editCopy(kind, text, bare, decoded, fact, app: app) } }
         let press = Self.copyPart(kind) { [weak self] in
             switch kind {
             case .translate: self?.onDid?(.translate); self?.translateText(text)
@@ -557,6 +581,57 @@ final class ClipController: NSObject {
         }
         UsageLog.shared.log("copy.shown", ["kind": kind.rawValue, "app": app])
         if here { translateInCard(text, note, from: from, to: to) }
+    }
+
+    /// Corrects the copied text on the card, before it is pasted. The clipboard changes only when it is saved.
+    private func editCopy(_ kind: CopyKind, _ text: String, _ note: BadgeNote, _ decoded: Decoded?, _ fact: CopyFact, app: String) {
+        cardTurn += 1   // a translation on its way has no card to come to
+        var count = fact.count, before: PasteboardWatcher.Snapshot?
+        func log(_ how: String) { UsageLog.shared.log("copy.edit", ["app": app, "outcome": how]) }
+
+        func cancel(_ how: String) {
+            log(how)
+            // ⌘X and ⌘C in the field used the clipboard: what was on it comes back.
+            if let before, watcher.isStill(count) { watcher.restore(before); count = watcher.count }
+            badge.endEdit("dismissed")
+            guard watcher.isStill(count) else { return }
+            var fact = fact
+            fact.count = count; fact.again = true
+            showCopy(kind, text, [], note, decoded, fact, app: app)
+        }
+        func save(_ new: String, over: Bool = false) {
+            if new.utf16.elementsEqual(text.utf16) { return cancel("same") }   // nothing is written: its formatting stays
+            guard new.contains(where: { !$0.isWhitespace }) else { return badge.tell(L("Nothing to paste yet", "Chưa có chữ để dán"), buttons()) }
+            guard over || watcher.isStill(count) else {
+                return badge.tell(L("Something else was copied meanwhile", "Vừa có thứ khác được chép"), [
+                    BadgePart(title: L("Use my text", "Dùng bản sửa"), look: .accent, about: L("Put the corrected text on the clipboard instead", "Đưa bản sửa vào clipboard thay cho thứ mới"), outcome: "used", stays: true) { [weak self] in
+                        if let new = self?.badge.edited { save(new, over: true) }
+                    },
+                    BadgePart(title: L("Keep the new copy", "Giữ thứ mới"), about: L("Leave the clipboard as it is and close", "Để nguyên clipboard và đóng"), outcome: "dismissed", stays: true) { cancel("newer") },
+                ])
+            }
+            log("saved")
+            badge.endEdit("used")
+            store.push(text); store.push(new)   // the original right under it, to go back to
+            watcher.write(new)   // not seen as a copy
+            copySeen += 1
+            onChange?()
+            let decoded = new.utf8.count <= CopyRules.maxBytes ? SelectionDecode.decode(new, disabled: decodeRulesOff) : nil
+            present(new, [], nil, decoded, CopyFact(count: watcher.count, edited: true, lostStyle: fact.rich || (fact.edited && fact.lostStyle)), app: app)
+        }
+        func buttons() -> [BadgePart] {
+            [BadgePart(icon: BadgePart.symbol("return"), title: L("Save", "Lưu"), look: .accent, about: L("Save: ⌘V pastes it", "Lưu: ⌘V dán bản này"), outcome: "used", stays: true) { [weak self] in
+                if let new = self?.badge.edited { save(new) }
+             },
+             BadgePart(title: L("Cancel", "Huỷ"), about: L("Leave the clipboard as it was", "Để clipboard như cũ"), outcome: "dismissed", stays: true) { cancel("cancelled") }]
+        }
+        badge.edit(text, hint: fact.rich ? L("Saving drops the formatting", "Lưu sẽ bỏ định dạng") : nil, buttons(), usesClipboard: { [weak self] act in
+            guard let self else { return act() }
+            let mine = self.watcher.isStill(count)
+            if mine, before == nil { before = self.watcher.snapshot() }
+            act()
+            if mine { count = self.watcher.count; self.watcher.resync() }
+        }, save: { save($0) }, cancel: { cancel("cancelled") })
     }
 
     /// Apple's translation, on this Mac, under what was copied. `others`: the languages stay there to press.
@@ -876,6 +951,7 @@ final class ClipController: NSObject {
 
     @objc private func sessionLocked(_ notification: Notification) {
         guard clearOnLock else { return }
+        badge.hide()
         bezel.cancel()
         store.clear()
     }

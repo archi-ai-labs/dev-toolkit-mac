@@ -62,6 +62,30 @@ final class PasteboardWatcher {
         return (r.pixelsWide, r.pixelsHigh)
     }
 
+    var count: Int { pasteboard.changeCount }
+    /// Whether the text on it carries fonts, colours or links that a plain text would lose.
+    static func isRich(_ types: [String]) -> Bool { types.contains { ["public.rtf", "public.html", "com.apple.flat-rtfd", "com.apple.webarchive"].contains($0) } }
+
+    typealias Snapshot = [[NSPasteboard.PasteboardType: Data]]
+    /// All that is on it, in every form it has.
+    func snapshot() -> Snapshot {
+        (pasteboard.pasteboardItems ?? []).map { item in
+            item.types.reduce(into: [:]) { entry, type in if let data = item.data(forType: type) { entry[type] = data } }
+        }
+    }
+    /// Puts it back. Not recorded as a copy.
+    func restore(_ snapshot: Snapshot) {
+        pasteboard.clearContents()
+        if !snapshot.isEmpty {
+            pasteboard.writeObjects(snapshot.map { entry in
+                let item = NSPasteboardItem()
+                for (type, data) in entry { item.setData(data, forType: type) }
+                return item
+            })
+        }
+        resync()
+    }
+
     /// Treats the current pasteboard state as already seen (nothing recorded).
     /// Used after the translate feature's temporary ⌘C + restore.
     func resync() {

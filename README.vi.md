@@ -13,7 +13,7 @@
 - **Icon thanh menu:** xem nhanh CPU, RAM và hạn mức Claude; chuột phải để mở bảng điều khiển.
 - **Trang công cụ**: JSON, timestamp, mã hoá/giải mã (Base64, URL, JWT), sinh dữ liệu, cổng đang mở, thông tin máy, bảng lệnh ⌘K và két cục bộ.
 - **Kho bộ nhớ tạm** (⌘⇧V): giữ ⌘⇧ rồi bấm V để lùi về những gì đã chép, thả tay để dán.
-- **Sau ⌘C**: một thẻ nhỏ cạnh con trỏ hiện thứ vừa chép, bản dịch hoặc giải mã ngay bên dưới. Bí mật được che. Không cần quyền nào.
+- **Sau ⌘C**: một thẻ nhỏ cạnh con trỏ hiện thứ vừa chép, bản dịch hoặc giải mã ngay bên dưới. Bấm vào chữ để sửa trước khi dán. Bí mật được che. Không cần quyền nào.
 - **Bảng vùng chọn** (⌃⇧T T, ban đầu tắt): bôi đen chữ ở bất kỳ đâu rồi dịch (Apple Translation chạy offline, hoặc Claude Haiku) hay giải mã.
 - **Tab NOW:** các bảng NOW, phiên Claude đang mở, hạn mức Claude, Cursor và Antigravity, lấy từ server NOW chạy trên máy trong [`now/`](now/README.vi.md).
 - **Terminal** (Dev › Terminal, hoặc ⌃⌥` từ app bất kỳ): terminal nhẹ cho máy này và các server trong `~/.ssh/config`, hợp để xem log chạy nhiều. Một tab chia tới 16 màn, kéo thả để xếp, gõ một lần cho mọi màn. Kéo thả để chép file với server (SFTP, dùng key hoặc ssh-agent). Lưu được server riêng, nhóm màn và lệnh hay dùng.

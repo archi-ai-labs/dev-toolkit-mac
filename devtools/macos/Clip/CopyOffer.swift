@@ -63,6 +63,12 @@ enum CopySecret {
         return flat.count > limit ? flat.prefix(limit) + "…" : flat
     }
 
+    /// Something in it is not shown as it is: then it cannot be edited on the card either, which would show it.
+    static func isHidden(_ text: String) -> Bool {
+        let s = shown(text, limit: .max)
+        return s.contains(dots) || masked(text) != nil || s != text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
     /// One word with letters, digits and a sign that names, paths, links and addresses do not have.
     static func isBarePassword(_ s: String) -> Bool {
         guard (8...64).contains(s.count), !s.contains(where: \.isWhitespace), !s.contains("://"), !s.contains("/"), !s.hasPrefix("#"), !s.hasPrefix("{"), !s.hasPrefix("["),

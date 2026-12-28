@@ -18,6 +18,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Clipboard › Settings. Press one and it comes in the same card; press another to change it.
 - The translation that comes by itself is Apple's, made on this Mac. Claude Haiku and OpenRouter get a copied text only when you
   press. **Listen**, **Copy** and **More** are under the result; copied files have **Send**.
+- **Correct a copied text before you paste it.** Click the text on the card, or the pencil, and the whole of it can be edited.
+  Return saves, ⇧Return adds a line, Esc leaves the clipboard as it was. ⌘V then pastes your text, and ⌘⇧V has the original right
+  under it. Saving a change drops the formatting, and the card says so. If something else was copied meanwhile, you choose which
+  one stays. Secrets, files and pictures have no pencil.
 - **Mask**, for a secret, puts a masked copy on the clipboard, so ⌘V pastes it hidden. **Use the real one** beside it brings the
   real value back, and ⌘⇧V still has it.
 - Close the card by hand again and again in one app and it gets rarer there; Clipboard › Settings says where it did. A right click

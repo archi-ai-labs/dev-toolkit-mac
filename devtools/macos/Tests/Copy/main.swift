@@ -92,6 +92,10 @@ for p in ["SelectionBadge.swift", "iPhone15Pro", "someone12@example.com", "https
 check(CopySecret.shown(String(repeating: "ab12", count: 16)) == "ab12ab…ab12", "64 hex digits: only the ends")
 check(CopySecret.shown(String(repeating: "a b ", count: 200)).count == 201, "a long text is cut")
 
+// Edited on the card only when all of it may be read there.
+for t in ["two\n  lines", "Cuộc họp lúc 9 giờ!", String(repeating: "a b ", count: 200), "someone12@example.com"] { check(!CopySecret.isHidden(t), "can be edited: \(t.prefix(20))") }
+for t in ["key: \(key) end", "password=Fake-Pass-12345", "Fake!Pass2026", String(repeating: "ab12", count: 16), String(repeating: "words before it ", count: 40) + key] { check(CopySecret.isHidden(t), "a secret is not opened: \(t.prefix(12))") }
+
 // MARK: What is kept
 let suite = "copy-tests-\(UUID().uuidString)", d = UserDefaults(suiteName: suite)!
 let memory = CopyMemory(defaults: d)

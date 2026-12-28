@@ -39,8 +39,18 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
             ([press(.mask)], lock), (ClipController.maskedParts(real: nothing), lock),
             ([press(.send)], BadgeNote(symbol: "doc", head: L("Report.pdf, Photo.png", "Báo cáo.pdf, Ảnh.png"))),
         ]
-        for (parts, note) in all {
-            let b = SelectionBadge(), v = b.picture(parts, note: note), size = v.frame.size
+        var changed = all[2].1
+        changed.done = L("Changed: ⌘V pastes this", "Đã sửa: ⌘V dán bản này")
+        let two = [BadgePart(icon: BadgePart.symbol("return"), title: L("Save", "Lưu"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Cancel", "Huỷ"), about: "", outcome: "", act: nothing)]
+        let ask = [BadgePart(title: L("Use my text", "Dùng bản sửa"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Keep the new copy", "Giữ thứ mới"), about: "", outcome: "", act: nothing)]
+        let cards: [(SelectionBadge) -> NSView] = (all + [(all[2].0, changed)]).map { parts, note in { b in
+            var note = note
+            if note.symbol == CopyKind.plain.symbol { note.edit = nothing }
+            return b.picture(parts, note: note)
+        } } + [{ $0.picture(editing: text, hint: L("Saving drops the formatting", "Lưu sẽ bỏ định dạng"), two) },
+               { $0.picture(editing: text, hint: nil, ask, asks: L("Something else was copied meanwhile", "Vừa có thứ khác được chép")) }]
+        for draw in cards {
+            let b = SelectionBadge(), v = draw(b), size = v.frame.size
             keep.append(b)
             v.removeFromSuperview(); v.translatesAutoresizingMaskIntoConstraints = false
             v.widthAnchor.constraint(equalToConstant: size.width).isActive = true
@@ -127,7 +137,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     print("     under it:", says().dropFirst(), words())
     check(words() == ["Listen", "Copy", "More"] && says().count == 2 && says()[1] != english, "its translation under it, nothing pressed")
     check(badge()?.isKeyWindow == false && badge()?.canBecomeKey == false && NSApp.keyWindow == nil && !NSApp.isActive, "it does not take the keyboard")
-    check(NSWorkspace.shared.frontmostApplication?.processIdentifier == front, "the app in front stays in front")
+    check(NSWorkspace.shared.frontmostApplication?.processIdentifier == front, "the app in front stays in front (\(front ?? 0) → \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none"), ours \(getpid()))")
     let from = Date(); await gone(); let stayed = Date().timeIntervalSince(from)
     check(stayed > 7 && stayed < 14, "left alone it goes by itself (\(String(format: "%.1f", stayed)) s)")
 
@@ -205,6 +215,78 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     copy("Fake!Pass2026"); check(await comes() == [] && says() == [CopySecret.dots], "a password alone: dots")
     let picture = NSImage(size: NSSize(width: 40, height: 30), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
     was = says().first; board.clearContents(); board.writeObjects([picture]); check(await comes() == [] && says().first?.hasPrefix("Picture") == true, "a picture: its size (\(says()))")
+
+    // Correcting the text on the card.
+    @MainActor func field() -> SelectionBadge.EditView? { badge()?.firstResponder as? SelectionBadge.EditView }
+    @MainActor func pencil() -> NSView? { parts().first { $0.accessibilityLabel() == "Edit before pasting" } }
+    @MainActor func key(_ code: UInt16, _ chars: String, _ mods: NSEvent.ModifierFlags = []) {
+        guard let w = badge(), let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber,
+                                                        context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) else { return }
+        if mods.contains(.command) { _ = w.performKeyEquivalent(with: e) } else { w.sendEvent(e) }
+    }
+    @MainActor func rich(_ s: String) { was = says().first; board.clearContents(); board.setString("<b>\(s)</b>", forType: .html); board.setString(s, forType: .string) }
+    @MainActor func history() -> [String] { (clip.snapshot()["items"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String } }
+    let wrong = "The meating has moved\nto Friday morning, please tell everybody about it."
+    let inFront = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    rich(wrong); _ = await comes()
+    check(pencil() != nil && NSApp.keyWindow == nil, "a text has a pencil; the keyboard is not taken")
+    var n = board.changeCount
+    check(pencil()?.accessibilityPerformPress() == true, "pressed"); await wait(0.3)
+    check(field()?.string == wrong && badge()?.isKeyWindow == true, "the whole text is in a field that has the keyboard")
+    check(says().contains("Saving drops the formatting") && words() == ["Save", "Cancel"], "it says that the formatting goes")
+    check(NSWorkspace.shared.frontmostApplication?.processIdentifier == inFront, "the app in front stays there (\(inFront ?? 0) → \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none"), active \(NSApp.isActive))")
+    field()?.setSelectedRange((wrong as NSString).range(of: "meating")); field()?.setMarkedText("mee", selectedRange: NSRange(location: 3, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+    key(36, "\r"); await wait(0.1)
+    check(field() != nil && board.changeCount == n, "Return while an input method composes saves nothing")
+    if field()?.hasMarkedText() == true { field()?.insertText("meeting", replacementRange: NSRange(location: NSNotFound, length: 0)) }
+    check(field()?.string == wrong.replacingOccurrences(of: "meating", with: "meeting"), "the word is corrected (\(field()?.string ?? ""))")
+    field()?.setSelectedRange(NSRange(location: ((field()?.string ?? "") as NSString).length, length: 0))
+    key(36, "\r", .shift); field()?.insertText("Thanks!", replacementRange: NSRange(location: NSNotFound, length: 0))
+    let right = wrong.replacingOccurrences(of: "meating", with: "meeting") + "\nThanks!"
+    check(field()?.string == right, "⇧Return is a new line")
+    await wait(11)
+    check(field() != nil && board.changeCount == n, "it does not go by itself, and nothing is written yet")
+    key(36, "\r"); await wait(0.5)
+    check(board.string(forType: .string) == right && board.string(forType: .html) == nil, "Return: ⌘V pastes the corrected text")
+    check(Array(history().prefix(2)) == [right, wrong], "⌘⇧V has it first and the original under it")
+    check(NSApp.keyWindow == nil && !NSApp.isActive && NSWorkspace.shared.frontmostApplication?.processIdentifier == inFront, "the keyboard is given back")
+    n = board.changeCount
+    for _ in 0..<50 where words().isEmpty { await wait(0.1) }
+    print("     after it:", says())
+    check(says().contains { $0.hasPrefix("Changed: ⌘V pastes this") && $0.contains("without formatting") } && says().last != wrong && words() == ["Listen", "Copy", "More"], "the card says so and translates the new text")
+    check(says().last?.contains("Friday") == false && says().last?.isEmpty == false && board.changeCount == n && Array(history().prefix(2)) == [right, wrong], "its own write is no new copy")
+
+    rich("A sentence with a style that nobody changes in the end."); _ = await comes(); n = board.changeCount
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.2); key(36, "\r"); await wait(0.3)
+    check(field() == nil && board.changeCount == n && board.string(forType: .html) != nil, "saved unchanged: the clipboard is not touched")
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.2); field()?.insertText("no", replacementRange: NSRange(location: 0, length: 1)); key(53, "\u{1b}"); await wait(0.3)
+    check(field() == nil && board.changeCount == n && NSApp.keyWindow == nil && badge() != nil, "Esc: the clipboard as it was, the card is back")
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.2); key(0, "a", .command); key(7, "x", .command); await wait(0.1)
+    check(field()?.string == "" && board.string(forType: .html) == nil, "⌘A and ⌘X work in the field")
+    key(36, "\r"); await wait(0.1); check(field() != nil && says().contains("Nothing to paste yet"), "an empty text is not saved")
+    key(9, "v", .command); check(field()?.string.hasPrefix("A sentence") == true, "⌘V too")
+    key(53, "\u{1b}"); await wait(0.3)
+    check(board.string(forType: .html)?.contains("nobody changes") == true, "Esc after ⌘X: what was copied is back, with its style")
+
+    copy("One more made up sentence that is going to be corrected."); _ = await comes()
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.2); field()?.insertText("Corrected. ", replacementRange: NSRange(location: 0, length: 0))
+    board.clearContents(); board.setString("something newer", forType: .string); await wait(1)
+    check(field() != nil, "copied elsewhere meanwhile: the field stays")
+    key(36, "\r"); await wait(0.1); key(36, "\r"); await wait(0.1)
+    check(board.string(forType: .string) == "something newer" && says().contains("Something else was copied meanwhile") && words() == ["Use my text", "Keep the new copy"], "Return asks, twice too, and writes nothing")
+    check(press("Keep the new copy"), "pressed"); await wait(0.3)
+    check(board.string(forType: .string) == "something newer" && badge() == nil && NSApp.keyWindow == nil, "the newer one is kept")
+    copy("Yet another made up sentence that is going to be corrected."); _ = await comes()
+    _ = pencil()?.accessibilityPerformPress(); await wait(0.2); field()?.insertText("Mine. ", replacementRange: NSRange(location: 0, length: 0))
+    board.clearContents(); board.setString("newer again", forType: .string); await wait(0.6); key(36, "\r"); await wait(0.1)
+    check(press("Use my text"), "pressed"); await wait(0.4)
+    check(board.string(forType: .string)?.hasPrefix("Mine. Yet another") == true && history().contains("newer again"), "or the corrected one is used; the newer stays in ⌘⇧V")
+
+    let long = (1...400).map { "made up line \($0) of a long text" }.joined(separator: "\n")
+    copy(long); _ = await comes(); _ = pencil()?.accessibilityPerformPress(); await wait(0.3)
+    check(field()?.string == long && (badge()?.frame.height ?? 999) < 360, "a long text is whole and scrolls (\(Int(badge()?.frame.height ?? 0)) high)")
+    key(53, "\u{1b}"); await wait(0.2)
+    for hidden in [secret, "Fake!Pass2026 "] { copy(hidden); _ = await comes(); check(badge() != nil && pencil() == nil && !says().joined().contains("Fake"), "a secret has no pencil") }
 
     for i in 0..<5 { copy("This is made up sentence number \(i) that nobody wants to translate."); check(await comes() != nil, "shown (\(i + 1))"); check(close(), "closed by hand"); await wait(0.2) }
     copy("This is one more made up sentence that nobody wants to translate.")
