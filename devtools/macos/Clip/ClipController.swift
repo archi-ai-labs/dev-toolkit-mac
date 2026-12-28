@@ -502,8 +502,12 @@ final class ClipController: NSObject {
         /// Its place in the pasteboard's count: another number there means that something else was copied since.
         var count: Int
         var rich = false
-        /// Holds a secret, or could not be told: not edited here.
-        var hidden = false
+        /// Too long to be edited on a card.
+        var long = false
+        /// It holds a secret, or did before it was corrected: the field opens hidden.
+        var secret = false
+        /// Blanks around a secret, in words.
+        var blanks: String?
         /// It was corrected on the card, or the card is back from there: it shows whatever the habit is.
         var edited = false, again = false
         var lostStyle = false
@@ -513,16 +517,34 @@ final class ClipController: NSObject {
         // Looking for secrets in a long text takes a tenth of a second: not on the main thread.
         let mine = copySeen, sendable = canSend(), target = targetLang.rawValue
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let kind = CopyRules.offer(text: text, files: files.count, canSend: sendable, decoded: decoded, target: target) ?? .plain
+            var kind = CopyRules.offer(text: text, files: files.count, canSend: sendable, decoded: decoded, target: target) ?? .plain
+            let found = files.isEmpty ? text.map { CopySecret.suspects($0, known: fact.secret) } ?? [] : []
+            if fact.secret, kind != .mask, kind != .decode { kind = .plain }   // nothing of it is read out in a translation
             let head = !files.isEmpty ? files.prefix(3).map(\.lastPathComponent).joined(separator: ", ") + (files.count > 3 ? " +\(files.count - 3)" : "")
-                : text.map { CopySecret.shown($0) } ?? picture.map { L("Picture \($0.0) × \($0.1)", "Ảnh \($0.0) × \($0.1)") } ?? ""
+                : text.map { CopySecret.shown($0, found) } ?? picture.map { L("Picture \($0.0) × \($0.1)", "Ảnh \($0.0) × \($0.1)") } ?? ""
             var fact = fact
-            fact.hidden = text.map { $0.utf8.count > CopyRules.maxBytes || CopySecret.isHidden($0) } ?? true
-            DispatchQueue.main.async { [fact] in MainActor.assumeIsolated {
+            fact.long = (text?.utf8.count ?? 0) > CopyRules.maxBytes
+            fact.secret = !found.isEmpty
+            fact.blanks = text.flatMap { CopySecret.blanks($0, found) }
+            DispatchQueue.main.async { [fact, kind] in MainActor.assumeIsolated {
                 guard let self, mine == self.copySeen, !head.isEmpty else { return }   // something newer was copied meanwhile
-                let symbol = !files.isEmpty ? "doc" : picture != nil ? "photo" : head.contains(CopySecret.dots) ? "lock" : CopyKind.plain.symbol
-                self.showCopy(kind, text ?? "", files, BadgeNote(symbol: symbol, head: head), decoded, fact, app: app)
+                let symbol = !files.isEmpty ? "doc" : picture != nil ? "photo" : !found.isEmpty ? "lock" : CopyKind.plain.symbol
+                var note = BadgeNote(symbol: symbol, head: head)
+                if let text { Self.tell(found, in: text, on: &note, short: kind == .decode) }
+                self.showCopy(kind, text ?? "", files, note, decoded, fact, app: app)
             } }
+        }
+    }
+
+    /// What looks like a secret, each with its ends. One alone needs no list. `short`: the place under it is taken.
+    static func tell(_ found: [CopySecret.Suspect], in text: String, on note: inout BadgeNote, short: Bool = false) {
+        guard let first = found.first else { return }
+        if found.count == 1, CopySecret.isAlone(first, in: text) {
+            note.head = short ? "\(first.title) · \(first.form)" : first.title
+            if !short { note.result = .text(first.form) }
+        } else if !short {
+            let some = found.prefix(found.count > 4 ? 3 : 4).map { Decoded.Row(label: $0.title, value: $0.form) }
+            note.result = .rows(some + (found.count > 4 ? [Decoded.Row(label: L("+\(found.count - 3) more", "+\(found.count - 3) nữa"), value: "")] : []))
         }
     }
 
@@ -544,13 +566,13 @@ final class ClipController: NSObject {
         let bare = note
         var note = note, parts: [BadgePart] = []
         if fact.edited { note.done = L("Changed: ⌘V pastes this", "Đã sửa: ⌘V dán bản này") + (fact.lostStyle ? L(", without formatting", ", không còn định dạng") : "") }
-        if !text.isEmpty, files.isEmpty, !fact.hidden { note.edit = { [weak self] in self?.editCopy(kind, text, bare, decoded, fact, app: app) } }
+        if !text.isEmpty, files.isEmpty, !fact.long { note.edit = { [weak self] in self?.editCopy(kind, text, bare, decoded, fact, app: app) } }
         let press = Self.copyPart(kind) { [weak self] in
             switch kind {
             case .translate: self?.onDid?(.translate); self?.translateText(text)
             case .decode: self?.openDecoded(text)
             case .send: self?.onSend?(files)
-            case .mask: self?.maskCopied(text, note.head)
+            case .mask: self?.maskCopied(text, note.head, fact.count)
             case .reverse: break   // a button for each language, below
             case .plain: break
             }
@@ -570,7 +592,16 @@ final class ClipController: NSObject {
                 parts = [copyResult(decoded.copy), Self.expand { [weak self] in self?.openDecoded(text) }]
             } else { parts = [press] }
         }
-        badge.show(parts, note: note, about: text, stay: parts.isEmpty || kind == .decode ? note.stay : SelectionBadge.pressLifetime,
+        if let blanks = fact.blanks {
+            note.warn = blanks
+            parts.append(BadgePart(icon: BadgePart.symbol("scissors"), title: L("Remove it", "Bỏ đi"), about: L("Put it on the clipboard without the blanks around it", "Đưa vào clipboard mà không có khoảng trắng thừa"), outcome: "used", stays: true) { [weak self] in
+                guard let self else { return }
+                guard self.watcher.isStill(fact.count) else { return self.tooLate(note) }
+                UsageLog.shared.log("copy.edit", ["app": app, "outcome": "trimmed"])
+                self.replace(text, with: text.trimmingCharacters(in: .whitespacesAndNewlines), fact, app: app)
+            })
+        }
+        badge.show(parts, note: note, about: text, stay: parts.isEmpty || kind == .decode ? note.stay : max(SelectionBadge.pressLifetime, note.result == .none ? 0 : note.stay),
                    menu: { [weak self] in app.isEmpty ? nil : self?.copyMenu(app) }) { [weak self] outcome, ms in
             guard let self else { return }
             UsageLog.shared.log("copy.outcome", ["kind": kind.rawValue, "app": app, "outcome": outcome, "ms": ms])
@@ -581,6 +612,24 @@ final class ClipController: NSObject {
         }
         UsageLog.shared.log("copy.shown", ["kind": kind.rawValue, "app": app])
         if here { translateInCard(text, note, from: from, to: to) }
+    }
+
+    /// Puts a corrected text on the clipboard and shows it. The original stays right under it in the history, to go back to.
+    private func replace(_ text: String, with new: String, _ fact: CopyFact, app: String) {
+        store.push(text); store.push(new)
+        watcher.write(new)   // not seen as a copy
+        copySeen += 1
+        onChange?()
+        let decoded = new.utf8.count <= CopyRules.maxBytes ? SelectionDecode.decode(new, disabled: decodeRulesOff) : nil
+        present(new, [], nil, decoded, CopyFact(count: watcher.count, secret: fact.secret, edited: true, lostStyle: fact.rich || (fact.edited && fact.lostStyle)), app: app)
+    }
+
+    /// Pressed on a card whose copy is gone from the clipboard (a private one took its place, which shows no card): nothing is written.
+    private func tooLate(_ note: BadgeNote) {
+        var note = note
+        note.done = nil; note.edit = nil
+        note.warn = L("Something else was copied meanwhile", "Vừa có thứ khác được chép")
+        badge.show([], note: note, about: "", stay: SelectionBadge.pressLifetime, keepPlace: true) { _, _ in }
     }
 
     /// Corrects the copied text on the card, before it is pasted. The clipboard changes only when it is saved.
@@ -612,20 +661,28 @@ final class ClipController: NSObject {
             }
             log("saved")
             badge.endEdit("used")
-            store.push(text); store.push(new)   // the original right under it, to go back to
-            watcher.write(new)   // not seen as a copy
-            copySeen += 1
-            onChange?()
-            let decoded = new.utf8.count <= CopyRules.maxBytes ? SelectionDecode.decode(new, disabled: decodeRulesOff) : nil
-            present(new, [], nil, decoded, CopyFact(count: watcher.count, edited: true, lostStyle: fact.rich || (fact.edited && fact.lostStyle)), app: app)
+            replace(text, with: new, fact, app: app)
         }
         func buttons() -> [BadgePart] {
             [BadgePart(icon: BadgePart.symbol("return"), title: L("Save", "Lưu"), look: .accent, about: L("Save: ⌘V pastes it", "Lưu: ⌘V dán bản này"), outcome: "used", stays: true) { [weak self] in
                 if let new = self?.badge.edited { save(new) }
              },
-             BadgePart(title: L("Cancel", "Huỷ"), about: L("Leave the clipboard as it was", "Để clipboard như cũ"), outcome: "dismissed", stays: true) { cancel("cancelled") }]
+             BadgePart(title: L("Cancel", "Huỷ"), about: L("Leave the clipboard as it was", "Để clipboard như cũ"), outcome: "dismissed", stays: true) { cancel("cancelled") }] + (fact.secret ? [eye()] : [])
         }
-        badge.edit(text, hint: fact.rich ? L("Saving drops the formatting", "Lưu sẽ bỏ định dạng") : nil, buttons(), usesClipboard: { [weak self] act in
+        func eye() -> BadgePart {
+            let shut = badge.isHidden ?? true
+            return BadgePart(icon: BadgePart.symbol(shut ? "eye" : "eye.slash"), title: shut ? L("Show", "Hiện") : L("Hide", "Ẩn"),
+                             about: shut ? L("Show it to edit it", "Hiện ra để sửa") : L("Hide it again", "Che lại"), outcome: "used", stays: true) { [weak self] in
+                self?.badge.hideText(!shut)
+                self?.badge.tell(hint(), buttons(), quiet: true)
+            }
+        }
+        func hint() -> String? {
+            let lines = [fact.secret && badge.isHidden ?? true ? L("Hidden: press Show to edit it", "Đang che: bấm Hiện để sửa") : nil,
+                         fact.rich ? L("Saving drops the formatting", "Lưu sẽ bỏ định dạng") : nil].compactMap { $0 }
+            return lines.isEmpty ? nil : lines.joined(separator: "\n")
+        }
+        badge.edit(text, hidden: fact.secret, hint: hint(), buttons(), usesClipboard: { [weak self] act in
             guard let self else { return act() }
             let mine = self.watcher.isStill(count)
             if mine, before == nil { before = self.watcher.snapshot() }
@@ -719,10 +776,17 @@ final class ClipController: NSObject {
     }
 
     /// The masked text takes the clipboard, so a plain ⌘V pastes it. The history keeps the real one, first in ⌘⇧V.
-    private func maskCopied(_ text: String, _ head: String) {
+    private func maskCopied(_ text: String, _ head: String, _ count: Int) {
+        let note = BadgeNote(symbol: "lock", head: head)
+        guard watcher.isStill(count) else { return tooLate(note) }
         guard let masked = CopySecret.masked(text) else { return }
         watcher.write(masked)
-        badge.show(Self.maskedParts { [weak self] in self?.watcher.write(text); UsageLog.shared.log("copy.real") }, note: BadgeNote(symbol: "lock", head: head), about: text, stay: SelectionBadge.pressLifetime, keepPlace: true) { _, _ in }
+        let after = watcher.count
+        badge.show(Self.maskedParts { [weak self] in
+            guard let self else { return }
+            guard self.watcher.isStill(after) else { return self.tooLate(note) }
+            self.watcher.write(text); UsageLog.shared.log("copy.real")
+        }, note: note, about: text, stay: SelectionBadge.pressLifetime, keepPlace: true) { _, _ in }
     }
 
     /// On a right click: not in this app, or not at all.

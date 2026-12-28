@@ -12,7 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - **Copy as usual, and a small card beside the pointer shows what you copied**, with its translation or what it decodes to right
-  under it, without a press. Secrets show as dots. Ordinary text shows for five seconds; a result stays long enough to read. The
+  under it, without a press. Secrets are hidden. Ordinary text shows for five seconds; a result stays long enough to read. The
   card stays while you click and type elsewhere, waits while the pointer is on it, never takes the keyboard, and needs no permission. ⌘C itself is untouched.
 - Text already in your language gets **a button for each language**: English, Chinese, Japanese, Korean and French, or any of ten picked in
   Clipboard › Settings. Press one and it comes in the same card; press another to change it.
@@ -21,7 +21,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Correct a copied text before you paste it.** Click the text on the card, or the pencil, and the whole of it can be edited.
   Return saves, ⇧Return adds a line, Esc leaves the clipboard as it was. ⌘V then pastes your text, and ⌘⇧V has the original right
   under it. Saving a change drops the formatting, and the card says so. If something else was copied meanwhile, you choose which
-  one stays. Secrets, files and pictures have no pencil.
+  one stays. A secret opens hidden until you press Show. Files and pictures have no pencil.
+- **Check a copied password or key by its ends**: `sk-a••••••9fQ2 · 51 characters`. A short one shows less, under 12 characters only
+  its length; a key file and a recovery phrase never show any of it. Several are listed by what they look like, and a guess says so.
+  A space or a line break around a password is pointed out and goes with one press. Copies a password manager marks as private are
+  still not looked at.
 - **Mask**, for a secret, puts a masked copy on the clipboard, so ⌘V pastes it hidden. **Use the real one** beside it brings the
   real value back, and ⌘⇧V still has it.
 - Close the card by hand again and again in one app and it gets rarer there; Clipboard › Settings says where it did. A right click

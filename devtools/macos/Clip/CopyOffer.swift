@@ -49,24 +49,81 @@ enum CopySecret {
         return found.isEmpty ? nil : SecretScan.masked(text, found)
     }
 
-    static let dots = "••••••••"
-    /// What a card may show of a copy, on one line: secrets as dots, never how long they are. It hides more than `masked` finds:
-    /// somebody may be looking at the screen, and a password copied alone has nothing around it that says so.
-    static func shown(_ text: String, limit: Int = 200) -> String {
-        let one = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if isBarePassword(one) { return dots }
-        let out = NSMutableString(string: text)
-        for f in SecretScan.find(text).reversed() { out.replaceCharacters(in: f.range, with: dots) }
-        let flat = (out as String).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        // 64 hex digits: a transaction, or a private key.
-        if flat.count >= 64, flat.count <= 66, flat.drop(while: { $0 == "0" }).drop(while: { $0 == "x" }).allSatisfy(\.isHexDigit) { return "\(flat.prefix(6))…\(flat.suffix(4))" }
-        return flat.count > limit ? flat.prefix(limit) + "…" : flat
+    /// Always as many, so that they do not say how much they stand for.
+    static let dots = "••••••"
+
+    /// One thing in a copy that looks like a secret, as a card may show it.
+    struct Suspect: Equatable {
+        /// What it looks like; "could be" when only its form says so.
+        var title: String
+        /// Its ends and its length: enough to see a wrong or a cut copy, too little to use.
+        var form: String
+        var range: NSRange
+        /// A key of several lines: its last line break belongs to it.
+        var block = false
     }
 
-    /// Something in it is not shown as it is: then it cannot be edited on the card either, which would show it.
-    static func isHidden(_ text: String) -> Bool {
-        let s = shown(text, limit: .max)
-        return s.contains(dots) || masked(text) != nil || s != text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    /// Everything suspected, in order. `known`: it was a secret before somebody corrected it, whatever it looks like now.
+    static func suspects(_ text: String, known: Bool = false) -> [Suspect] {
+        let ns = text as NSString
+        let found = SecretScan.find(text).map { f -> Suspect in
+            let value = ns.substring(with: f.range)
+            switch f.kind {
+            case .phrase:
+                let words = value.split(whereSeparator: \.isWhitespace).count, alone = SecretScan.isPhrase(text)
+                return Suspect(title: alone ? L("Could be a recovery phrase", "Có thể là cụm từ khôi phục") : f.kind.label, form: "\(dots) · " + L("\(words) words", "\(words) từ"), range: f.range)
+            case .privateKey where value.contains(where: \.isNewline) || value.hasPrefix("-----BEGIN"):
+                let cut = value.hasPrefix("-----BEGIN") && !value.contains("-----END")
+                return Suspect(title: f.kind.label, form: "\(dots) · " + length(value) + (cut ? L(", its end is missing", ", thiếu đoạn cuối") : ""), range: f.range, block: true)
+            default:
+                let link = f.kind == .password && ns.substring(to: f.range.location).range(of: #"://[^\s:/@"'<>]*:$"#, options: .regularExpression) != nil
+                return Suspect(title: link ? L("Password in a link", "Mật khẩu trong link") : f.kind.label, form: ends(value), range: f.range)
+            }
+        }
+        if !found.isEmpty { return found }
+        // What the detector leaves alone: with nothing around it to say so, it is a guess.
+        let one = text.trimmingCharacters(in: .whitespacesAndNewlines), range = ns.range(of: one)
+        if isBarePassword(one) { return [Suspect(title: L("Could be a password", "Có thể là mật khẩu"), form: ends(one), range: range)] }
+        let digits = one.hasPrefix("0x") ? one.dropFirst(2) : one[...]
+        if digits.count == 64, digits.allSatisfy(\.isHexDigit) { return [Suspect(title: L("Transaction id or private key", "Mã giao dịch hoặc khoá riêng"), form: ends(one), range: range)] }
+        return known && !one.isEmpty ? [Suspect(title: L("Secret", "Bí mật"), form: ends(one), range: range)] : []
+    }
+
+    private static func length(_ s: String) -> String { L("\(s.count) characters", "\(s.count) ký tự") }
+    /// The shorter it is, the less of it.
+    static func ends(_ s: String) -> String {
+        let n = s.count >= 20 ? 4 : s.count >= 12 ? 2 : 0
+        return "\(s.prefix(n))\(dots)\(s.suffix(n)) · \(length(s))"
+    }
+
+    /// Whether the copy is this secret and nothing else, except for blanks around it.
+    static func isAlone(_ s: Suspect, in text: String) -> Bool {
+        let one = (text as NSString).range(of: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        return s.range.location <= one.location && NSMaxRange(s.range) >= NSMaxRange(one)
+    }
+
+    /// The blanks around a secret copied alone, in words: a password field takes them for a part of it.
+    static func blanks(_ text: String, _ found: [Suspect]) -> String? {
+        guard found.count == 1, !found[0].block, isAlone(found[0], in: text) else { return nil }
+        func name(_ side: Substring) -> String? {
+            side.isEmpty ? nil : side.contains(where: \.isNewline) ? L("a line break", "dấu xuống dòng") : L("a space", "dấu cách")
+        }
+        let start = name(text.prefix { $0.isWhitespace }), end = name(text.suffix(text.reversed().prefix { $0.isWhitespace }.count))
+        switch (start, end) {
+        case (nil, nil): return nil
+        case (let a?, nil): return L("There is \(a) before it", "Thừa \(a) ở đầu")
+        case (nil, let b?): return L("There is \(b) after it", "Thừa \(b) ở cuối")
+        case (let a?, let b?): return L("There is \(a) before it and \(b) after it", "Thừa \(a) ở đầu và \(b) ở cuối")
+        }
+    }
+
+    /// What a card may show of a copy, on one line: secrets as dots.
+    static func shown(_ text: String, limit: Int = 200) -> String { shown(text, suspects(text), limit: limit) }
+    static func shown(_ text: String, _ found: [Suspect], limit: Int = 200) -> String {
+        let out = NSMutableString(string: text)
+        for f in found.reversed() { out.replaceCharacters(in: f.range, with: dots) }
+        let flat = (out as String).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return flat.count > limit ? flat.prefix(limit) + "…" : flat
     }
 
     /// One word with letters, digits and a sign that names, paths, links and addresses do not have.

@@ -89,12 +89,37 @@ check(CopySecret.shown("key: \(key) end").contains(dots) && !CopySecret.shown("k
 check(!CopySecret.shown("password=Fake-Pass-12345").contains("Fake"), "a named password too")
 for p in ["Fake!Pass2026", "tr0ub4dor&3", "p@ssw0rd99"] { check(CopySecret.shown(p) == dots, "a password alone: \(p)") }
 for p in ["SelectionBadge.swift", "iPhone15Pro", "someone12@example.com", "https://example.com/a?b=1", "v1.33.2-beta", "#ff00aa12", "2026-12-28T10:00:00Z", "Cuộc họp lúc 9 giờ!"] { check(CopySecret.shown(p) == p, "shown as it is: \(p)") }
-check(CopySecret.shown(String(repeating: "ab12", count: 16)) == "ab12ab…ab12", "64 hex digits: only the ends")
+check(CopySecret.shown(String(repeating: "ab12", count: 16)) == dots, "64 hex digits: a transaction or a private key")
 check(CopySecret.shown(String(repeating: "a b ", count: 200)).count == 201, "a long text is cut")
 
-// Edited on the card only when all of it may be read there.
-for t in ["two\n  lines", "Cuộc họp lúc 9 giờ!", String(repeating: "a b ", count: 200), "someone12@example.com"] { check(!CopySecret.isHidden(t), "can be edited: \(t.prefix(20))") }
-for t in ["key: \(key) end", "password=Fake-Pass-12345", "Fake!Pass2026", String(repeating: "ab12", count: 16), String(repeating: "words before it ", count: 40) + key] { check(CopySecret.isHidden(t), "a secret is not opened: \(t.prefix(12))") }
+// Its ends and its length, less of it the shorter it is.
+func forms(_ t: String) -> [String] { CopySecret.suspects(t).map { $0.title + "|" + $0.form } }
+check(CopySecret.ends(String(repeating: "x", count: 11)) == "\(dots) · 11 characters", "under 12: the length only")
+check(CopySecret.ends("abcdefghijkl") == "ab\(dots)kl · 12 characters" && CopySecret.ends("abcdefghijklmnopqrs") == "ab\(dots)rs · 19 characters", "12 to 19: two and two")
+check(CopySecret.ends("abcdefghijklmnopqrst") == "abcd\(dots)qrst · 20 characters", "from 20: four and four")
+check(forms(key) == ["API key|sk-p\(dots)IJKL · \(key.count) characters"], "a key: \(forms(key))")
+check(forms("Fake!Pass2026") == ["Could be a password|Fa\(dots)26 · 13 characters"], "a guess says so: \(forms("Fake!Pass2026"))")
+check(forms("p@ssw0rd99") == ["Could be a password|\(dots) · 10 characters"], "a short one shows nothing")
+check(forms(String(repeating: "ab12", count: 16)).first?.hasPrefix("Transaction id or private key|ab12") == true, "64 hex digits are named as what they may be")
+let env = "OPENAI_API_KEY=\(key)\nDB=postgres://admin:Fak3Passw0rd@db.example.com/app\nADMIN_PASSWORD=Fake-Pass-12345"
+check(CopySecret.suspects(env).map(\.title) == ["API key", "Password in a link", "Password"], "several, each by its kind: \(forms(env))")
+check(!CopySecret.shown(env).contains("Fak"), "none of them in the line above")
+let block = "-----BEGIN " + "PRIVATE KEY-----\n" + String(repeating: "FAKEfake0123\n", count: 9)
+let whole = block + "-----END " + "PRIVATE KEY-----"
+check(forms(whole) == ["Private key|\(dots) · \(whole.count) characters"], "a key of several lines: how long, nothing of it")
+check(CopySecret.suspects(block).first?.form.contains("end is missing") == true, "and whether its end was copied")
+let seed = "apple river stone cloud window garden silver tiger ocean paper candle bridge"
+check(forms(seed) == ["Could be a recovery phrase|\(dots) · 12 words"], "a phrase: its words are counted, not shown")
+for t in ["two\n  lines", "Cuộc họp lúc 9 giờ!", String(repeating: "a b ", count: 200), "someone12@example.com"] { check(CopySecret.suspects(t).isEmpty, "nothing suspected: \(t.prefix(20))") }
+check(CopySecret.suspects("just words", known: true).first?.title == "Secret", "corrected into plain words, it is still hidden")
+
+// Blanks around a secret copied alone.
+func blanks(_ t: String) -> String? { CopySecret.blanks(t, CopySecret.suspects(t)) }
+check(blanks(key) == nil && blanks("Fake!Pass2026") == nil, "nothing around it")
+check(blanks(" " + key) == "There is a space before it" && blanks("Fake!Pass2026\n") == "There is a line break after it", "one side")
+check(blanks(" " + key + "\r\n") == "There is a space before it and a line break after it", "both")
+check(blanks("KEY=" + key + "\n") == nil && blanks(whole + "\n") == nil && blanks("plain words ") == nil, "not for a line of settings, a key file or plain text")
+check(blanks(seed + " ") == "There is a space after it", "a phrase too")
 
 // MARK: What is kept
 let suite = "copy-tests-\(UUID().uuidString)", d = UserDefaults(suiteName: suite)!

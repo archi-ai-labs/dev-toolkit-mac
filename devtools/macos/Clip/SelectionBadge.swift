@@ -151,6 +151,8 @@ struct BadgeNote {
     var result: Result = .none
     /// Said under it: it was corrected.
     var done: String?
+    /// Said under it: something about it is wrong.
+    var warn: String?
     /// A click on the text, or the pencil.
     var edit: (() -> Void)?
 
@@ -224,11 +226,16 @@ final class SelectionBadge {
         /// Around ⌘X and ⌘C, which write to the clipboard being corrected.
         var usesClipboard: ((() -> Void) -> Void)?
         private var composing = false
+        /// Dots stand in it instead of the text: they are not edited, copied or replaced.
+        var locked = false
 
         override func keyDown(with event: NSEvent) {
             composing = hasMarkedText()
             defer { composing = false }
-            guard !composing else { return super.keyDown(with: event) }
+            guard !composing, !locked else {
+                if locked { if [36, 76].contains(event.keyCode) { onSave?() } else if event.keyCode == 53 { onCancel?() } else { NSSound.beep() } } else { super.keyDown(with: event) }
+                return
+            }
             switch event.keyCode {
             case 36, 76:   // Return, Enter
                 if event.modifierFlags.isDisjoint(with: [.shift, .option]) { onSave?() } else { insertText("\n", replacementRange: selectedRange()) }
@@ -242,6 +249,7 @@ final class SelectionBadge {
         override func performKeyEquivalent(with event: NSEvent) -> Bool {
             let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
             guard window?.firstResponder === self, !hasMarkedText(), mods == .command || mods == [.command, .shift] else { return super.performKeyEquivalent(with: event) }
+            if locked, ["x", "c", "v", "a", "z"].contains(event.charactersIgnoringModifiers?.lowercased()) { return true }
             switch (event.charactersIgnoringModifiers?.lowercased(), mods == .command) {
             case ("x", true): cut(nil)
             case ("c", true): copy(nil)
@@ -253,8 +261,8 @@ final class SelectionBadge {
             }
             return true
         }
-        override func cut(_ sender: Any?) { if let usesClipboard { usesClipboard { super.cut(sender) } } else { super.cut(sender) } }
-        override func copy(_ sender: Any?) { if let usesClipboard { usesClipboard { super.copy(sender) } } else { super.copy(sender) } }
+        override func cut(_ sender: Any?) { if locked { return }; if let usesClipboard { usesClipboard { super.cut(sender) } } else { super.cut(sender) } }
+        override func copy(_ sender: Any?) { if locked { return }; if let usesClipboard { usesClipboard { super.copy(sender) } } else { super.copy(sender) } }
     }
 
     private final class PartView: NSView {
@@ -338,7 +346,22 @@ final class SelectionBadge {
     /// The field, while the copied text is corrected; `foot` is what stands under it.
     private var editor: EditView?, editorHeight: NSLayoutConstraint?, foot = NSStackView()
     var isEditing: Bool { editor != nil }
-    var edited: String? { editor?.string }
+    /// The text while the field hides it: it is not in the field then, for VoiceOver neither.
+    private var kept: String?
+    var edited: String? { kept ?? editor?.string }
+    /// nil: nothing is being corrected.
+    var isHidden: Bool? { editor == nil ? nil : kept != nil }
+    func hideText(_ on: Bool) {
+        guard let editor, on != (kept != nil) else { return }
+        let text = edited ?? ""
+        kept = on ? text : nil
+        editor.undoManager?.removeAllActions()   // it would bring the text back into a hidden field
+        editor.locked = on; editor.isEditable = !on
+        editor.string = on ? CopySecret.dots + CopySecret.dots : text
+        editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+        fitEditor()
+        panel.makeFirstResponder(editor)
+    }
     private var hideTimer: Timer?, until: TimeInterval = 0
     private var clicks: Any?
     private var onEnd: ((String, Int) -> Void)?
@@ -464,12 +487,12 @@ final class SelectionBadge {
     // MARK: Correcting it
 
     /// The card turns into a field with the whole text and takes the keyboard. It stays until `endEdit`.
-    func edit(_ text: String, hint: String?, _ parts: [BadgePart], usesClipboard: @escaping (() -> Void) -> Void, save: @escaping (String) -> Void, cancel: @escaping () -> Void) {
+    func edit(_ text: String, hidden: Bool, hint: String?, _ parts: [BadgePart], usesClipboard: @escaping (() -> Void) -> Void, save: @escaping (String) -> Void, cancel: @escaping () -> Void) {
         guard shownAt != nil, !isEditing else { return }
         let place = panel.frame
         hideTimer?.invalidate()
         if leaving { leaving = false; fade(to: 1, 0.1) }
-        layEditor(text, hint, parts)
+        layEditor(text, hint, parts, hidden: hidden)
         editor?.usesClipboard = usesClipboard
         editor?.onSave = { [weak self] in if let s = self?.edited { save(s) } }
         editor?.onCancel = cancel
@@ -481,10 +504,11 @@ final class SelectionBadge {
         panel.makeFirstResponder(editor)
     }
     /// Something to know or to choose, under the field.
-    func tell(_ words: String, _ parts: [BadgePart]) {
+    func tell(_ words: String?, _ parts: [BadgePart], quiet: Bool = false) {
         guard isEditing else { return }
-        layFoot(words, TranslatePanel.Palette.warn, parts)
+        layFoot(words, quiet ? TranslatePanel.Palette.quiet : TranslatePanel.Palette.warn, parts)
         put(panel.frame)
+        guard let words, !quiet else { return }
         NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [.announcement: words, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
     /// The keyboard goes back to the app the person is in: it was in front all the time.
@@ -502,7 +526,7 @@ final class SelectionBadge {
         editorHeight?.constant = min(260, max(56, ceil(layout.usedRect(for: box).height) + 2 * editor.textContainerInset.height))
     }
 
-    private func layEditor(_ text: String, _ hint: String?, _ parts: [BadgePart]) {
+    private func layEditor(_ text: String, _ hint: String?, _ parts: [BadgePart], hidden: Bool = false) {
         let width = Self.width - 28
         let e = EditView(frame: NSRect(x: 0, y: 0, width: width, height: 56))
         e.isRichText = false; e.importsGraphics = false; e.allowsUndo = true
@@ -513,7 +537,9 @@ final class SelectionBadge {
         e.textContainerInset = NSSize(width: 4, height: 7)
         e.isVerticallyResizable = true; e.autoresizingMask = .width
         e.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
-        e.string = text
+        if hidden, #available(macOS 14, *) { e.inlinePredictionType = .no }
+        e.string = hidden ? "" : text   // a secret never gets into the field before Show
+        kept = nil
         e.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
         e.setAccessibilityLabel(L("The copied text", "Đoạn vừa chép"))
         let scroll = NSScrollView(frame: e.frame)
@@ -531,6 +557,7 @@ final class SelectionBadge {
         let height = scroll.heightAnchor.constraint(equalToConstant: 56)
         height.isActive = true
         editor = e; editorHeight = height
+        if hidden { kept = text; e.locked = true; e.isEditable = false; e.string = CopySecret.dots + CopySecret.dots }
         fitEditor()
 
         column.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -596,15 +623,18 @@ final class SelectionBadge {
         let top = NSStackView(views: views)
         top.orientation = .horizontal; top.spacing = 9; top.alignment = .centerY
         top.edgeInsets = NSEdgeInsets(top: 6, left: 14, bottom: 6, right: 0)
+        words.topAnchor.constraint(greaterThanOrEqualTo: top.topAnchor, constant: 9).isActive = true   // three lines need room too
+        words.bottomAnchor.constraint(lessThanOrEqualTo: top.bottomAnchor, constant: -8).isActive = true
         column.addArrangedSubview(top)
         top.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
         if note.edit != nil, views.count > 4 { top.setCustomSpacing(0, after: views[3]) }
-        if let done = note.done {
-            let tick = NSImageView(image: BadgePart.symbol("checkmark") ?? NSImage())
-            tick.contentTintColor = TranslatePanel.Palette.ok
+        for (words, symbol, color) in [(note.done, "checkmark", TranslatePanel.Palette.ok), (note.warn, "exclamationmark.triangle", TranslatePanel.Palette.warn)] {
+            guard let words else { continue }
+            let tick = NSImageView(image: BadgePart.symbol(symbol) ?? NSImage())
+            tick.contentTintColor = color
             tick.symbolConfiguration = .init(pointSize: 12, weight: .semibold)
             tick.widthAnchor.constraint(equalToConstant: 20).isActive = true
-            let line = NSStackView(views: [tick, Self.words(done, .systemFont(ofSize: 13, weight: .medium), TranslatePanel.Palette.ok, lines: 2, width: Self.width - 60)])
+            let line = NSStackView(views: [tick, Self.words(words, .systemFont(ofSize: 13, weight: .medium), color, lines: 2, width: Self.width - 60)])
             line.spacing = 9
             column.addArrangedSubview(Self.inset(line, left: 14, bottom: 10))
         }
@@ -617,7 +647,7 @@ final class SelectionBadge {
         case .rows(let rows):
             // "Your time, Asia/Ho_Chi_Minh": the panel has the whole label.
             let small = NSFont.systemFont(ofSize: 13), rows = rows.prefix(4).map { Decoded.Row(label: String($0.label.prefix { $0 != "," }), value: $0.value) }
-            let side = min(130, rows.map { ceil(($0.label as NSString).size(withAttributes: [.font: small]).width) + 5 }.max() ?? 0)
+            let side = min(150, rows.map { ceil(($0.label as NSString).size(withAttributes: [.font: small]).width) + 5 }.max() ?? 0)
             under = rows.map { r in
                 let label = Self.words(r.label, small, TranslatePanel.Palette.quiet, lines: 1, width: side)
                 label.widthAnchor.constraint(equalToConstant: side).isActive = true
@@ -639,6 +669,7 @@ final class SelectionBadge {
         let box = NSStackView(views: [view])
         box.orientation = .vertical; box.alignment = .leading
         box.edgeInsets = NSEdgeInsets(top: 0, left: left, bottom: bottom, right: left)
+        view.trailingAnchor.constraint(lessThanOrEqualTo: box.trailingAnchor, constant: -left).isActive = true
         return box
     }
 
@@ -733,7 +764,7 @@ final class SelectionBadge {
         guard let shownAt else { return }
         let ended = onEnd, outcome = pressed && !isEditing && outcome != "replaced" ? "used" : outcome
         pressed = false; note = nil; hovering = false
-        editor = nil; editorHeight = nil; panel.typing = false
+        editor = nil; editorHeight = nil; kept = nil; panel.typing = false
         self.shownAt = nil
         onEnd = nil; shownText = nil; leaving = false
         hideTimer?.invalidate(); hideTimer = nil
@@ -745,9 +776,9 @@ final class SelectionBadge {
     }
 
     /// The field as it is drawn, without showing it.
-    func picture(editing text: String, hint: String?, _ parts: [BadgePart], asks: String? = nil) -> NSView {
+    func picture(editing text: String, hint: String?, _ parts: [BadgePart], asks: String? = nil, hidden: Bool = false) -> NSView {
         note = BadgeNote(symbol: "", head: "")
-        layEditor(text, asks == nil ? hint : nil, parts)
+        layEditor(text, asks == nil ? hint : nil, parts, hidden: hidden)
         if let asks { layFoot(asks, TranslatePanel.Palette.warn, parts) }
         card.setFrameSize(NSSize(width: ceil(card.fittingSize.width), height: ceil(card.fittingSize.height)))
         card.layoutSubtreeIfNeeded()
