@@ -80,11 +80,21 @@ struct Golem {
         func up(_ x: Float, _ z: Float) -> SIMD2<Float> { at(x + lean * min(z / 24, 1.7) + shake, z + bob - (1 + 2.2 * heave * toil) * min(z / 20, 1.3)) }
         func stone(_ p: [(Float, Float)], _ r: Float, _ hex: Int, _ line: Float = 0, part: Float = 0) { out.append(Piece(p.map { up($0.0, $0.1) }, r * k, hex, line: line * k, part: line > 0 ? part : 0)) }
         func ball(_ c: SIMD2<Float>, _ r: Float, _ hex: Int, _ line: Float = 0, part: Float = 0) { out.append(Piece([c, c], r * k, hex, line: line * k, part: part)) }
-        func tongue(_ a: SIMD2<Float>, _ side: Float, _ wide: Float, _ tall: Float, _ n: Float) {
-            let t = tall * k * (0.93 + 0.07 * sin(time * 3.2 + n * 2)), s = sin(time * 2.4 + n) * 0.8 - way * step * 1.2, b = a + SIMD2(way * side * 0.7 + s * 0.4, -t * 0.5), c = a + SIMD2(way * side * 0.5 + s, -t)
-            for (w, hex, top) in [(wide, fire, 1), (wide * 0.55, hot, 0.5)] as [(Float, Int, Float)] {
-                let l: Float = top == 1 ? 0.05 : 0
-                out += [Piece([a, b], w * k, to: w * 0.7 * k, hex, line: l, part: 51), Piece([b, b + (c - b) * top], w * 0.7 * k, to: 0.3, hex, line: l, part: 51)]
+        /// One lick of fire: broad at its root, bent outwards and up again, with a slow wave that runs to its tip. Three of them, one in the other,
+        /// from green to nearly white; all of the green ones are painted first, so that they melt into one fire.
+        var flames: [[Piece]] = [[], [], []]
+        func lick(_ root: SIMD2<Float>, _ side: Float, _ wide: Float, _ tall: Float, _ n: Float) {
+            let breath = 0.94 + 0.06 * sin(time * 2.6 + n * 1.7)
+            for (tone, (w, h, hex)) in [(Float(1), Float(1), fire), (0.72, 0.8, 0x8FEF35), (0.44, 0.6, 0xEBFF7C)].enumerated() {
+                func middle(_ u: Float) -> SIMD2<Float> {
+                    let v = u * h, bend = side * (1.5 * v - 0.9 * v * v), wave = 0.18 * pow(v, 1.4) * sin(time * 3.4 - 3.6 * v + n * 2.1)
+                    return root + SIMD2(way * bend * wide * k + (wave - way * step * 0.22 * v * v) * tall * k, -v * tall * breath * k)
+                }
+                func half(_ u: Float) -> Float { wide * w * pow(max(1 - u, 0), 0.8) * (1 + 0.45 * sin(.pi * min(u * 1.25, 1))) * k }
+                let steps: [Float] = [0, 0.14, 0.3, 0.46, 0.62, 0.78, 0.91]
+                let low = SIMD2<Float>(0, wide * w * 0.5) * k
+                let left = steps.map { middle($0) - SIMD2(half($0), 0) }, right = steps.reversed().map { middle($0) + SIMD2(half($0), 0) }
+                flames[tone].append(Piece([middle(0) + low] + left + [middle(1)] + right, 0.25 * k, hex, line: tone == 0 ? 0.05 : 0, part: tone == 0 ? 51 : 0))
             }
         }
 
@@ -96,10 +106,12 @@ struct Golem {
             out.append(Piece((0..<12).map { i in let a = Float(i) * .pi / 6, w = wide * open * (i % 2 == 0 ? 1.06 : 0.86); return floor_ + SIMD2(cos(a) * w, sin(a) * w * 0.3) }, 0.4, hex, line: line * open, part: line > 0 ? 50 : 0))
         }
 
-        // A low, quiet fire behind its head, highest in the middle, and a small flame on each shoulder.
-        ball(up(0, 38.4), 12.6, fire); ball(up(0, 38.8), 11.5, hot)
-        for (x, z, side, wide, tall, n) in [(-10, 40.4, -2.5, 3.2, 8.5, 1), (10, 40.4, 2.5, 3.2, 8.5, 2), (-4.5, 45.4, -1, 3.4, 8.5, 3), (4, 45.9, 1.5, 4, 11, 4),
-                                            (-15, 29, -1.5, 2.4, 7, 5), (15, 29, 1.5, 2.4, 7, 6)] as [(Float, Float, Float, Float, Float, Float)] { tongue(up(x, z), side, wide, tall, n) }
+        // A low, quiet fire behind its head, highest in the middle, and a smaller one on each shoulder.
+        for (x, z, side, wide, tall, n) in [(-10.5, 37, -0.9, 4, 13, 1), (10.5, 37, 0.9, 4, 13, 2), (-6.5, 42, -0.6, 4.6, 15, 3), (7, 42, 0.65, 4.4, 13.5, 4), (0.8, 44, 0.4, 5.6, 18, 5),
+                                            (-15.5, 27, -0.5, 2.8, 9.5, 6), (-12, 28, 0.3, 2.2, 7, 7), (15.5, 27, 0.5, 2.8, 9.5, 8), (12, 28, -0.3, 2.2, 7, 9)] as [(Float, Float, Float, Float, Float, Float)] { lick(up(x, z), side, wide, tall, n) }
+        for (tone, (r, hex)) in [(Float(12.4), fire), (11.5, 0x8FEF35), (10.6, 0xEBFF7C)].enumerated() { out.append(Piece([up(0, 38.6), up(0, 38.6)], r * k, hex, line: tone == 0 ? 0.05 : 0)); out += flames[tone]
+            if tone == 0 { out += flames[0].map { var p = $0; p.more.w = 0; p.place.w = 0; return p } }   // once more without the line that gives them the white edge
+        }
 
         // Thick legs: a thigh, fire at the knee, a boot of rock with three toes.
         for s: Float in [-1, 1] {
@@ -168,10 +180,6 @@ struct Golem {
             if size > 0.25 { let q = up(x * (1 + 0.75 * u), 42 + 12 * u - 20 * u * u); out += [Piece([q + SIMD2(0, -2.6) * k, q], size * 0.35, to: size, 0x7FD4FF, line: 0.5 * k), Piece([q, q], size * 0.4, 0xE8FAFF)] }
         }
 
-        for i in 0..<3 {   // a few sparks
-            let v = time * 0.45 + Float(i) / 3, u = v - floor(v), q = base + SIMD2((i % 2 == 0 ? 1 : -1) * (13 + Float(i) * 1.6) + sin(time * 3 + Float(i) * 2) * 2, -14 - 42 * u * k), size = 1.1 * k * min(1, u * 5) * min(1, (1 - u) * 2)
-            if size > 0.2 { out.append(Piece([q, q], size, u < 0.5 ? hot : fire, line: 0.05, part: 49)) }
-        }
         return out
     }
 }
