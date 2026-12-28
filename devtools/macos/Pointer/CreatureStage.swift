@@ -2,7 +2,7 @@ import AppKit
 import QuartzCore
 
 /// Lets the cat, the robot or Archi live on the screen: a clear window that no click can hit, over everything, on the screen with the pointer.
-/// Looks at the pointer, never moves it. Mouse events need no permission. Draws with the screen as long as the cat moves, a few
+/// Looks at the pointer, never moves it. Mouse events need no permission; only knowing a slider does (SliderWatch), and it does without. Draws with the screen as long as the cat moves, a few
 /// times a second while only its tail does, and nothing at all once the pointer has rested for a while.
 @MainActor final class CreatureStage: NSObject {
     private let server: SystemPointers, painter: CreaturePainter
@@ -16,6 +16,8 @@ import QuartzCore
     private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
     private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), snores: [CALayer] = [], stars: [CALayer] = [], link: CADisplayLink?, later: Timer?, monitors: [Any] = []
     private var strike: BoltStrike?, muzzle = CGPoint.zero   // Archi's lightning, and the hand it leaves from, on the screen
+    /// Where the button went down, until it is asked what is there; and whether it is a slider.
+    private var downAt: CGPoint?, slides = false, drags = 0
     private var scrolled: Float = 0, louder = false
     private var last: CFTimeInterval = 0, looked: CFTimeInterval = 0, seed: Int32?
     private var waiting = false, text = false, overLink = false, pretend: CFTimeInterval = 0
@@ -26,6 +28,8 @@ import QuartzCore
     var pretendPointer: (() -> CGPoint)?
     /// And other fingers: whether they press, and how far they scroll.
     var pretendHand: (() -> (pressed: Bool, scrolled: Float))?
+    /// And what they press is a slider.
+    var pretendSlider = false
 
     init(server: SystemPointers, painter: CreaturePainter) {
         self.server = server; self.painter = painter
@@ -104,6 +108,13 @@ import QuartzCore
             let x = event.scrollingDeltaX, y = event.scrollingDeltaY
             scrolled += Float(abs(y) >= abs(x) ? y : x) * (event.hasPreciseScrollingDeltas ? 1 : 10)   // a wheel counts lines
         }
+        switch event?.type {
+        case .leftMouseDown: downAt = NSEvent.mouseLocation; slides = false; drags += 1
+        case .leftMouseUp: downAt = nil; slides = false; drags += 1
+        case .leftMouseDragged where kind == .archi:   // asked once for each drag, not for a click
+            if let at = downAt { downAt = nil; let n = drags; SliderWatch.look(at: at) { [weak self] found in if let self, self.drags == n { self.slides = found } } }
+        default: break
+        }
         ease()
         if stays != nil, creature?.gone == true { scrolled = 0; return }
         if link?.isPaused == true { last = 0; link?.isPaused = false }
@@ -129,7 +140,7 @@ import QuartzCore
         lookAtPointer(now)
         let at = place(on: screen)
         let hand = stays != nil ? (pressed: false, scrolled: 0) : pretendHand?() ?? (pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled)
-        c.step(Float(dt), .init(at: at, pressed: hand.pressed, scrolled: hand.scrolled, louder: louder && stays == nil, waiting: stays == nil && waiting || now < pretend, text: text, link: overLink))
+        c.step(Float(dt), .init(at: at, pressed: hand.pressed, slider: slides || pretendSlider, screen: SIMD2(Float(screen.frame.width), Float(screen.frame.height)), scrolled: hand.scrolled, louder: louder && stays == nil, waiting: stays == nil && waiting || now < pretend, text: text, link: overLink))
         scrolled = 0; louder = false
         creature = c
         let shape = c.shape(), scale = screen.backingScaleFactor

@@ -10,7 +10,8 @@ import simd
 /// viewer is lower on the screen: x = X, y = 0.6 D - z, where X and D are f and s turned by the way it looks (0 right, 90° to the viewer).
 struct Creature {
     /// `scrolled`: how far since the last time, in points, less than 0 on the way down a page.
-    struct Input { var at: SIMD2<Float>; var pressed = false; var scrolled: Float = 0; var louder = false; var waiting = false; var text = false; var link = false }
+    /// `slider`: what is pressed is the handle of a slider or a scroll bar. `screen`: its size, when there are edges to keep away from.
+    struct Input { var at: SIMD2<Float>; var pressed = false; var slider = false; var screen: SIMD2<Float>?; var scrolled: Float = 0; var louder = false; var waiting = false; var text = false; var link = false }
 
     /// Two balls and everything between them. Same layout as in Creature.metal.
     struct Bone { var a: SIMD4<Float>, b: SIMD4<Float>; var skin: SIMD4<Float> }   // x, y, depth, radius; skin: how softly it melts in, whether it is the head
@@ -46,6 +47,10 @@ struct Creature {
     private var armTo: Float = 0.3
     /// 0...1: how much it sweats from hauling the chain; dries slowly.
     private(set) var sweat: Float = 0
+    /// The golem Archi calls to pull a slider: how far out of the ground it is (0...1), on which side the pointer is, and how far
+    /// round its hands have gone.
+    private(set) var golem: Float = 0, golemWay: Float = 1, tug: Float = 0
+    private var golemFor: Float = 0, tugTo: Float = 0
     private var wound: Float = 0, handWay = SIMD2<Float>.zero, handWas: SIMD2<Float>?
     static let turnsToReel: Float = 3, reelTime: Float = 3.2
     /// How often it called of its own accord, which can be heard: twice when it is stroked (the hand goes quickly to and fro), once when
@@ -85,7 +90,7 @@ struct Creature {
     /// Asleep enough to breathe evenly: that is all there is to see then, and it is gone in a quarter of a minute.
     var pace: Float {
         if gone { return 0 }
-        let settled = !going && simd_length(speed) < 3 && doing != .pat && doing != .carry && doing != .dizzy && doing != .roll && spin == 0 && doing != .call && abs(turnRate) < 0.05 && abs(length - 1) < 0.01 && blown.allSatisfy { $0 < 0.02 }
+        let settled = !going && simd_length(speed) < 3 && doing != .pat && doing != .carry && doing != .dizzy && doing != .roll && spin == 0 && golem == 0 && doing != .call && abs(turnRate) < 0.05 && abs(length - 1) < 0.01 && blown.allSatisfy { $0 < 0.02 }
             && [sit, lie, pat, carry, roll, wait, dizzy, shy].allSatisfy { $0 < 0.01 || $0 > 0.99 }
         return !settled ? 120 : lie > 0.5 ? 60 : 20   // the tail goes about a pixel in a picture
     }
@@ -123,6 +128,23 @@ struct Creature {
     private mutating func move(_ dt: Float, at: SIMD2<Float>) {
         time += dt; patting = max(0, patting - dt); rolling = max(0, rolling - dt); calling = max(0, calling - dt)
 
+        // The golem: it pulls as far as the hand goes, to the right and down one way, to the left and up the other.
+        if kind == .archi {
+            let works = carries && was.slider
+            if works {
+                if golem == 0 {
+                    golemWay = at.x < body.x ? -1 : 1; tug = 0; tugTo = 0
+                    if let screen = was.screen { if at.x > screen.x - 130 { golemWay = 1 } else if at.x < 130 { golemWay = -1 } }
+                }
+                golemFor = 0.25
+            } else { golemFor = max(0, golemFor - dt) }
+            golem = golemFor > 0 ? min(1, golem + dt / 0.35) : max(0, golem - dt / 0.3)
+            if golem > 0 {
+                let d = at - (handWas ?? at); if works { tugTo += (abs(d.x) > abs(d.y) ? d.x : d.y) * .pi / (2 * Self.pull) * 0.7 }
+                tugTo = min(max(tugTo, tug - 2.5), tug + 2.5); tug += min(max((tugTo - tug) * (1 - exp(-14 * dt)), -13 * dt), 13 * dt)
+            }
+        }
+
         // Its own calls.
         sinceCall += dt
         wave += ((at.x - (xWas ?? at.x)) / dt - wave) * (1 - exp(-45 * dt)); xWas = at.x
@@ -158,7 +180,11 @@ struct Creature {
         let room = SIMD2<Float>(35 + 44 * back, way.y < 0 ? 33 + 21 * way.y * way.y + 24 * back : 21 + 32 * back)
         let far = 1 / simd_length(way / room), clear = abs(home.x) > 18 || home.y * rollWay > 0
         shift = eased(shift, rolling > 0 && clear ? rollWay * 30 : 0, 5, dt)
-        let goal = roll > 0.05 ? at + home + SIMD2(0, shift) : at - way * far + SIMD2(sin(time * 3.7), 0.4 * cos(time * 2.9)) * 9 * (kind == .archi ? 0 : dizzy)   // rolls some way up or down beside the pointer
+        var goal = roll > 0.05 ? at + home + SIMD2(0, shift) : at - way * far + SIMD2(sin(time * 3.7), 0.4 * cos(time * 2.9)) * 9 * (kind == .archi ? 0 : dizzy)   // rolls some way up or down beside the pointer
+        if golem > 0 {   // room for the golem between itself and the pointer, which is above the golem's hands
+            let low = min(Self.golemReach.y, (was.screen?.y ?? .infinity) - at.y - 8), u = golem * golem * (3 - 2 * golem)
+            goal += (at + SIMD2(-golemWay * Self.golemReach.x, low) - goal) * u
+        }
         let off = simd_distance(goal, body)
         if carries || off > 9 { going = true } else if off < 1 && simd_length(speed) < 12 { going = false }
         let firm: Float = carries ? 3600 : 420
@@ -192,6 +218,7 @@ struct Creature {
         var aim = simd_length(look) > 4 ? atan2(look.y, look.x) : head
         if sit > 0.4 || lie > 0.1 { let s: Float = way.x < 0 ? 1 : -1; aim = .pi / 2 + s * (lie > 0.1 ? (kind == .archi ? 0.2 : 0.75) : 0.3) }
         if roll > 0.05 { aim = side < 0 ? .pi / 2 + 0.2 : .pi / 2 - 0.2 }
+        if golemFor > 0 { aim = .pi / 2 - 0.35 * golemWay }   // half to the golem it commands
         if dizzy > 0.3 { aim = .pi / 2 + (kind == .archi ? 0 : sin(time * 4.3) * 0.5) }   // Archi does not reel, it is furious
         var rest = Self.turn(head, aim)
         if abs(rest) > 2.5 { rest = Self.turn(head, .pi / 2) >= 0 ? abs(rest) : -abs(rest) }   // straight back: turns with its face to the viewer

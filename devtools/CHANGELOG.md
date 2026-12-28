@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Archi has a helper for sliders.** Drag a slider or a scroll bar with Archi beside the pointer, and he calls a little golem out of
+  the ground: round stones, big eyes and green fire. It pulls at a chain hooked to the pointer while he gives the orders, and
+  sinks back when you let go. It needs the permission Dev Buddy has for pasting, to see that it is a slider; only the kind of
+  control is asked for.
+
 ### Changed
 
 - **The permission to paste and read selected text, as each macOS has it.** macOS 27.0 to 27.2 calls it "Device Control and

@@ -297,6 +297,29 @@ do {
     for _ in 0..<120 { c.step(1 / 60, .init(at: .zero, scrolled: -14)); longest = max(longest, part(9)?.place.z ?? 0, part(10)?.place.z ?? 0) }
     check(has(47) && longest > 5 && longest < 8.8 / 2 + 4, "out of burning ground, with arms no longer than they are (\(longest))")
     run(&c, 5) { t in .init(at: SIMD2(sin(t) * 3, 0)) }; check(!has(44) && !has(46) && !has(47) && c.doing != .roll, "and lets go of it, and dries")
+    // A golem pulls a slider for it, on either side of the pointer; not for any other drag, nor for the wheel.
+    check(!has(55) && c.golem == 0, "no golem for the wheel")
+    run(&c, 0.6) { t in .init(at: SIMD2(t * 100, 0), pressed: true) }; check(c.doing == .carry && !has(55), "nor for what is not a slider")
+    for (from, way) in [(Float(-300), SIMD2<Float>(1, 0)), (300, SIMD2(1, 0)), (-300, SIMD2(0, 1)), (300, SIMD2(0, -1))] {
+        var c = Creature(at: SIMD2(from, 0), kind: .archi); run(&c, 1.2) { t in .init(at: SIMD2(from * max(0, 1 - t * 1.5), 0)) }
+        var before = c.shape(), worst: Float = 0, name: Float = 0, edge: Float = 1e3, most = 0, p = SIMD2<Float>.zero, seen: Float = 0, hands: Float = 0
+        for i in 0..<600 {
+            p += way * (i < 180 ? 1.5 : i < 300 ? -2 : i < 360 ? 0 : 1)
+            let was = c.tug; c.step(1 / 120, .init(at: p, pressed: i < 420, slider: i < 420)); if i > 345, i < 360 { hands = max(hands, abs(c.tug - was)) }
+            let now = c.shape(); most = max(most, now.pieces.count); seen = max(seen, c.golem)
+            for q in now.pieces where q.more.w > 0 {
+                let r = q.place.z; if q.place.w >= 50 { edge = min(edge, q.place.x - r, q.place.y - r, Float(Creature.side) - q.place.x - r, Float(Creature.side) - q.place.y - r) }
+                if q.place.w >= 52, let was = before.pieces.first(where: { $0.place.w == q.place.w }) { let d = simd_distance(SIMD2(q.place.x, q.place.y), SIMD2(was.place.x, was.place.y)); if d > worst { worst = d; name = q.place.w } }
+            }
+            before = now
+        }
+        check(seen == 1 && worst < 5 && edge > 3 && most < 250, "the golem comes, is all to be seen, and nothing of it jumps (\(worst) at \(name), edge \(edge), \(most) pieces)")
+        check(hands < 0.03 && c.golem == 0, "its hands rest when the hand does, and it is gone after (\(hands), \(c.golem))")
+    }
+    for (x, way) in [(Float(60), Float(-1)), (1900, 1)] {
+        var c = Creature(at: SIMD2(x == 60 ? 200 : 1700, 500), kind: .archi); run(&c, 1.5) { t in .init(at: SIMD2(x + min(t * 20, 20), 1070), pressed: true, slider: true, screen: SIMD2(1920, 1080)) }
+        check(c.golemWay == way && c.body.x > 60 && c.body.x < 1860 && c.body.y < 1080, "at the edge of the screen it stands where it can be seen (\(c.body))")
+    }
     c = Creature(at: SIMD2(70, 0), kind: .archi); var roared: Float?, struck: Float?, t: Float = 0
     while t < 7 { t += 1 / 60; let a = min(t, 2.4) * 10; c.step(1 / 60, .init(at: SIMD2(cos(a) * 70, sin(a) * 70))); if roared == nil, c.calls == 1 { roared = t }; if struck == nil, c.strikes == 1 { struck = t } }
     check(roared != nil && struck != nil && struck! - roared! > 1.2 && c.strikes == 1 && c.calls == 1, "made furious it roars first, then strikes once (\(roared ?? 0), \(struck ?? 0))")
