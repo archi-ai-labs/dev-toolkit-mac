@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.32.0] — 2026-12-28
+
+A light terminal of its own for servers and logs, two solid characters, a companion that runs after the pointer, notifications you
+can look back at and switch off, and a Dev Buddy that draws less when the Mac is under load.
+
 ### Added
 
 - **Fewer effects while the Mac is under load.** When the Mac is hot, short of memory, or busy for about 20 seconds, Dev Buddy
@@ -47,6 +52,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   stamps a hoof or puts its fists on its hips. Picked up, it scowls and struggles. Shaken, thrown or poked until it is angry,
   it works itself up first, shaking while its eyes turn red, light gathers in its hand, and then red lightning jumps from its
   finger to the pointer (only a drawing: clicks go through). None of this in quiet mode or with Reduce motion on.
+  It costs more than a flat character: about 17% of one core while it moves, next to nothing while it stands still (M1 Max).
+  Settings › Experimental › Effects › always few stops what it does by itself.
 - **A light terminal of its own**, under Dev › Terminal or ⌘K: tabs, find, and the servers in your `~/.ssh/config` one click
   away. "View log" writes the command for Docker, pm2, journalctl or a file, with the last 200 lines and only the errors if
   you like; you press Run. Add servers of your own (address, port, user, which key file, a note) and save the commands you use
@@ -55,8 +62,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   The line at the bottom shows lines kept, new lines a second, and the CPU and memory the tabs use.
   A tab shows up to 16 screens side by side: drag a tab, a server or a screen's bar to where it should go, and the window
   shows how it will be divided before you let go. "Type in all" sends what you type to every screen of the tab. The New tab
-  page finds a server, opens several at once, and keeps groups of screens; saved commands go in groups too. Three colour
-  themes: Dev Buddy's own, Nord and Paper.
+  page finds a server, opens several at once, and keeps groups of screens; saved commands go in groups too. It is
+  dark or light as the Mac is, until you choose one of the two or Dev Buddy's own colours.
   "Files" on a server opens this Mac and the server side by side: drag files or folders across, or press the copy button. A
   long copy shows how far it is and the time left. It asks before replacing or deleting. Works with keys and ssh-agent; a
   server that wants a password can only be used in the terminal.
@@ -72,8 +79,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   search; a click types a command again, and it can be copied or saved as a command. It is read off the screen when you press
   Return, never from the keys, so a password that is not shown is never there; commands that look like they hold a password, a
   token or a key are left out. It stays on this Mac, 1,000 commands and 90 days at most, and can be cleared or switched off.
+  Folders of commands fold, and so do the Station's sections; a search still finds what is inside.
   Keys for what is done often: `⇧⌘T` opens a closed tab again, `⇧⌘D` picks what to add
-  beside a screen, `⇧⌘S` opens the files of its server, and `⌘/` shows all of them on one page.
+  beside a screen, `⇧⌘S` opens the files of its server, and `⌘/` shows all of them on one page. A Shortcuts button is always at
+  the bottom right, and a Terminal menu in the menu bar lists every action with its key.
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
   and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
 - **Notifications have a page** (Personal › Notifications). **Past** lists what Dev Buddy told you in the last 30 days, by day,
@@ -103,17 +112,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- **Terminal: the shortcuts are in sight.** A Shortcuts button is always at the bottom right of the window, a Terminal menu in the
-  menu bar lists every action with its key while the terminal is in front, and the key stands beside the action in lists and
-  button tips. All of them, and the window itself, read one list.
-- **Terminal: a new look**: tabs along the whole top, servers, groups and keys as cards, each screen a card of its own, and a dark
-  and a light set of colours that follow the Mac until you choose one (they take the place of Nord and Paper).
-- **Terminal: folders of commands fold**, on the panel and in the Station, and so do the Station's sections (groups, recent,
-  servers). A folded one says how many are in it, it stays folded after a restart, and a search still finds what is inside.
-- **A notification opens what it is about, and the Terminal stays where it was.** With a Terminal window open, a click on any
-  notification brought that window forward. Now a health alert opens Health at that alert, a waiting Claude session opens the
+- **A notification opens what it is about:** a health alert opens Health at that alert, a waiting Claude session opens the
   session (or the list of sessions), a shared link opens Ports, and an update opens About. When the panel is closed, the
-  keyboard goes back to the app you were in. The Dock icon still shows the Terminal.
+  keyboard goes back to the app you were in.
 - **A waiting Claude session opens even when it was archived since.** The link now names the session directly; before, Claude showed
   a general page for one that was archived, and nothing when some of its own settings were off. What the buddy says opens the
   same way: a health warning opens Health at that warning. The usage log notes which kind was clicked and what it opened, with no

@@ -9,6 +9,8 @@ import AppKit
 
 /// Only the name that BuddyKnacks.swift mentions; the real one pulls in the whole chat.
 enum BuddyEnergy: String { case quiet, balanced, lively }
+/// The window of Archi's lightning, which never strikes here.
+final class BuddyPanel: NSPanel {}
 
 /// The same two seconds for every case: the right arm waves, the body sways, one blink.
 struct Pose: Equatable {

@@ -11,15 +11,16 @@ case "${1:-}" in
 build)
   out=${2:?}; mkdir -p "$out/data" "$out/m"; cp "$here/meter.swift" "$out/m/main.swift"
   [[ -f "$out/data/robot.mesh" ]] || gunzip -c "$here/robot.mesh.gz" > "$out/data/robot.mesh"
-  src=("$mac"/Lang.swift "$mac"/Tools/SupportFolder.swift "$mac"/Buddy/Buddy{Face,Antics,Emote,Pen,Cast,Art,Knacks,3D,Cat3D,Archi}.swift "$here/main.swift")
+  src=("$mac"/Lang.swift "$mac"/Tools/SupportFolder.swift "$mac"/Stats/EaseOff.swift "$mac"/Stats/Trend.swift "$mac"/Stats/Stats.swift "$mac"/Buddy/Buddy{Face,Antics,Emote,Pen,Cast,Art,Knacks,3D,Cat3D,Archi,Bolt}.swift "$here/main.swift")
   for kind in flat live; do
     app="$out/$kind.app/Contents"; mkdir -p "$app/MacOS"
     print -r -- "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>local.devtools.mascot-trial.$kind</string><key>CFBundleExecutable</key><string>bench</string><key>LSUIElement</key><true/></dict></plist>" > "$app/Info.plist"
   done
-  swiftc -O -target arm64-apple-macos26.0 -o "$out/flat.app/Contents/MacOS/bench" $src &
-  swiftc -O -D LIVE -target arm64-apple-macos26.0 -o "$out/live.app/Contents/MacOS/bench" $src "$here/Live.swift" &
-  swiftc -O -o "$out/meter" "$mac/Stats/Sensors.swift" "$out/m/main.swift" &
-  wait %1; wait %2; wait %3
+  jobs_=()
+  swiftc -O -target arm64-apple-macos26.0 -o "$out/flat.app/Contents/MacOS/bench" $src & jobs_+=($!)
+  swiftc -O -D LIVE -target arm64-apple-macos26.0 -o "$out/live.app/Contents/MacOS/bench" $src "$here/Live.swift" & jobs_+=($!)
+  swiftc -O -o "$out/meter" "$mac/Stats/Sensors.swift" "$out/m/main.swift" & jobs_+=($!)
+  for j in $jobs_; do wait $j; done   # by process: a job that already ended has no %number
   "$out/live.app/Contents/MacOS/bench" bake "$out/data"; "$out/live.app/Contents/MacOS/bench" compare "$out/data" ;;
 round)
   out=${2:?}; file=${3:?}; part=${4:-1}
