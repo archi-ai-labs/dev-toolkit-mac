@@ -2,14 +2,14 @@ import AppKit
 import Carbon.HIToolbox
 
 /// Optional auto-paste: sends ⌘V to the frontmost app.
-/// Needs the Accessibility permission (System Settings › Privacy & Security › Accessibility).
+/// Needs the permission macOS has under three names (`AxPane`), for every app: a few chosen ones do not let it press keys.
 /// Without it the app still works: the chosen clip is put on the clipboard and you press ⌘V.
 enum Paster {
     /// Read live on every call. `CGPreflightPostEventAccess()` alone is cached for the life of
     /// the process, so a permission granted while the app runs was only seen after a restart.
     static var hasPermission: Bool {
         if let pretend = Permissions.pretend { return pretend(.accessibility) == .on }
-        return AXIsProcessTrusted() || CGPreflightPostEventAccess()
+        return Permissions.hands == .all || CGPreflightPostEventAccess()
     }
 
     /// Shows the system prompt (only once per app identity; afterwards use Settings).

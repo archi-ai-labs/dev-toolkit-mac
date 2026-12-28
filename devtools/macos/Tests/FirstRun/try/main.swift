@@ -31,6 +31,7 @@ if let look = UserDefaults.standard.string(forKey: "look") { app.appearance = NS
 @MainActor func cards(_ dir: URL) {
     for lang in Lang.allCases {
         Lang.override = lang
+        AxPane.current = .accessibility; PaneWords.mac = lang == .vi ? .vi : .en
         for dark in [false, true] {
             let look = FormLook(.of(theme: nil), dark: dark)
             func put(_ name: String, _ f: PermFlow, quiet: Bool = false, instead: Bool = false) {
@@ -42,6 +43,22 @@ if let look = UserDefaults.standard.string(forKey: "look") { app.appearance = NS
             var f = PermFlow(.paste) { _ in .ask }; _ = f.press(); put("waiting", f)
             var v = PermFlow(.voice) { _ in .ask }; _ = v.press(); put("asking", v)
             _ = f.read { _ in .on }; put("allowed", f)
+            // The same card on each macOS: 26 and earlier (above), 27.0 to 27.2, 27.3 and later.
+            for (id, pane) in [("26", AxPane.accessibility), ("27.0", .device), ("27.3", .override)] {
+                AxPane.current = pane
+                put("mac\(id)-ask", PermFlow(.paste) { _ in .ask })
+                for how in [PermHow.settings, .few] where how == .settings || pane == .override {
+                    var g = PermFlow(.paste) { _ in how }
+                    if how == .few { put("mac\(id)-few", g) }
+                    _ = g.press()
+                    let steps = PermStep.list(pane, how)
+                    if steps.isEmpty { put("mac\(id)-waiting", g) }
+                    for i in steps.indices where how == .settings || i == 0 {
+                        save(PermissionCard.picture(g, steps: steps, step: i, look: look), dark: dark, dir.appendingPathComponent("card-mac\(id)-\(how == .few ? "few-" : "")step\(i + 1)-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
+                    }
+                }
+            }
+            AxPane.current = .accessibility
             put("later", PermFlow(.paste) { _ in .ask }, quiet: true)
         }
     }
@@ -103,6 +120,25 @@ if let look = UserDefaults.standard.string(forKey: "look") { app.appearance = NS
     check(answer == .without && waited == 99, "send file: the other button picks by hand")
     waited = 0; card.need(.sendFile, instead: { waited = 99 }) { answer = $0 }
     check(waited == 99 && up() == nil, "and from then on straight away")
+    // The three ways macOS has it.
+    for (pane, steps) in [(AxPane.accessibility, 0), (.device, 0), (.override, 4)] {
+        AxPane.current = pane; state = [:]; answer = nil
+        await wait(0.6)   // right after a "not now" the same card does not come back
+        card.need(.translate) { answer = $0 }; card.allow(); await wait(0.3)
+        check(card.steps.count == steps && card.flow.stage == .waiting(.accessibility), "\(pane): \(steps) steps")
+        if steps > 0 {
+            for _ in 0..<9 { card.turn(1) }
+            check(card.step == 3 && up() != nil, "the last step stays, the card too")
+            card.turn(-1); check(card.step == 2, "one back")
+        }
+        state[.accessibility] = .on; await wait(0.9)
+        check(answer == .granted && card.flow.stage == .ready, "\(pane): noticed, whichever step it is at")
+        card.notNow()
+    }
+    state = [:]; card.grant(.accessibility); await wait(0.2)
+    check(card.flow.use == .hands && up() != nil, "27.3, Grant in the settings: the card leads the way")
+    card.notNow()
+    AxPane.current = .device; card.grant(.accessibility); check(up() == nil, "before that: as it was")
     UserDefaults.standard.removeObject(forKey: "permissions.later")
     print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
 }

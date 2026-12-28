@@ -196,7 +196,7 @@ import ScreenCaptureKit
         case .openApp(let name): return try await open(name)
         default: break
         }
-        guard Permissions.granted(.accessibility) else { throw AgentProblem(text: L("Accessibility is off for Dev Buddy.", "Dev Buddy chưa có quyền Trợ năng.")) }
+        guard Permissions.granted(.accessibility) else { throw AgentProblem(text: L("Dev Buddy is not allowed to click and type yet: Settings › Permissions.", "Dev Buddy chưa được phép gõ và bấm hộ: Cài đặt › Quyền.")) }
         let back = stepAside(action.points); defer { back() }
         try await Task.sleep(for: .milliseconds(30))
         try mine()

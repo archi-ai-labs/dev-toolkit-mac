@@ -35,7 +35,7 @@ enum Permissions {
         switch kind {
         // AX trust is the truth: reading what a button says needs it, and it is read live. (Paster also accepts the
         // post-event answer, which macOS caches for the life of the process.)
-        case .accessibility: return AXIsProcessTrusted() ? .on : asked(kind) ? .off : .ask
+        case .accessibility: return hands == .all ? .on : asked(kind) ? .off : .ask
         case .screen: return CGPreflightScreenCaptureAccess() ? .on : asked(kind) ? .off : .ask
         case .notifications:
             switch notificationStatus {
@@ -70,6 +70,21 @@ enum Permissions {
         }
     }
 
+    /// Whether macOS lets Dev Buddy control every app, a few, or none. Read live.
+    static var hands: AxGrant {
+        if let pretend { return pretend(.accessibility) == .on ? .all : .none }
+        let everywhere = everyApp.map { AXIsProcessTrustedWithOptions([$0.key: $0.value] as CFDictionary) }
+        return .of(trusted: AXIsProcessTrusted(), everywhere: everywhere, post: CGPreflightPostEventAccess())
+    }
+    /// macOS 27.3's question "trusted for every app?" (AXUIElement.h). Looked up by name, so older SDKs still build this.
+    private static let everyApp: (key: String, value: String)? = {
+        func text(_ name: String) -> String? {
+            dlsym(UnsafeMutableRawPointer(bitPattern: -2), name).flatMap { $0.assumingMemoryBound(to: CFString?.self).pointee as String? }
+        }
+        guard let k = text("kAXTrustedCheckOptionTargetBundleIdentifier"), let v = text("kAXTrustedCheckTargetAllApplications") else { return nil }
+        return (k, v)
+    }()
+
     static func granted(_ kind: PermKind) -> Bool { state(kind) == .on }
 
     static var features: PermFeatures {
@@ -87,6 +102,9 @@ enum Permissions {
 
     // MARK: Asking
 
+    /// macOS 27.3: no question and no switch, the person adds the app to a list.
+    private static func adds(_ kind: PermKind) -> Bool { kind == .accessibility && AxPane.current == .override }
+
     private static func asked(_ kind: PermKind) -> Bool { UserDefaults.standard.bool(forKey: askedKey + kind.rawValue) }
     private static func markAsked(_ kind: PermKind) { UserDefaults.standard.set(true, forKey: askedKey + kind.rawValue) }
 
@@ -98,6 +116,8 @@ enum Permissions {
         switch PermRules.step(state(kind)) {
         case .none:
             finish()
+        case .ask where adds(kind), .settings where adds(kind):
+            markAsked(kind); offerUnderPlus(); openSettings(kind); watch(kind); finish()
         case .settings:
             openSettings(kind); watch(kind); finish()
         case .ask:
@@ -123,6 +143,14 @@ enum Permissions {
         }
     }
 
+    /// macOS 27.3 shows nothing when it is asked. It lists the app under + › "Recently Requested" for some minutes, so the
+    /// card asks again while somebody is still at it.
+    static func offerUnderPlus() {
+        guard pretend == nil else { return }
+        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        _ = CGRequestPostEventAccess()   // the one that also works when a few apps are allowed already
+    }
+
     /// For a feature that needs a yes or no on the spot: macOS's question when it has not asked yet, never System Settings.
     @MainActor static func allowed(_ kind: PermKind, _ done: @escaping @MainActor (Bool) -> Void) {
         guard state(kind) == .ask else { return done(granted(kind)) }
@@ -144,19 +172,20 @@ enum Permissions {
     }()
 
     static func noteGrant() {
-        guard pretend == nil, AXIsProcessTrusted(), let signature else { return }
+        guard pretend == nil, hands == .all, let signature else { return }
         UserDefaults.standard.set(signature, forKey: madeForKey)
     }
 
     static func how(_ kind: PermKind) -> PermHow {
         let s = state(kind)
         let old = kind == .accessibility && PermAsk.stale(madeFor: UserDefaults.standard.string(forKey: madeForKey), now: signature, on: s == .on)
-        return PermAsk.how(kind, s, stale: old)
+        return PermAsk.how(kind, s, stale: old, few: kind == .accessibility && hands == .few)
     }
 
-    /// Clears this app's own old line in Accessibility, so that macOS asks afresh. Only on the person's press.
+    /// Clears this app's own old line in Accessibility, so that macOS asks afresh. Only on the person's press. Never from macOS
+    /// 27.3 on: it no longer asks, so clearing could only take away what still works; the card has them use − and + instead.
     static func startOver(done: @escaping () -> Void) {
-        guard pretend == nil, let me = Bundle.main.bundleIdentifier else { return done() }
+        guard pretend == nil, AxPane.current != .override, let me = Bundle.main.bundleIdentifier else { return done() }
         DispatchQueue.global(qos: .userInitiated).async {
             AppControl.exec("/usr/bin/tccutil", ["reset", "Accessibility", me])
             DispatchQueue.main.async {
@@ -169,7 +198,7 @@ enum Permissions {
 
     static func openSettings(_ kind: PermKind) {
         let pane = switch kind {
-        case .accessibility: "com.apple.preference.security?Privacy_Accessibility"
+        case .accessibility: "com.apple.preference.security?Privacy_Accessibility"   // on 27.3 this opens System & App Protection Override
         case .screen: "com.apple.preference.security?Privacy_ScreenCapture"
         case .microphone: "com.apple.preference.security?Privacy_Microphone"
         case .speech: "com.apple.preference.security?Privacy_SpeechRecognition"
@@ -192,7 +221,7 @@ enum Permissions {
     /// The panel closes when System Settings comes forward: watch for the switch and bring the panel back.
     private static func watch(_ kind: PermKind) {
         watchers[kind]?.invalidate()
-        let until = Date().addingTimeInterval(180)
+        let until = Date().addingTimeInterval(kind == .accessibility && AxPane.current == .override ? 600 : 180)
         watchers[kind] = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { t in
             let finish = { t.invalidate(); watchers[kind] = nil }
             if kind == .notifications { refresh() }
@@ -213,9 +242,10 @@ enum Permissions {
     /// without rows is one that nothing needs yet.
     static func page() -> [[String: Any]] {
         let f = features
+        let few = hands == .few
         return PermRules.page(f, state).map { g, rows in
             ["id": g.rawValue, "name": g.name, "about": g.about, "rows": rows.map { kind, s in
-                ["id": kind.rawValue, "name": kind.name, "state": s.rawValue, "step": PermRules.step(s).rawValue,
+                ["id": kind.rawValue, "name": kind.name, "state": s.rawValue, "step": PermRules.step(s, kind).rawValue, "few": kind == .accessibility && few,
                  "needed": !PermRules.usedBy(kind, f).isEmpty, "uses": PermRules.uses(kind, s, f)] as [String: Any]
             }]
         }

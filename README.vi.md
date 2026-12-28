@@ -69,7 +69,7 @@ Bảng tự mở ở **Bắt đầu**: bốn việc để thử, bên cạnh ch�
 
 Lúc mở app không hỏi quyền nào. Bấm vào thứ cần quyền thì mới có thẻ hỏi, và thẻ nói rõ chưa cho phép thì vẫn làm được gì:
 
-- **Trợ năng:** tự dán và đọc chữ đang bôi đen.
+- **Trợ năng:** tự dán và đọc chữ đang bôi đen. macOS 27.0 đến 27.2 gọi là “Điều khiển thiết bị và truy cập dữ liệu”, từ 27.3 là “Ghi đè biện pháp bảo vệ hệ thống & ứng dụng”. Từ 27.3 bạn tự thêm Dev Buddy bằng nút **+** và macOS hiện cảnh báo đỏ, vì quyền này bao trùm cả máy; thẻ chỉ từng bước. “Chọn ứng dụng” thì chưa đủ để dán. Quyền bạn cho từ trước vẫn dùng được.
 - **Ghi màn hình:** chỉ khi bạn bật giao việc cho [nhân vật nổi](#nhân-vật-nổi-thử-nghiệm). Không phần nào khác dùng quyền này.
 - **Micro và Nhận dạng giọng nói:** chỉ khi bạn nói với nhân vật nổi, hỏi lần đầu bạn bấm nút micro, giữ phím nói hoặc bật nói chuyện qua lại. Gọi thoại cũng dùng Micro.
 - **Tự động hoá (Finder):** biết bạn đang chọn file nào khi bấm phím tắt gửi file, hỏi lần đầu bạn dùng.

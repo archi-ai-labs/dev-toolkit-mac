@@ -9,6 +9,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **The permission to paste and read selected text, as each macOS has it.** macOS 27.0 to 27.2 calls it "Device Control and
+  Data Access", 27.3 "System & App Protection Override". On 27.3 macOS asks nothing and has no switch, so the card leads
+  through System Settings one step at a time, with the buttons named as they are on that Mac. It says before you start that
+  macOS shows a red warning, what Dev Buddy uses the permission for, and that Cancel is an answer. A permission you gave
+  earlier goes on working.
+- Settings › Permissions leads to the same steps on 27.3.
+
+### Fixed
+
+- On macOS 27.3, "Choose Apps" looked like a full permission although Dev Buddy could then not paste. The card and the
+  settings now say that it covers a few apps only.
+- On macOS 27.3 Dev Buddy no longer clears an old permission by itself: macOS does not ask again there. The card shows how to
+  take it off the list and add it again.
+
 ## [1.33.0] — 2026-12-28
 
 A simple start for somebody new, one clear card when a permission is missing, a menu bar item that closes the panel with one
