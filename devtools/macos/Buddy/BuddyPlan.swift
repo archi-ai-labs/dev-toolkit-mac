@@ -154,11 +154,20 @@ extension View {
 struct AnswerCardView: View {
     var card: AnswerCard, say: (String) -> Void
     private var theme: BuddyTheme { BuddyTheme.now }
+    /// Opens a headline in the reader; false when it is for the browser. Set by the controller.
+    static var openHere: (Headline, [Headline]) -> Bool = { _, _ in false }
+    private static func read(_ row: AnswerCard.Row, _ rows: [AnswerCard.Row]) -> Bool {
+        func story(_ r: AnswerCard.Row) -> Headline? {
+            guard let link = r.open, ["newspaper", "sparkle"].contains(r.icon) else { return nil }   // as Headline.row makes them
+            return Headline(id: link, title: r.title, link: link, source: r.detail.components(separatedBy: " · ").dropLast(r.detail.contains(" · ") ? 1 : 0).last ?? "", at: nil)
+        }
+        return story(row).map { openHere($0, rows.compactMap(story)) } ?? false
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(card.rows.enumerated()), id: \.offset) { i, r in
-                if let link = r.open.flatMap(Headline.web) { AnswerRow(row: r) { NSWorkspace.shared.open(link) }.help(link.host ?? "") }
+                if let link = r.open.flatMap(Headline.web) { AnswerRow(row: r) { if !Self.read(r, card.rows) { NSWorkspace.shared.open(link) } }.help(link.host ?? "") }
                 else if let words = r.say { AnswerRow(row: r) { say(words) } } else { AnswerRow(row: r, press: nil) }
                 if i < card.rows.count - 1 { Tone.line.frame(height: 1).padding(.leading, 40).opacity(0.6) }
             }

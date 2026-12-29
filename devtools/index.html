@@ -2091,6 +2091,18 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .kset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0}
 .kset>.card:first-child{grid-column:1/-1}
 .kset .card-h{margin:0;color:var(--ink)}
+.kset>#kbCard{grid-column:1/-1}
+@media (min-width:641px){.kset{grid-template-rows:auto auto auto auto 1fr}.kset>#clipRules{grid-column:2;grid-row:3/span 3}}  /* the long card beside the three short ones */
+.kset #tyNums .us-kpis{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+.kset #tyNums .us-kpi b{font-size:26px;line-height:1.1}
+.kb-apps{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.kb-apps li{display:flex;align-items:center;gap:12px;min-height:40px;border-bottom:1px solid var(--rule)}
+.kb-apps li:last-child{border-bottom:0}
+.kb-apps .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.kb-apps .dd .dd-btn{width:210px;justify-content:space-between}
+.kb-tip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:8px 10px 8px 12px;border-radius:var(--r-ctrl);background:var(--field)}
+.kb-tip>span{flex:1 1 220px}
+@media (max-width:520px){.kb-apps .dd .dd-btn{width:150px}}
 .kset .card-h kbd{margin-left:auto}
 .kset .khint{margin:0}
 .kset>.card{overflow:visible;align-self:start}
@@ -2850,10 +2862,13 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
         <span class="mz-l net tipped" tabindex="0" id="clipZoneNet"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg>Over the internet</span><div class="mz-r net" data-zone="net"></div>
       </div>
     </section>
+    <section class="card" id="kbCard" aria-labelledby="kbH" data-no-tr hidden></section>
     <section class="card" aria-labelledby="ksHist"><h2 class="card-h" id="ksHist">History</h2>
       <div class="krow2"><label class="kt" for="clipAuto">Auto-paste on select</label><span class="kfx" id="clipAutoFx"><svg class="i" aria-hidden="true"><use href="#i-paste"/></svg><span>into the app you are typing in</span></span><button class="tgl" type="button" role="switch" aria-checked="false" id="clipAuto"></button></div>
       <div class="krow2"><label class="kt" for="clipLock"><span class="tipped" id="clipHelp">Clear when the Mac locks</span></label><span class="kfx" aria-hidden="true"><svg class="i"><use href="#i-lock"/></svg>→<svg class="i"><use href="#i-trash"/></svg></span><button class="tgl" type="button" role="switch" aria-checked="false" id="clipLock"></button></div>
+      <div class="krow2" id="maskRow" data-no-tr hidden><label class="kt" for="maskOn"></label><span class="kfx"></span><button class="tgl" type="button" role="switch" aria-checked="false" id="maskOn"></button></div>
     </section>
+    <section class="card" id="tyNums" aria-labelledby="tyNumsH" data-no-tr hidden></section>
     <section class="card" id="copyCard" aria-labelledby="ksCopy" data-no-tr></section>
     <section class="card" id="clipRules" aria-labelledby="ksDec" data-no-tr></section>
   </div>
@@ -4481,7 +4496,7 @@ function setTab(t) {
   if (t === 'yt') ytOpen();
   if (t === 'cmd') cmdOpen();
   if (t === 'clip') clipFresh();
-  if (t === 'clipset') clipLoad();
+  if (t === 'clipset') { clipLoad(); typingLoad() }
   if (t === 'cast') { castPaint(); appLoad() }
   if (t !== 'vault') vaultMenuClose();
   vaultHint(t === 'vault');
@@ -4542,7 +4557,7 @@ function clipPaint() {
   $('#clipKeys').innerHTML = `<span><kbd>↑</kbd><kbd>↓</kbd> ${L('select', 'chọn')}</span><span><kbd>↩</kbd> ${paste ? L('paste', 'dán') : L('copy', 'chép')}</span>`;
   $('#clipList').innerHTML = items.length ? items.map(c => `<li role="presentation"><button class="clip-row" type="button" role="option" id="clipR${c.i}" data-i="${c.i}" aria-selected="${c.i === clipSel}" tabindex="${c.i === clipSel ? 0 : -1}">
       <span class="no">${c.n <= 9 ? c.n : ''}</span><span class="kd" title="${esc(c.kind)}">${clipKindMark(c)}</span>
-      <span class="tx"><span class="t1">${esc(clipFirstLine(c.text))}</span><span class="t2">${esc(c.sub)}</span></span></button></li>`).join('')
+      <span class="tx"><span class="t1">${esc(clipFirstLine(clipSeen(c)))}</span><span class="t2">${esc(c.sub)}</span></span></button></li>`).join('')
     : `<li class="clip-empty" role="presentation">${st.items.length ? L('No items match the filter.', 'Không mục nào khớp bộ lọc.')
       : `<b>${L('Nothing here yet', 'Chưa có mục nào')}</b><span>${L(`Copy something (${kbdKeys('⌘C')}) in any app and it shows here.`, `Chép gì đó (${kbdKeys('⌘C')}) ở bất kỳ app nào, nó sẽ hiện ở đây.`)}</span>
         <span>${L(`Hold ${kbdKeys(st.shortcut)} in any app to open this list quickly.`, `Giữ ${kbdKeys(st.shortcut)} ở bất kỳ app nào để mở nhanh danh sách này.`)}</span>
@@ -4550,8 +4565,9 @@ function clipPaint() {
   const c = st.items[clipSel] && items.length ? { ...st.items[clipSel], n: clipSel + 1 } : null;
   $('#clipPv').innerHTML = c ? `<div class="clip-pv-h"><span class="kd">${clipKindMark(c)}${esc(c.kind)}</span>
       <span>${L(`${c.text.length.toLocaleString(LOC)} ${plural(c.text.length, 'character')} · ${clipWords(c.text).toLocaleString(LOC)} ${plural(clipWords(c.text), 'word')}${clipLines(c.text) > 1 ? ` · ${clipLines(c.text)} lines` : ''}`, `${c.text.length.toLocaleString(LOC)} ký tự · ${clipWords(c.text).toLocaleString(LOC)} từ${clipLines(c.text) > 1 ? ` · ${clipLines(c.text)} dòng` : ''}`)}</span><span class="sp"></span><span>${c.n === 1 ? L('Newest', 'Mới nhất') : L(`#${c.n} from the top`, `Thứ ${c.n} từ trên`)}</span></div>
-    <pre tabindex="0" aria-label="${L('Full text', 'Toàn văn')}">${esc(c.text.length > 20000 ? c.text.slice(0, 20000) + '\n…' : c.text)}</pre>
+    <pre tabindex="0" aria-label="${L('Full text', 'Toàn văn')}">${esc(clipSeen(c).length > 20000 ? clipSeen(c).slice(0, 20000) + '\n…' : clipSeen(c))}</pre>
     <div class="clip-pv-a"><button class="btn sm pri" type="button" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy', 'Chép')}</button>
+      ${c.masked ? `<button class="btn sm" type="button" data-act="masked">${L('Copy masked', 'Chép bản che')}</button><button class="btn sm" type="button" data-act="bare" aria-pressed="${clipBare === c.text}">${clipBare === c.text ? L('Mask', 'Che lại') : L('Show', 'Hiện')}</button>` : ''}
       <button class="btn sm" type="button" data-act="keep" title="${L('Keep it on the Public side of the Vault (P)', 'Cất vào Két, phần công khai (P)')}"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>${L('Save as public key…', 'Lưu public key…')}</button>
       <span class="sp"></span>
       <button class="btn sm icon-only" type="button" data-act="del" aria-label="${L('Delete this item from history', 'Xoá mục này khỏi lịch sử')}" title="${L('Delete', 'Xoá')}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></div>`
@@ -4604,6 +4620,56 @@ function clipPaint() {
   $('#clipHelp').dataset.tip = L('History lives in RAM only: quitting Dev Buddy clears it too.', 'Lịch sử chỉ nằm trong RAM: thoát Dev Buddy cũng mất.');
   tipSync($('#clipset'));
 }
+/* ---------- typing: the keyboard of each app, masked paste, the counts (macos/Typing) ---------- */
+let tyState = null, tyMore = false;
+const tyBridge = () => window.webkit?.messageHandlers?.typing;
+async function tySend(m) { try { tyState = await tyBridge().postMessage(m) } catch {} tyPaint() }
+window.typingLoad = () => { if (tyBridge() && document.body.dataset.tab === 'clipset') tySend({}) };
+function tyPaint() {
+  const st = tyState; if (!st || ddOpen?.sel.closest('#kbCard')) return;
+  const had = document.activeElement?.closest?.('#kbCard,#tyNums') && (document.activeElement.id || document.activeElement.closest('[data-app]')?.dataset.app);
+  const two = st.sources.length > 1, all = [...st.apps, ...st.running];
+  const shown = tyMore ? all : st.apps.slice(0, 6), rest = all.length - shown.length;
+  const choice = a => [
+    ['learn', a.now ? L(`Last used: ${a.now}`, `Lần trước: ${a.now}`) : L('Last used', 'Như lần trước')],
+    ...st.sources.map(s => [s.id, L(`Always ${s.name}`, `Luôn ${s.name}`)]),
+    ['leave', L('Leave alone', 'Để yên')],
+  ].map(([v, t]) => `<option value="${esc(v)}"${v === a.rule ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const keys = `<button class="btn sm" type="button" data-ty="keys">${esc(L('Keyboard settings', 'Cài đặt bàn phím'))}</button>`;
+  $('#kbCard').hidden = false;
+  $('#kbCard').innerHTML = `<h2 class="card-h" id="kbH">${esc(L('Keyboard for each app', 'Bộ gõ theo từng app'))}</h2>`
+    + `<div class="krow2"><label class="kt" for="kbOn">${esc(L('Bring back the one you last used there', 'Mở app nào, về bộ gõ bạn dùng ở đó'))}</label><button class="tgl" type="button" role="switch" aria-checked="${!!st.language}" id="kbOn"></button></div>`
+    + (!two ? `<p class="kb-tip"><span>${esc(L('This Mac has only one keyboard. Add Vietnamese to switch between them.', 'Máy mới có một bộ gõ. Thêm tiếng Việt để có cái mà đổi.'))}</span>${keys}</p>` : '')
+    + (st.language && st.perDocument ? `<p class="kb-tip"><span>${esc(L('macOS also switches keyboards by itself, per document. Turn that off so the two do not clash.', 'macOS cũng đang tự đổi bộ gõ theo tài liệu. Tắt mục đó để hai bên khỏi chọi nhau.'))}</span>${keys}</p>` : '')
+    + (st.language && st.suggestion ? `<p class="kb-tip"><span>${L(`<b>${esc(st.suggestion.app)}</b>: you changed to ${esc(st.suggestion.source)} ${st.suggestion.times} times. Always use it there?`, `<b>${esc(st.suggestion.app)}</b>: bạn đã đổi sang ${esc(st.suggestion.source)} ${st.suggestion.times} lần. Luôn dùng ở đó?`)}</span><button class="btn sm pri" type="button" data-ty="keep">${esc(L('Always use it', 'Luôn dùng'))}</button><button class="btn sm" type="button" data-ty="no">${esc(L('Not now', 'Bỏ qua'))}</button></p>` : '')
+    + (st.language && two ? (shown.length ? `<ul class="kb-apps">${shown.map(a => `<li data-app="${esc(a.id)}"><span class="nm">${esc(a.name)}</span><select class="sel" aria-label="${esc(a.name)}">${choice(a)}</select></li>`).join('')}</ul>`
+        : `<p class="khint">${esc(L('Terminal and code editors start in English. Change the keyboard in any app and it is remembered.', 'Terminal và app viết code bắt đầu bằng tiếng Anh. Đổi bộ gõ ở app nào, app đó được nhớ.'))}</p>`)
+        + (rest > 0 || tyMore ? `<div><button class="btn sm" type="button" data-ty="more" aria-expanded="${tyMore}">${esc(tyMore ? L('Show fewer', 'Thu gọn') : L(`${rest} more ${plural(rest, 'app')}`, `Thêm ${rest} app`))}</button></div>` : '') : '')
+    + `<div class="krow2 kb-own"><span class="kt">${esc(L("Dev Buddy's own keyboard", 'Bộ gõ của Dev Buddy'))}</span><span class="kfx">${esc(L('trial, in its own box', 'thử nghiệm, trong một ô riêng'))}</span><button class="btn sm" type="button" data-ty="own">${esc(L('Try it', 'Gõ thử'))}</button></div>`;
+  document.querySelectorAll('#kbCard select.sel').forEach(ddEnhance);
+  $('#maskRow').hidden = false;
+  $('#maskRow label').textContent = L('Mask secrets when pasting', 'Che secret khi dán');
+  $('#maskRow .kfx').textContent = L(`${startKeys('clip')} only, ⌘V does not mask by itself`, `chỉ với ${startKeys('clip')}, ⌘V không tự che`);
+  $('#maskOn').setAttribute('aria-checked', String(!!st.mask));
+  const kpi = (n, t) => `<div class="us-kpi"><b>${n.toLocaleString(LOC)}</b><small>${esc(t)}</small></div>`;
+  $('#tyNums').hidden = false;
+  $('#tyNums').innerHTML = `<h2 class="card-h" id="tyNumsH">${esc(L(`Last ${st.days} days`, `${st.days} ngày qua`))}</h2>`
+    + `<div class="us-kpis">${kpi(st.auto, L('switched for you', 'lần tự đổi'))}${kpi(st.corrected, L('you changed back', 'lần bạn đổi lại'))}${kpi(st.masked, L('masked pastes', 'lần dán đã che'))}</div>`
+    + `<div class="krow2"><label class="kt" for="tyCount">${esc(L('Count on this Mac', 'Đếm trên máy này'))}</label><span class="kfx">${esc(L('never what you type or copy', 'không ghi chữ gõ hay chép'))}</span><button class="tgl" type="button" role="switch" aria-checked="${!!st.count}" id="tyCount"></button></div>`;
+  if (had) (document.getElementById(had) || document.querySelector(`#kbCard [data-app="${CSS.escape(had)}"] .dd-btn`))?.focus();
+}
+$('#kbCard').addEventListener('click', e => {
+  if (e.target.closest('#kbOn')) return tySend({ language: !tyState.language });
+  const act = e.target.closest('[data-ty]')?.dataset.ty;
+  if (act === 'more') { tyMore = !tyMore; tyPaint(); $('#kbCard [data-ty=more]')?.focus() }
+  else if (act === 'keys') tySend({ openKeyboard: true });
+  else if (act === 'own') tySend({ tryOwn: true });
+  else if (act) { tySend({ keep: act === 'keep' }).then(() => $('#kbOn')?.focus()) }
+});
+$('#kbCard').addEventListener('change', e => { const app = e.target.closest('[data-app]')?.dataset.app; if (app) tySend({ app, rule: e.target.value }) });
+$('#maskOn').onclick = () => tySend({ mask: !tyState.mask }).then(clipLoad);
+$('#tyNums').addEventListener('click', e => { if (e.target.closest('#tyCount')) tySend({ count: !tyState.count }) });
+
 /* The small card after a plain ⌘C (Clip/CopyOffer.swift). An app is listed once the button has shown there. */
 function copyPaint(c) {
   const box = $('#copyCard'); box.hidden = !c; if (!c) return;
@@ -4629,6 +4695,9 @@ function clipMove(d) {
   const r = $('#clipR' + clipSel); r?.focus(); r?.scrollIntoView({ block: 'nearest' });
 }
 const clipText = i => clipState?.items[+i]?.text;
+/* A clip with a secret shows masked until its eye is pressed; that lasts while it is the one chosen. */
+let clipBare = null;
+function clipSeen(c) { return c.masked && clipBare !== c.text ? c.masked : c.text }
 $('#clipList').addEventListener('click', e => {
   const b = e.target.closest('.clip-row'); if (!b) return;
   clipSelText = clipText(b.dataset.i); clipPaint(); $('#clipR' + clipSel)?.focus();
@@ -4638,6 +4707,8 @@ $('#clipPv').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const t = clipText(clipSel); if (t == null) return;
   if (b.dataset.act === 'keep') clipKeep(t);
+  else if (b.dataset.act === 'bare') { clipBare = clipBare === t ? null : t; clipPaint(); $('#clipPv [data-act=bare]')?.focus() }
+  else if (b.dataset.act === 'masked') { clipSend({ copyMasked: t }); toast(L('Copied, masked', 'Đã chép bản che')) }
   else if (b.dataset.act === 'copy') { clipSend({ copy: t }); toast(L('Copied', 'Đã chép')) }
   else if (b.dataset.act === 'del') clipSend({ remove: t });
 });
@@ -12038,7 +12109,7 @@ const HOME = {
   clips: { name: () => L('Just copied', 'Vừa chép'), icon: 'i-clip', sizes: 'bw', go: 'clip', here: () => !!clipBridge(), html: size => {
     if (!clipState) return hmWait();
     const it = clipState.items.slice(0, size === 'b' ? 5 : 2);
-    return it.length ? `<div class="hm-list">${it.map((c, i) => `<button type="button" class="hm-clip" data-hm-clip="${i}" title="${esc(L('Copy again', 'Chép lại'))}"><span>${esc(clipFirstLine(c.text))}</span><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>`).join('')}</div>`
+    return it.length ? `<div class="hm-list">${it.map((c, i) => `<button type="button" class="hm-clip" data-hm-clip="${i}" title="${esc(L('Copy again', 'Chép lại'))}"><span>${esc(clipFirstLine(clipSeen(c)))}</span><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>`).join('')}</div>`
       : `<p class="hm-none">${esc(L('Nothing copied yet', 'Chưa chép gì'))}</p>` } },
   sky: { name: () => L('Sky today', 'Trời hôm nay'), icon: 'i-cloud', sizes: 'w', here: () => !!appCtl(), html: cnSky },
   rest: { name: () => L('Time for a break', 'Nhịp nghỉ'), icon: 'i-clock', sizes: 'w', here: () => !!nowBridge(), html: cnRest },

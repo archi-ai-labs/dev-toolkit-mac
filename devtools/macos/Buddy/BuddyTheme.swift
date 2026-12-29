@@ -87,6 +87,19 @@ enum BuddyTheme: String, CaseIterable {
         }
     }
 
+    /// The reader: a frame that steps back, and the sheet that is read on it. Never see-through: long words need a still ground.
+    /// Greys without a tint in the dark looks, so a paper's pictures keep their own colours.
+    var reader: (frame: Color, sheet: Color) {
+        switch self {
+        case .glass: (Self.rgb(0x17181B), Self.rgb(0x212226))
+        case .smoke: (Self.rgb(0x181C20), Self.rgb(0x23282D))
+        case .graphite: (Self.rgb(0x161719), Self.rgb(0x202123))
+        case .dial: (Self.rgb(0x0B0F10), Self.rgb(0x161C1E))
+        case .compact: (Self.rgb(0x101012), Self.rgb(0x1A1A1D))
+        case .warm: (Self.rgb(0xF1EBE2), Self.rgb(0xFFFEFC))
+        }
+    }
+
     private static func rgb(_ hex: Int) -> Color {
         Color(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
     }

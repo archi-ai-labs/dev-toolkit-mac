@@ -158,6 +158,19 @@ struct BadgeNote {
     var warn: String?
     /// A click on the text, or the pencil.
     var edit: (() -> Void)?
+    /// With a result, both can be copied: a button right after each of the two.
+    var copies: Copies?
+
+    enum Side { case original, result }
+    struct Copies {
+        /// The last one pressed.
+        var taken: Side?
+        /// What the result copies: in a list, its button stands after this value.
+        var value = ""
+        /// The result is on the clipboard, not the original.
+        var resultIsOn = false
+        var take: (Side) -> Void
+    }
 
     /// Long enough to read it.
     var stay: TimeInterval {
@@ -205,22 +218,83 @@ final class SelectionBadge {
         override func mouseExited(with event: NSEvent) { onHover?(false) }
     }
 
-    /// The copied text on a card: a click edits it.
-    private final class HeadView: NSView {
-        var onClick: (() -> Void)?
-        init(_ text: NSView) {
+    /// A text with its buttons right after the last word, on the next line when there is no room. A click on the text edits it.
+    private final class FlowText: NSView {
+        static let button = NSSize(width: 30, height: 24)
+        private static let room: CGFloat = 3   // above and below, for buttons taller than a line
+        private let storage = NSTextStorage(), layout = NSLayoutManager(), box: NSTextContainer
+        private var tail = NSRect.zero
+        private let onClick: (() -> Void)?
+        private let first: CGFloat
+
+        init(_ text: NSAttributedString, lines: Int, width: CGFloat, buttons: [NSView], onClick: (() -> Void)? = nil) {
+            box = NSTextContainer(size: NSSize(width: width, height: .greatestFiniteMagnitude))
+            box.lineFragmentPadding = 0
+            self.onClick = onClick
+            let font = text.length > 0 ? text.attribute(.font, at: 0, effectiveRange: nil) as? NSFont ?? .systemFont(ofSize: 15) : .systemFont(ofSize: 15)
+            first = Self.room + ceil(font.ascender)
             super.init(frame: .zero)
-            text.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(text)
-            NSLayoutConstraint.activate([text.leadingAnchor.constraint(equalTo: leadingAnchor), text.trailingAnchor.constraint(equalTo: trailingAnchor),
-                                         text.topAnchor.constraint(equalTo: topAnchor), text.bottomAnchor.constraint(equalTo: bottomAnchor)])
+            storage.addLayoutManager(layout); layout.addTextContainer(box)
+            let end = NSMutableAttributedString()
+            if !buttons.isEmpty {   // the text system leaves the room for them and wraps it like a word
+                let hole = NSTextAttachment(), wide = 6 + Self.button.width * CGFloat(buttons.count)
+                hole.image = NSImage(size: NSSize(width: 1, height: 1))
+                hole.bounds = NSRect(x: 0, y: font.descender, width: wide, height: font.ascender - font.descender)
+                end.append(NSAttributedString(attachment: hole)); end.addAttribute(.font, value: font, range: NSRange(location: 0, length: 1))
+            }
+            func fits(_ n: Int) -> Bool {
+                let s = NSMutableAttributedString(attributedString: n < text.length ? text.attributedSubstring(from: (text.string as NSString).rangeOfComposedCharacterSequences(for: NSRange(location: 0, length: n))) : text)
+                if n < text.length { s.append(NSAttributedString(string: "…", attributes: s.length > 0 ? s.attributes(at: s.length - 1, effectiveRange: nil) : [.font: font])) }
+                s.append(end)
+                storage.setAttributedString(s); layout.ensureLayout(for: box)
+                var count = 0
+                layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(for: box)) { _, _, _, _, _ in count += 1 }
+                return count <= lines
+            }
+            if !fits(text.length) {
+                var low = 1, high = text.length
+                while high - low > 1 { let mid = (low + high) / 2; if fits(mid) { low = mid } else { high = mid } }
+                _ = fits(low)
+            }
+            let said = storage.string.replacingOccurrences(of: "\u{FFFC}", with: "")
+            func hole() -> NSRect {
+                layout.boundingRect(forGlyphRange: layout.glyphRange(forCharacterRange: NSRange(location: storage.length - 1, length: 1), actualCharacterRange: nil), in: box)
+            }
+            // Alone on a line they belong to nothing: the last word comes with them.
+            if !buttons.isEmpty, hole().minX < 1, let space = said.range(of: " ", options: .backwards), said.distance(from: space.upperBound, to: said.endIndex) < 20 {
+                storage.replaceCharacters(in: NSRange(space, in: said), with: "\n")
+                layout.ensureLayout(for: box)
+            }
+            let used = layout.usedRect(for: box)
+            if !buttons.isEmpty {
+                tail = hole().offsetBy(dx: 0, dy: Self.room)
+                for (i, b) in buttons.enumerated() {
+                    b.translatesAutoresizingMaskIntoConstraints = false
+                    addSubview(b)
+                    NSLayoutConstraint.activate([b.leadingAnchor.constraint(equalTo: leadingAnchor, constant: (tail.minX > 0 ? tail.minX + 6 : -6) + Self.button.width * CGFloat(i)),
+                                                 b.centerYAnchor.constraint(equalTo: topAnchor, constant: tail.midY),
+                                                 b.widthAnchor.constraint(equalToConstant: Self.button.width), b.heightAnchor.constraint(equalToConstant: Self.button.height)])
+                }
+            }
+            translatesAutoresizingMaskIntoConstraints = false
+            widthAnchor.constraint(equalToConstant: ceil(used.maxX)).isActive = true
+            heightAnchor.constraint(equalToConstant: ceil(used.maxY) + 2 * Self.room).isActive = true
+            setAccessibilityElement(true); setAccessibilityRole(.staticText)
+            setAccessibilityValue(said)
         }
         required init?(coder: NSCoder) { fatalError() }
-        override func hitTest(_ point: NSPoint) -> NSView? { onClick != nil && frame.contains(point) ? self : super.hitTest(point) }
+        override var isFlipped: Bool { true }
+        override var firstBaselineOffsetFromTop: CGFloat { first }
+        override func draw(_ dirtyRect: NSRect) { layout.drawGlyphs(forGlyphRange: layout.glyphRange(for: box), at: NSPoint(x: 0, y: Self.room)) }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) {}
         override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { onClick?() } }
-        override func resetCursorRects() { if onClick != nil { addCursorRect(bounds, cursor: .iBeam) } }
+        override func resetCursorRects() {
+            guard onClick != nil else { return }
+            guard tail != .zero else { return addCursorRect(bounds, cursor: .iBeam) }
+            addCursorRect(NSRect(x: 0, y: 0, width: bounds.width, height: max(0, tail.minY - Self.room)), cursor: .iBeam)
+            addCursorRect(NSRect(x: 0, y: tail.minY - Self.room, width: tail.minX, height: bounds.maxY - tail.minY + Self.room), cursor: .iBeam)
+        }
     }
 
     /// The whole copied text. Return saves, ⇧Return is a new line, Esc leaves; while an input method is composing, all three are its own.
@@ -275,7 +349,8 @@ final class SelectionBadge {
         private var hover = false { didSet { needsDisplay = true } }
 
         /// `big`: on a card, which is read; the pill after a selection stays small.
-        init(_ part: BadgePart, big: Bool) {
+        /// `small`: an icon in a text, with round corners of its own.
+        init(_ part: BadgePart, big: Bool, small: Bool = false) {
             self.part = part
             super.init(frame: .zero)
             wantsLayer = true
@@ -307,9 +382,10 @@ final class SelectionBadge {
             let stack = NSStackView(views: views)
             stack.orientation = .horizontal; stack.spacing = 6; stack.alignment = .centerY
             stack.edgeInsets = NSEdgeInsets(top: 0, left: part.icon?.isTemplate == false ? 6 : big ? 14 : 10, bottom: 0, right: part.chevron ? 10 : big ? 14 : 12)
+            if small { (views.first as? NSImageView)?.symbolConfiguration = .init(pointSize: 13, weight: .semibold); stack.edgeInsets = NSEdgeInsets(); stack.alignment = .centerY; layer?.cornerRadius = 6 }
             stack.translatesAutoresizingMaskIntoConstraints = false
             addSubview(stack)
-            NSLayoutConstraint.activate([
+            NSLayoutConstraint.activate(small ? [stack.centerXAnchor.constraint(equalTo: centerXAnchor), stack.centerYAnchor.constraint(equalTo: centerYAnchor)] : [
                 stack.leadingAnchor.constraint(equalTo: leadingAnchor), stack.trailingAnchor.constraint(equalTo: trailingAnchor),
                 stack.topAnchor.constraint(equalTo: topAnchor), stack.bottomAnchor.constraint(equalTo: bottomAnchor),
             ])
@@ -607,36 +683,28 @@ final class SelectionBadge {
         icon.contentTintColor = TranslatePanel.Palette.quiet
         icon.symbolConfiguration = .init(pointSize: 13, weight: .medium)
         icon.widthAnchor.constraint(equalToConstant: 20).isActive = true
-        let about = Self.words(note.what.line, .systemFont(ofSize: 13), TranslatePanel.Palette.quiet, lines: 1, width: Self.width - (note.edit == nil ? 86 : 138))
+        let about = Self.words(note.copies?.resultIsOn == true ? note.what.original : note.what.line, .systemFont(ofSize: 13), TranslatePanel.Palette.quiet, lines: 1, width: Self.width - 86)
         about.identifier = .init("what")
         let close = PartView(BadgePart(icon: BadgePart.symbol("xmark"), title: "", look: .quiet, about: L("Close", "Đóng"), outcome: "closed", act: {}), big: true)
         close.onClick = { [weak self] in self?.finish("closed") }
         close.widthAnchor.constraint(equalToConstant: 42).isActive = true
         close.heightAnchor.constraint(equalToConstant: Self.cardHeight).isActive = true
-        var views = [icon, about, NSView(), close]
-        if let edit = note.edit {
-            let pencil = PartView(BadgePart(icon: BadgePart.symbol("pencil"), title: "", look: .quiet, about: L("Edit before pasting", "Sửa trước khi dán"), outcome: "used", act: edit), big: true)
-            pencil.onClick = edit
-            pencil.heightAnchor.constraint(equalToConstant: Self.cardHeight).isActive = true
-            views.insert(pencil, at: 3)
-        }
-        let top = NSStackView(views: views)
+        let top = NSStackView(views: [icon, about, NSView(), close])
         top.orientation = .horizontal; top.spacing = 9; top.alignment = .centerY
         top.edgeInsets = NSEdgeInsets(top: 0, left: 14, bottom: 0, right: 0)
         column.addArrangedSubview(top)
         top.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
-        if note.edit != nil { top.setCustomSpacing(0, after: views[3]) }
 
-        // The same whatever came of it: this is what the next ⌘V pastes.
-        let head = Self.words(note.head, .systemFont(ofSize: 17, weight: .medium), TranslatePanel.Palette.ink, lines: 5, width: Self.width - 32)
-        if !note.strong.isEmpty {
-            let link = NSMutableAttributedString(string: note.head, attributes: [.font: NSFont.systemFont(ofSize: 17), .foregroundColor: TranslatePanel.Palette.quiet])
-            for r in note.strong { link.addAttributes([.font: NSFont.systemFont(ofSize: 17, weight: .medium), .foregroundColor: TranslatePanel.Palette.ink], range: r) }
-            head.attributedStringValue = link
+        // The same whatever came of it.
+        let head = NSMutableAttributedString(string: note.head, attributes: [.font: NSFont.systemFont(ofSize: 17, weight: note.strong.isEmpty ? .medium : .regular),
+                                                                             .foregroundColor: note.strong.isEmpty ? TranslatePanel.Palette.ink : TranslatePanel.Palette.quiet])
+        for r in note.strong { head.addAttributes([.font: NSFont.systemFont(ofSize: 17, weight: .medium), .foregroundColor: TranslatePanel.Palette.ink], range: r) }
+        var after: [NSView] = []
+        if let copies = note.copies { after.append(copyButton(.original, copies)) }
+        if let edit = note.edit {
+            after.append(inText(BadgePart(icon: BadgePart.symbol("pencil"), title: "", look: .quiet, about: L("Edit before pasting", "Sửa trước khi dán"), outcome: "used", act: edit), edit))
         }
-        let words = HeadView(head)
-        words.onClick = note.edit
-        column.addArrangedSubview(Self.inset(words, left: 16, bottom: 12))
+        column.addArrangedSubview(Self.inset(FlowText(head, lines: 5, width: Self.width - 32, buttons: after, onClick: note.edit), left: 16, bottom: 9))
         for (words, symbol, color) in [(note.done, "checkmark", TranslatePanel.Palette.ok), (note.warn, "exclamationmark.triangle", TranslatePanel.Palette.warn)] {
             guard let words else { continue }
             let tick = NSImageView(image: BadgePart.symbol(symbol) ?? NSImage())
@@ -652,15 +720,21 @@ final class SelectionBadge {
         switch note.result {
         case .none: break
         case .loading(let s): under = [Self.words(s, .systemFont(ofSize: 15), TranslatePanel.Palette.quiet, lines: 1, width: Self.width - 32)]
-        case .text(let s): under = [Self.words(s, .systemFont(ofSize: 15), TranslatePanel.Palette.soft, lines: 12, width: Self.width - 32)]
+        case .text(let s): under = [FlowText(NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: TranslatePanel.Palette.soft]), lines: 12, width: Self.width - 32,
+                                       buttons: note.copies.map { [copyButton(.result, $0)] } ?? [])]
         case .rows(let rows):
             // "Your time, Asia/Ho_Chi_Minh": the panel has the whole label.
             let small = NSFont.systemFont(ofSize: 13), rows = rows.prefix(4).map { Decoded.Row(label: String($0.label.prefix { $0 != "," }), value: $0.value) }
             let side = min(150, rows.map { ceil(($0.label as NSString).size(withAttributes: [.font: small]).width) + 5 }.max() ?? 0)
-            under = rows.map { r in
+            let main = rows.firstIndex { $0.value == note.copies?.value } ?? rows.count - 1   // the one its button copies
+            under = rows.enumerated().map { i, r in
                 let label = Self.words(r.label, small, TranslatePanel.Palette.quiet, lines: 1, width: side)
                 label.widthAnchor.constraint(equalToConstant: side).isActive = true
-                let line = NSStackView(views: [label, Self.words(r.value, .monospacedSystemFont(ofSize: 13, weight: .regular), TranslatePanel.Palette.soft, lines: rows.count == 1 ? 6 : 2, width: Self.width - 42 - side)])
+                let mono = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular), lines = rows.count == 1 ? 6 : 2, width = Self.width - 42 - side
+                let value: NSView = if let copies = note.copies, i == main {
+                    FlowText(NSAttributedString(string: r.value, attributes: [.font: mono, .foregroundColor: TranslatePanel.Palette.soft]), lines: lines, width: width, buttons: [copyButton(.result, copies)])
+                } else { Self.words(r.value, mono, TranslatePanel.Palette.soft, lines: lines, width: width) }
+                let line = NSStackView(views: [label, value])
                 line.orientation = .horizontal; line.spacing = 8; line.alignment = .firstBaseline
                 return line
             }
@@ -669,9 +743,24 @@ final class SelectionBadge {
         addEdge(to: column)
         let box = NSStackView(views: under)
         box.orientation = .vertical; box.alignment = .leading; box.spacing = 6
-        box.edgeInsets = NSEdgeInsets(top: 11, left: 16, bottom: 13, right: 16)
+        box.edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 11, right: 16)
         column.addArrangedSubview(box)
         under.forEach { $0.trailingAnchor.constraint(lessThanOrEqualTo: box.trailingAnchor, constant: -16).isActive = true }
+    }
+
+    /// Copies one of the two. Pressed it says so and the card stays, so that the other can be taken after it.
+    private func copyButton(_ side: BadgeNote.Side, _ copies: BadgeNote.Copies) -> NSView {
+        let about = side == .original ? L("Copy the original", "Chép bản gốc") : L("Copy the result", "Chép kết quả")
+        let done = copies.taken == side
+        return inText(BadgePart(icon: BadgePart.symbol(done ? "checkmark" : "doc.on.doc"), title: "", look: done ? .done : .plain, about: done ? L("Copied", "Đã chép") : about, outcome: "used", act: {})) { [weak self] in
+            self?.pressed = true; copies.take(side)
+        }
+    }
+    private func inText(_ part: BadgePart, _ act: @escaping () -> Void) -> NSView {
+        let v = PartView(part, big: true, small: true)
+        v.onClick = act
+        v.menuFor = { [weak self] in self?.openMenu() }
+        return v
     }
 
     /// A line of its own with room under it.

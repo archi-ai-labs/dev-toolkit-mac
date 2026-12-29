@@ -9,6 +9,38 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.35.0] — 2026-12-29
+
+The news opens inside Dev Buddy, each app gets back the keyboard you use in it, and secrets are masked when you paste them from ⌘⇧V.
+
+### Added
+
+- **Read the news inside Dev Buddy.** Press a headline and the article opens in place of the list, as plain text with its pictures;
+  Esc brings the list back where you left it, the arrows go to the next one, and ⌘+ and ⌘− change the size. When the whole article
+  cannot be read as text, the paper's own page shows in the same window; one button switches between the two. Locked articles go
+  straight to your browser. Nothing you read is stored or given to the AI. Prefer the browser? News › Your news › Open articles.
+- **The right keyboard in each app.** Dev Buddy can bring back the keyboard you last used in an app when you return to it, such
+  as Vietnamese in Chrome and English in Terminal, with whatever keyboards macOS has. Terminal and code editors start in
+  English. A change you make yourself wins at once, password fields are left alone, and each app can have one keyboard always, or
+  be left alone. It needs no permission. Off until you switch it on, in Clipboard › Settings.
+- **Secrets are masked when pasted from ⌘⇧V.** Keys, tokens, private keys, passwords in `NAME=value` lines and connection
+  strings, and wallet recovery phrases show masked in the stack and in the history. Into a chat or AI app the masked text is
+  pasted; into a terminal, a browser or anything else, the real one. The box says which, and `M` or a click changes it. After a
+  masked paste a small line says so, with the real one a click away. Plain ⌘V is macOS's own and is not covered by itself.
+- **A Vietnamese keyboard of our own, to try** (Clipboard › Settings › Try it). Telex, simple Telex and VNI in one box of the
+  app; it does not type into other apps. Marks show only while the letters can be a Vietnamese word, so `text`, `user` and
+  `feature` stay as typed, and Esc gives back the letters. Nothing typed there is kept.
+- **Thirty days in three numbers**: keyboards switched for you, how often you changed one back, masked pastes; and one
+  suggestion when you keep changing the same app to the same keyboard. Counted on this Mac only, never what you type or copy.
+- **Both the original and its translation can be copied**, back and forth: on the card after ⌘C a copy button stands right after the last
+  word of each, and so does the pencil; the card stays, and the original comes back with its formatting. The same with a decoded value.
+  In the translate panel, "Copy original" copies all of it even when the card shows only the beginning.
+
+### Changed
+
+- The translate and decode panel is wider and taller, with larger words and more room around them.
+- Translating and decoding look the same now: a neutral panel with one accent, in place of a teal and an indigo one.
+
 ## [1.34.0] — 2026-12-28
 
 A small card after ⌘C that shows what you copied, lets you correct it before you paste, and hides secrets; the right steps for

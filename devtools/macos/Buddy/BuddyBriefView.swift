@@ -239,7 +239,7 @@ struct BriefView: View {
             } else if let n = m.news {
                 let n = n.items, show = m.count + m.more[.news, default: 0]
                 Reach {
-                    Stories(items: Array(n.prefix(show)), lead: 5, papers: m.papers, now: m.now) { m.read($0) }
+                    Stories(items: Array(n.prefix(show)), lead: 5, papers: m.papers, now: m.now) { m.read($0, in: $1) }
                     // Where the list ends is where one wants more of it, or something else in it.
                     HStack {
                         if show < n.count { more(.news, n.count - show) }
@@ -307,6 +307,19 @@ struct BriefView: View {
                     }
                 }
                 .padding(.top, 8)
+                HStack(spacing: 6) {
+                    Text(L("Open articles", "Mở bài")).font(.system(size: 13)).foregroundStyle(Tone.quiet).accessibilityHidden(true)
+                    Spacer()
+                    ForEach([true, false], id: \.self) { here in
+                        let on = here == m.readsHere, shape = RoundedRectangle(cornerRadius: BuddyTheme.now.button, style: .continuous), name = here ? L("Here", "Tại đây") : L("Browser", "Trình duyệt")
+                        Button { m.readsHere = here } label: {
+                            Text(name).font(.system(size: 14, weight: on ? .semibold : .regular)).foregroundStyle(on ? Tone.ink : Tone.quiet).padding(.horizontal, 12).frame(height: 30)
+                                .background(on ? Tone.pill : .clear, in: shape).overlay(shape.strokeBorder(on ? Tone.quiet : .clear)).contentShape(shape)
+                        }
+                        .buttonStyle(.plain).accessibilityLabel(L("Open articles: \(name)", "Mở bài: \(name)")).accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                .padding(.top, 6)
                 head(L("Topics", "Chủ đề"), more.isEmpty || m.allTopics ? nil : L("Show more", "Xem thêm")) { m.allTopics = true }
                 tiles {
                     ForEach(m.shown.topics + (m.allTopics ? more : []), id: \.self) { t in
@@ -407,7 +420,7 @@ struct BriefView: View {
             else {
                 let page = f.page(m.fresh, count: m.count), show = page.first + m.more[.follow, default: 0]
                 Reach {
-                    Stories(items: Array(page.all.prefix(show)), lead: page.first, papers: m.papers, now: m.now, follow: f, new: m.fresh) { m.read($0) }
+                    Stories(items: Array(page.all.prefix(show)), lead: page.first, papers: m.papers, now: m.now, follow: f, new: m.fresh) { m.read($0, in: $1) }
                     if show < page.all.count { more(.follow, page.all.count - show).padding(.top, 10).padding(.bottom, 30) }
                 }
             }
@@ -478,20 +491,20 @@ struct BriefView: View {
 private struct Stories: View {
     static let tall: CGFloat = 148
     /// `lead`: the large picture is one of the first few, so it stays the same one when more is shown.
-    var items: [Headline], lead: Int, papers: [NewsSource], now: Double, follow: Follow? = nil, new: Set<String> = [], read: (Headline) -> Void
+    var items: [Headline], lead: Int, papers: [NewsSource], now: Double, follow: Follow? = nil, new: Set<String> = [], read: (Headline, [Headline]) -> Void
     @ObservedObject private var pics = NewsPictures.shared
     private func has(_ h: Headline, _ size: PictureSize) -> Bool { h.image.map { !pics.failed.contains(NewsPictures.key($0, size)) } ?? false }
     var body: some View {
-        let lead = items.prefix(lead).first { has($0, .large) }
+        let lead = items.prefix(lead).first { has($0, .large) }, rest = items.filter { $0.link != lead?.link }, order = (lead.map { [$0] } ?? []) + rest
         // Lazy: a picture is asked for when its row comes into view.
         LazyVStack(spacing: 16) {
-            if let lead { story(lead, big: true) }
-            ForEach(items.filter { $0.link != lead?.link }, id: \.link) { story($0, big: false) }
+            if let lead { story(lead, big: true, order) }
+            ForEach(rest, id: \.link) { story($0, big: false, order) }
         }
         .padding(.bottom, 2)
     }
-    private func story(_ h: Headline, big: Bool) -> some View {
-        Story(headline: h, paper: NewsSource.of(h, in: papers, follow: follow), now: now, big: big, new: new.contains(h.id)) { read(h) }
+    private func story(_ h: Headline, big: Bool, _ order: [Headline]) -> some View {
+        Story(headline: h, paper: NewsSource.of(h, in: papers, follow: follow), now: now, big: big, new: new.contains(h.id)) { read(h, order) }
     }
 }
 private struct Story: View {
@@ -508,7 +521,12 @@ private struct Story: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { near = $0 }
-        .accessibilityHint(L("Opens in the browser", "Mở trong trình duyệt"))
+        // The pointer rests on it: the article starts on its way, and is there when it is pressed.
+        .task(id: near) {
+            guard near, ReadHere.on, (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+            _ = ReadShelf.shared.want(headline.link, ahead: true)
+        }
+        .accessibilityHint(ReadHere.on && ReadHere.can(headline.link) ? L("Opens here", "Mở ngay tại đây") : L("Opens in the browser", "Mở trong trình duyệt"))
     }
     private var words: some View {
         VStack(alignment: .leading, spacing: 4) {

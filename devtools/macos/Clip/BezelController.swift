@@ -27,8 +27,11 @@ final class BezelController: NSObject, NSWindowDelegate {
     private var holdModifiers: NSEvent.ModifierFlags
     private var holdSymbol: String
     private let store: ClipStore
-    /// Receives the exact text that was on screen (the stack may shift while the bezel is open).
-    private let onCommit: (String) -> Void
+    /// Receives the exact text that was on screen (the stack may shift while the bezel is open), and whether to paste it masked.
+    private let onCommit: (String, Bool) -> Void
+    /// The masked side of a clip with a secret in it; nil for every other clip (Typing/SecretMemo.swift).
+    var maskFor: (String) -> ClipMask? = { _ in nil }
+    var onDelete: () -> Void = {}
     /// Asked on each render: true when choosing a clip will also paste it.
     var willAutoPaste: () -> Bool = { false }
     /// Starred names and kind labels only. Values stay in the keychain until a name is chosen.
@@ -45,6 +48,11 @@ final class BezelController: NSObject, NSWindowDelegate {
     private let counterLabel = NSTextField(labelWithString: "")
     private let textLabel = NSTextField(wrappingLabelWithString: "")
     private let hintLabel = NSTextField(wrappingLabelWithString: "")
+    private let maskSwitch = MaskSwitch()
+    private var maskSpace: NSLayoutConstraint!
+    /// For the clip shown: what it holds, and which of the two was picked. A pick lasts for that clip only.
+    private var mask: ClipMask?
+    private var picksMasked: Bool?
     private let strip = VaultStrip()
     private let vaultBox = NSView()
     private let vaultTitle = NSTextField(labelWithString: "")
@@ -75,7 +83,7 @@ final class BezelController: NSObject, NSWindowDelegate {
     init(store: ClipStore,
          holdModifiers: NSEvent.ModifierFlags,
          holdSymbol: String,
-         onCommit: @escaping (String) -> Void) {
+         onCommit: @escaping (String, Bool) -> Void) {
         self.store = store
         self.holdModifiers = holdModifiers
         self.holdSymbol = holdSymbol
@@ -216,7 +224,9 @@ final class BezelController: NSObject, NSWindowDelegate {
         noticeLabel.alignment = .center
         noticeLabel.isHidden = true
 
-        for view in [clipboardBox, strip, vaultBox, noticeLabel] {
+        maskSwitch.onPick = { [weak self] masked in self?.picksMasked = masked; self?.render() }
+        maskSpace = textLabel.bottomAnchor.constraint(lessThanOrEqualTo: hintLabel.topAnchor, constant: -10)
+        for view in [clipboardBox, maskSwitch, strip, vaultBox, noticeLabel] {
             view.translatesAutoresizingMaskIntoConstraints = false
             effect.addSubview(view)
         }
@@ -238,7 +248,10 @@ final class BezelController: NSObject, NSWindowDelegate {
             textLabel.topAnchor.constraint(equalTo: counterLabel.bottomAnchor, constant: 10),
             textLabel.leadingAnchor.constraint(equalTo: clipboardBox.leadingAnchor, constant: 18),
             textLabel.trailingAnchor.constraint(equalTo: clipboardBox.trailingAnchor, constant: -18),
-            textLabel.bottomAnchor.constraint(lessThanOrEqualTo: hintLabel.topAnchor, constant: -10),
+            maskSpace,
+            maskSwitch.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 18),
+            maskSwitch.trailingAnchor.constraint(lessThanOrEqualTo: effect.trailingAnchor, constant: -18),
+            maskSwitch.bottomAnchor.constraint(equalTo: hintLabel.topAnchor, constant: -10),
 
             hintLabel.leadingAnchor.constraint(equalTo: clipboardBox.leadingAnchor, constant: 18),
             hintLabel.trailingAnchor.constraint(equalTo: clipboardBox.trailingAnchor, constant: -18),
@@ -297,6 +310,7 @@ final class BezelController: NSObject, NSWindowDelegate {
         stopModifierWatch()
         vaultBox.isHidden = true
         clipboardBox.isHidden = true
+        maskSwitch.isHidden = true
         strip.isHidden = true
         noticeLabel.stringValue = L("Nothing to go back to", "Chưa có gì để lùi")
         noticeLabel.isHidden = false
@@ -321,6 +335,7 @@ final class BezelController: NSObject, NSWindowDelegate {
         dismissNotice()
         stopModifierWatch()
         shownText = nil
+        mask = nil; picksMasked = nil
         pointerOnStrip = false
         vaultPicked = false
         mode = .held
@@ -344,14 +359,37 @@ final class BezelController: NSObject, NSWindowDelegate {
     }
 
     private func render() {
+        maskSwitch.isHidden = true
         guard mode != .vault, let text = store.item(at: index) else { return }
+        if shownText != text { picksMasked = nil; mask = maskFor(text) }
         shownText = text
         counterLabel.stringValue = L("\(index + 1) / \(store.count)   ·   \(text.count) \(text.count == 1 ? "character" : "characters")", "\(index + 1) / \(store.count)   ·   \(text.count) ký tự")
-        textLabel.stringValue = ClipFormat.preview(text)
+        if let mask {
+            counterLabel.stringValue += "   ·   " + mask.what
+            maskSwitch.show(masked: masksNow, why: picksMasked == nil ? mask.why : "")
+            maskSwitch.isHidden = false
+        }
+        maskSpace.constant = mask == nil ? -10 : -46
+        textLabel.maximumNumberOfLines = mask == nil ? 9 : 7
+        textLabel.stringValue = ClipFormat.preview(mask?.masked ?? text)
         hintLabel.stringValue = hintText()
     }
 
+    private var masksNow: Bool { mask.map { picksMasked ?? PasteMask.masksFirst($0.place) } ?? false }
+
+    /// The box as it is drawn for `text`, without showing it (Tests/Typing/run.sh draws it into a file).
+    func picture(_ text: String) -> NSView? {
+        index = store.items.firstIndex(of: text) ?? 0
+        mode = .sticky
+        render()
+        return panel.contentView
+    }
+
     private func hintText() -> String {
+        (mask == nil || pointerOnStrip ? "" : L("M masked or real · ", "M che hoặc thật · ")) + keysText()
+    }
+
+    private func keysText() -> String {
         if pointerOnStrip {
             if vaultRows().isEmpty {
                 return L("Click to open the Vault · ⎋ cancel", "Bấm để mở Két · ⎋ huỷ")
@@ -402,6 +440,9 @@ final class BezelController: NSObject, NSWindowDelegate {
             cancel()
         case kVK_Delete, kVK_ForwardDelete:
             deleteCurrent()
+        case kVK_ANSI_M where mask != nil:
+            picksMasked = !masksNow
+            render()
         default:
             if let chars = event.charactersIgnoringModifiers,
                let number = Int(chars), (1...9).contains(number), number <= store.count {
@@ -425,6 +466,7 @@ final class BezelController: NSObject, NSWindowDelegate {
     private func deleteCurrent() {
         if let shownText, let position = store.items.firstIndex(of: shownText) {
             store.remove(at: position)
+            onDelete()
         }
         if store.isEmpty {
             hide()
@@ -437,8 +479,9 @@ final class BezelController: NSObject, NSWindowDelegate {
     private func commit() {
         guard isVisible, mode != .vault, let chosen = shownText else { return }
         outcome = "clip"
+        let masked = masksNow
         hide()
-        onCommit(chosen)
+        onCommit(chosen, masked)
     }
 
     // MARK: Vault
@@ -490,6 +533,7 @@ final class BezelController: NSObject, NSWindowDelegate {
         emptyLabel.isHidden = !empty
         vaultScroll.isHidden = empty
         clipboardBox.isHidden = true
+        maskSwitch.isHidden = true
         strip.isHidden = true
         vaultBox.isHidden = false
         panel.contentView?.layoutSubtreeIfNeeded()

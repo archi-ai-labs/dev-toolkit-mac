@@ -1477,6 +1477,7 @@ final class SavedMemory: AgentMemory {
     private(set) var life: BuddyLife?
     private var share: BuddyShare?
     private var brief: BuddyBrief?
+    private var reader: BuddyReader?
     /// The buddy's own data on this Mac, last measured, and its growth in a week (BuddyStorage).
     private var storage: BuddyStorage?, storageWeek: Int64?, storageTimer: Timer?
     var decodedKind: (String) -> String? = { _ in nil }
@@ -1520,7 +1521,7 @@ final class SavedMemory: AgentMemory {
         let a = theme.appearance
         talk?.appearance = a; options?.appearance = a
         if let talk, let chat { talk.contentView = chatView(chat) }
-        company?.restyle(); brief?.restyle(); todayWindow.close(); placeToday()
+        company?.restyle(); brief?.restyle(); reader?.restyle(); todayWindow.close(); placeToday()
         onChange()
     }
     static let mindKeys: Set<String> = ["buddyEnergy", "buddyPerch", "buddyPorts", "buddyUnmute", "buddyTheme", "buddyKnowsMac", "buddyChanges", "buddyKeepChat", "buddyInstructions", "buddyPresets", "buddyPresetsReset", "buddyForget", "buddyRemember"]
@@ -1685,7 +1686,7 @@ final class SavedMemory: AgentMemory {
             .receive(on: DispatchQueue.main).sink { [weak self] in MainActor.assumeIsolated { self?.placeToday() } }
         l.onSceneOver = { [weak self] in if self?.sceneGround != nil { self?.sceneGround = nil; self?.placeChat() } }
         c.onScene = { [weak self] in self?.play($0) ?? .notNow }
-        l.occupied = { [weak self] in self?.talk?.isVisible == true || self?.options?.isVisible == true || self?.share?.messages.visible == true || self?.brief?.visible == true }
+        l.occupied = { [weak self] in self?.talk?.isVisible == true || self?.options?.isVisible == true || self?.share?.messages.visible == true || self?.brief?.visible == true || self?.reader?.visible == true }
         let s = BuddyShare(company: b)
         s.onChange = { [weak self] in self?.onChange() }
         l.sendFile = { [weak s] in s?.send($0) }
@@ -1699,11 +1700,11 @@ final class SavedMemory: AgentMemory {
         }
         s.messages.onOpen = { [weak self] in
             if self?.talk?.isVisible == true { self?.closeChat() }
-            self?.brief?.close()
+            self?.brief?.close(); self?.reader?.close()
         }
         s.messages.spot = { [weak self] size in self?.chatSpot(size) }
         s.calls.avoid = { [weak self, weak s] in
-            [s?.frame, s?.messages.frame, self?.brief?.frame, self?.todayWindow.frame, self?.talk?.isVisible == true ? self?.talk?.frame : nil].compactMap { $0 }
+            [s?.frame, s?.messages.frame, self?.brief?.frame, self?.reader?.frame, self?.todayWindow.frame, self?.talk?.isVisible == true ? self?.talk?.frame : nil].compactMap { $0 }
         }
         s.calls.onTalking = { [weak c] in c?.voice.shutDown() }
         // Ringing already: talking with the buddy ends, and its microphone with it.
@@ -1722,10 +1723,27 @@ final class SavedMemory: AgentMemory {
         n.onOpen = { [weak self] in
             if self?.talk?.isVisible == true { self?.closeChat() }
             if self?.share?.messages.visible == true { self?.share?.messages.close() }
+            self?.reader?.close()
         }
         n.model.onSwitch = { [weak self] part, on in self?.set(outside: part, on) }
         n.model.onChange = { [weak self] in self?.company?.refresh(); self?.onChange() }
         brief = n
+        let r = BuddyReader()
+        r.spot = { [weak self] in self?.chatSpot($0) }
+        r.onOpen = { [weak self] in
+            if self?.talk?.isVisible == true { self?.closeChat() }
+            if self?.share?.messages.visible == true { self?.share?.messages.close() }
+            self?.brief?.close()
+        }
+        n.model.openHere = { [weak r, weak n] h, all in
+            r?.model.backTo = L("Brief", "Bản tin")
+            return r?.open(h, in: all) { n?.resume() } ?? false
+        }
+        AnswerCardView.openHere = { [weak self, weak r] h, all in
+            r?.model.backTo = L("Chat", "Trò chuyện")
+            return r?.open(h, in: all) { self?.showChat(focus: true) } ?? false
+        }
+        reader = r
         n.model.openTab = { [weak self] in self?.openBrief($0) }
         b.showWeather = { [weak self] in self?.openBrief(.weather) }
         // One topic with news: straight to it.
@@ -1783,7 +1801,7 @@ final class SavedMemory: AgentMemory {
         view?.setTicking(false); chat?.shown = false
         if let watcher { NotificationCenter.default.removeObserver(watcher) }
         NotificationCenter.default.removeObserver(self)
-        life?.stop(); share?.stop(); share = nil; brief?.stop(); brief = nil; company?.stop(); talk?.close(); panel?.close()
+        life?.stop(); share?.stop(); share = nil; brief?.stop(); brief = nil; reader?.close(); reader = nil; ReadShelf.shared.forget(); company?.stop(); talk?.close(); panel?.close()
         life = nil; watcher = nil; company = nil; talk = nil; panel = nil; view = nil; chat = nil; calling = nil; dayWatch = nil; todayWindow.close()
     }
 
@@ -1870,7 +1888,7 @@ final class SavedMemory: AgentMemory {
     func showChat(focus: Bool) {
         life?.stopWalk()   // the chat opens beside it, where it belongs
         if share?.messages.visible == true { share?.messages.close() }
-        brief?.close()
+        brief?.close(); reader?.close()
         guard let chat else { return }
         if talk == nil {
             let t = ChatPanel(title: L("Buddy", "Bạn nhỏ"))
@@ -1891,7 +1909,7 @@ final class SavedMemory: AgentMemory {
     }
 
     /// The Brief tab: weather, news and what you follow.
-    private func openBrief(_ part: OutsidePart? = nil, page: BriefModel.Page = .home) { life?.stopWalk(); brief?.open(part, page: page) }
+    func openBrief(_ part: OutsidePart? = nil, page: BriefModel.Page = .home) { life?.stopWalk(); brief?.open(part, page: page) }
     /// The weather on the strip of numbers; pressed again, it goes.
     private func toggleWeather() { if let b = brief, b.visible { b.close() } else { openBrief(.weather) } }
 
