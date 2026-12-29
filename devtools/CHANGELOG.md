@@ -16,6 +16,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   until you switch it on in Settings › Shortcuts. It needs no permission and never knows which key you press; password fields are
   left alone.
 
+### Changed
+
+- **Everything about the terminal is in its right panel: commands, history, the library and the settings.** The page you are on shows
+  its name beside its icon. Settings hold as soon as you pick them, with the terminal beside them to see; `⌘,` opens them, and pressed
+  again goes back to what was there. It asks first when a lower limit would drop log lines you have. The settings window and the gear in
+  the top bar are gone.
+- **The library shows only when you press its tab.** The panel always opens at the commands or the history. A search in the commands
+  finds your own, and says how many more the library has. The panel opens at the Station and beside files too, so the library can be
+  reached with no terminal open: a click there saves the command instead of typing it.
+
 ## [1.36.0] — 2026-12-29
 
 One card after a copy when you work on another Mac through Screen Sharing, and less work for the processor.

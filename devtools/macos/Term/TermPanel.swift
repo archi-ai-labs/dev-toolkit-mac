@@ -1,44 +1,31 @@
 import AppKit
 
-// The panel at the right of the screens: the commands in their folders, and those that were run. One button at the top right opens and
-// shuts it. It stands beside the terminal; where the window is too narrow for both it lies over it for as long as it is needed.
-
-/// A page of the panel.
-enum TermAside: String, CaseIterable {
-    case commands, history
-    var name: String { self == .commands ? L("Commands", "Lệnh") : L("History", "Lịch sử") }
-    var icon: String { self == .commands ? "curlybraces" : "clock.arrow.circlepath" }
-
-    private static let key = "terminalPanelPage", openKey = "terminalPanel", sortKey = "terminalCommandsNewest", allKey = "terminalHistoryAll"
-    static var saved: TermAside {
-        get { UserDefaults.standard.string(forKey: key).flatMap(TermAside.init) ?? .commands }
-        set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
-    }
-    /// As the person left it. Nil until they press the button: then it is open on a server and shut on this Mac.
-    static var isOpen: Bool? { get { UserDefaults.standard.object(forKey: openKey) as? Bool } set { UserDefaults.standard.set(newValue, forKey: openKey) } }
-    /// The commands: the latest saved first, or by name.
-    static var newestFirst: Bool { get { UserDefaults.standard.bool(forKey: sortKey) } set { UserDefaults.standard.set(newValue, forKey: sortKey) } }
-    /// The history: of every server, or of the one in front.
-    static var everywhere: Bool { get { UserDefaults.standard.bool(forKey: allKey) } set { UserDefaults.standard.set(newValue, forKey: allKey) } }
-}
+// The panel at the right: the person's commands in their folders, those that were run, the library, and the settings. One button at the
+// top right opens and shuts it, wherever the person is. It stands beside the page; where the window is too narrow for both it lies over it
+// for as long as it is needed. When it is on which page is in TermAside.swift.
 
 final class TermPanel: NSView, NSTextFieldDelegate {
     static let width: CGFloat = 288
-    var onCommand: (TermCommand) -> Void = { _ in }, onAdd: () -> Void = {}, onShut: () -> Void = {}
-    let deck: TermDeck, past: TermPast
+    /// `ready`: it is not one of the person's own.
+    var onCommand: (_ c: TermCommand, _ ready: Bool) -> Void = { _, _ in }, onAdd: () -> Void = {}, onShut: () -> Void = {}
+    let deck: TermDeck, past: TermPast, library: TermDeck, settings: TermSettings
     /// It lies over the terminal and has a shadow; otherwise it stands beside it.
     var floats = false { didSet { layer?.shadowOpacity = floats ? (look.dark ? 0.5 : 0.22) : 0 } }
-    private(set) var page = TermAside.saved
+    var page: TermAside { way.page }
+    private var way = TermAsideWay(home: TermAside.home())
     private let look: FormLook, filter = NSTextField(), box: FormBox, line = NSView()
     private var tabs: [(TermAside, FormButton)] = [], add: FormButton!, seek: FormButton!, sort: FormButton!, more: FormButton!, away: FormButton!, scope: TermSwitch!
     private var seeking = false
+    /// There is a terminal for a command to be typed into.
+    private var types = true
 
-    init(_ look: FormLook) {
+    init(_ look: FormLook, app: FormLook) {
         self.look = look
         box = FormBox(filter, look)
-        let types = L("Types it; you press Return", "Gõ sẵn, bạn nhấn Return")
-        deck = TermDeck(look, says: (types, types), aside: true)
+        deck = TermDeck(look, says: "", aside: true)
+        library = TermDeck(look, says: "", library: true, aside: true)
         past = TermPast(look)
+        settings = TermSettings(look, app: app)
         super.init(frame: .zero)
         isHidden = true   // until the window opens it
         look.frame(self)
@@ -52,8 +39,11 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         filter.delegate = self
         tabs = TermAside.allCases.map { p in
             let b = tool(p.icon, p.name) { [weak self] in self?.turn(to: p) }
+            b.image = NSImage(systemSymbolName: p.icon, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
+            b.font = look.font(13.5, .semibold)
             b.setAccessibilityRole(.radioButton); b.setAccessibilitySubrole(.init(rawValue: "AXTabButton"))
             b.layer?.cornerRadius = min(look.small, 8)
+            if p == .settings { b.toolTip = p.name + "  " + TermKeys.label(.settings) }
             return (p, b)
         }
         add = FormButton(L("New command", "Lệnh mới"), .plain, look, icon: "plus") { [weak self] in self?.onAdd() }
@@ -65,11 +55,13 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         scope.pick(TermAside.everywhere ? 1 : 0)
         past.everywhere = TermAside.everywhere
         past.onAll = { [weak self] in TermAside.everywhere = true; self?.scope.pick(1); self?.past.everywhere = true }
-        deck.onCommand = { [weak self] in self?.onCommand($0) }
-        deck.onRecipe = { [weak self] in self?.onCommand($0.command) }
-        past.onCommand = { [weak self] in self?.onCommand(TermCommand(text: $0.text)) }
-        setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel(L("Commands and history", "Lệnh và lịch sử"))
-        for v in tabs.map(\.1) + [line, add, scope, seek, sort, more, box, away, deck, past] as [NSView] { addSubview(v) }
+        deck.onCommand = { [weak self] in self?.onCommand($0, false) }
+        deck.onLibrary = { [weak self] in self?.showLibrary($0); self?.focus() }
+        library.onRecipe = { [weak self] in self?.onCommand($0.command, true) }
+        past.onCommand = { [weak self] in self?.onCommand(TermCommand(text: $0.text), true) }
+        setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel(L("Commands, history, library and settings", "Lệnh, lịch sử, thư viện và cài đặt"))
+        for v in tabs.map(\.1) + [line, add, scope, seek, sort, more, box, away, deck, past, library, settings] as [NSView] { addSubview(v) }
+        says()
         dress()
     }
     required init?(coder: NSCoder) { nil }
@@ -84,35 +76,83 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         b.wantsLayer = true; b.toolTip = help; b.setAccessibilityLabel(help)
         return b
     }
-    func show(_ kept: [TermCommand]) { deck.show(kept); past.saved = Set(kept.map(\.text)) }
-    /// The screen in front: where the history is of.
-    func show(place: String, local: Bool) { past.place = place; scope.name(0, local ? L("This Mac", "Máy này") : L("This server", "Server này")) }
-
-    private func turn(to p: TermAside) {
-        guard p != page else { return }
-        let forward = p == .history
-        page = p; TermAside.saved = p
-        if seeking { search(false) }
-        dress(); layoutSubtreeIfNeeded()
-        TermMotion.push(p == .commands ? deck : past, forward: forward)
+    func show(_ kept: [TermCommand]) { deck.show(kept); library.show(kept); past.saved = Set(kept.map(\.text)) }
+    /// The screen in front: where the history is of. Nil: there is none, so it is of every place, and a click keeps a command instead.
+    func show(place: String?, local: Bool) {
+        if types != (place != nil) { types = place != nil; says(); dress() }
+        past.everywhere = place == nil || TermAside.everywhere
+        guard let place else { return }
+        past.place = place; scope.name(0, local ? L("This Mac", "Máy này") : L("This server", "Server này"))
     }
+    private func says() {
+        let type = L("Types it; you press Return", "Gõ sẵn, bạn nhấn Return"), keep = L("Saves it to my commands", "Lưu vào lệnh của tôi")
+        deck.says = types ? type : L("Opens it to edit", "Mở ra để sửa")
+        library.says = types ? type : keep
+        past.says = types ? type : keep
+    }
+
+    // MARK: From page to page
+
+    private func turn(to p: TermAside) { var w = way; w.turn(to: p); go(w) }
+    private func go(_ next: TermAsideWay, moves: Bool = true) {
+        let old = way.page, was = tabs.map(\.1.frame), held = (window?.firstResponder as? NSView).flatMap { $0.isDescendant(of: self) ? $0 : nil }
+        way = next
+        guard next.page != old else { return }
+        TermAside.keep(home: next.home)
+        seeking = false
+        filter.stringValue = ""; for p in [old, next.page] { find("", in: p) }
+        dress(); layoutSubtreeIfNeeded()
+        // What had the keyboard is gone, or it was the tab before.
+        if let held, held.isHiddenOrHasHiddenAncestor || tabs.contains(where: { $0.1 === held }), let b = tabs.first(where: { $0.0 == next.page })?.1 { window?.makeFirstResponder(b) }
+        guard moves else { return }
+        for (t, f) in zip(tabs, was) { TermMotion.glide(t.1, from: f, scales: false) }
+        let all = TermAside.allCases
+        TermMotion.push(view(next.page), forward: all.firstIndex(of: next.page)! > all.firstIndex(of: old)!)
+    }
+    private func view(_ p: TermAside) -> NSView { switch p { case .commands: deck; case .history: past; case .library: library; case .settings: settings } }
+    /// It comes up: at the commands or the history, never by itself at the library or the settings.
+    func start() { var w = way; w.start(); go(w, moves: false); library.start() }
+    /// The settings' key. False: the panel is to be shut.
+    func turnSettings(open: Bool) -> Bool {
+        var w = way
+        let stays = w.settings(open: open)
+        go(w, moves: open)
+        return stays
+    }
+    func showLibrary(_ words: String) {
+        turn(to: .library)
+        filter.stringValue = words; find(words)
+    }
+    /// The panel before it, in other colours or words: at the same page and place.
+    func follow(_ old: TermPanel) {
+        way = old.way; seeking = old.seeking; types = old.types
+        library.follow(old.library)
+        says(); dress()
+        if asks { filter.stringValue = old.filter.stringValue; find(filter.stringValue) }
+        if old.bounds.width > 0 { frame = old.frame; layoutSubtreeIfNeeded(); settings.place = old.settings.place }
+    }
+
+    /// The field is there.
+    private var asks: Bool { seeking || page == .library }
     private func dress() {
         for (p, b) in tabs {
-            b.layer?.backgroundColor = p == page ? look.shade(look.dark ? 0.14 : 0.09).cgColor : nil
-            b.setAccessibilityValue(p == page ? 1 : 0)
+            let on = p == page
+            b.title = on ? p.name : ""
+            b.layer?.backgroundColor = on ? look.shade(look.dark ? 0.14 : 0.09).cgColor : nil
+            b.setAccessibilityLabel(p.name); b.setAccessibilityValue(on ? 1 : 0); b.needsDisplay = true
+            view(p).isHidden = !on
         }
-        let mine = page == .commands
-        add.isHidden = !mine || seeking; sort.isHidden = !mine || seeking
-        scope.isHidden = mine || seeking; more.isHidden = mine || seeking
-        seek.isHidden = seeking; box.isHidden = !seeking; away.isHidden = !seeking
-        deck.isHidden = !mine; past.isHidden = mine; live()
-        let find = mine ? L("Find a command, e.g. docker", "Tìm lệnh, VD: docker") : L("Find in the history, e.g. docker", "Tìm trong lịch sử, VD: docker")
+        add.isHidden = page != .commands || seeking; sort.isHidden = add.isHidden
+        more.isHidden = page != .history || seeking; scope.isHidden = more.isHidden || !types
+        seek.isHidden = asks || page == .settings; box.isHidden = !asks; away.isHidden = !seeking
+        live()
+        let find = page == .history ? L("Find in the history, e.g. docker", "Tìm trong lịch sử, VD: docker") : L("Find a command, e.g. docker", "Tìm lệnh, VD: docker")
         filter.placeholderAttributedString = NSAttributedString(string: find, attributes: [.font: look.font(13), .foregroundColor: look.quiet])
         filter.setAccessibilityLabel(find)
         needsLayout = true
     }
     /// Shown or not: what is not seen is not kept up to date.
-    private func live() { let on = !isHidden; deck.isLive = on && page == .commands; past.isLive = on && page == .history }
+    private func live() { let on = !isHidden; deck.isLive = on && page == .commands; past.isLive = on && page == .history; library.isLive = on && page == .library }
     override func viewDidHide() { super.viewDidHide(); live() }
     override func viewDidUnhide() { super.viewDidUnhide(); live() }
 
@@ -122,22 +162,35 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         dress(); layoutSubtreeIfNeeded()
         if on { window?.makeFirstResponder(filter); box.focused = true } else if window?.firstResponder is NSText || window?.firstResponder === window { window?.makeFirstResponder(seek) }
     }
-    private func find(_ s: String) { if page == .commands { deck.find(s) } else { past.find(s) } }
-    func focus() { search(true) }
+    private func find(_ s: String, in p: TermAside? = nil) { switch p ?? page { case .commands: deck.find(s); case .history: past.find(s); case .library: library.find(s); case .settings: break } }
+    private func pressFirst() { switch page { case .commands: deck.pressFirst(); case .history: past.pressFirst(); case .library: library.pressFirst(); case .settings: break } }
+    private func focusFirst() { switch page { case .commands: deck.focusFirst(); case .history: past.focusFirst(); case .library: library.focusFirst(); case .settings: settings.focusFirst() } }
+    /// The keyboard comes here: to the field, or to the settings.
+    func focus() {
+        switch page {
+        case .settings: settings.focusFirst()
+        case .library: window?.makeFirstResponder(filter); box.focused = true; filter.currentEditor()?.selectedRange = NSRange(location: filter.stringValue.utf16.count, length: 0)
+        default: search(true)
+        }
+    }
     func controlTextDidChange(_ n: Notification) { find(filter.stringValue) }
+    func controlTextDidBeginEditing(_ n: Notification) { box.focused = true }
     func controlTextDidEndEditing(_ n: Notification) { box.focused = false }
     func control(_ c: NSControl, textView: NSTextView, doCommandBy s: Selector) -> Bool {
         switch s {
         case #selector(NSResponder.cancelOperation(_:)): escape()
-        case #selector(NSResponder.insertNewline(_:)): if !filter.stringValue.isEmpty { page == .commands ? deck.pressFirst() : past.pressFirst() }
-        case #selector(NSResponder.moveDown(_:)): page == .commands ? deck.focusFirst() : past.focusFirst()
+        case #selector(NSResponder.insertNewline(_:)): if !filter.stringValue.isEmpty { pressFirst() }
+        case #selector(NSResponder.moveDown(_:)): focusFirst()
         default: return false
         }
         return true
     }
-    /// One step back: the words, and then to the terminal.
+    /// One step back: the words, the subject, and then to the terminal.
     private func escape() {
-        if !filter.stringValue.isEmpty { filter.stringValue = ""; find("") } else { if seeking { search(false) }; onShut() }
+        if asks, !filter.stringValue.isEmpty { filter.stringValue = ""; find(""); return }
+        if page == .library, library.back() { return }
+        if seeking { search(false) }
+        onShut()
     }
     override func keyDown(with e: NSEvent) { if e.keyCode == 53 { escape() } else { super.keyDown(with: e) } }
 
@@ -157,7 +210,13 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     override func layout() {
         super.layout()
         let w = bounds.width, m: CGFloat = 12
-        for (i, t) in tabs.enumerated() { t.1.frame = NSRect(x: m + CGFloat(i) * 40, y: 9, width: 36, height: 30) }
+        // The page that shows has its name beside its sign; the settings are at the other end.
+        var x = m
+        for (p, b) in tabs {
+            let wide: CGFloat = p == page ? (b.intrinsicContentSize.width + 10).rounded(.up) : 36
+            b.frame = NSRect(x: p == .settings ? w - m - wide : x, y: 9, width: wide, height: 30)
+            x += wide + 4
+        }
         line.frame = NSRect(x: 0, y: 47, width: w, height: 1)
         let y: CGFloat = 58
         add.frame = NSRect(x: m, y: y, width: add.intrinsicContentSize.width, height: 30)
@@ -165,9 +224,10 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         seek.frame = NSRect(x: w - m - 58, y: y + 1, width: 28, height: 28)
         scope.frame = NSRect(x: m, y: y, width: max(0, w - m * 2 - 66), height: 30)
         away.frame = NSRect(x: w - m - 28, y: y + 1, width: 28, height: 28)
-        box.frame = NSRect(x: m, y: y - 1, width: w - m * 2 - 34, height: 32)
+        box.frame = NSRect(x: m, y: y - 1, width: w - m * 2 - (seeking ? 34 : 0), height: 32)
         let r = NSRect(x: 8, y: y + 40, width: w - 16, height: max(0, bounds.height - y - 40 - 6))
-        for v in [deck, past] as [NSView] where v.frame != r { v.frame = r }
+        for v in [deck, past, library] as [NSView] where v.frame != r { v.frame = r }
+        settings.frame = NSRect(x: 8, y: 48, width: w - 16, height: max(0, bounds.height - 48 - 6))
         layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: layer!.cornerRadius, cornerHeight: layer!.cornerRadius, transform: nil)
     }
 }
@@ -179,6 +239,8 @@ final class TermPast: NSView {
     /// Where it comes from, asked when it is drawn.
     var source: () -> [TermRan] = { [] }
     var isOn = true { didSet { if isOn != oldValue { changed() } } }
+    /// What a click does.
+    var says = "" { didSet { if says != oldValue { changed() } } }
     var place = "" { didSet { if place != oldValue, !everywhere { changed() } } }
     var everywhere = false { didSet { if everywhere != oldValue { most = Self.step; changed() } } }
     var saved: Set<String> = [] { didSet { if saved != oldValue { changed() } } }
@@ -255,7 +317,7 @@ final class TermPast: NSView {
         var tools: [(icon: String, name: String, run: () -> Void)] = [("trash", L("Remove", "Xoá"), { [weak self] in self?.onRemove(r) })]
         if !kept { tools.append(("star", L("Save as a command…", "Lưu thành lệnh…"), { [weak self] in self?.onSave(r) })) }
         tools.append(("doc.on.doc", L("Copy", "Chép"), { let p = NSPasteboard.general; p.clearContents(); p.setString(r.text, forType: .string) }))
-        let c = TermCard(r.text, code: r.text, asks: "", mark: kept ? "star.fill" : nil, says: L("Types it; you press Return", "Gõ sẵn, bạn nhấn Return") + (kept ? ". " + L("Saved in Commands", "Đã lưu trong Lệnh") : ""), under: under, tools: tools, look) { [weak self] in self?.onCommand(r) }
+        let c = TermCard(r.text, code: r.text, asks: "", mark: kept ? "star.fill" : nil, says: says + (kept ? ". " + L("Saved in Commands", "Đã lưu trong Lệnh") : ""), under: under, tools: tools, look) { [weak self] in self?.onCommand(r) }
         c.identifier = .init("ran " + r.place + " " + r.text)
         return c
     }

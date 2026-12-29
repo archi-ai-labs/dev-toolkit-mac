@@ -1,6 +1,6 @@
 import AppKit
 
-/// The Station, which a new tab shows: the servers and saved groups, the keys, the person's commands and the library, a page each.
+/// The Station, which a new tab shows: the servers and saved groups, the keys and the person's commands, a page each.
 /// One field finds in the page. Return opens the line that is lit; Cmd-click picks several servers to open side by side.
 final class TermStart: NSView, NSTextFieldDelegate {
     enum Goal: Equatable { case place(TermSession.Kind), group(TermGroup, Int), key(String) }
@@ -8,17 +8,19 @@ final class TermStart: NSView, NSTextFieldDelegate {
     var onRemoveGroup: (TermGroup) -> Void = { _ in }, onDrag: (TermSession.Kind, NSEvent) -> Void = { _, _ in }
     var onServer: (TermServer?) -> Void = { _ in }, onRemoveServer: (TermServer) -> Void = { _ in }, onServerWith: (String) -> Void = { _ in }
     var onAddCommand: () -> Void = {}
-    /// The person's commands and the library.
+    /// To the library on the panel, with what was searched for here.
+    var onLibrary: (String) -> Void = { _ in }
+    /// The person's commands.
     let deck: TermDeck
-    private var isDeck: Bool { shelf == .commands || shelf == .library }
+    private var isDeck: Bool { shelf == .commands }
     private(set) var shelf = TermShelf.servers
     /// The tab that what is chosen goes into, by name.
     var joining: String? { didSet { if joining != oldValue { mark() } } }
-    var counts: [TermShelf: Int] { [.servers: places.count, .keys: keys.count, .commands: commands.count, .library: TermRecipe.all.count] }
+    var counts: [TermShelf: Int] { [.servers: places.count, .keys: keys.count, .commands: commands.count] }
     private var keys: [String] = [], commands: [TermCommand] = []
     private let look: FormLook, field = NSTextField(), box: FormBox, scroll = NSScrollView(), list = TermList(), none = NSTextField(labelWithString: "")
     private let foot = NSView(), count = NSTextField(labelWithString: ""), hint: NSTextField
-    private var go: FormButton!, clear: FormButton!, add: FormButton!
+    private var go: FormButton!, clear: FormButton!, add: FormButton!, more: FormButton!
     private var places: [TermSession.Kind] = [], recent: [String] = [], groups: [TermGroup] = []
     private var lines: [(head: NSView?, row: TermStartRow?)] = [], picked: [TermSession.Kind] = [], at = 0
     private var rows: [TermStartRow] { lines.compactMap(\.row) }
@@ -27,7 +29,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
         self.look = look
         box = FormBox(field, look)
         hint = NSTextField(labelWithString: L("⌘-click to pick several and open them side by side", "Giữ ⌘ và bấm để chọn nhiều, mở cạnh nhau"))
-        deck = TermDeck(look, says: (L("Opens it to edit", "Mở ra để sửa"), L("Saves it to my commands", "Lưu vào lệnh của tôi")))
+        deck = TermDeck(look, says: L("Opens it to edit", "Mở ra để sửa"))
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = look.ground.cgColor
@@ -44,8 +46,11 @@ final class TermStart: NSView, NSTextFieldDelegate {
         clear = FormButton(L("Clear", "Bỏ chọn"), .plain, look) { [weak self] in self?.picked = []; self?.mark() }
         for v in [count, clear, go] as [NSView] { foot.addSubview(v) }
         add = FormButton("", .plain, look, icon: "plus") { [weak self] in guard let self else { return }; if self.shelf == .servers { self.onServer(nil) } else { self.onAddCommand() } }
+        more = FormButton(TermAside.library.name, .plain, look, icon: TermAside.library.icon) { [weak self] in self?.onLibrary("") }
+        more.toolTip = L("Ready commands, on the panel at the right", "Lệnh có sẵn, ở khung bên phải")
+        deck.onLibrary = { [weak self] in self?.onLibrary($0) }
         dress()
-        for v in [add, box, deck, scroll, none, hint, foot] as [NSView] { addSubview(v) }
+        for v in [add, more, box, deck, scroll, none, hint, foot] as [NSView] { addSubview(v) }
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
@@ -55,19 +60,20 @@ final class TermStart: NSView, NSTextFieldDelegate {
         guard s != shelf else { return }
         shelf = s; field.stringValue = ""; picked = []
         deck.find("")
-        if isDeck { deck.turn(library: s == .library) }
         dress(); fill(); scroll.contentView.scroll(to: .zero)
         TermMotion.turn(scroll)
     }
+    /// The one before it, in other colours or words.
+    func follow(_ old: TermStart) { joining = old.joining; turn(to: old.shelf); field.stringValue = old.field.stringValue; picked = old.picked; fill() }
     private func dress() {
         let find = switch shelf {
         case .servers: L("Find a server or a group", "Tìm server hoặc nhóm")
         case .keys: L("Find a key", "Tìm key")
-        case .commands, .library: L("Find a command, e.g. docker", "Tìm lệnh, VD: docker")
+        case .commands: L("Find a command, e.g. docker", "Tìm lệnh, VD: docker")
         }
         field.placeholderAttributedString = NSAttributedString(string: find, attributes: [.font: look.font(13), .foregroundColor: look.quiet])
         field.setAccessibilityLabel(find)
-        add.isHidden = shelf == .keys || shelf == .library
+        add.isHidden = shelf == .keys; more.isHidden = !isDeck
         add.title = shelf == .servers ? L("Add a server", "Thêm server") : L("Add a command", "Thêm lệnh")
         add.setAccessibilityLabel(add.title); add.invalidateIntrinsicContentSize()
     }
@@ -127,7 +133,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
             at = 0
             none.isHidden = isDeck || !rows.isEmpty
             none.stringValue = words.isEmpty && shelf == .keys
-                ? L("No keys in ~/.ssh. To make one: Library, SSH.", "Chưa có key trong ~/.ssh. Muốn tạo: Thư viện lệnh, SSH.") : L("Nothing by that name.", "Không có gì tên như vậy.")
+                ? L("No keys in ~/.ssh. To make one: Library on the panel at the right, SSH.", "Chưa có key trong ~/.ssh. Muốn tạo: Thư viện ở khung bên phải, mục SSH.") : L("Nothing by that name.", "Không có gì tên như vậy.")
             mark(); needsLayout = true
         }
         switch shelf {
@@ -139,7 +145,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
                     tools: [("folder", L("Show in Finder", "Hiện trong Finder"), { Self.reveal(k) }), ("plus", L("Add a server with this key", "Thêm server dùng key này"), { [weak self] in self?.onServerWith(k) })])
             }
             return
-        case .commands, .library: return deck.find(words)
+        case .commands: return deck.find(words)
         }
         let mac = fits(L("This Mac", "Máy này")) || fits("local")
         let found = places.filter { fits($0.server ?? "") }, latest = recent.compactMap { id in found.first { $0.id == id } }.prefix(5)
@@ -168,7 +174,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
         hint.stringValue = switch shelf {
         case .servers where joining != nil: L("Goes into the tab “\(joining!)”", "Sẽ vào tab “\(joining!)”")
         case .servers, .keys: L("⌘-click to pick several and open them side by side", "Giữ ⌘ và bấm để chọn nhiều, mở cạnh nhau")
-        case .commands, .library: L("In a terminal: the panel at the top right, or \(TermKeys.label(.commands))", "Trong terminal: bấm nút góc trên bên phải, hoặc \(TermKeys.label(.commands))")
+        case .commands: L("In a terminal: the panel at the top right, or \(TermKeys.label(.commands))", "Trong terminal: bấm nút góc trên bên phải, hoặc \(TermKeys.label(.commands))")
         }
         count.stringValue = L("\(n) picked", "Đã chọn \(n)")
         go.title = n == 1 ? L("Open", "Mở") : L("Open \(n) side by side", "Mở \(n) màn cạnh nhau")
@@ -195,7 +201,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
             switch s {
             case #selector(NSResponder.moveDown(_:)): deck.focusFirst()
             case #selector(NSResponder.insertNewline(_:)): if !deck.words.isEmpty { deck.pressFirst() }
-            case #selector(NSResponder.cancelOperation(_:)): if !field.stringValue.isEmpty { field.stringValue = ""; fill() } else { _ = deck.back() }
+            case #selector(NSResponder.cancelOperation(_:)): field.stringValue = ""; fill()
             default: return false
             }
             return true
@@ -225,8 +231,12 @@ final class TermStart: NSView, NSTextFieldDelegate {
     override func layout() {
         super.layout()
         let w = min(980, bounds.width - 40), x = ((bounds.width - w) / 2).rounded(), top: CGFloat = 20
-        let a = add.isHidden ? 0 : add.intrinsicContentSize.width + 8
-        box.frame = NSRect(x: x, y: top, width: w - a, height: 36)
+        // Beside the field; where that would leave it too short, the library goes: it is a page of the panel anyway.
+        let a = add.isHidden ? 0 : add.intrinsicContentSize.width + 8, l = more.intrinsicContentSize.width + 8
+        let both = isDeck && w - a - l >= 180
+        more.isHidden = !both
+        box.frame = NSRect(x: x, y: top, width: w - a - (both ? l : 0), height: 36)
+        more.frame = NSRect(x: box.frame.maxX + 8, y: top, width: l - 8, height: 36)
         add.frame = NSRect(x: x + w - a + 8, y: top, width: max(0, a - 8), height: 36)
         let low: CGFloat = 52
         scroll.frame = NSRect(x: x - 8, y: top + 46, width: w + 16, height: max(0, bounds.height - top - 46 - low))

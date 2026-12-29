@@ -1,6 +1,6 @@
 import AppKit
 
-// The terminal's small forms, over its window: view log, a server, a command, how much to keep.
+// The terminal's small forms, over its window: view log, a server, a command, a name.
 
 /// What they share: the ground, the title, the rows, one line that says what is wrong, and the two buttons.
 class TermSheet: NSWindow, PopupWindow, NSTextFieldDelegate {
@@ -370,78 +370,6 @@ final class TermNameSheet: TermSheet {
         guard check() else { return focusFirst() }
         if let wrong = keep(words) { return say(wrong) }
         finish()
-    }
-}
-
-/// The theme, and how much of a log a screen keeps.
-final class TermKeepSheet: TermSheet {
-    private var keep: TermKeep, theme = TermTheme.saved
-    private var cards: [TermThemeCard] = [], lines: [TermChoice] = [], sizes: [TermChoice] = []
-    private let onSave: (TermKeep, TermTheme) -> Void
-
-    init(_ look: FormLook, _ now: TermKeep, app: FormLook, onKeys: @escaping () -> Void, onSave: @escaping (TermKeep, TermTheme) -> Void) {
-        keep = now; self.onSave = onSave
-        super.init(look, L("Settings", "Cài đặt"))
-        cards = TermTheme.allCases.map { t in TermThemeCard(t, app: app, look) { [weak self] in self?.theme = t; self?.draw() } }
-        let f = NumberFormatter(); f.numberStyle = .decimal; f.groupingSeparator = L(",", ".")
-        lines = TermKeep.lineSteps.map { n in TermChoice(f.string(from: n as NSNumber)!, icon: "text.alignleft", look, radio: true) { [weak self] in self?.keep.lines = n; self?.draw() } }
-        sizes = TermKeep.megabyteSteps.map { n in TermChoice("\(n) MB", icon: "memorychip", look, radio: true) { [weak self] in self?.keep.megabytes = n; self?.draw() } }
-        let a = NSStackView(views: lines), b = NSStackView(views: sizes), c = NSStackView(views: cards)
-        a.spacing = 6; b.spacing = 6; c.spacing = 10; c.distribution = .fillEqually
-        let keys = FormButton(TermKeys.name(.keys) + "  " + TermKeys.label(.keys), .plain, look, icon: "keyboard") { [weak self] in self?.finish(); onKeys() }
-        lay(lead: L("A screen's log is in memory only. When either limit is reached, the oldest lines go.",
-                    "Log của mỗi màn chỉ nằm trong RAM. Chạm một trong hai mức thì dòng cũ nhất bị bỏ."),
-            [(label(L("Colours", "Màu")), 6, false), (c, 16, true), (label(L("Lines, at most", "Số dòng tối đa")), 6, false), (a, 14, false),
-             (label(L("Memory, at most", "RAM tối đa")), 6, false), (b, 12, false), (keys, 4, false)], action: L("Save", "Lưu"))
-        draw()
-    }
-    override func focusFirst() { _ = makeFirstResponder(run) }
-    private func draw() {
-        for c in cards { c.on = c.theme == theme }
-        for (n, c) in zip(TermKeep.lineSteps, lines) { c.on = n == keep.lines }
-        for (n, c) in zip(TermKeep.megabyteSteps, sizes) { c.on = n == keep.megabytes }
-        fit()
-    }
-    override func go() { finish(); onSave(keep, theme) }
-}
-
-/// A theme, shown as a few lines of a terminal in its colours.
-final class TermThemeCard: NSButton {
-    let theme: TermTheme
-    private let look: FormLook, colours: TermColours, run: () -> Void
-    var on = false { didSet { setAccessibilityValue(on ? 1 : 0); needsDisplay = true } }
-    init(_ theme: TermTheme, app: FormLook, _ look: FormLook, run: @escaping () -> Void) {
-        self.theme = theme; self.look = look; self.run = run
-        colours = theme.terminal(theme.look(app))
-        super.init(frame: .zero)
-        title = theme.title
-        isBordered = false; focusRingType = .none
-        target = self; action = #selector(pressed)
-        setAccessibilityRole(.radioButton); setAccessibilityLabel(theme.title)
-    }
-    required init?(coder: NSCoder) { nil }
-    @objc private func pressed() { wantsLayer = true; TermMotion.tap(self); run() }
-    override var acceptsFirstResponder: Bool { true }
-    override var canBecomeKeyView: Bool { true }
-    override func becomeFirstResponder() -> Bool { needsDisplay = true; return true }
-    override func resignFirstResponder() -> Bool { needsDisplay = true; return true }
-    override var intrinsicContentSize: NSSize { NSSize(width: 138, height: 92) }
-    override func draw(_ dirtyRect: NSRect) {
-        let well = NSRect(x: 1, y: 1, width: bounds.width - 2, height: 64), p = NSBezierPath(roundedRect: well, xRadius: min(look.small, 8), yRadius: min(look.small, 8))
-        colours.ground.setFill(); p.fill()
-        let focused = window?.firstResponder === self
-        (focused ? look.accent : on ? look.ink : look.edge).setStroke(); p.lineWidth = on || focused ? 2 : 1; p.stroke()
-        func named(_ i: Int) -> NSColor { let v = colours.named[i]; return NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
-        let rows: [[(String, NSColor)]] = [[("$ ", named(2)), ("ls", colours.ink)], [("api ", named(4)), ("web ", named(6)), ("run.sh", named(2))], [("WARN ", named(3)), ("ERROR", named(1))]]
-        for (i, row) in rows.enumerated() {
-            let t = NSMutableAttributedString()
-            for (s, c) in row { t.append(NSAttributedString(string: s, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 10.5, weight: .regular), .foregroundColor: c])) }
-            t.draw(at: NSPoint(x: 11, y: 10 + CGFloat(i) * 15))
-        }
-        let mark = on ? look.icon("checkmark", 10.5, look.ink, .bold) : nil
-        let t = NSAttributedString(string: title, attributes: [.font: look.font(12.5, on ? .semibold : .regular), .foregroundColor: look.ink])
-        mark?.draw(in: NSRect(x: 4, y: 75, width: mark!.size.width, height: mark!.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-        t.draw(at: NSPoint(x: mark == nil ? 4 : 20, y: 72))
     }
 }
 

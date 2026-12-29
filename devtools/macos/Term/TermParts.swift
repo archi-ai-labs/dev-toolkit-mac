@@ -166,7 +166,7 @@ final class TermList: NSView { override var isFlipped: Bool { true } }
 final class TermStrip: NSView {
     struct Tab { var id: ObjectIdentifier, name: String, icon: String, ended = false }
     var onPick: (Int) -> Void = { _ in }, onClose: (Int) -> Void = { _ in }, onDrag: (Int, NSEvent) -> Void = { _, _ in }, onMenu: (Int, NSView) -> Void = { _, _ in }
-    var onNew: () -> Void = {}, onSide: () -> Void = {}, onLog: () -> Void = {}, onFind: () -> Void = {}, onSettings: () -> Void = {}, onAside: () -> Void = {}
+    var onNew: () -> Void = {}, onSide: () -> Void = {}, onLog: () -> Void = {}, onFind: () -> Void = {}, onAside: () -> Void = {}
     var onSplit: (NSView) -> Void = { _ in }, onTogether: () -> Void = {}
     var sideHidden = false { didSet { needsLayout = true } }
     /// The window has the whole display, and its three buttons are away.
@@ -177,7 +177,7 @@ final class TermStrip: NSView {
     func askSplit() { if !split.isHidden { onSplit(split) } }
     private let look: FormLook
     private var tabs: [(id: ObjectIdentifier, view: TermTab)] = []
-    private var side: FormButton!, new: FormButton!, split: FormButton!, log: FormButton!, find: FormButton!, gear: FormButton!, panel: FormButton!, together: TermChoice!
+    private var side: FormButton!, new: FormButton!, split: FormButton!, log: FormButton!, find: FormButton!, panel: FormButton!, together: TermChoice!
 
     init(_ look: FormLook) {
         self.look = look
@@ -189,12 +189,11 @@ final class TermStrip: NSView {
         split = tool("", "rectangle.split.2x1", L("Another screen beside this one", "Thêm một màn bên cạnh"), TermKeys.label(.splitChoose)) { [weak self] in guard let self else { return }; self.onSplit(self.split) }
         log = tool("", "text.alignleft", L("View log", "Xem log"), TermKeys.label(.log)) { [weak self] in self?.onLog() }
         find = tool("", "magnifyingglass", L("Find", "Tìm"), TermKeys.label(.find)) { [weak self] in self?.onFind() }
-        gear = tool("", "gearshape", L("Settings", "Cài đặt"), TermKeys.label(.settings)) { [weak self] in self?.onSettings() }
-        panel = tool("", "sidebar.right", L("Commands and history", "Lệnh và lịch sử"), TermKeys.label(.commands)) { [weak self] in self?.onAside() }
+        panel = tool("", "sidebar.right", L("Commands, history, library and settings", "Lệnh, lịch sử, thư viện và cài đặt"), TermKeys.label(.commands)) { [weak self] in self?.onAside() }
         panel.layer?.cornerRadius = min(look.small, 7)
         together = TermChoice(L("Type in all", "Gõ mọi màn"), icon: nil, look, radio: false) { [weak self] in self?.onTogether() }
         together.toolTip = L("What you type goes to every screen of this tab", "Gõ một màn, mọi màn trong tab này cùng nhận") + "  " + TermKeys.label(.together)
-        for v in [side, new, split, log, find, gear, panel, together] as [NSView] { addSubview(v) }
+        for v in [side, new, split, log, find, panel, together] as [NSView] { addSubview(v) }
         setAccessibilityElement(true); setAccessibilityRole(.tabGroup); setAccessibilityLabel(L("Tabs", "Các tab"))
     }
     required init?(coder: NSCoder) { nil }
@@ -229,7 +228,7 @@ final class TermStrip: NSView {
             return (l.id, v)
         }
         for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, ended: list[k].ended, on: k == at) }
-        for b in [split, log, find, panel] as [FormButton] { b.isHidden = !screens }
+        for b in [split, log, find] as [FormButton] { b.isHidden = !screens }
         side.isHidden = !showsSide
         together.isHidden = all == nil; together.on = all == true
         needsLayout = true
@@ -260,7 +259,7 @@ final class TermStrip: NSView {
         var x: CGFloat = full ? 8 : 80   // room for the window's three buttons
         if !side.isHidden { side.frame = NSRect(x: x, y: y, width: 30, height: h); x += 36 }
         var right = bounds.width - 6
-        for b in [panel, gear, find, log, split] as [FormButton] where !b.isHidden { right -= 32; b.frame = NSRect(x: right, y: y, width: 30, height: h) }
+        for b in [panel, find, log, split] as [FormButton] where !b.isHidden { right -= 32; b.frame = NSRect(x: right, y: y, width: 30, height: h) }
         if !together.isHidden {
             // Its words go before the names of the tabs do.
             let free = right - x - 46 - 8

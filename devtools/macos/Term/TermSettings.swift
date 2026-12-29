@@ -1,0 +1,124 @@
+import AppKit
+
+/// The terminal's settings, a page of the panel. What is picked holds at once: there is nothing to save.
+final class TermSettings: NSView {
+    var onTheme: (TermTheme) -> Void = { _ in }, onKeep: (TermKeep) -> Void = { _ in }, onKeys: () -> Void = {}
+    private let look: FormLook, scroll = NSScrollView(), list = TermList(), note: NSTextField
+    private var heads: [NSStackView] = [], cards: [TermThemeCard] = [], lines: TermSwitch!, sizes: TermSwitch!, keys: FormButton!
+    private var keep = TermKeep()
+
+    /// `app`: Dev Buddy's own look, which one of the themes is.
+    init(_ look: FormLook, app: FormLook) {
+        self.look = look
+        note = NSTextField(wrappingLabelWithString: L("The log is in memory only. When either limit is reached, the oldest lines go.", "Log chỉ nằm trong RAM. Chạm một trong hai mức thì dòng cũ nhất bị bỏ."))
+        super.init(frame: .zero)
+        wantsLayer = true
+        scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.scrollerStyle = .overlay; scroll.autohidesScrollers = true
+        scroll.documentView = list
+        addSubview(scroll)
+        func head(_ s: String, _ icon: String) {
+            let t = NSTextField(labelWithString: s), i = NSImageView(image: look.icon(icon, 13, look.ink) ?? NSImage())
+            t.font = look.font(13.5, .semibold); t.textColor = look.ink; i.setAccessibilityElement(false)
+            let h = NSStackView(views: [i, t]); h.spacing = 8
+            heads.append(h); list.addSubview(h)
+        }
+        head(L("Colours", "Màu"), "paintpalette")
+        cards = TermTheme.allCases.map { t in TermThemeCard(t, app: app, look) { [weak self] in self?.onTheme(t) } }
+        cards.forEach(list.addSubview)
+        head(L("Lines kept, at most", "Số dòng tối đa"), "text.alignleft")
+        let f = NumberFormatter(); f.numberStyle = .decimal; f.usesGroupingSeparator = true; f.groupingSeparator = L(",", ".")
+        lines = TermSwitch(TermKeep.lineSteps.map { f.string(from: $0 as NSNumber)! }, look) { [weak self] i in self?.pick { $0.lines = TermKeep.lineSteps[i] } }
+        list.addSubview(lines)
+        head(L("Memory, at most", "RAM tối đa"), "memorychip")
+        sizes = TermSwitch(TermKeep.megabyteSteps.map { "\($0) MB" }, look) { [weak self] i in self?.pick { $0.megabytes = TermKeep.megabyteSteps[i] } }
+        list.addSubview(sizes)
+        note.font = look.font(12); note.textColor = look.quiet; note.isSelectable = false
+        keys = FormButton(TermKeys.name(.keys) + "  " + TermKeys.label(.keys), .plain, look, icon: "keyboard") { [weak self] in self?.onKeys() }
+        keys.setAccessibilityLabel(TermKeys.name(.keys))
+        list.addSubview(note); list.addSubview(keys)
+        for (v, s) in [(lines!, heads[1]), (sizes!, heads[2])] { v.setAccessibilityElement(true); v.setAccessibilityRole(.radioGroup); v.setAccessibilityLabel((s.views[1] as? NSTextField)?.stringValue) }
+        show(.saved(), .saved)
+    }
+    required init?(coder: NSCoder) { nil }
+    override var isFlipped: Bool { true }
+
+    private func pick(_ change: (inout TermKeep) -> Void) { var k = keep; change(&k); if k != keep { onKeep(k) } }
+    /// As it is now.
+    func show(_ k: TermKeep, _ theme: TermTheme) {
+        keep = k
+        for c in cards { c.on = c.theme == theme }
+        if let i = TermKeep.lineSteps.firstIndex(of: k.lines), i != lines.at { lines.pick(i) }
+        if let i = TermKeep.megabyteSteps.firstIndex(of: k.megabytes), i != sizes.at { sizes.pick(i) }
+    }
+    /// The theme that is on has the keyboard first.
+    func focusFirst() { if let c = cards.first(where: \.on) ?? cards.first { window?.makeFirstResponder(c) } }
+    /// Where it was scrolled to, for the same page drawn in other colours.
+    var place: NSPoint {
+        get { scroll.contentView.bounds.origin }
+        set { layoutSubtreeIfNeeded(); scroll.contentView.scroll(to: newValue); scroll.reflectScrolledClipView(scroll.contentView) }
+    }
+
+    override func layout() {
+        super.layout()
+        scroll.frame = bounds
+        let m: CGFloat = 8, w = max(0, bounds.width - m * 2), gap: CGFloat = 8
+        var y: CGFloat = 16
+        func head(_ i: Int) { heads[i].frame = NSRect(origin: NSPoint(x: m, y: y), size: heads[i].fittingSize); y += 30 }
+        head(0)
+        let each = ((w - gap * CGFloat(cards.count - 1)) / CGFloat(cards.count)).rounded(.down)
+        for (i, c) in cards.enumerated() { c.frame = NSRect(x: m + CGFloat(i) * (each + gap), y: y, width: each, height: TermThemeCard.height) }
+        y += TermThemeCard.height + 26
+        head(1); lines.frame = NSRect(x: m, y: y, width: w, height: 34); y += 34 + 26
+        head(2); sizes.frame = NSRect(x: m, y: y, width: w, height: 34); y += 34 + 12
+        let h = note.sizeThatFits(NSSize(width: w, height: 400)).height
+        note.frame = NSRect(x: m, y: y, width: w, height: h); y += h + 26
+        keys.frame = NSRect(x: m, y: y, width: w, height: 34); y += 34 + 16
+        list.frame = NSRect(x: 0, y: 0, width: bounds.width, height: y)
+    }
+}
+
+/// A theme, shown as a few lines of a terminal in its colours, with its name under it.
+final class TermThemeCard: NSButton {
+    static let height: CGFloat = 94
+    let theme: TermTheme
+    private let look: FormLook, colours: TermColours, run: () -> Void
+    var on = false { didSet { setAccessibilityValue(on ? 1 : 0); needsDisplay = true } }
+    init(_ theme: TermTheme, app: FormLook, _ look: FormLook, run: @escaping () -> Void) {
+        self.theme = theme; self.look = look; self.run = run
+        colours = theme.terminal(theme.look(app))
+        super.init(frame: .zero)
+        title = theme.title
+        isBordered = false; focusRingType = .none; wantsLayer = true
+        target = self; action = #selector(pressed)
+        setAccessibilityRole(.radioButton); setAccessibilityLabel(theme.title)
+    }
+    required init?(coder: NSCoder) { nil }
+    @objc private func pressed() { TermMotion.tap(self); run() }
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+    override var canBecomeKeyView: Bool { !isHiddenOrHasHiddenAncestor }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func keyDown(with e: NSEvent) { if [36, 76].contains(e.keyCode) { performClick(nil) } else { super.keyDown(with: e) } }
+    override func becomeFirstResponder() -> Bool { needsDisplay = true; scrollToVisible(bounds); return true }
+    override func resignFirstResponder() -> Bool { needsDisplay = true; return true }
+    override func draw(_ dirtyRect: NSRect) {
+        let well = NSRect(x: 1, y: 1, width: bounds.width - 2, height: 66), p = NSBezierPath(roundedRect: well, xRadius: min(look.small, 8), yRadius: min(look.small, 8))
+        colours.ground.setFill(); p.fill()
+        let focused = window?.firstResponder === self
+        (focused ? look.accent : on ? look.ink : look.edge).setStroke(); p.lineWidth = on || focused ? 2 : 1; p.stroke()
+        func named(_ i: Int) -> NSColor { let v = colours.named[i]; return NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
+        let rows: [[(String, NSColor)]] = [[("$ ", named(2)), ("ls", colours.ink)], [("api ", named(4)), ("web", named(6))], [("WARN", named(3))]]
+        for (i, row) in rows.enumerated() {
+            let t = NSMutableAttributedString()
+            for (s, c) in row { t.append(NSAttributedString(string: s, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 10.5, weight: .regular), .foregroundColor: c])) }
+            t.draw(at: NSPoint(x: 10, y: 10 + CGFloat(i) * 16))
+        }
+        if on {   // the tick, so that it is not told by the edge alone
+            let r = NSRect(x: well.maxX - 23, y: well.maxY - 23, width: 17, height: 17)
+            look.ink.setFill(); NSBezierPath(ovalIn: r).fill()
+            look.put("checkmark", 8.5, look.ground, in: r)
+        }
+        let t = look.words(title, 12.5, on ? .semibold : .regular, look.ink), w = min(t.size().width + 1, bounds.width)
+        t.draw(in: NSRect(x: ((bounds.width - w) / 2).rounded(), y: 73, width: w, height: 18))
+    }
+}

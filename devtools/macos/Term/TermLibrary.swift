@@ -3,15 +3,14 @@ import Foundation
 // Commands that come with the terminal, to click instead of remember. A click only types one: the person reads it and presses Return.
 // What still has to be named (a container, a file) is always the last word, so it can be typed right after.
 
-/// The pages of the Station, where the servers, keys and commands are kept.
+/// The pages of the Station, where the servers, keys and commands are kept. The library is on the panel (TermPanel).
 enum TermShelf: CaseIterable {
-    case servers, keys, commands, library
+    case servers, keys, commands
     var name: String {
         switch self {
         case .servers: L("Servers", "Server")
         case .keys: L("SSH keys", "Key SSH")
         case .commands: L("My commands", "Lệnh của tôi")
-        case .library: L("Library", "Thư viện lệnh")
         }
     }
     var icon: String {
@@ -19,7 +18,6 @@ enum TermShelf: CaseIterable {
         case .servers: "server.rack"
         case .keys: "key"
         case .commands: "star"
-        case .library: "books.vertical"
         }
     }
 }

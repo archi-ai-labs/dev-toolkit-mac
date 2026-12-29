@@ -183,5 +183,7 @@ struct TermKeep: Equatable {
         if case let n = d.integer(forKey: megabytesKey), megabyteSteps.contains(n) { k.megabytes = n }
         return k
     }
+    /// With so much kept already, some of it goes at once.
+    func cuts(lines n: Int, bytes: Int) -> Bool { n > lines || bytes > megabytes << 20 }
     func save(_ d: UserDefaults = .standard) { d.set(lines, forKey: Self.linesKey); d.set(megabytes, forKey: Self.megabytesKey) }
 }

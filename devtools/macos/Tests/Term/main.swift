@@ -401,6 +401,46 @@ do {
     for (m, c, k) in [(NSEvent.ModifierFlags.control, "c", UInt16(8)), (.control, "d", 2), (.control, "r", 15), ([], "\t", 48), (.option, "f", 3), (.command, "c", 8), (.command, "v", 9), (.command, "a", 0), ([], "\u{F700}", 126)] { check(TermKeys.stroke(m, c, k) == nil, "left alone: \(c)") }
 }
 
+// The panel at the right: which page, and when it is open.
+do {
+    let name = "term-aside-\(UUID().uuidString)", d = UserDefaults(suiteName: name)!
+    defer { d.removePersistentDomain(forName: name) }
+    check(TermAside.allCases == [.commands, .history, .library, .settings], "four pages, in this order")
+    check(TermAside.home(d) == .commands, "at first the commands")
+    TermAside.keep(home: .history, d); check(TermAside.home(d) == .history, "the history is remembered")
+    for p in [TermAside.library, .settings] {
+        TermAside.keep(home: p, d); check(TermAside.home(d) == .history, "\(p) is not what it opens on")
+        d.set(p.rawValue, forKey: "terminalPanelPage"); check(TermAside.home(d) == .commands, "\(p) in the file: the commands")
+        check(TermAsideWay(home: p).page == .commands, "\(p) is no home")
+        TermAside.keep(home: .history, d)
+    }
+    var w = TermAsideWay(home: .history)
+    w.turn(to: .library); check(w.page == .library && w.home == .history, "to the library")
+    w.start(); check(w.page == .history, "opened again it is not at the library")
+    check(w.settings(open: false) && w.page == .settings, "the settings' key opens it there")
+    check(!w.settings(open: true), "and shuts it, for it was shut")
+    w.start(); check(w.page == .history, "and it does not come back at the settings")
+    for p in [TermAside.commands, .history, .library] {
+        w.turn(to: p); check(w.settings(open: true) && w.page == .settings && w.settings(open: true) && w.page == p, "from \(p) to the settings and back")
+    }
+    w.turn(to: .commands); w.turn(to: .settings); check(w.settings(open: true) && w.page == .commands, "the same after its tab was pressed")
+    w.start(); _ = w.settings(open: false); w.turn(to: .settings); check(!w.settings(open: true), "its own tab again changes nothing")
+    _ = w.settings(open: false); w.turn(to: .history); check(w.settings(open: true) && w.settings(open: true) && w.page == .history, "from the settings to a page, there again, and back to that page")
+
+    var s = TermAsideStand()
+    check(!s.open, "at the Station: shut"); s.onServer = true; check(!s.open, "there still")
+    s.screens = true; check(s.open, "on a server: open by itself"); s.onServer = false; check(!s.open, "on this Mac: shut")
+    check(s.flip() && s.open && s.chosen == true, "the button opens it, remembered"); s.screens = false; check(!s.open, "and at the Station it is shut all the same")
+    check(!s.flip() && s.open && s.chosen == true, "opened there: for now only"); check(!s.flip() && !s.open && s.chosen == true, "and shut there, nothing changes beside a terminal")
+    _ = s.flip(); s.screens = true; s.screens = false; check(!s.open, "gone with the page it was opened at")
+    s = TermAsideStand(chosen: nil, screens: true)
+    check(!s.flip(visit: true) && s.open && s.chosen == nil, "for the settings: not remembered"); s.visit = false; s.onServer = true; check(s.open && s.chosen == nil, "a server still opens it by itself")
+    check(s.flip() && !s.open && s.chosen == false, "shut on a server: it stays shut"); s.onServer = false; s.onServer = true; check(!s.open, "on the next one too")
+
+    let k = TermKeep(lines: 50_000, megabytes: 64)
+    check(!k.cuts(lines: 50_000, bytes: 64 << 20) && k.cuts(lines: 50_001, bytes: 0) && k.cuts(lines: 0, bytes: (64 << 20) + 1), "asked only when lines would go")
+}
+
 // Groups fold, stay so, and what is searched for is never hidden in one.
 do {
     let d = UserDefaults(suiteName: "term-tests-\(getpid())")!

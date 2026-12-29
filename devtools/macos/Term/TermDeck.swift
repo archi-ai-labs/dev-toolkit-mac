@@ -1,12 +1,12 @@
 import AppKit
 
-// How commands are shown: subjects as tiles, and in each its commands as cards. In the Station it is a page; beside a terminal it is on the panel (TermPanel).
+// How commands are shown: the person's own in their folders, at the Station and on the panel; the library by subject, on the panel only (TermPanel).
 
-/// A subject of the library.
+/// A subject of the library: a line of a list, all of it the button.
 final class TermTile: NSButton {
     private let look: FormLook, icon: String, count: Int, run: () -> Void
     private var hovering = false { didSet { needsDisplay = true } }
-    static let height: CGFloat = 92
+    static let height: CGFloat = 44
 
     init(_ name: String, icon: String, count: Int, _ look: FormLook, run: @escaping () -> Void) {
         self.look = look; self.icon = icon; self.count = count; self.run = run
@@ -29,14 +29,18 @@ final class TermTile: NSButton {
     override func mouseExited(with event: NSEvent) { hovering = false }
 
     override func draw(_ dirtyRect: NSRect) {
-        look.card(bounds, lit: hovering || isHighlighted, focused: window?.firstResponder === self)
-        let plate = NSRect(x: 12, y: 12, width: 32, height: 32), r = min(look.small, 8)
+        let r = min(look.small, 8), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r)
+        if hovering || isHighlighted { look.shade(isHighlighted ? 0.13 : 0.08).setFill(); box.fill() }
+        if window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
+        let plate = NSRect(x: 8, y: 7, width: 30, height: 30)
         FormLook.mix(look.accent, into: look.ground, 0.2).setFill()
         NSBezierPath(roundedRect: plate, xRadius: r, yRadius: r).fill()
         look.put(icon, 15, look.dark ? FormLook.mix(look.ink, into: look.accent, 0.25) : look.accent, in: plate)
         let n = look.words("\(count)", 12, .regular, look.quiet)
-        n.draw(at: NSPoint(x: bounds.width - 14 - n.size().width, y: 20))
-        look.words(title, 13.5, .semibold, look.ink).draw(in: NSRect(x: 12, y: 56, width: bounds.width - 24, height: 20))
+        look.put("chevron.right", 10, look.quiet, in: NSRect(x: bounds.width - 24, y: 0, width: 16, height: bounds.height))
+        let x = bounds.width - 30 - n.size().width, t = look.words(title, 13.5, .medium, look.ink), h = t.size().height
+        n.draw(at: NSPoint(x: x, y: ((bounds.height - n.size().height) / 2).rounded()))
+        t.draw(in: NSRect(x: 48, y: ((bounds.height - h) / 2).rounded(), width: max(0, x - 56), height: h))
     }
 }
 
@@ -127,11 +131,6 @@ extension FormLook {
     }
     /// Where a command is written: a little deeper than what is round it.
     var well: NSColor { dark ? Self.mix(.black.usingColorSpace(.sRGB)!, into: ground, 0.28) : shade(0.07) }
-    func card(_ b: NSRect, lit: Bool, focused: Bool) {
-        let r = min(small + 2, 10), p = NSBezierPath(roundedRect: b.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r)
-        shade(lit ? 0.11 : 0.05).setFill(); p.fill()
-        (focused ? accent : shade(lit ? 0.3 : 0.13)).setStroke(); p.lineWidth = focused ? 2 : 1; p.stroke()
-    }
 }
 
 /// The heading of a group that folds: the whole line is the button, its name on the left, how many are in it and an arrow on the right.
@@ -193,20 +192,23 @@ final class TermFoldHead: NSButton {
     }
 }
 
-/// The person's commands or the library, with what was searched for.
+/// The person's commands, or the library; one or the other for good.
 final class TermDeck: NSView {
     var onCommand: (TermCommand) -> Void = { _ in }, onRecipe: (TermRecipe) -> Void = { _ in }
     var onKeep: (TermRecipe) -> Void = { _ in }, onEdit: (TermCommand) -> Void = { _ in }, onRemove: (TermCommand) -> Void = { _ in }
+    /// The library has some of what was searched for among the person's own: to it, with the same words.
+    var onLibrary: (String) -> Void = { _ in }
+    /// What a click does.
+    var says: String { didSet { if says != oldValue { fill() } } }
     private enum Block { case head(NSView), tiles([NSView]), cards([NSView], CGFloat, CGFloat) }
-    private let look: FormLook, says: (mine: String, ready: String), aside: Bool, scroll = NSScrollView(), list = TermList(), none = NSTextField(wrappingLabelWithString: "")
+    private let look: FormLook, library: Bool, aside: Bool, scroll = NSScrollView(), list = TermList(), none = NSTextField(wrappingLabelWithString: "")
     private var blocks: [Block] = [], cards: [TermCard] = []
-    private(set) var library = false, group: String?, words = ""
+    private(set) var group: String?, words = ""
     private var saved: [TermCommand] = [], folds = TermFolds()
 
-    /// `says`: what a click does, with a command of the person's own and with a ready one.
-    /// `aside`: on the panel, which has the person's own commands only; the library turns up there when something is searched for.
-    init(_ look: FormLook, says: (mine: String, ready: String), aside: Bool = false) {
-        self.look = look; self.says = says; self.aside = aside
+    /// `aside`: on the panel.
+    init(_ look: FormLook, says: String, library: Bool = false, aside: Bool = false) {
+        self.look = look; self.says = says; self.library = library; self.aside = aside
         super.init(frame: .zero)
         wantsLayer = true
         scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.scrollerStyle = .overlay; scroll.autohidesScrollers = true
@@ -221,33 +223,37 @@ final class TermDeck: NSView {
     func show(_ commands: [TermCommand]) { let list = TermCommand.inOrder(commands), now = TermFolds.saved(); if list != saved || now != folds { folds = now; saved = list; fill() } }
     func sorted() { fill(); TermMotion.turn(scroll) }
     func find(_ s: String) { let w = s.trimmingCharacters(in: .whitespaces); if w != words { words = w; fill(); scroll.contentView.scroll(to: .zero) } }
-    func turn(library on: Bool) { if on != library || group != nil { go(on, nil, forward: on) } }
+    /// At the subjects again, whatever it was left at.
+    func start() { if group != nil { group = nil; fill(); scroll.contentView.scroll(to: .zero) } }
+    /// As another one was: the same page, drawn anew.
+    func follow(_ other: TermDeck) { group = other.group; words = other.words; fill() }
     /// Out of a subject. False when there is nowhere to go back to.
     func back() -> Bool {
         guard group != nil, words.isEmpty else { return false }
-        go(true, nil, forward: false)
+        go(nil, forward: false)
         return true
     }
-    private func go(_ on: Bool, _ g: String?, forward: Bool) {
-        library = on; group = g
+    private func go(_ g: String?, forward: Bool) {
+        let held = window?.firstResponder is TermTile || (window?.firstResponder as? NSView)?.isDescendant(of: list) == true
+        group = g
         fill(); layoutSubtreeIfNeeded()
         scroll.contentView.scroll(to: .zero)
+        if held { focusFirst() }
         TermMotion.push(scroll, forward: forward)
     }
-    func pressFirst() { cards.first?.performClick(nil) }
-    func focusFirst() { if let v = list.subviews.first(where: { $0 is TermCard || $0 is TermTile || $0 is TermFoldHead }) { window?.makeFirstResponder(v) } }
+    func pressFirst() { if let c = cards.first { c.performClick(nil) } else { link?.performClick(nil) } }
+    func focusFirst() { if let v = list.subviews.first(where: { $0 is TermCard || $0 is TermTile || $0 is TermFoldHead }) ?? link { window?.makeFirstResponder(v) } }
 
     /// On the panel nothing is drawn up until the panel is opened.
     var isLive = false { didSet { if isLive, stale { fill() } } }
-    private var stale = false
+    private var stale = false, link: FormButton?
     private func fill() {
         guard !aside || isLive else { stale = true; return }
         stale = false
         list.subviews.forEach { $0.removeFromSuperview() }
-        blocks = []; cards = []
+        blocks = []; cards = []; link = nil
         let mine = saved.filter { c in [c.name, c.text, c.group].contains { TermRecipe.found(words, in: $0) } }, searching = !words.isEmpty
-        if searching || !library {
-            if searching, !mine.isEmpty { head(TermShelf.commands.name, "star") }
+        if !library {
             let newest = aside && TermAside.newestFirst
             func order(_ l: [TermCommand]) -> [TermCommand] { newest ? l.reversed() : l.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
             for g in Set(mine.map(\.group)).sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
@@ -262,7 +268,15 @@ final class TermDeck: NSView {
                 put(order(mine.filter { $0.group == g && !$0.name.isEmpty }).map(card), inset: g.isEmpty || searching ? 0 : 12)
             }
         }
-        if searching {
+        let nothing = library ? searching && TermRecipe.groups(words).isEmpty : mine.isEmpty
+        if searching, !library {
+            let n = TermRecipe.groups(words).reduce(0) { $0 + $1.list.count }
+            if n > 0 {
+                let b = FormButton(L("\(n) in the library", "\(n) lệnh trong Thư viện"), .link, look, icon: "books.vertical") { [weak self] in if let self { self.onLibrary(self.words) } }
+                b.frame.size = b.intrinsicContentSize
+                blocks.append(.head(b)); list.addSubview(b); link = b
+            }
+        } else if searching {
             for g in TermRecipe.groups(words) { head(g.name, TermRecipe.icon(g.name)); put(g.list.map(card)) }
         } else if library {
             let all = TermRecipe.groups()
@@ -272,14 +286,13 @@ final class TermDeck: NSView {
                 blocks.append(.head(b)); list.addSubview(b)
                 head(g.name, TermRecipe.icon(g.name)); put(g.list.map(card))
             } else {
-                let tiles = all.map { g in TermTile(g.name, icon: TermRecipe.icon(g.name), count: g.list.count, look) { [weak self] in self?.go(true, g.name, forward: true) } }
+                let tiles = all.map { g in TermTile(g.name, icon: TermRecipe.icon(g.name), count: g.list.count, look) { [weak self] in self?.go(g.name, forward: true) } }
                 blocks.append(.tiles(tiles)); tiles.forEach(list.addSubview)
             }
         }
-        none.isHidden = !blocks.isEmpty
+        none.isHidden = !nothing
         none.stringValue = searching ? L("No command like that.", "Không có lệnh nào như vậy.") :
-            aside ? L("Nothing saved yet. Add a command, or save one from the history.", "Chưa lưu lệnh nào. Thêm lệnh mới, hoặc lưu từ lịch sử.")
-                : L("Nothing saved yet. Add a command, or take some from the library with ☆.", "Chưa lưu lệnh nào. Thêm mới, hoặc bấm ☆ ở lệnh trong thư viện.")
+            L("Nothing saved yet. Add a command, or save one from the history or the library.", "Chưa lưu lệnh nào. Thêm lệnh mới, hoặc lưu từ lịch sử hay thư viện.")
         needsLayout = true
     }
     private static func count(_ n: Int) -> String { L(n == 1 ? "1 command" : "\(n) commands", "\(n) lệnh") }
@@ -297,7 +310,7 @@ final class TermDeck: NSView {
     }
     private func put(_ some: [TermCard], _ height: CGFloat = TermCard.height, inset: CGFloat = 0) { guard !some.isEmpty else { return }; blocks.append(.cards(some, height, inset)); cards += some; some.forEach(list.addSubview) }
     private func card(_ c: TermCommand) -> TermCard {
-        let card = TermCard(c.title, code: c.text, asks: c.text.hasSuffix(" ") ? "…" : "", mark: c.runs ? "play.fill" : nil, says: c.runs ? L("Runs at once", "Chạy ngay") : says.mine,
+        let card = TermCard(c.title, code: c.text, asks: c.text.hasSuffix(" ") ? "…" : "", mark: c.runs ? "play.fill" : nil, says: c.runs ? L("Runs at once", "Chạy ngay") : says,
                  tools: [("trash", L("Remove…", "Xoá…"), { [weak self] in self?.onRemove(c) }), ("pencil", L("Edit…", "Sửa…"), { [weak self] in self?.onEdit(c) })], look) { [weak self] in self?.onCommand(c) }
         card.identifier = .init("card " + c.id)
         return card
@@ -305,16 +318,16 @@ final class TermDeck: NSView {
     private func card(_ r: TermRecipe) -> TermCard {
         let kept = saved.contains { $0.text == r.text }
         return TermCard(r.name, code: r.text, asks: r.asks, mark: r.changes ? "exclamationmark.triangle" : kept ? "star.fill" : nil,
-                        says: (r.changes ? L("Changes something on that machine", "Lệnh này có thay đổi trên máy đó") + ". " : "") + says.ready,
+                        says: (r.changes ? L("Changes something on that machine", "Lệnh này có thay đổi trên máy đó") + ". " : "") + says,
                         tools: kept ? [] : [("star", L("Save to my commands…", "Lưu vào lệnh của tôi…"), { [weak self] in self?.onKeep(r) })], look) { [weak self] in self?.onRecipe(r) }
     }
 
     override func layout() {
         super.layout()
         scroll.frame = bounds
-        none.frame = NSRect(x: 4, y: 10, width: bounds.width - 8, height: 60)
+        none.frame = NSRect(x: 10, y: 8, width: max(0, bounds.width - 20), height: none.isHidden ? 0 : none.sizeThatFits(NSSize(width: max(0, bounds.width - 20), height: 400)).height)
         let w = bounds.width, gap: CGFloat = 8
-        var y: CGFloat = 0
+        var y: CGFloat = none.isHidden ? 0 : none.frame.maxY
         /// `inset`: what is in a folder stands a little in from its heading. `down`: between two lines.
         func grid(_ v: [NSView], least: CGFloat, height: CGFloat, inset: CGFloat = 0, down: CGFloat) {
             let w = w - inset, n = max(1, Int((w + gap) / (least + gap))), each = ((w - gap * CGFloat(n - 1)) / CGFloat(n)).rounded(.down)
@@ -325,7 +338,7 @@ final class TermDeck: NSView {
             switch b {
             case .head(let v as TermFoldHead): v.frame = NSRect(x: 0, y: y, width: w, height: TermFoldHead.height); y += TermFoldHead.height + 2
             case .head(let v): y += y == 0 ? 0 : 14; v.setFrameOrigin(NSPoint(x: v is FormButton ? 0 : 9, y: y)); y += max(24, v.frame.height) + 4
-            case .tiles(let v): grid(v, least: 136, height: TermTile.height, down: gap)
+            case .tiles(let v): grid(v, least: 240, height: TermTile.height, down: 2)
             case .cards(let v, let h, let x): grid(v, least: 270, height: h, inset: x, down: 2)
             }
         }
