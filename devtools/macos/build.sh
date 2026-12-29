@@ -5,6 +5,8 @@
 #   build.sh --all-tests     the same, with every suite run and compiled as for a release
 #   build.sh --package DIR   build into DIR with the NOW server inside the app, for a download (used by package.sh).
 #                            The installed app, its services and the running copy are left alone. Runs every suite.
+#   build.sh --into DIR      the everyday build, put into DIR and signed ad hoc, to check it: the installed app, its
+#                            services and the running copy are left alone, and nothing is opened.
 # Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
@@ -14,13 +16,16 @@ build=69
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
 package=
+into=
 out="$HOME/Applications"
 all_tests=
 case "${1:-}" in
   --package) package=1; all_tests=1; out=${2:?which folder?}; out=${out:A} ;;
   --all-tests) all_tests=1 ;;
+  --into) into=1; out=${2:?which folder?}; out=${out:A}
+    [[ "$out" != "${HOME:A}/Applications" && "$out" != /Applications ]] || { echo "--into is for a folder of its own, not $out" >&2; exit 2; } ;;
   "") ;;
-  *) echo "Unknown option: $1 (--all-tests or --package DIR)" >&2; exit 2 ;;
+  *) echo "Unknown option: $1 (--all-tests, --package DIR or --into DIR)" >&2; exit 2 ;;
 esac
 # Built between releases, the last number grows by itself: 1.29.55 is 55 commits after 1.29.0. So a release raises the
 # middle number (1.30.0), never the last one, or it would look older than these builds. A download keeps the plain number.
@@ -90,6 +95,9 @@ opt=$quick suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift
 # The reader (Buddy/Read*.swift): a page to a tree, a tree to an article or a plain no, and which addresses are never asked.
 suite "$tmp/run-reader-tests" -- -target $app_target "$here/Lang.swift" "$here"/Buddy/ReadWeb.swift "$here"/Buddy/ReadPage.swift "$here"/Buddy/ReadArticle.swift "$here"/Buddy/ReadFetch.swift "$here"/Buddy/ReadRules.swift "$here/Tests/Reader/main.swift"
 
+# What keeps on-screen tests away from somebody who is using the Mac (Tests/onscreen.sh); shows nothing.
+"$here/Tests/onscreen-test.sh"
+
 # Talking back and forth (Buddy/BuddyTalk.swift): turns, the end of a sentence, what is read aloud; no microphone, no network.
 suite "$tmp/run-talk-tests" -- -target $app_target "$here/Lang.swift" "$here"/Buddy/BuddyVoice.swift "$here"/Buddy/BuddyTalk.swift "$here"/Tools/PermissionRules.swift "$here/Tests/Talk/main.swift"
 
@@ -121,6 +129,8 @@ suite "$tmp/run-spend-tests" -- -target $app_target "$here"/Tools/SupportFolder.
 # Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.
 suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
 
+# Typing (Typing/): secrets in a text and where they are masked, the keyboard language per app, the counts; made-up secrets, no live system.
+suite "$tmp/run-typing-tests" -- -target $app_target "$here"/Lang.swift "$here"/Typing/SecretScan.swift "$here"/Typing/PasteMask.swift "$here"/Typing/AppLanguage.swift "$here"/Typing/TypingNumbers.swift "$here"/Typing/VietEngine.swift "$here"/Tests/Typing/*.swift
 # The button after a plain ⌘C (Clip/CopyOffer.swift): when it shows, how it gets rarer, where it stands, which shortcuts are on; made-up text.
 suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here/Tests/Copy/main.swift"
 
@@ -182,10 +192,18 @@ enum NowConfig {
     static let port = "${NOW_PORT:-4400}"
 }
 SWIFT
-swiftc -O -j8 -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
-  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Typing/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$here"/Agent/*.swift "$here"/AgentHost/*.swift "$here"/Term/*.swift "$here"/Pointer/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
+# The everyday build keeps the compiled pieces and compiles only what changed (swiftc-incremental.sh: 58 s down to a few for
+# a changed line). A download and --all-tests compile everything from scratch. The module name is what swiftc took from the
+# output's name before.
+typeset -a app_flags=(-O -j8 -module-name DevTools -target $app_target \
   -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
-  -framework CoreWLAN -framework IOKit -framework SystemConfiguration
+  -framework CoreWLAN -framework IOKit -framework SystemConfiguration)
+typeset -a app_sources=("$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/{Stats,Now,Tools,Clip,Typing,Health,Buddy,Habits,Agent,AgentHost,Term,Pointer}/*.swift)
+if [[ -n "$all_tests" ]]; then
+  swiftc $app_flags "${app_sources[@]}" "$tmp/Tones.swift" "$tmp/NowConfig.swift" -o "$tmp/DevTools"
+else
+  "$here/swiftc-incremental.sh" --generated "$tmp/Tones.swift" --generated "$tmp/NowConfig.swift" $app_flags "${app_sources[@]}" -o "$tmp/DevTools"
+fi
 
 # Gives the original pointers back when the app is gone, however it went (Pointer/Guard/main.swift).
 swiftc -O -target $app_target -o "$tmp/PointerGuard" "${pointer_core[@]}" "$here/Pointer/Guard/main.swift"
@@ -208,11 +226,11 @@ xcrun appintentsmetadataprocessor --output "$tmp/meta" --force --quiet-warnings 
 [[ -f "$tmp/meta/Metadata.appintents/extract.actionsdata" ]] || { echo "App Intents metadata missing" >&2; exit 1; }
 
 # 3. Assemble bundle
-if [[ -z "$package" ]]; then pkill -x DevTools 2>/dev/null || true; fi
+if [[ -z "$package$into" ]]; then pkill -x DevTools 2>/dev/null || true; fi
 rm -rf "$app"
 # The app was called Dev Tools until 1.18: the old copy goes, so Spotlight and Login Items show one app.
 # Same bundle id and signature, so permissions and keys carry over; the app re-points Mac Health at itself on launch.
-if [[ -z "$package" ]]; then rm -rf "$out/Dev Tools.app"; fi
+if [[ -z "$package$into" ]]; then rm -rf "$out/Dev Tools.app"; fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS" "$appex/Contents/Resources"
 mv "$tmp/DevTools" "$app/Contents/MacOS/DevTools"
 mv "$tmp/PointerGuard" "$app/Contents/MacOS/PointerGuard"
@@ -316,6 +334,7 @@ for name in "dev-toolkit-mac local signing" "Dev Tools local signing"; do   # th
 done
 if [[ -n "$package" && -z "$sign_hash" ]]; then echo "No signing certificate. Run make-cert.sh first." >&2; exit 1; fi
 sign=${sign_hash:--}
+if [[ -n "$into" ]]; then sign=-; fi
 codesign --force -s "$sign" --entitlements "$here/DevToolsWidget.entitlements" "$appex"
 [[ -x "$app/Contents/Resources/now/bin/now-server" ]] && codesign --force -s "$sign" "$app/Contents/Resources/now/bin/now-server"
 codesign --force -s "$sign" "$app/Contents/MacOS/PointerGuard"
@@ -323,6 +342,7 @@ codesign --force -s "$sign" "$app"
 rm -rf "$tmp"
 
 if [[ -n "$package" ]]; then echo "Packaged: $app"; exit 0; fi
+if [[ -n "$into" ]]; then echo "Built, not installed: $app"; exit 0; fi
 
 # 5. NOW server under launchd. Reinstalled only when missing or pointing at another folder (a reinstall restarts it).
 #    A new install leaves it off (Settings › General turns it on); a moved repo keeps whatever the switch says.

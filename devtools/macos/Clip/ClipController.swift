@@ -40,6 +40,10 @@ final class ClipController: NSObject {
 
     private let store = ClipStore()
     private let watcher = PasteboardWatcher()
+    private let secrets = SecretMemo()
+    /// The app a clip picked in the panel goes to: the last one in front that is not Dev Buddy.
+    /// Known from the first moment: opened by hand, the app itself is soon in front, and nobody "came to front" before it.
+    private var lastFront = NSWorkspace.shared.frontmostApplication.flatMap { $0.processIdentifier == getpid() ? nil : $0 }
     private var bezel: BezelController!
     /// Set by the app once the vault exists: a name chosen in the bezel, and whether to type it.
     var onVaultUse: ((String, Bool) -> Void)?
@@ -111,7 +115,10 @@ final class ClipController: NSObject {
         }
         let clip = HotkeyPrefs.binding(HotkeyPrefs.clip)
         bezel = BezelController(store: store, holdModifiers: clip.nsMods,
-                                holdSymbol: clip.symbol) { [weak self] text in self?.choose(text) }
+                                holdSymbol: clip.symbol) { [weak self] text, masked in self?.choose(text, masked: masked) }
+        bezel.onDelete = { [weak self] in self?.forgetOldMasks() }
+        bezel.maskFor = { [weak self] text in self?.mask(text) }
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(cameToFront(_:)), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         bezel.willAutoPaste = { [weak self] in self?.canAutoPaste ?? false }
         bezel.vaultRows = {
             let starred = VaultFavorites.names()
@@ -125,11 +132,7 @@ final class ClipController: NSObject {
         bezel.onOpenVault = { [weak self] in self?.onOpenVault?() }
         bezel.hasVault = { !VaultStore.catalogSnapshot().isEmpty }
 
-        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?() }
-        watcher.onCopy = { [weak self] types, text, count in self?.copied(types, text, count) }
-        watcher.isPaused = defaults.bool(forKey: Pref.paused)
-        watcher.start()
-
+        watchCopies()
         bindClipHotkeys()
         translatePanel.onCopy = { [weak self] translation in
             self?.store.push(translation)
@@ -164,6 +167,14 @@ final class ClipController: NSObject {
         // No Vault preload here: the AI port usually still holds the key, and a read after a rebuild
         // can bring up the Keychain dialog. The key is read only when the port answers 401.
 
+    }
+
+    /// The history and the card after a copy; no shortcut and no window yet.
+    func watchCopies() {
+        watcher.onText = { [weak self] text in self?.store.push(text); self?.secrets.prepare(text); self?.forgetOldMasks(); self?.onChange?() }
+        watcher.onCopy = { [weak self] types, text, count in self?.copied(types, text, count) }
+        watcher.isPaused = defaults.bool(forKey: Pref.paused)
+        watcher.start()
     }
 
     /// Register both clipboard shortcuts from the saved bindings. A failure leaves that one nil
@@ -237,7 +248,9 @@ final class ClipController: NSObject {
         return [
             "items": store.items.map { text -> [String: Any] in
                 let kind = ClipKind.of(text)
-                return ["text": text, "kind": kind.label, "k": "\(kind)", "sub": ClipFormat.menuSubtitle(text, kind: kind)]
+                var row: [String: Any] = ["text": text, "kind": kind.label, "k": "\(kind)", "sub": ClipFormat.menuSubtitle(text, kind: kind)]
+                if let mask = mask(text) { row["masked"] = mask.masked; row["secret"] = mask.what }
+                return row
             },
             "capacity": store.capacity, "paused": watcher.isPaused,
             "autoPaste": autoPaste, "needsAccessibility": !Paster.hasPermission, "clearOnLock": clearOnLock,
@@ -269,12 +282,15 @@ final class ClipController: NSObject {
     func handle(_ body: [String: Any]) {
         if let text = body["pick"] as? String {
             onPickFromPage?()
-            choose(text)
+            choose(text, masked: mask(text).map { PasteMask.masksFirst($0.place) } ?? false)
+        } else if let text = body["copyMasked"] as? String, let mask = mask(text) {
+            watcher.write(mask.masked)
+            TypingPrefs.log("paste.secret", ["place": "copy", "masked": true])
         } else if let text = body["copy"] as? String {
             store.push(text); watcher.write(text)
         } else if let text = body["remove"] as? String, let i = store.items.firstIndex(of: text) {
             store.remove(at: i)
-        } else if body["clear"] != nil { store.clear() }
+        } else if body["clear"] != nil { store.clear(); forgetOldMasks() }
         else if body["pause"] != nil { togglePause() }
         else if body["autoPaste"] != nil { toggleAutoPaste() }
         else if body["clearOnLock"] != nil { toggleClearOnLock() }
@@ -315,20 +331,55 @@ final class ClipController: NSObject {
         }
         else if body["enterKey"] != nil { enterAPIKey() }
         else if body["deleteKey"] != nil { deleteAPIKey() }
+        if body["remove"] != nil { forgetOldMasks() }
         onChange?()
     }
 
     // MARK: Choosing a clip
 
     /// Chooses by content, not index: the stack can shift while the menu/bezel is open.
-    private func choose(_ text: String) {
+    /// With `masked`, the clipboard gets the masked text, so a later ⌘V pastes that too: the real one never comes back by surprise.
+    /// The stack keeps the real one.
+    private func choose(_ text: String, masked: Bool) {
         store.push(text)
-        watcher.write(text)
+        let mask = mask(text)
+        watcher.write(masked ? mask?.masked ?? text : text)
+        if let mask {
+            TypingPrefs.log("paste.secret", ["place": mask.place.rawValue, "masked": masked])
+            if masked { MaskNotice.shared.show(mask, pasted: canAutoPaste) { [weak self] in self?.watcher.write(text) } }
+        }
         onDid?(.clip)
         guard autoPaste else { return }
         guard Paster.hasPermission else { return PermissionCard.shared.couldNotPaste() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { Paster.sendCommandV() }
     }
+
+    /// The masked side of a clip, for the app being pasted into; nil when it holds no secret or masking is off.
+    private func mask(_ text: String) -> ClipMask? {
+        guard TypingPrefs.mask else { return nil }
+        let found = secrets.findings(text)
+        guard !found.isEmpty else { return nil }
+        let (place, name) = pasteTarget()
+        return ClipMask(masked: SecretScan.masked(text, found), kinds: found.map(\.kind), count: found.count, place: place, appName: name)
+    }
+
+    /// Where a paste would go now: our own chat or terminal while one has the keyboard, else the app in front, or the one before us.
+    func pasteTarget() -> (PasteMask.Place, String) {
+        switch NSApp.keyWindow {
+        case is ChatPanel: return (.chat, "Dev Buddy")
+        case is TermWindow: return (.terminal, "")
+        default:
+            let front = NSWorkspace.shared.frontmostApplication
+            let app = front?.processIdentifier == getpid() ? lastFront : front
+            return (PasteMask.place(app?.bundleIdentifier ?? ""), app?.localizedName ?? "")
+        }
+    }
+
+    @objc private func cameToFront(_ n: Notification) {
+        guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app.processIdentifier != getpid() else { return }
+        lastFront = app
+    }
+    private func forgetOldMasks() { secrets.keep(only: store.items) }
 
     /// `use` with the newest text in the history, for the card's second button; nil when nothing was copied yet.
     private func lastCopied(_ use: @escaping (String) -> Void) -> (() -> Void)? {
@@ -571,11 +622,16 @@ final class ClipController: NSObject {
             return shows
         }) else { return }
 
-        cardCount = fact.count
+        cardCount = fact.count; cardOriginal = nil
         let bare = note
         var note = note, parts: [BadgePart] = []
         if fact.edited { note.done = L("Changed: ⌘V pastes this", "Đã sửa: ⌘V dán bản này") + (fact.lostStyle ? L(", without formatting", ", không còn định dạng") : "") }
-        if !text.isEmpty, files.isEmpty, !fact.long { note.edit = { [weak self] in self?.editCopy(kind, text, bare, decoded, fact, app: app) } }
+        if !text.isEmpty, files.isEmpty, !fact.long { note.edit = { [weak self] in
+            guard let self else { return }
+            var fact = fact
+            fact.count = self.cardCount   // the original may have been put back since
+            self.editCopy(kind, text, bare, decoded, fact, app: app)
+        } }
         let press = Self.copyPart(kind) { [weak self] in
             switch kind {
             case .translate: self?.onDid?(.translate); self?.translateText(text)
@@ -598,7 +654,8 @@ final class ClipController: NSObject {
         case .decode:
             if let decoded {
                 note.result = .rows(decoded.rows.map { .init(label: $0.label, value: CopySecret.shown($0.value)) })
-                parts = [copyResult(decoded.copy, of: text, note), Self.expand { [weak self] in self?.openDecoded(text) }]
+                parts = [Self.expand { [weak self] in self?.openDecoded(text) }]
+                note = withCopies(note, decoded.copy, of: text, parts)
             } else { parts = [press] }
         }
         if let blanks = fact.blanks {
@@ -717,9 +774,10 @@ final class ClipController: NSObject {
                 self.tabCache[.apple] = (text, from.rawValue + ">" + to.rawValue, result, [])
                 self.onDid?(.translate)
                 note.result = .text(result)
-                var actions = [self.listen(others ? result : text, others ? to : from), self.copyResult(result, of: text, note), Self.expand(open)]
+                var actions = [self.listen(others ? result : text, others ? to : from), Self.expand(open)]
                 for i in actions.indices { actions[i].line = 9 }   // under the languages
-                self.badge.update(languages + actions, note: note)
+                let all = languages + actions
+                self.badge.update(all, note: self.withCopies(note, result, of: text, all))
             } else {   // the language is not on this Mac yet: the panel says how to get it, once asked
                 note.result = .none
                 var more = others ? Self.expand(open) : Self.copyPart(.translate, act: open)
@@ -767,26 +825,31 @@ final class ClipController: NSObject {
             NowSpeaker.shared.toggle(String(text.prefix(600)), owner: "copy", language: from.speech)
         }
     }
-    /// The result takes the clipboard; the way back to what was copied stays on the card, as after masking.
-    private func copyResult(_ result: String, of text: String, _ note: BadgeNote) -> BadgePart {
-        BadgePart(icon: BadgePart.symbol("doc.on.doc"), title: L("Copy", "Chép"), about: L("Copy the result", "Chép kết quả"), outcome: "used") { [weak self] in
+    /// The card with its result, and a button to copy each of the two. Pressed, it stays: the other can be taken after it.
+    private func withCopies(_ note: BadgeNote, _ result: String, of text: String, _ parts: [BadgePart], taken: BadgeNote.Side? = nil) -> BadgeNote {
+        var shown = note
+        let away = !watcher.isStill(cardCount)
+        if away { shown.done = nil }   // ⌘V no longer pastes this one
+        shown.copies = .init(taken: taken, value: result, resultIsOn: away) { [weak self] side in
             guard let self else { return }
-            // With its fonts and links while it is still there; else its words.
-            let before = self.watcher.isStill(self.cardCount) ? self.watcher.snapshot() : nil
-            self.store.push(result); self.watcher.write(result)
-            self.badge.show(Self.copiedParts { [weak self] in
-                guard let self else { return }
-                if let before { self.watcher.restore(before) } else { self.watcher.write(text) }
+            switch side {
+            case .result:
+                if self.watcher.isStill(self.cardCount) { self.cardOriginal = self.watcher.snapshot() }
+                self.store.push(result); self.watcher.write(result)
+            case .original:
+                if !self.watcher.isStill(self.cardCount) {
+                    // With its fonts and links when they were kept; else its words.
+                    if let kept = self.cardOriginal { self.watcher.restore(kept) } else { self.watcher.write(text) }
+                    self.cardCount = self.watcher.count
+                }
                 self.store.push(text)
-            }, note: note, about: text, stay: SelectionBadge.pressLifetime, keepPlace: true) { _, _ in }
+            }
+            self.badge.update(parts, note: self.withCopies(note, result, of: text, parts, taken: side))
         }
+        return shown
     }
-    /// The change count of the copy the card is about.
-    private var cardCount = -1
-    static func copiedParts(original: @escaping () -> Void) -> [BadgePart] {
-        [BadgePart(icon: BadgePart.symbol("checkmark"), title: L("Copied", "Đã chép"), look: .done, about: L("Copied: ⌘V pastes the result", "Đã chép: ⌘V dán kết quả"), outcome: ""),
-         BadgePart(icon: BadgePart.symbol("arrow.uturn.backward"), title: L("Copy the original", "Chép lại bản gốc"), about: L("Put the original back on the clipboard", "Đưa bản gốc trở lại clipboard"), outcome: "original", act: original)]
-    }
+    /// The change count while the copied thing itself is on the clipboard, and all of it once a result has taken its place.
+    private var cardCount = -1, cardOriginal: PasteboardWatcher.Snapshot?
     private static func expand(_ act: @escaping () -> Void) -> BadgePart {
         BadgePart(icon: BadgePart.symbol("arrow.up.left.and.arrow.down.right"), title: L("More", "Xem thêm"), about: L("Open it in the panel", "Mở trong bảng đầy đủ"), outcome: "used", act: act)
     }
@@ -1021,6 +1084,7 @@ final class ClipController: NSObject {
         while let index = store.items.firstIndex(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == secret }) {
             store.remove(at: index)
         }
+        forgetOldMasks()
         let pasteboard = NSPasteboard.general
         if pasteboard.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) == secret {
             pasteboard.clearContents()
@@ -1043,6 +1107,7 @@ final class ClipController: NSObject {
         badge.hide()
         bezel.cancel()
         store.clear()
+        forgetOldMasks()
     }
 }
 

@@ -487,6 +487,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         usageBridge.onTab = { [weak self] tab in self?.usageTab(tab) }
         ucc.addScriptMessageHandler(usageBridge, contentWorld: .page, name: "usage")
         ucc.addScriptMessageHandler(ClipHistoryBridge(clipController), contentWorld: .page, name: "cliphist")
+        ucc.addScriptMessageHandler(TypingBridge(), contentWorld: .page, name: "typing")
         // Vault: names only cross into the page; values go from the keychain to the pasteboard.
         let vault = VaultController(clip: clipController)
         vault.onChange = { [weak self] in self?.web.evaluateJavaScript("window.vaultLoad && vaultLoad()") }
@@ -583,6 +584,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         registerHotKey()
         clipController.start()
+        LanguageKeeper.shared.start(watching: item.isVisible)
+        LanguageKeeper.shared.onChange = { [weak self] in self?.web?.evaluateJavaScript("window.typingLoad && typingLoad()") }
         // The Clip tab repaints itself when a new clip arrives; picking a clip closes the panel and hands focus back for the paste.
         clipController.onChange = { [weak self] in self?.web.evaluateJavaScript("window.clipLoad && clipLoad()") }
         clipController.onPickFromPage = { [weak self] in
@@ -1934,6 +1937,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// `DevTools --probe-tab sys [file.png]`: open a tab as if the panel were shown, wait for two stat samples,
     /// print page errors and layout, save a snapshot of the web view, then quit.
     func probeTab(_ w: WKWebView, tab: String, png: String?) {
+        // -probe.width 420 -probe.height 1700: a long page whole, or the page at a narrow window.
+        let d = UserDefaults.standard, wide = d.double(forKey: "probe.width"), high = d.double(forKey: "probe.height")
+        if wide > 0 || high > 0 {
+            w.translatesAutoresizingMaskIntoConstraints = true
+            w.setFrameSize(NSSize(width: wide > 0 ? wide : w.frame.width, height: high > 0 ? high : w.frame.height))
+        }
         w.evaluateJavaScript("window.__errs = []; addEventListener('error', e => __errs.push(e.message + ' @' + e.lineno + ' ' + (e.error?.stack || ''))); " +
                              "for (const n of ['setStats', 'nowPanelShown', 'setPublicIP']) { const f = window[n]; if (f) window[n] = (...a) => { try { return f(...a) } catch (err) { __errs.push(n + ': ' + err.message + ' ' + (err.stack || '').slice(0, 400)) } } } " +
                              "try { setTab('\(tab)'); nowPanelShown(true) } catch (err) { __errs.push('setTab: ' + err.message + ' ' + err.stack) }")

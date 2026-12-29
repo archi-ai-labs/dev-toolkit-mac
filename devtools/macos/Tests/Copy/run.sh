@@ -4,12 +4,15 @@
 #   run.sh build DIR      compile "Dev Buddy Copy Trial.app" into DIR
 #   run.sh try DIR        open it, past the first-launch start; it watches the real clipboard, its ⌘⇧V is ⌃⌘V. An installed
 #                         Dev Buddy with the card shows its own too: compare with `pictures` instead
-#   run.sh live DIR       made-up copies on a clipboard of its own, the button checked and pressed; it shows for half a minute
+#   run.sh cards DIR      made-up copies on a clipboard of its own, the cards checked, pressed and typed in, all beyond the edge of
+#                         the screen: nothing shows and the keyboard stays where it is
+#   run.sh live DIR       the little that needs the real screen and keyboard (some 20 seconds). Tests/onscreen.sh lets it run only at
+#                         a Mac nobody uses, or with --user-agreed at the end
 #   run.sh pictures DIR   the button's kinds, the settings and the usage page with made-up counts, into DIR/pictures
 # OPT=-Onone compiles faster.
 set -euo pipefail
 here=${0:A:h}; first=${here:h}/FirstRun/run.sh; do=${1:-}; out=${2:-}
-[[ -n "$out" ]] || { sed -n 2,10p "$0"; exit 2; }
+[[ -n "$out" ]] || { sed -n 2,13p "$0"; exit 2; }
 out=${out:A}; home="$out/home"; app="$out/Dev Buddy Copy Trial.app"; bin="$app/Contents/MacOS/DevBuddyTrial"; id=local.devtools.copy-trial
 # The tests run in a copy with an id of its own: they clear and change settings, and somebody may be using the trial.
 own() {
@@ -34,7 +37,12 @@ try)
   print -r -- "{\"hotkeys\":{$(key clip 9 V),$(key translate 17 T ' T'),$(key speak 1 S),$(key send 5 G),$(key open 16 Y)}}" > "$home/.now-dashboard/settings.json"
   defaults write $id setupShown -bool true; defaults write $id appLanguage vi; defaults write $id start.simple -bool false
   open "$app" ;;
+cards)
+  own
+  defaults delete $id 2>/dev/null || true
+  CFFIXED_USER_HOME="$home" "$bin" --offscreen -appLanguage en -clip.clearOnLock NO ;;
 live)
+  [[ -n "${ONSCREEN_OK:-}" ]] || exec "$here/../onscreen.sh" ${${3:-}:+--user-agreed} "$0" live "$out"
   own
   defaults delete $id 2>/dev/null || true
   CFFIXED_USER_HOME="$home" "$bin" --live -setupShown YES -start.simple NO -appLanguage en -clip.clearOnLock NO ;;
@@ -59,5 +67,5 @@ PY
     tab=$page; [[ $page == set-* ]] && tab="set' + (setSec = '${page#set-}', '') + '"   # it goes into setTab('…')
     CFFIXED_USER_HOME="$home" "$bin" --probe-tab "$tab" "$out/pictures/$page-$lang-$look.png" -look $look -appLanguage $lang -setupShown YES -start.simple NO > "$out/pictures/$page-$lang-$look.txt" &
   done; done; wait; done ;;   # four at a time
-*) sed -n 2,10p "$0"; exit 2 ;;
+*) sed -n 2,13p "$0"; exit 2 ;;
 esac

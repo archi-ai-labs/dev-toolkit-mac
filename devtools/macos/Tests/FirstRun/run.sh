@@ -6,11 +6,13 @@
 #   run.sh pictures DIR    the permission card and the start page, Vietnamese and English, light and dark, into DIR/pictures
 #   run.sh flow DIR        the card's steps with pretend answers instead of macOS's; the card shows on the screen for a moment
 #   run.sh live DIR        the whole app for some seconds, as new and as known already; its own clipboard, pretend answers
+# flow and live take the screen: Tests/onscreen.sh lets them run only at a Mac nobody uses, or with --user-agreed at the end.
 # OPT=-Onone compiles faster.
 set -euo pipefail
 here=${0:A:h}; mac=${here:h:h}; do=${1:-}; out=${2:-}
-[[ -n "$out" ]] || { sed -n 2,10p "$0"; exit 2; }
+[[ -n "$out" ]] || { sed -n 2,11p "$0"; exit 2; }
 out=${out:A}; app="$out/Dev Buddy Trial.app"; home="$out/home"; bin="$app/Contents/MacOS/DevBuddyTrial"
+if [[ $do == (flow|live) && -z "${ONSCREEN_OK:-}" ]]; then exec "$here/../onscreen.sh" ${${3:-}:+--user-agreed} "$0" "$do" "$out"; fi
 case "$do" in
 build)
   src="$out/src"; [[ -e "$src" ]] && mv "$src" "$out/src.old-$(date +%s)"
@@ -75,5 +77,5 @@ live)   # one after the other: they share their settings
     print "— $who"; CFFIXED_USER_HOME="$tmp" "$bin" --live $who || true
   done
   defaults delete local.devtools.first-run-trial ;;
-*) sed -n 2,10p "$0"; exit 2 ;;
+*) sed -n 2,11p "$0"; exit 2 ;;
 esac
