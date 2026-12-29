@@ -551,6 +551,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         PopupRoom.shared.start()
         FormSheet.theme = { AppSettings.load().theme }
         TermWindow.theme = { AppSettings.load().theme }
+        TermNamer.model = { let c = BuddyAsk.chosen(); return c.ai.map { ($0.name, $0.stays) } }
+        TermNamer.ask = { system, ask in try? await BuddyAsk.once(ask, system: system, longest: TermNaming.answer) }
 
         // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
         if wantsGlass { popover = GlassPopover() }

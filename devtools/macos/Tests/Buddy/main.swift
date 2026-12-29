@@ -482,6 +482,15 @@ for p in ChatProviders.all {
     check(p.problem(status: 401, body: Data()).contains("khoá"), "\(p.id) báo khoá sai")
 }
 let claude = ClaudeProvider(), router = OpenRouterProvider()
+// Một câu trả lời vài chữ: giới hạn thấp, không suy nghĩ khi model cho tắt.
+for m in ClaudeModel.allCases {
+    let b = body(ChatProviders.brief(try! ClaudeProvider(model: m).chatRequest(talk, key: key, system: "s"), longest: 48)), off = (b["thinking"] as? [String: Any])?["type"] as? String
+    check(b["max_tokens"] as? Int == 48 && (b["output_config"] as? [String: Any])?["effort"] as? String == "low" && off == [.haiku: "disabled", .sonnet: "between_tools"][m], "\(m): câu trả lời ngắn")
+}
+for p in [GroqProvider(model: nil), LocalProvider(model: "x"), OpenRouterProvider()] as [ChatProvider] {
+    let whole = try! p.chatRequest(talk, key: key, system: "s"), b = body(ChatProviders.brief(whole, longest: 48))
+    check(b["max_tokens"] as? Int == 48 && b["reasoning_effort"] as? String == (p.id == "groq" ? "low" : "none") && b["output_config"] == nil && body(ChatProviders.brief(whole, longest: 48, plain: true))["reasoning_effort"] == nil, "\(p.id): câu trả lời ngắn")
+}
 let cr = try! claude.chatRequest(talk, key: key, tasks: true)
 check(cr.value(forHTTPHeaderField: "x-api-key") == key && body(cr)["model"] as? String == "claude-opus-5-5", "Claude đúng header và model")
 check(body(cr)["thinking"] == nil && body(cr)["temperature"] == nil && (body(cr)["output_config"] as? [String: Any])?["effort"] != nil, "Claude: không gửi tham số bị từ chối")

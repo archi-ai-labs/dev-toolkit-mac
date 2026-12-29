@@ -6,7 +6,7 @@ final class TermGroupSheet: TermSheet {
     private let all: [TermSession.Kind], others: [TermGroup], keep: (TermGroup) -> String?
     private let name = NSTextField(), words = NSTextField(), count = NSTextField(labelWithString: ""), none = NSTextField(labelWithString: "")
     private let scroll = NSScrollView(), list = TermList(), well = NSView()
-    private var rows: [TermTickRow] = [], pressed = false, over = false
+    private var called: TermNameField!, rows: [TermTickRow] = [], pressed = false, over = false
     /// More servers than this and there is a field to find one.
     private static let few = 8, high: CGFloat = 34
 
@@ -15,6 +15,8 @@ final class TermGroupSheet: TermSheet {
         group = old; self.all = all; self.others = others; self.keep = keep
         super.init(look, new ? L("New group of servers", "Nhóm server mới") : L("Edit group of servers", "Sửa nhóm server"))
         let box = dress(name, old.name, example: L("e.g. Shop servers", "VD: Cụm bán hàng"), code: false, says: L("Group name", "Tên nhóm"))
+        called = TermNameField(self, name, box, title: L("Name *", "Tên nhóm *"), example: L("e.g. Shop servers", "VD: Cụm bán hàng"))
+        called.onPick = { [weak self] in self?.draw() }
         // Those that are in it first, as they were when the form opened: nothing moves while one ticks.
         let gone = old.missing(from: all)
         let inside = gone + all.map(\.id).filter(old.places.contains), order = inside + all.map(\.id).filter { !inside.contains($0) }
@@ -47,7 +49,7 @@ final class TermGroupSheet: TermSheet {
         ])
         let gap = NSView(); gap.setContentHuggingPriority(.init(1), for: .horizontal)
         let head = NSStackView(views: [label(L("Servers *", "Server *")), gap, count])
-        var parts: [(view: NSView, after: CGFloat, wide: Bool)] = [(field(L("Name *", "Tên nhóm *"), box), 14, true), (head, 6, true)]
+        var parts: [(view: NSView, after: CGFloat, wide: Bool)] = [(called.view, 14, true), (head, 6, true)]
         if rows.count > Self.few { parts.append((dress(words, "", example: L("Find a server, e.g. web", "Tìm server, VD: web"), code: false, says: L("Find a server", "Tìm server")), 6, true)) }
         parts.append((well, 8, true))
         lay(lead: L("One click opens all of them in one tab. Pick two or more.", "Bấm một lần là mở tất cả trong cùng một tab. Chọn từ 2 server trở lên."), parts, action: L("Save", "Lưu"))
@@ -96,10 +98,12 @@ final class TermGroupSheet: TermSheet {
         return true
     }
 
-    private func read() -> TermGroup { var g = group; g.name = name.stringValue; return g.tidied }
+    private func read() -> TermGroup { var g = group; g.name = called.value; return g.tidied }
     private func draw() {
         guard run != nil else { return }
         for r in rows { r.on = group.places.contains(r.id) }
+        called.namer.set(TermNaming.group(group.places.compactMap { id in all.first { $0.id == id }.map { $0.server ?? L("This Mac", "Máy này") } }, taken: others.filter { $0.id != group.id }.map(\.name)))
+        called.draw()
         count.stringValue = L("\(group.places.count) picked", "Đã chọn \(group.places.count)")
         let p = read().problem(among: others)
         run.dimmed = p != nil

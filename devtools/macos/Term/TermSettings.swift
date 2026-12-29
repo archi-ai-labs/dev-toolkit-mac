@@ -4,13 +4,14 @@ import AppKit
 final class TermSettings: NSView {
     var onTheme: (TermTheme) -> Void = { _ in }, onKeep: (TermKeep) -> Void = { _ in }, onKeys: () -> Void = {}
     private let look: FormLook, scroll = NSScrollView(), list = TermList(), note: NSTextField
-    private var heads: [NSStackView] = [], cards: [TermThemeCard] = [], lines: TermSwitch!, sizes: TermSwitch!, keys: FormButton!
+    private var heads: [NSStackView] = [], cards: [TermThemeCard] = [], lines: TermSwitch!, sizes: TermSwitch!, names: TermSwitch!, told: NSTextField, keys: FormButton!
     private var keep = TermKeep()
 
     /// `app`: Dev Buddy's own look, which one of the themes is.
     init(_ look: FormLook, app: FormLook) {
         self.look = look
         note = NSTextField(wrappingLabelWithString: L("The log is in memory only. When either limit is reached, the oldest lines go.", "Log chỉ nằm trong RAM. Chạm một trong hai mức thì dòng cũ nhất bị bỏ."))
+        told = NSTextField(wrappingLabelWithString: "")
         super.init(frame: .zero)
         wantsLayer = true
         scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.scrollerStyle = .overlay; scroll.autohidesScrollers = true
@@ -32,11 +33,15 @@ final class TermSettings: NSView {
         head(L("Memory, at most", "RAM tối đa"), "memorychip")
         sizes = TermSwitch(TermKeep.megabyteSteps.map { "\($0) MB" }, look) { [weak self] i in self?.pick { $0.megabytes = TermKeep.megabyteSteps[i] } }
         list.addSubview(sizes)
+        head(L("Suggested names", "Gợi ý tên"), "character.cursor.ibeam")
+        names = TermSwitch([L("Offline", "Offline"), L("Buddy's model", "Model của buddy"), L("Off", "Tắt")], look) { [weak self] i in TermNamingMode.allCases[i].save(); self?.showNaming() }
+        list.addSubview(names)
+        told.font = look.font(12); told.textColor = look.quiet; told.isSelectable = false; list.addSubview(told)
         note.font = look.font(12); note.textColor = look.quiet; note.isSelectable = false
         keys = FormButton(TermKeys.name(.keys) + "  " + TermKeys.label(.keys), .plain, look, icon: "keyboard") { [weak self] in self?.onKeys() }
         keys.setAccessibilityLabel(TermKeys.name(.keys))
         list.addSubview(note); list.addSubview(keys)
-        for (v, s) in [(lines!, heads[1]), (sizes!, heads[2])] { v.setAccessibilityElement(true); v.setAccessibilityRole(.radioGroup); v.setAccessibilityLabel((s.views[1] as? NSTextField)?.stringValue) }
+        for (v, s) in [(lines!, heads[1]), (sizes!, heads[2]), (names!, heads[3])] { v.setAccessibilityElement(true); v.setAccessibilityRole(.radioGroup); v.setAccessibilityLabel((s.views[1] as? NSTextField)?.stringValue) }
         show(.saved(), .saved)
     }
     required init?(coder: NSCoder) { nil }
@@ -49,6 +54,27 @@ final class TermSettings: NSView {
         for c in cards { c.on = c.theme == theme }
         if let i = TermKeep.lineSteps.firstIndex(of: k.lines), i != lines.at { lines.pick(i) }
         if let i = TermKeep.megabyteSteps.firstIndex(of: k.megabytes), i != sizes.at { sizes.pick(i) }
+        showNaming()
+    }
+    /// What is sent, and where to, in a line.
+    static func words(_ m: TermNamingMode, _ model: (name: String, stays: Bool)?) -> String {
+        switch m {
+        case .off: L("New commands and servers get no suggested name.", "Không gợi ý tên khi lưu lệnh hoặc server.")
+        case .offline: L("Rules on this Mac pick the names. Nothing is sent.", "Tên do quy tắc trên máy này đặt, không gửi gì đi.")
+        case .buddy:
+            if let model {
+                model.stays ? L("When the rules are not sure, \(model.name) on this Mac reads the command and commands named like it. Never servers or passwords.",
+                                "Khi quy tắc chưa chắc, \(model.name) trên máy này đọc câu lệnh và vài lệnh đã có tên. Không gồm server hay mật khẩu.")
+                    : L("When the rules are not sure, the command and commands named like it are sent to \(model.name). Never servers or passwords.",
+                        "Khi quy tắc chưa chắc, câu lệnh và vài lệnh đã có tên được gửi tới \(model.name). Không gửi server hay mật khẩu.")
+            } else { L("No AI is chosen for the buddy yet, so the names come from the rules on this Mac.", "Buddy chưa chọn AI nên tên vẫn do quy tắc trên máy này đặt.") }
+        }
+    }
+    private func showNaming() {
+        let m = TermNamingMode.saved()
+        if let i = TermNamingMode.allCases.firstIndex(of: m), i != names.at { names.pick(i) }
+        told.stringValue = Self.words(m, TermNamer.model())
+        needsLayout = true
     }
     /// The theme that is on has the keyboard first.
     func focusFirst() { if let c = cards.first(where: \.on) ?? cards.first { window?.makeFirstResponder(c) } }
@@ -72,6 +98,13 @@ final class TermSettings: NSView {
         head(2); sizes.frame = NSRect(x: m, y: y, width: w, height: 34); y += 34 + 12
         let h = note.sizeThatFits(NSSize(width: w, height: 400)).height
         note.frame = NSRect(x: m, y: y, width: w, height: h); y += h + 26
+        head(3); names.frame = NSRect(x: m, y: y, width: w, height: 34); y += 34 + 12
+        // Room for the longest of the three, so that the page does not jump when another is picked.
+        let most = TermNamingMode.allCases.map { mode in
+            let t = NSTextField(wrappingLabelWithString: Self.words(mode, TermNamer.model())); t.font = told.font
+            return t.sizeThatFits(NSSize(width: w, height: 400)).height
+        }.max() ?? 0
+        told.frame = NSRect(x: m, y: y, width: w, height: most); y += most + 26
         keys.frame = NSRect(x: m, y: y, width: w, height: 34); y += 34 + 16
         list.frame = NSRect(x: 0, y: 0, width: bounds.width, height: y)
     }

@@ -360,7 +360,7 @@ final class TermFoldHead: NSButton {
 /// The person's commands, or the library; one or the other for good.
 final class TermDeck: NSView {
     var acts = TermCardActs()
-    var onKeep: (TermRecipe) -> Void = { _ in }, onEdit: (TermCommand) -> Void = { _ in }, onRemove: (TermCommand) -> Void = { _ in }
+    var onKeep: (TermRecipe) -> Void = { _ in }, onEdit: (TermCommand) -> Void = { _ in }, onName: (TermCommand) -> Void = { _ in }, onRemove: (TermCommand) -> Void = { _ in }
     /// The library has some of what was searched for among the person's own: to it, with the same words.
     var onLibrary: (String) -> Void = { _ in }
     /// A new command in this group; another name for the group; the group goes.
@@ -510,7 +510,8 @@ final class TermDeck: NSView {
     private func put(_ some: [TermCard], _ height: CGFloat = TermCard.height, inset: CGFloat = 0) { guard !some.isEmpty else { return }; blocks.append(.cards(some, height, inset)); cards += some; some.forEach(list.addSubview) }
     private func card(_ c: TermCommand) -> TermCard {
         var f = acts.face(c, name: c.title, asks: c.text.hasSuffix(" ") ? "…" : "", mine: true, types: types, screens: screens)
-        f.menu = [TermDeed(name: L("Edit…", "Sửa…"), icon: "pencil") { [weak self] in self?.onEdit(c) },
+        f.menu = (c.name.isEmpty && TermNamingMode.saved() != .off ? [TermDeed(name: L("Suggest a name…", "Gợi ý tên…"), icon: "character.cursor.ibeam") { [weak self] in self?.onName(c) }] : [])
+            + [TermDeed(name: L("Edit…", "Sửa…"), icon: "pencil") { [weak self] in self?.onEdit(c) },
                   TermDeed(name: L("Remove…", "Xoá…"), icon: "trash", apart: true) { [weak self] in self?.onRemove(c) }]
         let card = TermCard(f, look)
         card.identifier = .init("card " + c.id)
@@ -591,8 +592,14 @@ final class TermSwitch: NSView {
     }
     override func layout() {
         super.layout()
-        let w = bounds.width / CGFloat(parts.count)
-        for (i, p) in parts.enumerated() { p.frame = NSRect(x: CGFloat(i) * w + 2, y: 2, width: w - 4, height: bounds.height - 4) }
+        // As wide as one another, unless one has too long a name for that: then what is left over is shared.
+        let even = bounds.width / CGFloat(parts.count), need = parts.map { $0.intrinsicContentSize.width + 12 }, over = need.contains { $0 > even }
+        let spare = (bounds.width - need.reduce(0, +)) / CGFloat(parts.count)
+        var x: CGFloat = 0
+        for (i, p) in parts.enumerated() {
+            let w = over && spare > 0 ? need[i] + spare : even
+            p.frame = NSRect(x: x + 2, y: 2, width: w - 4, height: bounds.height - 4); x += w
+        }
         thumb.frame = parts[at].frame
     }
 }

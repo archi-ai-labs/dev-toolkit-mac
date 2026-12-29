@@ -167,6 +167,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         for d in [start.deck, aside.deck, aside.library] {
             d.onKeep = { [weak self] in self?.edit(command: $0.command, new: true) }
             d.onEdit = { [weak self] in self?.edit(command: $0) }
+            d.onName = { [weak self] in self?.edit(command: $0, naming: true) }
             d.onRemove = { [weak self] in self?.remove(command: $0) }
             d.onAdd = { [weak self] in self?.edit(command: TermCommand(group: $0), new: true) }
             d.onRename = { [weak self] in self?.rename(folder: $0) }
@@ -610,7 +611,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func save(group t: TermSpace) {
         guard attachedSheet == nil else { return }
-        present(TermNameSheet(look, L("Save as a group", "Lưu thành nhóm"), L("These \(t.panes.count) screens open together from the Servers page of the Station.", "\(t.panes.count) màn này sẽ mở cùng lúc từ trang Server của Trạm."), t.name, needed: true) { [weak self] n in
+        present(TermNameSheet(look, L("Save as a group", "Lưu thành nhóm"), L("These \(t.panes.count) screens open together from the Servers page of the Station.", "\(t.panes.count) màn này sẽ mở cùng lúc từ trang Server của Trạm."), t.name, needed: true,
+                              names: TermNaming.group(t.panes.map { $0.kind.server ?? L("This Mac", "Máy này") }, taken: store.groups.map(\.name))) { [weak self] n in
             guard let self else { return nil }
             var g = TermGroup(name: n, places: t.panes.map(\.kind.id))
             if let id = t.saved, self.store.groups.contains(where: { $0.id == id && $0.name == n }) { g.id = id }   // the same name again: its new screens
@@ -946,12 +948,12 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             return nil
         })
     }
-    private func edit(command old: TermCommand?, new: Bool = false) {
+    private func edit(command old: TermCommand?, new: Bool = false, naming: Bool = false) {
         guard attachedSheet == nil else { return }
         // What is selected in the terminal is most likely the one to keep.
         let picked = old == nil ? current.flatMap { s in s.selection.map(s.text) }?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" : ""
         let first = old ?? TermCommand(text: TermCommand.isLine(picked) && picked.count <= 500 ? picked : "")
-        present(TermCommandSheet(look, first, new: new || old == nil, groups: store.folders) { [weak self] c in self.flatMap { me in me.saving { try me.store.put(c) } } })
+        present(TermCommandSheet(look, first, new: new || old == nil, groups: store.folders, all: store.commands, closed: store.servers.map(\.address) + Self.hosts(), naming: naming) { [weak self] c in self.flatMap { me in me.saving { try me.store.put(c) } } })
     }
     private func edit(group old: TermGroup, new: Bool = false) {
         guard attachedSheet == nil else { return }

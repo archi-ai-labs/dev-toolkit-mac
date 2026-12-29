@@ -199,7 +199,7 @@ final class TermServerSheet: TermSheet {
     private var server: TermServer
     private let others: [TermServer], keep: (TermServer) -> String?
     private let name = NSTextField(), address = NSTextField(), port = NSTextField(), user = NSTextField(), note = NSTextField()
-    private var key: TermPicker!, pressed = false
+    private var key: TermPicker!, pressed = false, called: TermNameField!
 
     /// `keep` saves it, and answers with what went wrong.
     init(_ look: FormLook, _ old: TermServer?, new: Bool, others: [TermServer], keep: @escaping (TermServer) -> String?) {
@@ -212,11 +212,13 @@ final class TermServerSheet: TermSheet {
         let who = dress(user, s.user, example: L("e.g. deploy", "VD: deploy"), code: true, says: L("User", "Tên đăng nhập"))
         let more = dress(note, s.note, example: L("e.g. runs the shop's API", "VD: chạy API bán hàng"), code: false, says: L("Note", "Ghi chú"))
         key = TermPicker(look, L("Key file", "File key")) { [weak self] in self?.keyItems() ?? [] }
-        let line = NSStackView(views: [field(L("Address *", "Địa chỉ *"), where_), field(L("Port", "Cổng"), door, width: 92)])
+        called = TermNameField(self, name, top, title: L("Name *", "Tên *"), example: L("e.g. Web shop", "VD: Web bán hàng"))
+        called.onPick = { [weak self] in self?.draw() }
+        let line = NSStackView(views: [field(L("Address *", "Địa chỉ *"), where_, width: Self.inner - 102), field(L("Port", "Cổng"), door, width: 92)])
         line.spacing = 10
         lay(lead: L("Only the place of the key file is kept. macOS's ssh reads the key and asks for any password.",
                     "Chỉ nhớ file key nằm ở đâu. Việc đọc key và hỏi mật khẩu là của ssh trên máy."),
-            [(field(L("Name *", "Tên *"), top), 12, true), (line, 12, true), (field(L("User", "Tên đăng nhập"), who), 12, true),
+            [(called.view, 12, true), (line, 12, true), (field(L("User", "Tên đăng nhập"), who), 12, true),
              (field(L("Key", "Key"), key), 12, true), (field(L("Note", "Ghi chú"), more), 8, true)], action: L("Save", "Lưu"))
         draw()
     }
@@ -251,11 +253,14 @@ final class TermServerSheet: TermSheet {
     func controlTextDidChange(_ n: Notification) { draw() }
     private func read() -> TermServer {
         var s = server
-        s.name = name.stringValue; s.address = address.stringValue; s.port = port.stringValue; s.user = user.stringValue; s.note = note.stringValue
+        s.name = called.value; s.address = address.stringValue; s.port = port.stringValue; s.user = user.stringValue; s.note = note.stringValue
         return s.tidied
     }
     private func draw() {
         guard run != nil else { return }
+        let at = TermServer(address: address.stringValue, user: user.stringValue).tidied
+        called.namer.set(TermNaming.server(at.address, user: at.user, among: others.filter { $0.id != server.id }))
+        called.draw()
         let (file, folder) = Self.parts(server.key)
         key.show(server.key.isEmpty ? Self.usual : file, detail: folder, icon: server.key.isEmpty ? "sparkles" : "key")
         let s = read(), p = s.problem(among: others)
@@ -292,26 +297,30 @@ final class TermServerSheet: TermSheet {
 
 /// A command to keep.
 final class TermCommandSheet: TermSheet {
-    private let command: TermCommand
+    private let command: TermCommand, all: [TermCommand], closed: [String]
     private let keep: (TermCommand) -> String?
     private let text = NSTextField(), name = NSTextField(), group = NSTextField()
     private let groups: [String]
-    private var pressed = false, into: FormBox!, list: TermSuggest!
+    private var pressed = false, into: FormBox!, list: TermSuggest!, called: TermNameField!, first: NSTextField
     /// The group was typed in since the keyboard came to it: then the list is searched, and before that it is whole.
     private var typed = false
 
-    init(_ look: FormLook, _ old: TermCommand, new: Bool, groups: [String], keep: @escaping (TermCommand) -> String?) {
-        command = old; self.keep = keep; self.groups = groups
+    /// `all`: every command kept, to name this one like them. `closed`: the servers' addresses, never told to a model.
+    /// `naming`: the form was opened for the name.
+    init(_ look: FormLook, _ old: TermCommand, new: Bool, groups: [String], all: [TermCommand] = [], closed: [String] = [], naming: Bool = false, keep: @escaping (TermCommand) -> String?) {
+        command = old; self.keep = keep; self.groups = groups; self.all = all.filter { $0.id != old.id }; self.closed = closed; first = naming ? name : text
         super.init(look, new ? L("Save a command", "Lưu một lệnh") : L("Edit command", "Sửa lệnh"))
         let what = dress(text, old.text, example: "docker ps", code: true, says: L("Command", "Lệnh"))
-        let called = dress(name, old.name, example: L("e.g. Running containers", "VD: Container đang chạy"), code: false, says: L("Name", "Tên"))
+        let box = dress(name, old.name, example: L("e.g. Running containers", "VD: Container đang chạy"), code: false, says: L("Name", "Tên"))
         into = dress(group, old.group, example: L("None. Click to pick or type a new one", "Chưa có. Bấm để chọn hoặc gõ tên mới"), code: false, says: L("Group", "Nhóm"))
+        called = TermNameField(self, name, box, title: L("Name", "Tên"), example: L("e.g. Running containers", "VD: Container đang chạy"))
+        called.onPick = { [weak self] in self?.draw() }
         list = TermSuggest(look)
         lay(lead: L("Kept as plain text on this Mac, so leave passwords out.", "Lưu dạng chữ thường trên máy này, đừng để mật khẩu trong lệnh."),
-            [(field(L("Command *", "Lệnh *"), what), 12, true), (field(L("Name", "Tên"), called), 12, true), (field(L("Group", "Nhóm"), into), 12, true)], action: L("Save", "Lưu"))
+            [(field(L("Command *", "Lệnh *"), what), 12, true), (called.view, 12, true), (field(L("Group", "Nhóm"), into), 12, true)], action: L("Save", "Lưu"))
         draw()
     }
-    override func focusFirst() { _ = makeFirstResponder(text) }
+    override func focusFirst() { _ = makeFirstResponder(first) }
     func controlTextDidChange(_ n: Notification) {
         draw()
         if n.object as? NSTextField === group { typed = true; suggest() }
@@ -351,11 +360,13 @@ final class TermCommandSheet: TermSheet {
         }
         return true
     }
-    override func finish() { list.shut(); super.finish() }
+    override func finish() { list.shut(); called.namer.stop(); super.finish() }
 
-    private func read() -> TermCommand { var c = command; c.text = text.stringValue; c.name = name.stringValue; c.group = TermFolder.settled(group.stringValue, groups); return c.tidied }
+    private func read() -> TermCommand { var c = command; c.text = text.stringValue; c.name = called.value; c.group = TermFolder.settled(group.stringValue, groups); return c.tidied }
     private func draw() {
         guard run != nil else { return }
+        called.namer.command(text.stringValue, group: TermFolder.settled(group.stringValue, groups), among: all, closed: closed, open: called.isOpen)
+        called.draw()
         let p = read().problem
         run.dimmed = p != nil
         let (words, at): (String?, NSTextField?) = switch p {
@@ -380,19 +391,23 @@ final class TermCommandSheet: TermSheet {
 /// One name: of a tab, or of a group to keep.
 final class TermNameSheet: TermSheet {
     private let name = NSTextField(), needed: Bool, most: Int, keep: (String) -> String?
+    private var called: TermNameField?
     private var pressed = false
-    init(_ look: FormLook, _ title: String, _ lead: String, _ old: String, needed: Bool, example: String = L("e.g. Shop servers", "VD: Cụm bán hàng"), most: Int = 60, keep: @escaping (String) -> String?) {
+    init(_ look: FormLook, _ title: String, _ lead: String, _ old: String, needed: Bool, example: String = L("e.g. Shop servers", "VD: Cụm bán hàng"), most: Int = 60, names: [String]? = nil, keep: @escaping (String) -> String?) {
         self.needed = needed; self.most = most; self.keep = keep
         super.init(look, title)
         let box = dress(name, old, example: example, code: false, says: L("Name", "Tên"))
-        lay(lead: lead, [(field(needed ? L("Name *", "Tên *") : L("Name", "Tên"), box), 8, true)], action: L("Save", "Lưu"))
+        let title = needed ? L("Name *", "Tên *") : L("Name", "Tên")
+        if let names { called = TermNameField(self, name, box, title: title, example: example); called?.namer.set(names); called?.onPick = { [weak self] in _ = self?.check() } }
+        lay(lead: lead, [(called?.view ?? field(title, box), 8, true)], action: L("Save", "Lưu"))
         check()
     }
     override func focusFirst() { _ = makeFirstResponder(name) }
     func controlTextDidChange(_ n: Notification) { check() }
-    private var words: String { name.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var words: String { (called?.value ?? name.stringValue).trimmingCharacters(in: .whitespacesAndNewlines) }
     @discardableResult
     private func check() -> Bool {
+        called?.draw()
         let wrong = needed && words.isEmpty ? L("The name is missing.", "Còn thiếu tên.") : words.count > most || !TermCommand.isLine(words) ? L("The name is too long.", "Tên quá dài.") : nil
         run.dimmed = wrong != nil
         say(pressed || !words.isEmpty ? wrong : nil, at: name)

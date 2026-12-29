@@ -696,5 +696,86 @@ do {
     h = TermRecall(folder: folder, now: now); check(!h.isLocked && h.all.isEmpty, "a damaged one: starts again")
 }
 
+// Suggested names: the rules, what a model may be told, and what is taken from its answer.
+do {
+    let was = Lang.override; defer { Lang.override = was }; Lang.override = .vi
+    func cmd(_ text: String, _ name: String, _ group: String = "Docker") -> TermCommand { TermCommand(name: name, text: text, group: group) }
+    func names(_ t: String, _ all: [TermCommand] = [], _ g: String = "Docker") -> TermNames { TermNaming.command(t, group: g, among: all) }
+    let docker = [cmd("docker logs -f api", "Log api"), cmd("docker logs -f worker", "Log worker"), cmd("docker restart api", "Khởi động lại api")]
+
+    // As the group names them.
+    check(names("docker logs -f web", docker).list.first == "Log web" && names("docker logs -f web", docker).sure, "what differs in the command differs in the name")
+    check(names("docker logs --tail 50 -f web", docker).list.first == "Log web", "other options, the same kind of name")
+    check(names("tail -f /var/log/web.log", [cmd("tail -f /var/log/api.log", "Xem api")]).list.first == "Xem web", "the part of a path that differs")
+    check(names("pg_dump blog", [cmd("pg_dump shop", "Backup Shop")]).list.first == "Backup Blog", "its capital")
+    check(names("docker stop web", [cmd("docker restart api", "restart api"), cmd("docker logs api", "log api")]).list.first == "stop web", "English and small letters, as there")
+    check(names("docker logs -f web", [cmd("docker logs -f api", "Cái hay xem")]).list.first == "Log web", "a name that says nothing of the command is no pattern")
+    check(names("docker logs -f web", [cmd("docker logs -f api", "Theo dõi")]).list.allSatisfy { $0.contains("web") }, "nor is it said again")
+    // Taken, nearly the same, none.
+    let taken = names("docker logs -f web", docker + [cmd("docker logs web", "log WEB")]).list
+    check(!taken.isEmpty && !taken.contains { TermFolder.same($0, "Log web") }, "never a name the group has: \(taken)")
+    check(names("foo --bar baz") == TermNames() && names("") == TermNames() && names(String(repeating: "x", count: 600)) == TermNames(), "nothing good: nothing")
+    check(TermNaming.near("Log web", "xem log web") && !TermNaming.near("Log web", "Log api"), "nearly the same is no choice")
+    // The library's own, in both languages; and by the rules alone, as for a command that is not quite in it.
+    for (l, least) in [(Lang.vi, 0.7), (.en, 0.7)] {
+        Lang.override = l
+        let all = TermRecipe.all, plain = all.filter(\.asks.isEmpty)
+        check(plain.allSatisfy { r in names(r.text).list.first == r.name && names(r.text).sure }, "\(l): the library's name")
+        for r in all { let n = names(r.text + (r.asks.isEmpty ? "" : "api")); check(!n.list.isEmpty && n.list.count <= 3 && n.list.allSatisfy { $0.count <= 60 }, "\(l): \(r.text) has a name") }
+        let ruled = all.count { !(TermNaming.rule(TermParts($0.text + ($0.asks.isEmpty ? "" : "api")), l)?.names ?? []).isEmpty }
+        check(Double(ruled) >= Double(all.count) * least, "\(l): the rules alone name \(ruled) of \(all.count)")
+        if ProcessInfo.processInfo.environment["NAMING"] != nil { print("\(l): the rules alone name \(ruled) of \(all.count)") }
+    }
+    Lang.override = .vi
+    for (t, n) in [("docker compose -f prod.yml up -d web", "Chạy web"), ("cd /srv/shop && git pull && docker compose up -d", "Cập nhật shop"), ("tail -100f /srv/shop/logs/error.log", "Log shop error"), ("lsof -i :3000", "Ai đang dùng cổng 3000"),
+                   ("ssh web-1 'docker ps'", "Container đang chạy trên web-1"), ("pg_dump -U shop shopdb > out.sql", "Sao lưu database shopdb"), ("service nginx restart", "Khởi động lại nginx")] { check(names(t).list.first == n, "\(t): \(names(t).list)") }
+    check(!names("docker rm $(docker ps -aq)").list.contains { $0.contains("$") || $0.contains("ps") }, "not what another command is to say")
+
+    // Servers and groups of them.
+    let web = [TermServer(name: "web-1", address: "203.0.113.10"), TermServer(name: "web-2", address: "203.0.113.11"), TermServer(name: "db", address: "203.0.113.12")]
+    check(TermNaming.server("203.0.113.40", user: "root", among: web).first == "web-3", "the next of a row")
+    check(TermNaming.server("198.51.100.7", user: "root", among: []) == ["Server 7"] && TermNaming.server("", user: "", among: web).isEmpty && TermNaming.server("a b", user: "", among: []).isEmpty, "a number alone, and none")
+    check(TermNaming.server("api.shop.com.vn", user: "", among: []).first == "API shop", "a name from a name")
+    check(!TermNaming.server("db.example", user: "", among: web).contains("db"), "not one that is there")
+    check(TermNaming.group(["Web bán hàng", "API bán hàng"], taken: []).first == "Bán hàng" && TermNaming.group(["web-1", "web-2"], taken: ["web"]) == ["web-1 + web-2"], "what they share")
+    check(TermNaming.group(["web-1"], taken: []).isEmpty && TermNaming.group(["a", "b", "c"], taken: []).isEmpty, "nothing shared, nothing said")
+
+    // The question: the approved words, the nearest last, inside its limit.
+    check(TermNaming.system == "Suggest 3 different names for the last shell command, best first, one per line, nothing else. At most 5 words each, in the language and style of the names above." && TermNaming.longest == 1000 && TermNaming.answer == 48, "as approved")
+    let q = TermNaming.question("docker logs -f web", group: "Docker", among: docker)!
+    check(q.hasSuffix("docker restart api => Khởi động lại api\ndocker logs -f worker => Log worker\ndocker logs -f api => Log api\ndocker logs -f web =>") && q.contains("Group: Docker\n"), "the nearest stand last: \(q)")
+    let long = (0..<400).map { cmd("docker run --name việc-\($0) " + String(repeating: "đường/dẫn ", count: 30), "Chạy việc số \($0) đặc biệt") }
+    let big = TermNaming.question("docker run --name web " + String(repeating: "x", count: 400), group: "Docker", among: long)!
+    check(TermNaming.tokens(TermNaming.system) + TermNaming.tokens(big) <= 1000 && big.split(separator: "\n").allSatisfy { $0.count <= 160 + 4 + 60 }, "never over the limit, each command cut")
+    check(TermNaming.question("docker run x", group: "Docker", among: (0..<60).map { cmd("docker run a\($0)", "Chạy a\($0)") })!.components(separatedBy: "\n").count <= 1 + 20 + 3 + 1, "twenty examples at most")
+    // What never leaves.
+    let secret = "export API_TOKEN=abcd1234abcd1234abcd"
+    check(TermNaming.question(secret, group: "Docker", among: docker) == nil && !names(secret).list.contains { $0.contains("abcd") }, "a command with a secret")
+    check(!names("mysql -u root -pHunter2 shop").list.contains { $0.contains("Hunter2") || $0.contains("shop") }, "its name says nothing of it")
+    let mixed = docker + [cmd("docker run -e DB_PASSWORD=hunter2hunter2 db", "Chạy db"), cmd("docker login -p hunter2hunter2", "Đăng nhập", "Khác"), cmd("ssh root@203.0.113.9 docker ps", "Xem docker"), cmd("docker -H 203.0.113.10 ps", "Docker xa"), cmd("docker pull registry.shop.example/web", "Tải web")]
+    for g in ["Docker", "Khác", ""] {
+        let q = TermNaming.question("docker logs -f web", group: g, among: mixed, closed: ["203.0.113.10", "registry.shop.example"])!
+        check(!q.contains("hunter2") && !q.contains("203.0.113") && !q.contains("shop.example"), "no secret and no server among the examples of “\(g)”")
+    }
+    for t in ["ssh web-1", "scp a.sql db:/tmp", "ping 198.51.100.7", "rsync -a x deploy@web:/srv", "sudo ssh -p 22 x", "curl http://203.0.113.4/health"] { check(TermNaming.question(t, group: "", among: []) == nil, "\(t): says where a server is") }
+    check(TermNaming.question("curl http://127.0.0.1:3000/health", group: "", among: []) != nil && TermNaming.question("npm i @types/node", group: "", among: []) != nil, "this Mac's own number, and a package")
+
+    // An answer, however it comes.
+    func read(_ a: String) -> [String] { TermNaming.read(a, command: "docker logs -f web", taken: ["Log api"]) }
+    check(read("Log web\nXem nhật ký web\nWeb: dòng mới") == ["Log web", "Xem nhật ký web", "Web: dòng mới"], "as asked: \(read("Log web\nXem nhật ký web\nWeb: dòng mới"))")
+    check(read("Here are 3 names:\n1. **Log web**\n2) \"Nhật ký web\"\n- docker logs -f web => `Web log mới`.") == ["Log web", "Nhật ký web", "Web log mới"], "numbers, quotes and a sentence go: \(read("Here are 3 names:\n1. **Log web**\n2) \"Nhật ký web\"\n- docker logs -f web => `Web log mới`."))")
+    check(read("<think>hmm\nLog x</think>\nLog web") == ["Log web"] && read("<think>still at it") == [], "its thinking is not a name")
+    check(read("Log api\nLog web\nlog WEB\n" + String(repeating: "rất dài ", count: 20)) == ["Log web"], "taken, twice, too long")
+    check(read("Log\u{1b}[31m web\u{7}\u{202e}").allSatisfy { TermCommand.isLine($0) && !$0.unicodeScalars.contains("\u{202e}") }, "no key is in it")
+    check(read("") == [] && read("```\n```") == [] && read("I'm sorry, I can not help with naming that shell command for you today.") == [], "nothing usable")
+
+    // Fast enough to be worked out at every key, with the store full.
+    let many = (0..<500).map { cmd("docker logs -f svc-\($0) --since 1h", "Log svc-\($0)", $0 % 2 == 0 ? "Docker" : "Khác") }, t0 = Date()
+    for _ in 0..<5 { _ = names("docker logs -f web --since 1h", many) }
+    let each = Date().timeIntervalSince(t0) / 5
+    check(each < 0.3, "at every key: \(each) s")
+    if ProcessInfo.processInfo.environment["NAMING"] != nil { let t1 = Date(); _ = TermNaming.question("docker logs -f web --since 1h", group: "Docker", among: many); print("names in \(Int(each * 1000)) ms, the question in \(Int(Date().timeIntervalSince(t1) * 1000)) ms, unoptimised, 500 commands") }
+}
+
 print(failures == 0 ? "OK — \(checks) terminal checks passed" : "\(failures)/\(checks) terminal checks FAILED")
 exit(failures == 0 ? 0 : 1)

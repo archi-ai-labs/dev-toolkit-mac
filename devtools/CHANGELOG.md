@@ -23,6 +23,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   on and off (`⇧⌘I` still does). While it is on, the button says how many screens get what you type, and each of them has a coloured
   head. The Run button of a command says it too: “Run in 3 screens”. It is never on by itself: opening a group, adding a screen or
   starting one again leaves you typing in one screen. Pressed with a single screen, `⌘B` tells you that it needs two.
+- **Names suggested in the terminal.** Save a command, a server or a group of servers and its name is already there: leave it, type your own, or
+  click one of up to two others under it. The names follow the ones the group has (“Log api”, “Log worker”, so `docker logs -f web` is
+  “Log web”), in their language. A right click on a command without a name suggests one. All by rules on this Mac, and nothing is sent.
+  In the panel's Settings you can let the buddy's own model help when the rules are not sure: it then gets the command and a few commands
+  named like it, never one that looks as if it had a password or a server's address in it. Servers are always named on this Mac. Or
+  switch the suggestions off.
 - **The terminal's buttons say their shortcut.** Rest the pointer on one and its name comes up at once, with the key that does the same.
 - **Groups of commands in the terminal.** Type a new name in the Group field when you save a command and the group is made. A right click on a
   group adds a command to it, renames it or removes it; its commands stay when it goes, and an empty group stays until you remove it. In the form, the groups drop

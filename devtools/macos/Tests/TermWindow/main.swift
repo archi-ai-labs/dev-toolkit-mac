@@ -140,6 +140,63 @@ import AppKit
         check(room.contains(r) && !r.intersects(by), "in sight: \(r) by \(by)")
     } } }
 
+    // Suggested names in the forms. The model is a made-up one: nothing is sent.
+    let mode = UserDefaults.standard.string(forKey: TermNamingMode.key); defer { UserDefaults.standard.set(mode, forKey: TermNamingMode.key) }
+    let paper = TermTheme.paper.look(TermWindow.appLook())
+    func field(_ f: TermSheet, _ says: String) -> NSTextField { all(f.contentView!, NSTextField.self).first { $0.accessibilityLabel() == says }! }
+    func put(_ f: TermSheet, _ says: String, _ words: String) { let t = field(f, says); t.stringValue = words; (f as NSTextFieldDelegate).controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: t)) }
+    func stands(_ f: TermSheet) -> String { field(f, "Name").placeholderAttributedString?.string ?? "" }
+    func chips(_ f: TermSheet) -> [TermNameChip] { f.contentView!.layoutSubtreeIfNeeded(); return all(f.contentView!, TermNameChip.self) }
+    let has = [("docker logs -f api", "Log api"), ("docker logs -f worker", "Log worker")].map { TermCommand(name: $0.1, text: $0.0, group: "Docker") }
+    var kept: TermCommand?
+    func form(_ c: TermCommand, new: Bool = true) -> TermCommandSheet { kept = nil; return TermCommandSheet(paper, c, new: new, groups: ["Docker"], all: has) { kept = $0; return nil } }
+
+    TermNamingMode.offline.save()
+    var asked: [String] = []; TermNamer.ask = { _, q in asked.append(q); return "never" }; TermNamer.model = { ("made up", false) }; TermNamer.rest = .milliseconds(20)
+    var f = form(TermCommand(text: "docker logs -f web", group: "Docker")); f.fit()
+    let high = f.frame.height, down = field(f, "Group").convert(NSPoint.zero, to: nil).y
+    check(stands(f) == "Log web" && field(f, "Name").stringValue.isEmpty && chips(f).count == 2, "the best stands there, two under it: \(stands(f)) \(chips(f).map(\.title))")
+    f.go(); check(kept?.name == "Log web", "Save takes it untouched")
+    f = form(TermCommand(text: "docker logs -f web", group: "Docker")); put(f, "Name", "Mine"); f.go()
+    check(kept?.name == "Mine" && chips(f).isEmpty, "what is typed is kept, and no more is offered")
+    f = form(TermCommand(text: "docker logs -f web", group: "Docker")); let second = chips(f)[0].title; chips(f)[0].performClick(nil)
+    check(field(f, "Name").stringValue == second && chips(f).map(\.title).contains("Log web"), "a click takes one, and the first can be had back")
+    f.go(); check(kept?.name == second, "and it is kept")
+    f = form(TermCommand()); f.fit(); check(chips(f).isEmpty && stands(f).hasPrefix("e.g."), "nothing yet: the example")
+    put(f, "Command", "docker logs -f web"); put(f, "Group", "Docker")
+    check(stands(f) == "Log web" && f.frame.height == high && field(f, "Group").convert(NSPoint.zero, to: nil).y == down, "names come and nothing moves")
+    put(f, "Command", "foo --bar"); check(stands(f).hasPrefix("e.g.") && chips(f).isEmpty, "and go with the command"); f.go(); check(kept?.name == "" , "no name is made up")
+    f = form(TermCommand(name: "Old", text: "docker logs -f web", group: "Docker"), new: false); check(field(f, "Name").stringValue == "Old" && chips(f).isEmpty, "a name that is there is left"); f.go(); check(kept?.name == "Old", "and kept")
+    f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); RunLoop.main.run(until: Date().addingTimeInterval(0.1)); check(asked.isEmpty, "offline asks nobody")
+
+    TermNamingMode.buddy.save()
+    var answers: [CheckedContinuation<String?, Never>] = []
+    TermNamer.ask = { _, q in asked.append(q); return await withCheckedContinuation { answers.append($0) } }
+    func rest() { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+    f = form(TermCommand(text: "docker logs -f web", group: "Docker")); rest(); check(asked.isEmpty, "the rules are sure: it is not asked")
+    f = form(TermCommand()); for t in ["f", "ffm", "ffmpeg -i a", "ffmpeg -i in.mov out.mp4"] { put(f, "Command", t) }
+    wait { !answers.isEmpty }; rest()
+    check(asked.count == 1 && asked[0].hasSuffix("ffmpeg -i in.mov out.mp4 =>"), "one question, once the typing rests: \(asked)")
+    answers.removeFirst().resume(returning: "1. Convert video\n2. Video to MP4\n3. MOV into MP4"); wait { stands(f) == "Convert video" }
+    check(stands(f) == "Convert video" && chips(f).map(\.title) == ["Video to MP4", "MOV into MP4"], "its names come in: \(stands(f))")
+    chips(f)[0].performClick(nil); check(chips(f).map(\.title) == ["Convert video", "MOV into MP4"], "taking one keeps the others"); f.go(); check(kept?.name == "Video to MP4", "and it is kept")
+    f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); wait { stands(f) == "Convert video" }; check(asked.count == 1 && stands(f) == "Convert video", "the same is not asked twice")
+    // A late answer.
+    f = form(TermCommand(text: "ffmpeg -i b.mov b.mp4")); wait { !answers.isEmpty }; put(f, "Name", "Mine")
+    answers.removeFirst().resume(returning: "Late"); rest(); check(field(f, "Name").stringValue == "Mine" && chips(f).isEmpty, "late: what was typed stands"); f.go(); check(kept?.name == "Mine", "and is kept")
+    f = form(TermCommand(text: "ffmpeg -i c.mov c.mp4")); wait { !answers.isEmpty }; put(f, "Command", "docker ps")
+    answers.removeFirst().resume(returning: "Old one"); rest(); check(stands(f) != "Old one", "late for another command: not used")
+    // Broken, or none.
+    f = form(TermCommand(text: "cd /srv/shop && ffmpeg -i d.mov d.mp4")); wait { !answers.isEmpty }; let own = stands(f); answers.removeFirst().resume(returning: nil); rest(); check(stands(f) == own && f.attachedSheet == nil, "no answer: as it was")
+    // Never asked: a secret, a server.
+    let before = asked.count
+    for t in ["export API_TOKEN=abcd1234abcd1234abcd", "rsync x deploy@203.0.113.10:/srv"] { f = form(TermCommand(text: t)); rest() }
+    let sv = TermServerSheet(paper, TermServer(address: "api.shop.example", user: "deploy"), new: true, others: servers) { _ in nil }; rest()
+    check(stands(sv) == "API shop" && asked.count == before && answers.isEmpty, "a secret and a server are never told: \(stands(sv))")
+    TermNamer.model = { nil }; f = form(TermCommand(text: "ffmpeg -i e.mov e.mp4")); rest(); check(asked.count == before, "no AI chosen: offline")
+    TermNamingMode.off.save(); f = form(TermCommand(text: "docker logs -f web", group: "Docker")); check(stands(f).hasPrefix("e.g.") && chips(f).isEmpty, "off is off"); f.go(); check(kept?.name == "", "and saves none")
+    check(TermNamingMode.allCases.allSatisfy { !TermSettings.words($0, nil).isEmpty } && TermSettings.words(.buddy, ("Model X", false)).contains("sent to Model X") && !TermSettings.words(.buddy, ("Model X", true)).contains("sent"), "the settings say where it goes")
+
     w.tabs.flatMap(\.panes).forEach { $0.close() }
     TermWindow.hangUp()
     print(failed == 0 ? "\(ran) terminal window checks passed" : "\(failed) of \(ran) FAILED")

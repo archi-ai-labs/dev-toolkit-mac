@@ -127,6 +127,23 @@ enum ChatProviders {
         return r
     }
 
+    /// The same request for an answer of a few words: a low ceiling, as little thinking as the model allows (it counts in the
+    /// ceiling), and no long wait. `plain`: without asking it not to think, for a server that does not know how.
+    static func brief(_ r: URLRequest, longest: Int, plain: Bool = false) -> URLRequest {
+        guard let data = r.httpBody, var body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return r }
+        body["max_tokens"] = longest
+        let model = (body["model"] as? String ?? "").lowercased()
+        if body["output_config"] != nil {
+            body["output_config"] = ["effort": "low"]
+            // The others think when they see a need, and turning it off is an error there.
+            if !plain, let off = [ClaudeModel.haiku.rawValue: "disabled", ClaudeModel.sonnet.rawValue: "between_tools"][model] { body["thinking"] = ["type": off] }
+        } else if plain { body["reasoning_effort"] = nil } else { body["reasoning_effort"] = model.contains("gpt-oss") ? "low" : "none" }
+        var out = r
+        out.httpBody = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
+        out.timeoutInterval = 25
+        return out
+    }
+
     static func payload(_ line: String) -> [String: Any]? {
         guard line.hasPrefix("data:") else { return nil }
         return (try? JSONSerialization.jsonObject(with: Data(line.dropFirst(5).utf8))) as? [String: Any]
