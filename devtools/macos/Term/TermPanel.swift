@@ -20,6 +20,13 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     private var seeking = false
     /// There is a terminal for a command to be typed into.
     private var types = true
+    /// Something is being added or changed: its form stands where the page was that it was opened from. The other pages can be looked at
+    /// meanwhile; the form waits, with what was typed, and that page has a mark.
+    private(set) var form: TermForm?
+    private var make: ((FormLook) -> TermForm)?, under = TermAside.commands, ended: (Bool) -> Void = { _ in }
+    private var back: FormButton!, head = NSTextField(labelWithString: ""), mark = NSView()
+    /// It is what the panel shows.
+    var isForm: Bool { form != nil && page == under }
 
     init(_ look: FormLook, app: FormLook) {
         self.look = look
@@ -53,6 +60,10 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         away = tool("xmark", L("Stop searching", "Thôi tìm")) { [weak self] in self?.search(false) }
         sort = tool("arrow.up.arrow.down", L("Sort", "Sắp xếp")) { [weak self] in self?.openSort() }
         more = tool("ellipsis", L("More", "Thêm lựa chọn")) { [weak self] in self?.openMore() }
+        back = tool("chevron.left", L("Back", "Quay lại")) { [weak self] in self?.form?.back() }
+        back.hint(L("Back", "Quay lại"), keys: "esc", look)
+        head.font = look.font(13.5, .semibold); head.textColor = look.ink; head.lineBreakMode = .byTruncatingTail
+        mark.wantsLayer = true; mark.layer?.backgroundColor = look.accent.cgColor; mark.layer?.cornerRadius = 3
         scope = TermSwitch([L("This server", "Server này"), L("All", "Tất cả")], look) { [weak self] i in TermAside.everywhere = i == 1; self?.scope.pick(i); self?.past.everywhere = i == 1 }
         scope.pick(TermAside.everywhere ? 1 : 0)
         past.everywhere = TermAside.everywhere
@@ -63,7 +74,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         deck.acts = acts(ready: false); library.acts = acts(ready: true); past.acts = acts(ready: true)
         deck.onLibrary = { [weak self] in self?.showLibrary($0); self?.focus() }
         setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel(L("Commands, history, library and settings", "Lệnh, lịch sử, thư viện và cài đặt"))
-        for v in tabs.map(\.1) + [line, add, scope, seek, sort, more, box, away, deck, past, library, settings] as [NSView] { addSubview(v) }
+        for v in tabs.map(\.1) + [line, add, scope, seek, sort, more, box, away, deck, past, library, settings, back, head, mark] as [NSView] { addSubview(v) }
         says()
         dress()
     }
@@ -94,7 +105,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
 
     // MARK: From page to page
 
-    private func turn(to p: TermAside) { var w = way; w.turn(to: p); go(w) }
+    private func turn(to p: TermAside) { var w = way; w.turn(to: p); go(w); if isForm { form?.focus() } }
     private func go(_ next: TermAsideWay, moves: Bool = true) {
         let old = way.page, was = tabs.map(\.1.frame), held = (window?.firstResponder as? NSView).flatMap { $0.isDescendant(of: self) ? $0 : nil }
         way = next
@@ -108,11 +119,43 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         guard moves else { return }
         for (t, f) in zip(tabs, was) { TermMotion.glide(t.1, from: f, scales: false) }
         let all = TermAside.allCases
-        TermMotion.push(view(next.page), forward: all.firstIndex(of: next.page)! > all.firstIndex(of: old)!)
+        TermMotion.push(isForm ? form! : view(next.page), forward: all.firstIndex(of: next.page)! > all.firstIndex(of: old)!)
     }
     private func view(_ p: TermAside) -> NSView { switch p { case .commands: deck; case .history: past; case .library: library; case .settings: settings } }
-    /// It comes up: at the commands or the history, never by itself at the library or the settings.
-    func start() { var w = way; w.start(); go(w, moves: false); library.start() }
+    /// It comes up: at a form that waits, else at the commands or the history, never by itself at the library or the settings.
+    func start() {
+        var w = way
+        if form != nil { w.turn(to: under) } else { w.start(); library.start() }
+        go(w, moves: false)
+    }
+
+    // MARK: A form in place of a page
+
+    /// `onEnd`: it is done with, and whether something was saved. The page is there again by then, as it was left.
+    func open(_ make: @escaping (FormLook) -> TermForm, onEnd: @escaping (Bool) -> Void) {
+        put(make, at: page, onEnd)
+        dress(); layoutSubtreeIfNeeded()
+    }
+    private func put(_ make: @escaping (FormLook) -> TermForm, at p: TermAside, _ onEnd: @escaping (Bool) -> Void) {
+        takeForm()
+        let f = make(look)
+        form = f; self.make = make; under = p; ended = onEnd
+        f.onEnd = { [weak self] in self?.end($0) }
+        addSubview(f, positioned: .below, relativeTo: back)
+        f.stay.nextKeyView = back; back.nextKeyView = f.stops.first
+    }
+    /// The one that is open, gone without a word: what was in it is not wanted any more, or it is made anew.
+    func takeForm() { form?.stop(); form?.removeFromSuperview(); form = nil; make = nil }
+    private func end(_ saved: Bool) {
+        let was = isForm, then = ended
+        takeForm(); ended = { _ in }
+        dress(); layoutSubtreeIfNeeded()
+        if was { TermMotion.push(view(page), forward: false) }
+        then(saved)
+    }
+    /// To the form that waits.
+    func showForm() { if form != nil, !isForm { turn(to: under) } }
+    func slideForm() { if let form { TermMotion.push(form, forward: true) } }
     /// The settings' key. False: the panel is to be shut.
     func turnSettings(open: Bool) -> Bool {
         var w = way
@@ -121,12 +164,17 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         return stays
     }
     func showLibrary(_ words: String) {
+        if let form, under == .library {   // the library is what was asked for, not the form in its place
+            guard !form.changed else { showForm(); return form.ask { [weak self] in self?.end(false); self?.showLibrary(words) } }
+            end(false)
+        }
         turn(to: .library)
         filter.stringValue = words; find(words)
     }
     /// The panel before it, in other colours or words: at the same page and place.
     func follow(_ old: TermPanel) {
         way = old.way; seeking = old.seeking; types = old.types
+        if let f = old.form, let make = old.make { put(make, at: old.under, old.ended); form?.follow(f); f.stop() }
         library.follow(old.library)
         says(); dress()
         if asks { filter.stringValue = old.filter.stringValue; find(filter.stringValue) }
@@ -137,12 +185,16 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     private var asks: Bool { seeking || page == .library }
     private func dress() {
         for (p, b) in tabs {
-            let on = p == page
+            let on = p == page, waits = form != nil && p == under && !on
+            b.isHidden = on && isForm
             b.title = on ? p.name : ""
             b.layer?.backgroundColor = on ? look.shade(look.dark ? 0.14 : 0.09).cgColor : nil
-            b.setAccessibilityLabel(p.name); b.setAccessibilityValue(on ? 1 : 0); b.needsDisplay = true
-            view(p).isHidden = !on
+            b.setAccessibilityLabel(waits ? p.name + ", " + L("not saved yet", "có nội dung chưa lưu") : p.name); b.setAccessibilityValue(on ? 1 : 0); b.needsDisplay = true
+            view(p).isHidden = !on || isForm
         }
+        form?.isHidden = !isForm; back.isHidden = !isForm; head.isHidden = !isForm; head.stringValue = form?.title ?? ""
+        mark.isHidden = form == nil || isForm
+        defer { if isForm { for v in [add, sort, more, scope, seek, box, away] as [NSView] { v.isHidden = true } } }
         add.isHidden = page != .commands; sort.isHidden = add.isHidden
         more.isHidden = page != .history || seeking; scope.isHidden = more.isHidden || !types
         seek.isHidden = asks || page == .settings; box.isHidden = !asks; away.isHidden = !seeking
@@ -153,7 +205,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         needsLayout = true
     }
     /// Shown or not: what is not seen is not kept up to date.
-    private func live() { let on = !isHidden; deck.isLive = on && page == .commands; past.isLive = on && page == .history; library.isLive = on && page == .library }
+    private func live() { let on = !isHidden && !isForm; deck.isLive = on && page == .commands; past.isLive = on && page == .history; library.isLive = on && page == .library }
     override func viewDidHide() { super.viewDidHide(); live() }
     override func viewDidUnhide() { super.viewDidUnhide(); live() }
 
@@ -168,12 +220,16 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     private func focusFirst() { switch page { case .commands: deck.focusFirst(); case .history: past.focusFirst(); case .library: library.focusFirst(); case .settings: settings.focusFirst() } }
     /// The keyboard comes here: to the field, or to the settings.
     func focus() {
+        if isForm { form?.focus(); return }
         switch page {
         case .settings: settings.focusFirst()
-        case .library: window?.makeFirstResponder(filter); box.focused = true; filter.currentEditor()?.selectedRange = NSRange(location: filter.stringValue.utf16.count, length: 0)
+        case .library: focusFinding()
         default: search(true)
         }
     }
+    /// The keyboard is in the search field; and back into it, with the words as they are.
+    var isFinding: Bool { !box.isHidden && filter.currentEditor() != nil }
+    func focusFinding() { window?.makeFirstResponder(filter); box.focused = true; filter.currentEditor()?.selectedRange = NSRange(location: filter.stringValue.utf16.count, length: 0) }
     func controlTextDidChange(_ n: Notification) { find(filter.stringValue) }
     func controlTextDidBeginEditing(_ n: Notification) { box.focused = true }
     func controlTextDidEndEditing(_ n: Notification) { box.focused = false }
@@ -218,6 +274,15 @@ final class TermPanel: NSView, NSTextFieldDelegate {
             b.frame = NSRect(x: p == .settings ? w - m - wide : x, y: 9, width: wide, height: 30)
             x += wide + 4
         }
+        if isForm {   // the way back and what this is, and the other pages closer together at the end
+            x = w - m + 4
+            for (_, b) in tabs.reversed() where !b.isHidden { x -= 32; b.frame = NSRect(x: x, y: 9, width: 30, height: 30) }
+            back.frame = NSRect(x: 8, y: 10, width: 28, height: 28)
+            let h = head.intrinsicContentSize.height
+            head.frame = NSRect(x: 38, y: 9 + ((30 - h) / 2).rounded(), width: max(0, x - 38 - 6), height: h)
+            form?.frame = NSRect(x: 0, y: 48, width: w, height: max(0, bounds.height - 48))
+        }
+        if let t = tabs.first(where: { $0.0 == under })?.1 { mark.frame = NSRect(x: t.frame.maxX - 9, y: t.frame.minY + 4, width: 6, height: 6) }
         line.frame = NSRect(x: 0, y: 47, width: w, height: 1)
         // At the commands the field comes under the button: how to add one is always there to see.
         let y: CGFloat = 58, under: CGFloat = seeking && page == .commands ? 40 : 0

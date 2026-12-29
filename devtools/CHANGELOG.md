@@ -42,6 +42,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Adding and editing in the terminal happens on the panel.** A command, a server or a group of servers no longer opens a box over the
+  window: the panel at the right turns to the form, and Save or back brings you to where you were, with what you were searching for. The
+  terminal beside it stays usable, and what you type in the form never reaches it, also with “Type in all” on. Look at another page or
+  tab and your draft waits; you are asked once before it goes. The name of a field is inside it and moves to the top when you click.
 - **Everything about the terminal is in its right panel: commands, history, the library and the settings.** The page you are on shows
   its name beside its icon. Settings hold as soon as you pick them, with the terminal beside them to see; `⌘,` opens them, and pressed
   again goes back to what was there. It asks first when a lower limit would drop log lines you have. The settings window and the gear in

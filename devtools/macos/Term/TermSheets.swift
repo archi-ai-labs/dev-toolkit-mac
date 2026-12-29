@@ -1,6 +1,6 @@
 import AppKit
 
-// The terminal's small forms, over its window: view log, a server, a command, a name.
+// The small questions over the terminal's window: view log, and one name. What is added or changed at length is on the panel (TermForm).
 
 /// What they share: the ground, the title, the rows, one line that says what is wrong, and the two buttons.
 class TermSheet: NSWindow, PopupWindow, NSTextFieldDelegate {
@@ -194,220 +194,22 @@ final class TermLogSheet: TermSheet {
     }
 }
 
-/// A server of one's own: where it is, who signs in, and which key file `ssh` should use.
-final class TermServerSheet: TermSheet {
-    private var server: TermServer
-    private let others: [TermServer], keep: (TermServer) -> String?
-    private let name = NSTextField(), address = NSTextField(), port = NSTextField(), user = NSTextField(), note = NSTextField()
-    private var key: TermPicker!, pressed = false, called: TermNameField!
-
-    /// `keep` saves it, and answers with what went wrong.
-    init(_ look: FormLook, _ old: TermServer?, new: Bool, others: [TermServer], keep: @escaping (TermServer) -> String?) {
-        server = old ?? TermServer(); self.others = others; self.keep = keep
-        super.init(look, new ? L("Add a server", "Thêm server") : L("Edit server", "Sửa server"))
-        let s = server
-        let top = dress(name, s.name, example: L("e.g. Web shop", "VD: Web bán hàng"), code: false, says: L("Name", "Tên"))
-        let where_ = dress(address, s.address, example: L("e.g. 203.0.113.10", "VD: 203.0.113.10"), code: true, says: L("Address", "Địa chỉ"))
-        let door = dress(port, s.port, example: "22", code: true, says: L("Port", "Cổng"))
-        let who = dress(user, s.user, example: L("e.g. deploy", "VD: deploy"), code: true, says: L("User", "Tên đăng nhập"))
-        let more = dress(note, s.note, example: L("e.g. runs the shop's API", "VD: chạy API bán hàng"), code: false, says: L("Note", "Ghi chú"))
-        key = TermPicker(look, L("Key file", "File key")) { [weak self] in self?.keyItems() ?? [] }
-        called = TermNameField(self, name, top, title: L("Name *", "Tên *"), example: L("e.g. Web shop", "VD: Web bán hàng"))
-        called.onPick = { [weak self] in self?.draw() }
-        let line = NSStackView(views: [field(L("Address *", "Địa chỉ *"), where_, width: Self.inner - 102), field(L("Port", "Cổng"), door, width: 92)])
-        line.spacing = 10
-        lay(lead: L("Only the place of the key file is kept. macOS's ssh reads the key and asks for any password.",
-                    "Chỉ nhớ file key nằm ở đâu. Việc đọc key và hỏi mật khẩu là của ssh trên máy."),
-            [(called.view, 12, true), (line, 12, true), (field(L("User", "Tên đăng nhập"), who), 12, true),
-             (field(L("Key", "Key"), key), 12, true), (field(L("Note", "Ghi chú"), more), 8, true)], action: L("Save", "Lưu"))
-        draw()
-    }
-    override func focusFirst() { _ = makeFirstResponder(name) }
-
-    private func keyItems() -> [TermChoiceItem] {
-        func item(_ path: String) -> TermChoiceItem {
-            let (file, folder) = Self.parts(path)
-            return TermChoiceItem(title: file, detail: folder, icon: "key", on: server.key == path) { [weak self] in self?.server.key = path; self?.draw() }
-        }
-        var keys = TermServer.keys()
-        if !server.key.isEmpty, !keys.contains(server.key) { keys.append(server.key) }
-        var all = [TermChoiceItem(title: Self.usual, icon: "sparkles", on: server.key.isEmpty) { [weak self] in self?.server.key = ""; self?.draw() }] + keys.map(item)
-        if all.count > 1 { all[1].apart = true }
-        all.append(TermChoiceItem(title: L("Choose a file…", "Chọn file khác…"), icon: "folder", apart: true) { [weak self] in self?.choose() })
-        return all
-    }
-    private static func parts(_ path: String) -> (String, String) { ((path as NSString).lastPathComponent, (path as NSString).deletingLastPathComponent) }
-    private static var usual: String { L("Automatic, as ssh does", "Tự động, theo ssh") }
-    private func choose() {
-        let p = NSOpenPanel()
-        p.showsHiddenFiles = true; p.canChooseDirectories = false; p.allowsMultipleSelection = false
-        p.directoryURL = URL(fileURLWithPath: NSHomeDirectory() + "/.ssh")
-        p.message = L("Choose the private key file", "Chọn file key riêng (không phải file .pub)")
-        guard p.runModal() == .OK, let path = p.url?.path else { return }
-        // The public half was picked: the key itself is beside it.
-        let real = path.hasSuffix(".pub") && FileManager.default.fileExists(atPath: String(path.dropLast(4))) ? String(path.dropLast(4)) : path
-        server.key = (real as NSString).abbreviatingWithTildeInPath
-        draw()
-    }
-
-    func controlTextDidChange(_ n: Notification) { draw() }
-    private func read() -> TermServer {
-        var s = server
-        s.name = called.value; s.address = address.stringValue; s.port = port.stringValue; s.user = user.stringValue; s.note = note.stringValue
-        return s.tidied
-    }
-    private func draw() {
-        guard run != nil else { return }
-        let at = TermServer(address: address.stringValue, user: user.stringValue).tidied
-        called.namer.set(TermNaming.server(at.address, user: at.user, among: others.filter { $0.id != server.id }))
-        called.draw()
-        let (file, folder) = Self.parts(server.key)
-        key.show(server.key.isEmpty ? Self.usual : file, detail: folder, icon: server.key.isEmpty ? "sparkles" : "key")
-        let s = read(), p = s.problem(among: others)
-        run.dimmed = p != nil
-        if !pressed { say(gone) } else { let (w, f) = words(p); say(w ?? gone, at: f) }
-    }
-    /// The key file was there once.
-    private var gone: String? {
-        server.key.isEmpty || FileManager.default.fileExists(atPath: (server.key as NSString).expandingTildeInPath) ? nil
-            : L("The key file is not there any more.", "Không còn thấy file key này.")
-    }
-    private func words(_ p: TermServer.Problem?) -> (String?, NSTextField?) {
-        switch p {
-        case nil: (nil, nil)
-        case .noName: (L("The name is missing.", "Còn thiếu tên."), name)
-        case .name: (L("The name is too long.", "Tên quá dài."), name)
-        case .taken: (L("Another server has this name.", "Đã có server khác tên này."), name)
-        case .noAddress: (L("The address is missing.", "Còn thiếu địa chỉ."), address)
-        case .address: (L("The address is a name or an IP only, no spaces or slashes.", "Địa chỉ chỉ gồm tên miền hoặc IP, không có dấu cách hay gạch chéo."), address)
-        case .port: (L("The port is a number from 1 to 65535.", "Cổng là số từ 1 đến 65535."), port)
-        case .user: (L("The user has characters that cannot be used.", "Tên đăng nhập có ký tự không dùng được."), user)
-        case .key: (L("ssh cannot take this path: move the key where the name has no % $ \\ or quotes.", "ssh không nhận đường dẫn này. Hãy để key ở chỗ không có ký tự % $ \\ hay dấu nháy."), nil)
-        case .note: (L("The note is too long.", "Ghi chú quá dài."), note)
-        }
-    }
-    override func go() {
-        pressed = true; draw()
-        let s = read()
-        guard s.problem(among: others) == nil else { if let f = words(s.problem(among: others)).1 { _ = makeFirstResponder(f) }; return }
-        if let wrong = keep(s) { return say(wrong) }
-        finish()
-    }
-}
-
-/// A command to keep.
-final class TermCommandSheet: TermSheet {
-    private let command: TermCommand, all: [TermCommand], closed: [String]
-    private let keep: (TermCommand) -> String?
-    private let text = NSTextField(), name = NSTextField(), group = NSTextField()
-    private let groups: [String]
-    private var pressed = false, into: FormBox!, list: TermSuggest!, called: TermNameField!, first: NSTextField
-    /// The group was typed in since the keyboard came to it: then the list is searched, and before that it is whole.
-    private var typed = false
-
-    /// `all`: every command kept, to name this one like them. `closed`: the servers' addresses, never told to a model.
-    /// `naming`: the form was opened for the name.
-    init(_ look: FormLook, _ old: TermCommand, new: Bool, groups: [String], all: [TermCommand] = [], closed: [String] = [], naming: Bool = false, keep: @escaping (TermCommand) -> String?) {
-        command = old; self.keep = keep; self.groups = groups; self.all = all.filter { $0.id != old.id }; self.closed = closed; first = naming ? name : text
-        super.init(look, new ? L("Save a command", "Lưu một lệnh") : L("Edit command", "Sửa lệnh"))
-        let what = dress(text, old.text, example: "docker ps", code: true, says: L("Command", "Lệnh"))
-        let box = dress(name, old.name, example: L("e.g. Running containers", "VD: Container đang chạy"), code: false, says: L("Name", "Tên"))
-        into = dress(group, old.group, example: L("None. Click to pick or type a new one", "Chưa có. Bấm để chọn hoặc gõ tên mới"), code: false, says: L("Group", "Nhóm"))
-        called = TermNameField(self, name, box, title: L("Name", "Tên"), example: L("e.g. Running containers", "VD: Container đang chạy"))
-        called.onPick = { [weak self] in self?.draw() }
-        list = TermSuggest(look)
-        lay(lead: L("Kept as plain text on this Mac, so leave passwords out.", "Lưu dạng chữ thường trên máy này, đừng để mật khẩu trong lệnh."),
-            [(field(L("Command *", "Lệnh *"), what), 12, true), (called.view, 12, true), (field(L("Group", "Nhóm"), into), 12, true)], action: L("Save", "Lưu"))
-        draw()
-    }
-    override func focusFirst() { _ = makeFirstResponder(first) }
-    func controlTextDidChange(_ n: Notification) {
-        draw()
-        if n.object as? NSTextField === group { typed = true; suggest() }
-    }
-
-    // MARK: The groups, under their field
-
-    override func makeFirstResponder(_ r: NSResponder?) -> Bool {
-        let was = group.currentEditor() != nil, done = super.makeFirstResponder(r)
-        guard list != nil else { return done }
-        let here = group.currentEditor() != nil
-        if here, !was { typed = false; suggest() } else if !here { list.shut() }
-        return done
-    }
-    private func suggest() {
-        guard isVisible else { return }
-        let now = group.stringValue
-        let items = TermFolder.offers(typed ? now : "", groups, command: text.stringValue).map { o in
-            switch o {
-            case .pick(let g, let hint):
-                TermChoiceItem(title: g, detail: hint ? L("Suggested", "Gợi ý") : "", icon: "folder", on: TermFolder.same(g, now)) { [weak self] in self?.take(g) }
-            case .make(let g):
-                TermChoiceItem(title: L("Make the group “\(g)”", "Tạo nhóm “\(g)”"), icon: "folder.badge.plus", apart: true) { [weak self] in self?.take(g) }
-            }
-        }
-        list.show(items, under: into, lit: typed && !TermFolder.tidied(now).isEmpty)
-    }
-    private func take(_ g: String) { group.stringValue = g; group.currentEditor()?.selectedRange = NSRange(location: g.utf16.count, length: 0); typed = false; draw() }
-    override func control(_ c: NSControl, textView: NSTextView, doCommandBy s: Selector) -> Bool {
-        guard c === group else { return super.control(c, textView: textView, doCommandBy: s) }
-        switch s {
-        case #selector(NSResponder.moveDown(_:)): if list.isOpen { list.step(1) } else { typed = false; suggest() }
-        case #selector(NSResponder.moveUp(_:)) where list.isOpen: list.step(-1)
-        case #selector(NSResponder.insertNewline(_:)) where list.isPicking: list.pick()
-        case #selector(NSResponder.cancelOperation(_:)) where list.isOpen: list.shut()
-        default: return super.control(c, textView: textView, doCommandBy: s)
-        }
-        return true
-    }
-    override func finish() { list.shut(); called.namer.stop(); super.finish() }
-
-    private func read() -> TermCommand { var c = command; c.text = text.stringValue; c.name = called.value; c.group = TermFolder.settled(group.stringValue, groups); return c.tidied }
-    private func draw() {
-        guard run != nil else { return }
-        called.namer.command(text.stringValue, group: TermFolder.settled(group.stringValue, groups), among: all, closed: closed, open: called.isOpen)
-        called.draw()
-        let p = read().problem
-        run.dimmed = p != nil
-        let (words, at): (String?, NSTextField?) = switch p {
-        case nil: (nil, nil)
-        case .empty: (L("The command is missing.", "Còn thiếu lệnh."), text)
-        case .long: (L("The command is too long.", "Lệnh quá dài."), text)
-        case .control: (L("One line only, plain characters.", "Chỉ một dòng, không có ký tự đặc biệt."), text)
-        case .name: (L("The name is too long.", "Tên quá dài."), name)
-        case .group: (L("The group's name is too long.", "Tên nhóm quá dài."), group)
-        }
-        say(pressed || p == .control ? words : nil, at: at)
-    }
-    override func go() {
-        pressed = true; draw()
-        let c = read()
-        guard c.problem == nil else { _ = makeFirstResponder(c.problem == .name ? name : c.problem == .group ? group : text); return }
-        if let wrong = keep(c) { return say(wrong) }
-        finish()
-    }
-}
-
-/// One name: of a tab, or of a group to keep.
+/// One name: of a tab, of a folder, or a place to go to.
 final class TermNameSheet: TermSheet {
     private let name = NSTextField(), needed: Bool, most: Int, keep: (String) -> String?
-    private var called: TermNameField?
     private var pressed = false
-    init(_ look: FormLook, _ title: String, _ lead: String, _ old: String, needed: Bool, example: String = L("e.g. Shop servers", "VD: Cụm bán hàng"), most: Int = 60, names: [String]? = nil, keep: @escaping (String) -> String?) {
+    init(_ look: FormLook, _ title: String, _ lead: String, _ old: String, needed: Bool, example: String = L("e.g. Shop", "VD: Bán hàng"), most: Int = 60, keep: @escaping (String) -> String?) {
         self.needed = needed; self.most = most; self.keep = keep
         super.init(look, title)
         let box = dress(name, old, example: example, code: false, says: L("Name", "Tên"))
-        let title = needed ? L("Name *", "Tên *") : L("Name", "Tên")
-        if let names { called = TermNameField(self, name, box, title: title, example: example); called?.namer.set(names); called?.onPick = { [weak self] in _ = self?.check() } }
-        lay(lead: lead, [(called?.view ?? field(title, box), 8, true)], action: L("Save", "Lưu"))
+        lay(lead: lead, [(field(needed ? L("Name *", "Tên *") : L("Name", "Tên"), box), 8, true)], action: L("Save", "Lưu"))
         check()
     }
     override func focusFirst() { _ = makeFirstResponder(name) }
     func controlTextDidChange(_ n: Notification) { check() }
-    private var words: String { (called?.value ?? name.stringValue).trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var words: String { name.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
     @discardableResult
     private func check() -> Bool {
-        called?.draw()
         let wrong = needed && words.isEmpty ? L("The name is missing.", "Còn thiếu tên.") : words.count > most || !TermCommand.isLine(words) ? L("The name is too long.", "Tên quá dài.") : nil
         run.dimmed = wrong != nil
         say(pressed || !words.isEmpty ? wrong : nil, at: name)
@@ -418,57 +220,6 @@ final class TermNameSheet: TermSheet {
         guard check() else { return focusFirst() }
         if let wrong = keep(words) { return say(wrong) }
         finish()
-    }
-}
-
-/// A field that opens a menu: what is chosen, and an arrow.
-final class TermPicker: NSButton {
-    private let look: FormLook, items: () -> [TermChoiceItem]
-    private var icon = "", detail = ""
-    private var open = false { didSet { needsDisplay = true } }
-    init(_ look: FormLook, _ says: String, items: @escaping () -> [TermChoiceItem]) {
-        self.look = look; self.items = items
-        super.init(frame: .zero)
-        isBordered = false; focusRingType = .none
-        target = self; action = #selector(pressed)
-        setAccessibilityRole(.popUpButton); setAccessibilityLabel(says)
-    }
-    required init?(coder: NSCoder) { nil }
-    func show(_ s: String, detail: String, icon: String) {
-        title = s; self.icon = icon; self.detail = detail
-        toolTip = detail.isEmpty ? s : detail + "/" + s
-        setAccessibilityValue(toolTip); needsDisplay = true
-    }
-    @objc private func pressed() {
-        guard !open else { return }
-        window?.makeFirstResponder(self)
-        open = true
-        TermMenu.open(items(), under: self, width: bounds.width, look) { [weak self] in self?.open = false }
-    }
-    override var acceptsFirstResponder: Bool { true }
-    override var canBecomeKeyView: Bool { true }
-    override func keyDown(with e: NSEvent) { if [36, 76, 125].contains(e.keyCode) { performClick(nil) } else { super.keyDown(with: e) } }
-    override func becomeFirstResponder() -> Bool { needsDisplay = true; return true }
-    override func resignFirstResponder() -> Bool { needsDisplay = true; return true }
-    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 34) }
-    override func draw(_ dirtyRect: NSRect) {
-        let focused = open || window?.firstResponder === self, p = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: look.small, yRadius: look.small)
-        look.field.setFill(); p.fill()
-        (focused ? look.accent : look.edge).setStroke(); p.lineWidth = focused ? 2 : 1; p.stroke()
-        func put(_ name: String, _ x: CGFloat, _ size: CGFloat) {
-            guard let i = look.icon(name, size, look.quiet) else { return }
-            i.draw(in: NSRect(x: x + (16 - i.size.width) / 2, y: (bounds.height - i.size.height) / 2, width: i.size.width, height: i.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-        }
-        put(icon, 10, 11.5); put(open ? "chevron.up" : "chevron.down", bounds.width - 27, 10)
-        let style = NSMutableParagraphStyle(); style.lineBreakMode = .byTruncatingMiddle
-        let t = NSAttributedString(string: title, attributes: [.font: look.font(13), .foregroundColor: look.ink, .paragraphStyle: style]), h = t.size().height
-        var right = bounds.width - 34
-        if !detail.isEmpty {
-            let d = NSAttributedString(string: detail, attributes: [.font: look.font(12), .foregroundColor: look.quiet, .paragraphStyle: style]), s = d.size(), w = min(s.width + 1, bounds.width * 0.45)
-            d.draw(in: NSRect(x: right - w, y: ((bounds.height - s.height) / 2).rounded(), width: w, height: s.height))
-            right -= w + 10
-        }
-        t.draw(in: NSRect(x: 32, y: ((bounds.height - h) / 2).rounded(), width: max(0, right - 32), height: h))
     }
 }
 

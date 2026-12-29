@@ -201,13 +201,22 @@ final class TermStart: NSView, NSTextFieldDelegate {
         list.append(TermChoiceItem(title: L("New group…", "Nhóm mới…"), icon: "plus", apart: true) { [weak self] in self?.onNewGroup([k.id]) })
         TermMenu.open(list, under: r, at: r.asked, look)
     }
-    /// It is seen: out of its fold, and in sight. What was picked for it is no longer needed.
+    /// It is seen: out of its fold, and in sight. What was picked for a group is no longer needed.
     func reveal(group id: String) {
-        picked = []; field.stringValue = ""
-        var f = TermFolds.saved(); f.forget("station/groups"); f.save()
+        picked = []
+        reveal("station/groups") { if case .group(let g) = $0 { g.id == id } else { false } }
+    }
+    func reveal(place id: String) { reveal("station/servers") { if case .place(let k) = $0 { k.id == id } else { false } } }
+    /// What is searched for stays, unless it hides the very thing.
+    private func reveal(_ fold: String, _ it: (Goal) -> Bool) {
+        guard shelf == .servers else { return }
+        func row() -> TermStartRow? { rows.first { $0.goal.map(it) ?? false } }
+        if row() == nil {
+            field.stringValue = ""
+            var f = TermFolds.saved(); f.forget(fold); f.save()
+        }
         fill(); layoutSubtreeIfNeeded()
-        guard shelf == .servers, let r = rows.first(where: { if case .group(let g) = $0.goal { g.id == id } else { false } }) else { return }
-        r.scrollToVisible(r.bounds.insetBy(dx: 0, dy: -40)); TermMotion.tap(r)
+        if let r = row() { r.scrollToVisible(r.bounds.insetBy(dx: 0, dy: -40)); TermMotion.tap(r) }
     }
     private static func reveal(_ key: String) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: (key as NSString).expandingTildeInPath)]) }
     private func mark() {

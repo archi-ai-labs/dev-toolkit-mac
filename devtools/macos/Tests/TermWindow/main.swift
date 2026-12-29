@@ -144,28 +144,37 @@ import AppKit
     // Suggested names in the forms. The model is a made-up one: nothing is sent.
     let mode = UserDefaults.standard.string(forKey: TermNamingMode.key); defer { UserDefaults.standard.set(mode, forKey: TermNamingMode.key) }
     let paper = TermTheme.paper.look(TermWindow.appLook())
-    func field(_ f: TermSheet, _ says: String) -> NSTextField { all(f.contentView!, NSTextField.self).first { $0.accessibilityLabel() == says }! }
-    func put(_ f: TermSheet, _ says: String, _ words: String) { let t = field(f, says); t.stringValue = words; (f as NSTextFieldDelegate).controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: t)) }
-    func stands(_ f: TermSheet) -> String { field(f, "Name").placeholderAttributedString?.string ?? "" }
-    func chips(_ f: TermSheet) -> [TermNameChip] { f.contentView!.layoutSubtreeIfNeeded(); return all(f.contentView!, TermNameChip.self) }
+    var holders: [NSWindow] = []
+    /// In a window of its own that is never shown, as wide as the panel usually is.
+    func hold<F: TermForm>(_ f: F, _ size: NSSize = NSSize(width: 288, height: 560)) -> F {
+        let h = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: true); h.isReleasedWhenClosed = false
+        f.frame = NSRect(origin: .zero, size: size); h.contentView = f; holders.append(h); f.layoutSubtreeIfNeeded()
+        return f
+    }
+    func box(_ f: TermForm, _ says: String) -> TermField { f.fields.first { $0.input.accessibilityLabel() == says }! }
+    func field(_ f: TermForm, _ says: String) -> NSTextField { box(f, says).input }
+    func put(_ f: TermForm, _ says: String, _ words: String) { let t = field(f, says); t.stringValue = words; f.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: t)) }
+    /// What an empty name's field shows: a name on offer, or the example.
+    func stands(_ f: TermForm) -> String { box(f, "Name").stand ?? "e.g." }
+    func chips(_ f: TermForm) -> [TermNameLine] { f.layoutSubtreeIfNeeded(); return all(f, TermNameLine.self).filter { !$0.isHidden } }
     let has = [("docker logs -f api", "Log api"), ("docker logs -f worker", "Log worker")].map { TermCommand(name: $0.1, text: $0.0, group: "Docker") }
     var kept: TermCommand?
-    func form(_ c: TermCommand, new: Bool = true) -> TermCommandSheet { kept = nil; return TermCommandSheet(paper, c, new: new, groups: ["Docker"], all: has) { kept = $0; return nil } }
+    func form(_ c: TermCommand, new: Bool = true) -> TermCommandForm { kept = nil; return hold(TermCommandForm(paper, c, new: new, groups: ["Docker"], all: has) { kept = $0; return nil }) }
 
     TermNamingMode.offline.save()
     var asked: [String] = []; TermNamer.ask = { _, _, q in asked.append(q); return "never" }; TermNamer.rest = .milliseconds(20)
-    var f = form(TermCommand(text: "docker logs -f web", group: "Docker")); f.fit()
-    let high = f.frame.height, down = field(f, "Group").convert(NSPoint.zero, to: nil).y
-    check(stands(f) == "Log web" && field(f, "Name").stringValue.isEmpty && chips(f).count == 2, "the best stands there, two under it: \(stands(f)) \(chips(f).map(\.title))")
+    var f = form(TermCommand(text: "docker logs -f web", group: "Docker"))
+    let low = f.save.convert(NSPoint.zero, to: nil).y
+    check(stands(f) == "Log web" && field(f, "Name").stringValue.isEmpty && chips(f).count == 2, "the best stands there, two under it: \(stands(f)) \(chips(f).map(\.name))")
     f.go(); check(kept?.name == "Log web", "Save takes it untouched")
     f = form(TermCommand(text: "docker logs -f web", group: "Docker")); put(f, "Name", "Mine"); f.go()
     check(kept?.name == "Mine" && chips(f).isEmpty, "what is typed is kept, and no more is offered")
-    f = form(TermCommand(text: "docker logs -f web", group: "Docker")); let second = chips(f)[0].title; chips(f)[0].performClick(nil)
-    check(field(f, "Name").stringValue == second && chips(f).map(\.title).contains("Log web"), "a click takes one, and the first can be had back")
+    f = form(TermCommand(text: "docker logs -f web", group: "Docker")); let second = chips(f)[0].name; chips(f)[0].performClick(nil)
+    check(field(f, "Name").stringValue == second && chips(f).map(\.name).contains("Log web"), "a click takes one, and the first can be had back")
     f.go(); check(kept?.name == second, "and it is kept")
-    f = form(TermCommand()); f.fit(); check(chips(f).isEmpty && stands(f).hasPrefix("e.g."), "nothing yet: the example")
+    f = form(TermCommand()); check(chips(f).isEmpty && stands(f).hasPrefix("e.g."), "nothing yet: the example")
     put(f, "Command", "docker logs -f web"); put(f, "Group", "Docker")
-    check(stands(f) == "Log web" && f.frame.height == high && field(f, "Group").convert(NSPoint.zero, to: nil).y == down, "names come and nothing moves")
+    f.layoutSubtreeIfNeeded(); check(stands(f) == "Log web" && f.save.convert(NSPoint.zero, to: nil).y == low, "names come and nothing moves")
     put(f, "Command", "foo --bar"); check(stands(f) == "foo bar" && chips(f).isEmpty, "one no rule knows gets a plain name"); f.go(); check(kept?.name == "foo bar", "and is kept with it")
     f = form(TermCommand(name: "Old", text: "docker logs -f web", group: "Docker"), new: false); check(field(f, "Name").stringValue == "Old" && chips(f).isEmpty, "a name that is there is left"); f.go(); check(kept?.name == "Old", "and kept")
     f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); RunLoop.main.run(until: Date().addingTimeInterval(0.1)); check(asked.isEmpty, "offline asks nobody")
@@ -179,8 +188,8 @@ import AppKit
     wait { !answers.isEmpty }; rest()
     check(asked.count == 1 && asked[0].hasSuffix("ffmpeg -i in.mov out.mp4 =>"), "one question, once the typing rests: \(asked)")
     answers.removeFirst().resume(returning: "1. Convert video\n2. Video to MP4\n3. MOV into MP4"); wait { stands(f) == "Convert video" }
-    check(stands(f) == "Convert video" && chips(f).map(\.title) == ["Video to MP4", "MOV into MP4"], "its names come in: \(stands(f))")
-    chips(f)[0].performClick(nil); check(chips(f).map(\.title) == ["Convert video", "MOV into MP4"], "taking one keeps the others"); f.go(); check(kept?.name == "Video to MP4", "and it is kept")
+    check(stands(f) == "Convert video" && chips(f).map(\.name) == ["Video to MP4", "MOV into MP4"], "its names come in: \(stands(f))")
+    chips(f)[0].performClick(nil); check(chips(f).map(\.name) == ["Convert video", "MOV into MP4"], "taking one keeps the others"); f.go(); check(kept?.name == "Video to MP4", "and it is kept")
     f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); wait { stands(f) == "Convert video" }; check(asked.count == 1 && stands(f) == "Convert video", "the same is not asked twice")
     // A late answer.
     f = form(TermCommand(text: "ffmpeg -i b.mov b.mp4")); wait { !answers.isEmpty }; put(f, "Name", "Mine")
@@ -188,11 +197,11 @@ import AppKit
     f = form(TermCommand(text: "ffmpeg -i c.mov c.mp4")); wait { !answers.isEmpty }; put(f, "Command", "docker ps")
     answers.removeFirst().resume(returning: "Old one"); rest(); check(stands(f) != "Old one", "late for another command: not used")
     // Broken, or none.
-    f = form(TermCommand(text: "cd /srv/shop && ffmpeg -i d.mov d.mp4")); wait { !answers.isEmpty }; let own = stands(f); answers.removeFirst().resume(returning: nil); rest(); check(stands(f) == own && f.attachedSheet == nil, "no answer: as it was")
+    f = form(TermCommand(text: "cd /srv/shop && ffmpeg -i d.mov d.mp4")); wait { !answers.isEmpty }; let own = stands(f); answers.removeFirst().resume(returning: nil); rest(); check(stands(f) == own, "no answer: as it was")
     // Never asked: a secret, a server.
     let before = asked.count
     for t in ["export API_TOKEN=abcd1234abcd1234abcd", "rsync x deploy@203.0.113.10:/srv"] { f = form(TermCommand(text: t)); rest() }
-    let sv = TermServerSheet(paper, TermServer(address: "api.shop.example", user: "deploy"), new: true, others: servers) { _ in nil }; rest()
+    let sv = hold(TermServerForm(paper, TermServer(address: "api.shop.example", user: "deploy"), new: true, others: servers) { _ in nil }); rest()
     check(stands(sv) == "API shop" && asked.count == before && answers.isEmpty, "a secret and a server are never told: \(stands(sv))")
     TermNamingMode.local.save(); f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); wait { !answers.isEmpty }; check(asked.count == before + 1, "the other one is asked anew"); answers.removeFirst().resume(returning: nil); rest()
     check(stands(f) == "ffmpeg in.mov", "no small model: the rules' name stays")
@@ -214,6 +223,88 @@ import AppKit
             check(zip(of, of.dropFirst()).allSatisfy { $0.frame.maxX <= $1.frame.minX } && of.last!.frame.maxX <= of.last!.superview!.bounds.width && of.allSatisfy { $0.frame.width >= $0.intrinsicContentSize.width }, "four fit in the narrow panel: \(of.map { ($0.frame.width, $0.intrinsicContentSize.width) })")
         }
     }
+
+    // A field: its name in the middle while it is empty and at rest, up from the moment the keyboard comes, and down again when it is left empty.
+    TermNamingMode.offline.save()
+    f = form(TermCommand())
+    let cmd = box(f, "Command"), grp = box(f, "Group")
+    check(!cmd.isUp && cmd.sign.rise == 0 && all(cmd, NSTextField.self).filter { !($0 is TermInput) }.allSatisfy(\.isHidden), "at rest: the name in the middle, no example")
+    f.focusFirst(); check(cmd.isUp && cmd.sign.rise == 1 && cmd.input.isActive && all(cmd, NSTextField.self).contains { !($0 is TermInput) && !$0.isHidden }, "the form opens at the command, its name up at once")
+    let mid = NSPoint(x: 30, y: 12), hit = f.window!.contentView!.hitTest(grp.convert(mid, to: f.window!.contentView!.superview))
+    check(hit === grp, "a click on the name is a click on the field: \(String(describing: hit))")
+    grp.mouseDown(with: press("", 0)); wait { grp.sign.rise == 1 && cmd.sign.rise == 0 }
+    check(grp.input.isActive && grp.isUp && !cmd.isUp && grp.sign.rise == 1 && cmd.sign.rise == 0, "the other is up, the one that was left goes down: \(grp.sign.rise) \(cmd.sign.rise)")
+    put(f, "Command", "docker ps"); f.window!.makeFirstResponder(nil); rest(); check(cmd.isUp && !grp.isUp, "one with something in it stays up")
+    check(box(form(TermCommand(name: "Old", text: "x"), new: false), "Name").sign.rise == 1, "filled already: up from the start")
+    check(f.fields.allSatisfy { !($0.input.accessibilityLabel() ?? "").isEmpty && !$0.input.accessibilityLabel()!.contains("*") } && cmd.input.isAccessibilityRequired(), "the name is always read, and that it is needed")
+    f = form(TermCommand()); f.go(); check(kept == nil && cmd !== box(f, "Command") && box(f, "Command").wrong && box(f, "Command").input.accessibilityHelp() == "The command is missing.", "what is missing is said at its field")
+    f = form(TermCommand(text: "export API_TOKEN=abcd1234abcd1234abcd")); check((box(f, "Command").superview as! TermFieldRow).words.contains("password"), "a password in it is pointed out")
+    // Every size: Save in sight, nothing past the edge.
+    for size in [NSSize(width: 276, height: 208), NSSize(width: 288, height: 560), NSSize(width: 560, height: 560), NSSize(width: 276, height: 900)] {
+        let many = (0..<20).map { TermSession.Kind.server("host-\($0)") }
+        let forms: [TermForm] = [TermCommandForm(paper, TermCommand(), new: true, groups: []) { _ in nil }, TermServerForm(paper, nil, new: true, others: []) { _ in nil }, TermGroupForm(paper, TermGroup(), new: true, all: many, others: []) { _ in nil }, TermGroupForm(paper, TermGroup(), new: true, all: Array(many.prefix(3)), others: []) { _ in nil }]
+        for g in forms {
+            _ = hold(g, size); g.go(); g.layoutSubtreeIfNeeded()
+            check(g.bounds.contains(g.save.convert(g.save.bounds, to: g)), "\(g.title) at \(size): Save is in sight")
+            check(g.fields.allSatisfy { let r = $0.convert($0.bounds, to: g); return r.minX >= 16 && r.maxX <= size.width - 15.9 }, "\(g.title) at \(size): the fields are in the panel")
+            if let l = all(g, TermTickList.self).first { let b = l.convert(l.bounds, to: g); check(l.room == nil || b.maxY <= g.save.convert(g.save.bounds, to: g).minY, "its list ends over Save") }
+        }
+    }
+    // Group: ticks, and what is still missing.
+    var made: TermGroup?
+    let gf = hold(TermGroupForm(paper, TermGroup(places: ["saved:a"]), new: true, all: [.local] + servers.map { .saved($0) }, others: [group]) { made = $0; return nil })
+    gf.go(); check(made == nil, "one server is too few"); all(gf, TermTickRow.self).first { $0.id == "saved:b" }!.performClick(nil); put(gf, "Group name", "shop"); gf.go(); check(made == nil && box(gf, "Group name").wrong, "a name that is taken")
+    put(gf, "Group name", "Mine"); gf.go(); check(made?.name == "Mine" && made?.places == ["saved:a", "saved:b"], "and then it is kept")
+
+    // On the panel of the window. The shown state is as a click would leave it.
+    TermAside.isOpen = nil
+    let panel = { all(w.contentView!, TermPanel.self)[0] }
+    func settle() { w.contentView!.layoutSubtreeIfNeeded() }
+    func keyboard() -> NSView? { let r = w.firstResponder as? NSView; return (r as? NSTextView)?.delegate as? NSView ?? r }
+    func rowsNow() -> Int { w.store.commands.count }
+    w.setContentSize(NSSize(width: 1100, height: 640)); w.contentView!.frame.size = NSSize(width: 1100, height: 640)
+    w.newPage(); settle(); if w.root.shown { w.run(.commands) }; settle()
+    check(!w.root.shown, "the panel is shut at the Station")
+    w.start.onAddCommand(); settle()
+    check(w.root.shown && panel().isForm && keyboard() === panel().form!.fields[0].input && w.attachedSheet == nil, "a form opens the panel, no sheet, the cursor in it")
+    panel().form!.back(); settle(); check(!w.root.shown && panel().form == nil && keyboard()?.isDescendant(of: w.start) == true, "back: shut again, the keyboard at the Station: \(String(describing: keyboard()))")
+    // A draft: another page and another tab leave it; back asks once.
+    w.start.onAddCommand(); put(panel().form!, "Command", "docker ps -a"); settle()
+    let draft = panel().form!
+    w.run(.settings); settle(); check(panel().page == .settings && !panel().isForm && panel().form === draft && draft.isHidden, "another page: the form waits")
+    w.run(.settings); settle(); check(panel().isForm && field(draft, "Command").stringValue == "docker ps -a" && draft.hasKeyboard, "and back at it")
+    w.pick(0); settle(); check(w.space!.body == .screens && w.root.shown && panel().isForm, "another tab: it stays beside the terminal")
+    // With typing in all on, what is typed in the form goes to no screen.
+    w.space!.together = true; for x in w.space!.panes { seen[ObjectIdentifier(x)] = text(x) }
+    draft.fields[0].focus(); (w.firstResponder as! NSTextView).insertText("Z", replacementRange: none); came("", to: [], "typing in the form"); check(field(draft, "Command").stringValue.contains("Z"), "it is in the form")
+    check(w.performKeyEquivalent(with: press("b", 11, .command)) && draft.hasKeyboard, "Cmd-B leaves the cursor in the form"); w.space!.together = false
+    w.focusScreen(); check(w.firstResponder is TermView && panel().isForm, "the terminal can be used beside it")
+    // Other colours: made anew with what was typed.
+    w.build(); settle(); check(panel().form !== draft && panel().form != nil && field(panel().form!, "Command").stringValue.contains("docker ps -a"), "a new look keeps the draft")
+    let now = panel().form!, had = rowsNow()
+    now.focus(); now.back(); check(now.isAsking && panel().form === now && keyboard() === now.stay, "back asks, on the panel, and Return goes on writing")
+    now.back(); check(!now.isAsking && now.hasKeyboard, "Esc again: go on writing")
+    now.back(); now.drop.performClick(nil); settle(); check(panel().form == nil && rowsNow() == had, "let go: nothing is kept")
+    check(w.root.shown == (TermAside.isOpen ?? (w.current?.kind != .local)), "and the panel is as it was here")
+    w.start.onAddCommand(); put(panel().form!, "Command", "one"); check(!w.windowShouldClose(w) && panel().form!.isAsking, "the window asks for what was typed too"); panel().form!.stay.performClick(nil); panel().form!.back(); panel().form!.drop.performClick(nil); settle()
+    // Another form over a draft: asked first.
+    w.start.onAddCommand(); put(panel().form!, "Command", "one"); let a1 = panel().form!; w.start.onServer(nil); check(panel().form === a1 && a1.isAsking, "one at a time")
+    a1.drop.performClick(nil); check(panel().form is TermServerForm, "then the other one opens"); panel().form!.back(); settle()
+    // From the history and the library: the same page again, with what was looked for.
+    if !w.root.shown { w.run(.commands) }; settle(); panel().showLibrary("docker"); settle()
+    let find = all(panel(), NSTextField.self).first { $0.stringValue == "docker" }!
+    w.makeFirstResponder(find); panel().library.onKeep(TermRecipe.groups("docker")[0].list[0]); settle()
+    check(panel().isForm && panel().page == .library && keyboard() === panel().form!.fields.first { $0.input.accessibilityLabel() == "Name" }!.input, "saving from the library: the command is there, the cursor at its name")
+    let count = rowsNow(); panel().form!.go(); settle()
+    check(rowsNow() == count + 1 && panel().page == .library && find.stringValue == "docker" && !find.isHiddenOrHasHiddenAncestor && keyboard() === find, "saved, and back at the same search")
+    // A server saved at the Station is seen there.
+    w.newPage(); settle(); w.start.onServer(nil); put(panel().form!, "Address", "203.0.113.99"); put(panel().form!, "Name", "Brand new"); panel().form!.go(); settle()
+    check(rows(w.start).contains { if case .place(let k) = $0.goal { k.server == "Brand new" } else { false } } && panel().form == nil, "the new server is in the list")
+    // The smallest window: over the page, and gone after.
+    w.setContentSize(NSSize(width: 560, height: 320)); w.contentView!.frame.size = NSSize(width: 560, height: 320); settle()
+    if w.root.shown { w.run(.commands) }; settle()
+    w.start.onServer(nil); settle(); check(w.root.over && panel().isForm && panel().bounds.contains(panel().form!.save.convert(panel().form!.save.bounds, to: panel())), "smallest window: over the page, Save in sight")
+    look("a form"); panel().form!.back(); settle(); check(!w.root.shown, "and gone after")
 
     w.tabs.flatMap(\.panes).forEach { $0.close() }
     TermWindow.hangUp()

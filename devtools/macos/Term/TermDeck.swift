@@ -427,6 +427,13 @@ final class TermDeck: NSView {
         guard !library, let h = list.subviews.first(where: { ($0 as? TermFoldHead)?.key == "commands/" + g }) else { return }
         layoutSubtreeIfNeeded(); h.scrollToVisible(h.bounds)
     }
+    /// A command that was just saved: out of its fold, and in sight. What is searched for stays.
+    func reveal(command id: String) {
+        guard !library, !aside || isLive, let c = saved.first(where: { $0.id == id }) else { return }
+        if words.isEmpty, !c.group.isEmpty { var f = TermFolds.saved(); f.forget("commands/" + c.group); if f != folds { f.save(); folds = f; fill() } }
+        layoutSubtreeIfNeeded()
+        if let v = cards.first(where: { $0.identifier?.rawValue == "card " + id }) { v.scrollToVisible(v.bounds.insetBy(dx: 0, dy: -24)); TermMotion.tap(v) }
+    }
     func focusFirst() { if let v = list.subviews.first(where: { $0 is TermCard || $0 is TermTile || $0 is TermFoldHead }) ?? link { window?.makeFirstResponder(v) } }
 
     /// On the panel nothing is drawn up until the panel is opened.

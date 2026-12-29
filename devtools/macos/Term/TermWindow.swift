@@ -31,7 +31,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         NSApp.activate(ignoringOtherApps: true)
         if w.isMiniaturized { w.deminiaturize(nil) }
         w.makeKeyAndOrderFront(nil)
-        w.focusScreen()
+        w.focusAgain()
     }
     /// The global shortcut: the terminal comes up ready to type, a new one with a shell on this Mac. Pressed again while it has the
     /// keyboard, it goes away and the app before it is back; its programs run on.
@@ -145,7 +145,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     // MARK: Parts
 
-    private func build() {
+    func build() {
         look = TermTheme.saved.look(Self.appLook())
         appearance = NSAppearance(named: look.dark ? .darkAqua : .aqua)
         let behind = look.behind
@@ -440,7 +440,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         a.beginSheetModal(for: self) { [weak self] r in
             guard let self else { return }
             a.window.orderOut(nil)
-            if r == .alertSecondButtonReturn { self.edit(group: g) } else { self.focusScreen() }
+            if r == .alertSecondButtonReturn { self.edit(group: g) } else { self.focusAgain() }
         }
     }
     func pick(_ i: Int) {
@@ -457,6 +457,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func closeTab(_ i: Int) {
         guard tabs.indices.contains(i) else { return }
         let t = tabs[i]
+        // The last page: the window goes with it.
+        if tabs.count == 1, t.body == .start, keepsDraft({ [weak self] in self?.closeTab(0) }) { return }
         guard agreed(t.panes, copying: (t.page as? FileDesk)?.isCopying == true), let k = tabs.firstIndex(where: { $0 === t }) else { return }
         if t.body != .start { closed = closed.suffix(9) + [Closed(kinds: t.panes.map(\.kind), files: (t.page as? FileDesk)?.kind, name: t.name, saved: t.saved, at: k)] }
         t.panes.forEach { $0.close() }
@@ -524,7 +526,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     private func toggleTogether() {
         guard let t = space, t.panes.count > 1 else { return }
         t.together.toggle()
-        refresh(); measure(); focusScreen()
+        // From a form the keyboard stays in the form: what is typed there is never for the screens.
+        refresh(); measure(); focusAgain()
     }
     /// Out of its tab, into one of its own right after it.
     func apart(_ s: TermSession, at i: Int? = nil) {
@@ -610,18 +613,16 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         })
     }
     private func save(group t: TermSpace) {
-        guard attachedSheet == nil else { return }
-        present(TermNameSheet(look, L("Save as a group", "Lưu thành nhóm"), L("These \(t.panes.count) screens open together from the Servers page of the Station.", "\(t.panes.count) màn này sẽ mở cùng lúc từ trang Server của Trạm."), t.name, needed: true,
-                              names: TermNaming.group(t.panes.map { $0.kind.server ?? L("This Mac", "Máy này") }, taken: store.groups.map(\.name))) { [weak self] n in
+        let old = t.saved.flatMap { id in store.groups.first { $0.id == id } }
+        edit(group: TermGroup(id: old?.id ?? UUID().uuidString, name: t.name, places: t.panes.map(\.kind.id)), new: true) { [weak self, weak t] g in
             guard let self else { return nil }
-            var g = TermGroup(name: n, places: t.panes.map(\.kind.id))
-            if let id = t.saved, self.store.groups.contains(where: { $0.id == id && $0.name == n }) { g.id = id }   // the same name again: its new screens
-            if let p = g.problem(among: self.store.groups) { return TermGroupSheet.words(p) }
+            var g = g
+            if let old, old.name != g.name { g.id = UUID().uuidString }   // the same name again: its new screens; another name: another group
             if let wrong = self.saving({ try self.store.put(g) }) { return wrong }
-            t.name = n; t.saved = g.id
+            t?.name = g.name; t?.saved = g.id
             self.refresh()
             return nil
-        })
+        }
     }
 
     /// Asks before a program that is still running is ended.
@@ -647,7 +648,15 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         return a.runModal() == .alertFirstButtonReturn
     }
 
-    func windowShouldClose(_ sender: NSWindow) -> Bool { agreed(sessions, copying: tabs.contains { ($0.page as? FileDesk)?.isCopying == true }) }
+    /// Something is typed in a form: it is asked about on the panel, and `then` runs when it may go.
+    private func keepsDraft(_ then: @escaping () -> Void) -> Bool {
+        guard let f = aside.form, f.changed else { return false }
+        if !root.shown { root.flip(visit: true); lent = true }
+        aside.showForm(); root.layoutSubtreeIfNeeded()
+        f.ask { [weak self] in self?.aside.takeForm(); then() }
+        return true
+    }
+    func windowShouldClose(_ sender: NSWindow) -> Bool { !keepsDraft { [weak self] in self?.performClose(nil) } && agreed(sessions, copying: tabs.contains { ($0.page as? FileDesk)?.isCopying == true }) }
     func windowWillClose(_ notification: Notification) {
         recall.saveNow()
         stage.show([], front: 0, big: false, moves: false)
@@ -672,8 +681,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     /// `typing`: opened from the keyboard, so the search has it next.
     private func toggleAside(typing: Bool = false) {
-        root.flip()
-        if root.shown, typing { aside.focus() } else if !root.shown || firstResponder === self { focusScreen() }
+        root.flip(); lent = false
+        if root.shown, typing || aside.isForm { aside.focus() } else if !root.shown || firstResponder === self { focusScreen() }
     }
     /// The settings, on the panel; asked for again, back to what was there.
     private func toggleSettings() {
@@ -681,7 +690,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         if !open { root.flip(visit: true) }
         let stays = aside.turnSettings(open: open)
         if !stays { root.leave() }
-        if aside.page == .settings, stays { aside.focus() } else { focusScreen() }
+        if aside.page == .settings || aside.isForm, stays { aside.focus() } else { focusScreen() }
     }
     private func showLibrary(_ words: String) {
         if !root.shown { root.flip() }
@@ -724,7 +733,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         a.addButton(withTitle: L("Keep", "Giữ lại")).keyEquivalent = "\u{1b}"
         a.beginSheetModal(for: self) { [weak self] r in
             if r == .alertFirstButtonReturn { self?.recall.clear(); self?.aside.past.changed() }
-            self?.focusScreen()
+            self?.focusAgain()
         }
     }
 
@@ -899,7 +908,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     // MARK: Forms
 
     func present(_ sheet: TermSheet) {
-        beginSheet(sheet) { [weak self] _ in self?.focusScreen() }
+        beginSheet(sheet) { [weak self] _ in self?.focusAgain() }
         sheet.focusFirst()
     }
     /// Why nothing should be typed into these screens just now.
@@ -937,34 +946,82 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         refresh()
         return nil
     }
-    private func edit(server old: TermServer?, new: Bool = false) {
+    /// Opens a form on the panel, and the panel for it if it is shut. One at a time: the one that is open goes first, and only after
+    /// a question when something was typed in it.
+    private func fill(_ make: @escaping (FormLook) -> TermForm, then: @escaping () -> Void = {}) {
         guard attachedSheet == nil else { return }
-        present(TermServerSheet(look, old, new: new || old == nil, others: store.servers) { [weak self] s in
-            guard let self else { return nil }
-            if let wrong = self.saving({ try self.store.put(s) }) { return wrong }
-            let kind = TermSession.Kind.saved(s)
-            if let l = Self.launch(kind) { for t in self.sessions where t.kind.id == kind.id { t.become(kind, l) } }
-            self.refresh()
-            return nil
-        })
+        if keepsDraft({ [weak self] in self?.fill(make, then: then) }) { return }
+        let shown = root.shown
+        if home == nil { home = whereFrom() }
+        if !shown { lent = true; aside.takeForm(); aside.start() }
+        aside.open(make) { [weak self] saved in
+            guard let self else { return }
+            let back = self.home, lent = self.lent || self.root.held
+            self.home = nil; self.lent = false
+            if lent { self.root.leave() }
+            if saved { then() }
+            if let back { back() } else { self.focusScreen() }
+        }
+        if shown { aside.slideForm() } else { root.flip(visit: true) }
+        root.layoutSubtreeIfNeeded()
+        aside.form?.focusFirst()
+    }
+    /// The panel was opened only for a form, and shuts after it.
+    private var lent = false
+    /// Back to where the keyboard was when the form was opened.
+    private var home: (() -> Void)?
+    private func whereFrom() -> () -> Void {
+        let r = firstResponder as? NSView, v = (r as? NSTextView).flatMap { $0.isFieldEditor ? $0.delegate as? NSView : nil } ?? r
+        if aside.isFinding { return { [weak self] in if let self { if self.root.shown { self.aside.focusFinding() } else { self.focusScreen() } } } }
+        // A button that was clicked is not where the person was; one that was pressed with a key is.
+        guard let v, !(v is TermView), !v.isDescendant(of: start) || !(v is NSTextField), NSApp.currentEvent?.type == .keyDown else { return { [weak self] in self?.focusScreen() } }
+        return { [weak self, weak v] in if let self { if let v, v.window === self, !v.isHiddenOrHasHiddenAncestor { self.makeFirstResponder(v) } else { self.focusScreen() } } }
+    }
+    /// The keyboard goes to the page again, unless the person is in the middle of a form.
+    private func focusAgain() { if aside?.isForm == true, aside.form!.hasKeyboard { return }; focusScreen() }
+
+    private func edit(server old: TermServer?, new: Bool = false) {
+        var kept: String?
+        fill({ [weak self] look in
+            TermServerForm(look, old, new: new || old == nil, others: self?.store.servers ?? []) { [weak self] s in
+                guard let self else { return nil }
+                if let wrong = self.saving({ try self.store.put(s) }) { return wrong }
+                let kind = TermSession.Kind.saved(s)
+                if let l = Self.launch(kind) { for t in self.sessions where t.kind.id == kind.id { t.become(kind, l) } }
+                self.refresh()
+                kept = kind.id
+                return nil
+            }
+        }) { [weak self] in if let kept { self?.start.reveal(place: kept) } }
     }
     private func edit(command old: TermCommand?, new: Bool = false, naming: Bool = false) {
-        guard attachedSheet == nil else { return }
         // What is selected in the terminal is most likely the one to keep.
         let picked = old == nil ? current.flatMap { s in s.selection.map(s.text) }?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" : ""
         let first = old ?? TermCommand(text: TermCommand.isLine(picked) && picked.count <= 500 ? picked : "")
-        present(TermCommandSheet(look, first, new: new || old == nil, groups: store.folders, all: store.commands, closed: store.servers.map(\.address) + Self.hosts(), naming: naming) { [weak self] c in self.flatMap { me in me.saving { try me.store.put(c) } } })
+        fill({ [weak self] look in
+            let s = self?.store
+            return TermCommandForm(look, first, new: new || old == nil, groups: s?.folders ?? [], all: s?.commands ?? [], closed: (s?.servers.map(\.address) ?? []) + Self.hosts(), naming: naming) { [weak self] c in
+                self.flatMap { me in me.saving { try me.store.put(c) } }
+            }
+        }) { [weak self] in
+            guard let self else { return }
+            for d in [self.aside.deck, self.start.deck] where !d.isHiddenOrHasHiddenAncestor { d.reveal(command: first.id) }
+        }
     }
-    private func edit(group old: TermGroup, new: Bool = false) {
-        guard attachedSheet == nil else { return }
-        present(TermGroupSheet(look, old, new: new, all: [.local] + places, others: store.groups) { [weak self] g in
-            guard let self else { return nil }
-            if let wrong = self.saving({ try self.store.put(g) }) { return wrong }
-            // A tab opened from it goes by its name, unless it was given another.
-            for t in self.tabs where t.saved == g.id && t.name == old.name { t.name = g.name }
-            self.refresh(); self.start.reveal(group: g.id)
-            return nil
-        })
+    private func edit(group old: TermGroup, new: Bool = false, keep: ((TermGroup) -> String?)? = nil) {
+        var kept: String?
+        fill({ [weak self] look in
+            TermGroupForm(look, old, new: new, all: [.local] + (self?.places ?? []), others: self?.store.groups ?? []) { [weak self] g in
+                guard let self else { return nil }
+                if let keep { return keep(g) }
+                if let wrong = self.saving({ try self.store.put(g) }) { return wrong }
+                // A tab opened from it goes by its name, unless it was given another.
+                for t in self.tabs where t.saved == g.id && t.name == old.name { t.name = g.name }
+                self.refresh()
+                kept = g.id
+                return nil
+            }
+        }) { [weak self] in if let kept { self?.start.reveal(group: kept) } }
     }
     private func join(_ k: TermSession.Kind, _ g: TermGroup) {
         guard attachedSheet == nil else { return }
@@ -1007,7 +1064,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         a.beginSheetModal(for: self) { [weak self] r in
             guard let self else { return }
             if r == .alertFirstButtonReturn, let wrong = self.saving(body) { self.tell(wrong) }
-            self.focusScreen()
+            self.focusAgain()
         }
     }
     /// Types the command at the prompt of the tab in front, and presses Return only when it was saved so.
@@ -1025,7 +1082,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func tell(_ words: String) {
         let a = NSAlert()
         a.messageText = words
-        a.beginSheetModal(for: self) { [weak self] _ in self?.focusScreen() }
+        a.beginSheetModal(for: self) { [weak self] _ in self?.focusAgain() }
     }
 }
 
@@ -1037,7 +1094,17 @@ final class TermRoot: NSView {
     static let sideWidth: CGFloat = 188, top: CGFloat = 40, rim: CGFloat = 8, endHeight: CGFloat = 44
     var sideHidden = false { didSet { strip.sideHidden = sideHidden; needsLayout = true } }
     /// Screens are in front.
-    var screens: Bool { get { stand.screens } set { if newValue != stand.screens { over = false; stand.screens = newValue; needsLayout = true } } }
+    var screens: Bool { get { stand.screens } set { 
+        guard newValue != stand.screens else { return }
+        // A form that is being filled in stays beside whatever is in front.
+        let stays = shown && aside.isForm
+        if !stays { over = false }
+        stand.screens = newValue
+        if stays, docks, !stand.open { stand.visit = true; held = true }
+        needsLayout = true
+    } }
+    /// The panel is open only because a form was open on it when another kind of page came to the front.
+    private(set) var held = false
     /// The screen in front is on a server.
     var onServer: Bool { get { stand.onServer } set { if newValue != stand.onServer { stand.onServer = newValue; needsLayout = true } } }
     /// Open beside the page.
@@ -1070,6 +1137,7 @@ final class TermRoot: NSView {
     }
     /// The visit is over. Where the panel is open anyway it stays, at its own page.
     func leave() {
+        held = false
         guard docks else { over = false; return }
         var next = stand; next.visit = false
         if next.open { stand = next; aside.start() } else { move(next) }
@@ -1137,7 +1205,7 @@ final class TermRoot: NSView {
         watchWidth()
         guard let old else { return }
         frame = old.frame; sideHidden = old.sideHidden
-        stand = old.stand; over = old.over; up = old.up
+        stand = old.stand; over = old.over; up = old.up; held = old.held
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
