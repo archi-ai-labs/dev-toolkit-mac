@@ -60,10 +60,10 @@ struct TermServer: Codable, Equatable {
     }
 }
 
-/// A command used often. A click types it at the prompt; it runs by itself only when the person chose so.
-struct TermCommand: Codable, Equatable {
+/// A command used often. A click types it at the prompt and never runs it.
+struct TermCommand: Equatable {
     var id = UUID().uuidString
-    var name = "", text = "", group = "", runs = false
+    var name = "", text = "", group = ""
 
     enum Problem: Equatable { case empty, long, control, name, group }
     /// One space at the end stays: a word is still to be typed there.
@@ -80,6 +80,8 @@ struct TermCommand: Codable, Equatable {
             return here.filter(\.name.isEmpty) + here.filter { !$0.name.isEmpty }
         }
     }
+    /// What a click types: never a Return, nor any other key.
+    var typed: String { Self.isLine(text) ? text : "" }
     /// Without a name the command is its own.
     var title: String { name.isEmpty ? text : name }
     var problem: Problem? {
@@ -92,6 +94,22 @@ struct TermCommand: Codable, Equatable {
     /// One line of plain characters: nothing in it presses a key.
     static func isLine(_ s: String) -> Bool {
         !s.unicodeScalars.contains { $0.value < 32 || (127..<160).contains($0.value) || [.lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory) }
+    }
+}
+
+/// Until 1.36 a command could be saved to run at once when clicked (`runs`). That is not read any more. It is still written, as no,
+/// so that an earlier version put back can open the file and does not run anything either.
+extension TermCommand: Codable {
+    private enum Key: String, CodingKey { case id, name, text, group, runs }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: Key.self)
+        func text(_ k: Key) throws -> String { try c.decode(String.self, forKey: k) }
+        self.init(id: try text(.id), name: try text(.name), text: try text(.text), group: try text(.group))
+    }
+    func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: Key.self)
+        try c.encode(id, forKey: .id); try c.encode(name, forKey: .name); try c.encode(text, forKey: .text); try c.encode(group, forKey: .group)
+        try c.encode(false, forKey: .runs)
     }
 }
 

@@ -16,6 +16,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   until you switch it on in Settings › Shortcuts. It needs no permission and never knows which key you press; password fields are
   left alone.
 
+### Changed
+
+- **Clicking a saved command in the terminal never runs it.** It is only typed at the prompt, and you press Return. The choice “Run at
+  once when clicked” is gone; commands saved with it are kept and are typed like the others.
+
 ## [1.36.0] — 2026-12-29
 
 One card after a copy when you work on another Mac through Screen Sharing, and less work for the processor.
