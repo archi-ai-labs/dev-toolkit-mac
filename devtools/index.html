@@ -1944,6 +1944,10 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 /* Shortcuts: each row reads as a sentence, keys drawn as keycaps; click the keys to change them. */
 .key-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto 44px;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
 .key-row:first-of-type{border-top:0}
+.flick-row{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
+.flick-row .tgl{margin-left:auto;grid-column:3}
+.flick-row .us-note{grid-column:1/-1;order:2;margin:2px 0 0;padding-right:56px}
+.flick-row .kcaps{cursor:default}
 .kcaps{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:8px}
 .kcaps:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .kcap{box-sizing:border-box;min-width:26px;height:26px;padding:0 6px;display:inline-grid;place-items:center;font:600 12.5px var(--sans);border-radius:var(--r-kbd);background:var(--surface);border:1px solid var(--line);border-bottom-width:3px;color:var(--ink)}
@@ -3073,6 +3077,8 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <div class="key-row" data-id="palette"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">open the command bar</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="speak"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">read the selected text aloud; press again to stop</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
     <div class="key-row" data-id="send"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">send the files selected in Finder to another buddy</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
+    <div class="flick-row"><span class="kcaps" aria-hidden="true"><span class="kcap">⌥</span><span class="kcap">⌘</span></span><span class="kact" id="flickName">touch both once, then flick the pointer</span><button type="button" class="tgl" id="flickTgl" role="switch" aria-checked="false" aria-labelledby="flickName"></button>
+      <p class="us-note" id="flickHow">Up opens the terminal, left History, right Dev Buddy; down does nothing. ⌥⌘ with another key works as before.</p></div>
     <p class="us-note key-note" data-keep>Click the keys to change them. A shortcut needs Command, Option, Control or Shift.</p>
     <p class="set-err" id="setKeyErr" role="alert" hidden></p>
   </section>
@@ -3564,6 +3570,8 @@ const VI_STATIC = {
   "into the app you are typing in": "vào app đang gõ",
   "The panel, the menu and NOW use this language.": "Bảng, menu và NOW dùng ngôn ngữ này.",
   "Each theme changes the type, the corners and how controls are drawn.": "Mỗi giao diện đổi kiểu chữ, độ bo góc và cách vẽ nút.",
+  "touch both once, then flick the pointer": "chạm cả hai một cái, rồi hất con trỏ",
+  "Up opens the terminal, left History, right Dev Buddy; down does nothing. ⌥⌘ with another key works as before.": "Lên mở terminal, trái mở Lịch sử, phải mở Dev Buddy; xuống là bỏ. ⌥⌘ kèm phím khác vẫn chạy như cũ.",
   "Click the keys to change them. A shortcut needs Command, Option, Control or Shift.": "Bấm vào phím để đổi. Tổ hợp cần có Command, Option, Control hoặc Shift.",
   "Pick a chord with at least one of Command, Option, Control or Shift.": "Tổ hợp cần ít nhất một phím Command, Option, Control hoặc Shift.",
   "The AI port and MCP share this number.\nMCP is at /mcp on the same process.\nA new port is used after the server starts again.": "AI port và MCP dùng chung cổng này.\nMCP ở /mcp trên cùng tiến trình.\nCổng mới có hiệu lực sau khi server chạy lại.",
@@ -11791,6 +11799,14 @@ document.querySelectorAll('.key-row').forEach(row => {
   const t = row.querySelector('.tgl');
   if (t) t.onclick = () => { keyCapture = null; saveHot({ id: row.dataset.id, on: t.getAttribute('aria-checked') !== 'true' }) };
 });
+/* ⌥⌘ and a flick (Clip/FlickSign.swift). A plain browser has no such code: there the switch only moves. */
+function paintFlick(on) { $('#flickTgl').setAttribute('aria-checked', String(!!on)) }
+paintFlick(window.APP_FLICK);
+$('#flickTgl').onclick = async () => {
+  const on = $('#flickTgl').getAttribute('aria-checked') !== 'true', app = window.webkit?.messageHandlers?.prefs;
+  if (app) { try { const r = await app.postMessage({ flick: on }); if (!r?.ok) return } catch { return } }
+  window.APP_FLICK = on; paintFlick(on);
+};
 $('#keyLess').onclick = async e => {
   const b = e.target.closest('[data-less]'); if (!b) return;
   if (b.dataset.less === 'keep') { LS.set('dt.hotkeys.keep', '1'); return paintKeys() }

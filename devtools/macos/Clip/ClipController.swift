@@ -198,6 +198,9 @@ final class ClipController: NSObject {
         bezel.setHold(modifiers: clip.nsMods, symbol: clip.symbol)
     }
 
+    /// History as ⌘⇧V shows it, from elsewhere in the app (FlickSign). One that is open stays as it is.
+    func openHistory() { onShortcut?(); if !bezel.isVisible { bezel.trigger() } }
+
     /// Install `next` for `id` (`clip`, `translate` or `speak`). If macOS rejects it, the previous chords are put back.
     func tryRebind(_ id: String, to next: HotkeyBinding) -> Bool {
         let ours = [HotkeyPrefs.clip, HotkeyPrefs.translate, HotkeyPrefs.speak]

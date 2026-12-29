@@ -606,6 +606,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if !AppControl.isTestCopy { Tunnel.stopLeftover(); quitOnTerm() }
         Tunnel.shared.onOpen = { [weak self] in self?.sharedLinkOpened($0) }
         Tunnel.shared.ownPort = { AppSettings.gatewayPort }
+        if !AppControl.isTestCopy { startFlick() }
         if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
         if !AppControl.isTestCopy {   // off unless switched on there too
             PointerPet.shared.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
@@ -650,6 +651,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
           \(themeJS)
           window.APP_START = \(FirstRun.js);
           window.APP_HOTKEYS = \(Self.hotkeyJSON());
+          window.APP_FLICK = \(FlickSign.isOn);
           """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         installNowScripts(force: now)
     }
@@ -2013,6 +2015,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     @objc func closePopoverFromMenu() { closePopover(reason: "cmdW") }
 
     private var terminalKey: HotKey?
+    /// ⌥⌘ touched alone, then a flick: Terminal, History or this panel. Off until switched on.
+    private let flick = FlickSign()
+    private func startFlick() {
+        flick.elsewhere = { CopyRules.viewers.contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() ?? "") }
+        flick.onPick = { [weak self] way in
+            guard let self else { return }
+            UsageLog.shared.log("hotkey.flick", ["to": way.rawValue])
+            switch way {
+            case .up: self.closePopover(reason: "terminal"); TermWindow.open()
+            case .left: self.clipController.openHistory()
+            case .right: if !self.popover.isShown { self.show(via: "hotkey", home: true) }
+            }
+        }
+        flick.apply()
+    }
 
     func registerHotKey() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -2071,6 +2088,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     private func applyHotkey(_ body: [String: Any]) -> [String: Any] {
+        if let on = body["flick"] as? Bool {
+            FlickSign.isOn = on; flick.apply()
+            return ["ok": true, "reason": "ok", "flick": on]
+        }
         let resetting = body["reset"] as? String
         let id = resetting ?? (body["id"] as? String) ?? ""
         if body["quiet"] != nil {   // the four that are easy to forget, in one press
