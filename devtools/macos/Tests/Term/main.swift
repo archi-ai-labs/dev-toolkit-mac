@@ -424,6 +424,59 @@ do {
     check(!TermGroup(name: "", places: ["local"]).isFine && !TermGroup(name: "x").isFine && !TermGroup(name: "x", places: Array(repeating: "local", count: 17)).isFine, "a group that will not do")
 }
 
+// MARK: Groups of servers: what a form lets through, and servers that are gone
+do {
+    let home = fm.temporaryDirectory.appendingPathComponent("term-teams-\(UUID().uuidString)")
+    defer { try? fm.removeItem(at: home) }
+    try fm.createDirectory(at: home, withIntermediateDirectories: true)
+    let file = home.appendingPathComponent("terminal.json")
+    // Written by 1.36: one screen, a server twice, two groups of one name.
+    try Data(#"{"version":1,"servers":[{"id":"1","name":"Shop","address":"a.example","user":"","port":"","key":"","note":""}],"commands":[],"recent":[],"groups":[{"id":"x","name":"One","places":["local"]},{"id":"y","name":"Two","places":["config:web","config:web","saved:1"]},{"id":"z","name":"Two","places":["config:web","config:db"]}]}"#.utf8).write(to: file)
+    let st = TermStore(folder: home)
+    let old = [TermGroup(id: "x", name: "One", places: ["local"]), TermGroup(id: "y", name: "Two", places: ["config:web", "config:web", "saved:1"]), TermGroup(id: "z", name: "Two", places: ["config:web", "config:db"])]
+    check(!st.isLocked && st.groups == old, "groups of an earlier version load unchanged: \(st.groups)")
+    st.visited("local")
+    check(TermStore(folder: home).groups == old, "and stay so when something else is saved")
+
+    // What an earlier version reads: the same names of fields, and nothing it would refuse.
+    struct Was: Decodable { struct Group: Decodable, Equatable { var id, name: String; var places: [String] }; var version: Int; var groups: [Group] }
+    func was() throws -> [Was.Group] { try JSONDecoder().decode(Was.self, from: Data(contentsOf: file)).groups }
+
+    // A server removed here: the group keeps its place and says its name.
+    var all: [TermSession.Kind] { [.local] + st.servers.map { .saved($0) } + ["web", "new"].map { .server($0) } }
+    check(st.groups[1].found(in: all).map(\.id) == ["config:web", "config:web", "saved:1"] && st.groups[1].missing(from: all).isEmpty, "opens all, a server twice too")
+    try st.remove(server: "1")
+    let again = TermStore(folder: home), g = again.groups[1]
+    check(!again.isLocked && g.places == old[1].places && g.found(in: all).map(\.id) == ["config:web", "config:web"], "a removed server: the group is whole, the others open")
+    check(g.missing(from: all) == ["saved:1"] && g.name(ofMissing: "saved:1") == "Shop" && again.groups[2].names == nil, "and it is told by its name")
+    check(again.groups[2].missing(from: all) == ["config:db"] && again.groups[2].name(ofMissing: "config:db") == "db", "one that is gone from ~/.ssh/config")
+    check(!TermGroup(name: "x", places: ["saved:9"]).name(ofMissing: "saved:9").isEmpty, "gone before its name was kept")
+    let read = try was()
+    check(read == old.map { .init(id: $0.id, name: $0.name, places: $0.places) }, "an earlier version put back reads them all")
+
+    // Changed: name and servers; what is no longer in it is forgotten.
+    var e = g; e.name = "  Three "; e.turn("saved:1"); e.turn("config:new"); try again.put(e)
+    let done = TermStore(folder: home)
+    check(done.groups.map(\.id) == ["x", "y", "z"] && done.groups[1] == TermGroup(id: "y", name: "Three", places: ["config:web", "config:web", "config:new"]), "edited in its place: \(done.groups[1])")
+    e.turn("config:web"); check(e.places == ["config:new"], "a server that is in it twice goes whole")
+    try done.remove(group: "y")
+    check(TermStore(folder: home).groups.map(\.id) == ["x", "z"], "removed alone")
+
+    // The form.
+    let some = done.groups
+    func wrong(_ n: String, _ p: [String], id: String = "new") -> TermGroup.Problem? { TermGroup(id: id, name: n, places: p).problem(among: some) }
+    check(wrong("A", ["local", "config:a"]) == nil && wrong("A", ["config:a", "config:a"]) == nil, "two screens are enough")
+    check(wrong("A", ["local"]) == .few && wrong("A", []) == .few && wrong("A", (0..<17).map { "config:\($0)" }) == .many, "fewer than two, more than sixteen")
+    check(wrong(" ", ["a", "b"]) == .noName && wrong(String(repeating: "x", count: 61), ["a", "b"]) == .name && wrong("a\nb", ["a", "b"]) == .name, "names")
+    check(wrong("two ", ["a", "b"]) == .taken && wrong("Two", ["a", "b"], id: "z") == nil && wrong("One", ["a", "b"], id: "z") == .taken, "one name each, but its own")
+    var full = TermGroup(name: "F", places: (0..<16).map { "config:\($0)" })
+    check(!full.turn("local") && full.places.count == 16 && full.turn("config:3") && full.turn("local") && full.places.last == "local", "sixteen and no more")
+} catch { check(false, "groups of servers: \(error)") }
+do {
+    let was = Lang.override; defer { Lang.override = was }; Lang.override = .en
+    check([["config:a", "config:b"], ["local", "config:a"], ["config:a", "config:a"], ["config:a"]].map { TermGroup(places: $0).count } == ["2 servers", "2 screens", "2 screens", "1 server"], "counted as what they are")
+}
+
 check([nil, "Maximize", "Fill"].allSatisfy { TermTopClick(action: $0, old: false) == .zoom } && TermTopClick(action: "None", old: true) == .nothing && TermTopClick(action: "Minimize", old: false) == .minimize && TermTopClick(action: nil, old: true) == .minimize, "two clicks on the top do what the person has set")
 
 // MARK: The list on the left, and the library

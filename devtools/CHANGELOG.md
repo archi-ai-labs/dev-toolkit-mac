@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   left for History, right for Dev Buddy, down for nothing. Arrow keys work too, and holding ⌥⌘ while you flick opens it at once. Off
   until you switch it on in Settings › Shortcuts. It needs no permission and never knows which key you press; password fields are
   left alone.
+- **Groups of servers that open together.** “New group” on the Station's Servers page: a name, and the servers to tick, This Mac too. The
+  groups stand over the servers, and one click opens all of a group in one tab. A right click edits or removes a group, or adds a server
+  to one; several servers picked with ⌘ can be saved as a group. When a server of a group was removed or renamed, the others still open
+  and you are told which one is missing. Typing in all screens stays off until you turn it on.
 - **Groups of commands in the terminal.** Type a new name in the Group field when you save a command and the group is made. A right click on a
   group adds a command to it, renames it or removes it; its commands stay when it goes, and an empty group stays until you remove it. In the form, the groups drop
   down as soon as you are in the field, typing searches them (“du an” finds “Dự án”), and a name that is not there can be made on the spot.

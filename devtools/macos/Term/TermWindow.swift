@@ -172,6 +172,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             d.onRename = { [weak self] in self?.rename(folder: $0) }
             d.onUngroup = { [weak self] in self?.remove(folder: $0) }
         }
+        start.onNewGroup = { [weak self] in self?.edit(group: TermGroup(places: $0), new: true) }
+        start.onEditGroup = { [weak self] in self?.edit(group: $0) }
+        start.onJoin = { [weak self] in self?.join($0, $1) }
         start.onRemoveGroup = { [weak self] in self?.remove(group: $0) }
         start.onDrag = { [weak self] kind, e in self?.drag(.place(kind), e) }
         start.onFiles = { [weak self] in self?.openFiles($0) }
@@ -415,10 +418,29 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func open(group g: TermGroup) {
         guard let t = space else { return }
-        let all = [.local] + places, kinds = g.places.compactMap { id in all.first { $0.id == id } }
-        t.name = g.name; t.saved = g.id
-        open(kinds)
-        if t.body == .start { t.name = ""; t.saved = nil }
+        let all = [.local] + places, kinds = g.found(in: all), gone = g.missing(from: all).map(g.name(ofMissing:))
+        if !kinds.isEmpty {
+            t.name = g.name; t.saved = g.id
+            open(kinds)
+            if t.body == .start { t.name = ""; t.saved = nil; return }
+        }
+        if !gone.isEmpty { tell(missing: gone, of: g, none: kinds.isEmpty) }
+    }
+    /// The others are open; this says who is not, and leads to where that is put right.
+    private func tell(missing names: [String], of g: TermGroup, none: Bool) {
+        guard attachedSheet == nil else { return }
+        let who = names.prefix(4).joined(separator: ", ") + (names.count > 4 ? "…" : ""), a = NSAlert()
+        a.messageText = none ? L("No server of “\(g.name)” is there any more", "Nhóm “\(g.name)” không còn server nào")
+            : L("“\(g.name)” opened without \(who)", "Đã mở nhóm “\(g.name)”, còn thiếu \(who)")
+        a.informativeText = L("\(none ? who + ": " : "")removed from the list or renamed. The group still has its place; edit the group to take it out or pick another.",
+                              "\(none ? who + ": " : "")server đã bị xoá hoặc đổi tên. Nhóm vẫn giữ chỗ của server đó; sửa nhóm để bỏ ra hoặc chọn server khác.")
+        a.addButton(withTitle: L("Close", "Đóng")).keyEquivalent = "\r"
+        a.addButton(withTitle: L("Edit the group…", "Sửa nhóm…"))
+        a.beginSheetModal(for: self) { [weak self] r in
+            guard let self else { return }
+            a.window.orderOut(nil)
+            if r == .alertSecondButtonReturn { self.edit(group: g) } else { self.focusScreen() }
+        }
     }
     func pick(_ i: Int) {
         guard tabs.indices.contains(i) else { return }
@@ -561,7 +583,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         var list: [TermChoiceItem] = []
         if !t.panes.isEmpty {
             list.append(TermChoiceItem(title: L("Rename…", "Đổi tên…"), icon: "pencil") { [weak self] in self?.rename(t) })
-            list.append(TermChoiceItem(title: L("Save as a group…", "Lưu thành nhóm…"), icon: "square.grid.2x2") { [weak self] in self?.save(group: t) })
+            if t.panes.count >= TermGroup.fewest { list.append(TermChoiceItem(title: L("Save as a group…", "Lưu thành nhóm…"), icon: "square.grid.2x2") { [weak self] in self?.save(group: t) }) }
             for (n, o) in tabs.filter({ $0 !== t && $0.body == .screens && $0.room >= t.panes.count }).prefix(5).enumerated() {
                 list.append(TermChoiceItem(title: L("Into “\(Self.name(o))”", "Gộp vào “\(Self.name(o))”"), icon: "arrow.right.square", apart: n == 0) { [weak self] in self?.merge(t, into: o) })
             }
@@ -577,10 +599,11 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func save(group t: TermSpace) {
         guard attachedSheet == nil else { return }
-        present(TermNameSheet(look, L("Save as a group", "Lưu thành nhóm"), L("These \(t.panes.count) screens open together from the New tab page.", "\(t.panes.count) màn này sẽ mở cùng lúc từ trang Tab mới."), t.name, needed: true) { [weak self] n in
+        present(TermNameSheet(look, L("Save as a group", "Lưu thành nhóm"), L("These \(t.panes.count) screens open together from the Servers page of the Station.", "\(t.panes.count) màn này sẽ mở cùng lúc từ trang Server của Trạm."), t.name, needed: true) { [weak self] n in
             guard let self else { return nil }
             var g = TermGroup(name: n, places: t.panes.map(\.kind.id))
             if let id = t.saved, self.store.groups.contains(where: { $0.id == id && $0.name == n }) { g.id = id }   // the same name again: its new screens
+            if let p = g.problem(among: self.store.groups) { return TermGroupSheet.words(p) }
             if let wrong = self.saving({ try self.store.put(g) }) { return wrong }
             t.name = n; t.saved = g.id
             self.refresh()
@@ -916,8 +939,27 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let first = old ?? TermCommand(text: TermCommand.isLine(picked) && picked.count <= 500 ? picked : "")
         present(TermCommandSheet(look, first, new: new || old == nil, groups: store.folders) { [weak self] c in self.flatMap { me in me.saving { try me.store.put(c) } } })
     }
+    private func edit(group old: TermGroup, new: Bool = false) {
+        guard attachedSheet == nil else { return }
+        present(TermGroupSheet(look, old, new: new, all: [.local] + places, others: store.groups) { [weak self] g in
+            guard let self else { return nil }
+            if let wrong = self.saving({ try self.store.put(g) }) { return wrong }
+            // A tab opened from it goes by its name, unless it was given another.
+            for t in self.tabs where t.saved == g.id && t.name == old.name { t.name = g.name }
+            self.refresh(); self.start.reveal(group: g.id)
+            return nil
+        })
+    }
+    private func join(_ k: TermSession.Kind, _ g: TermGroup) {
+        guard attachedSheet == nil else { return }
+        var g = g
+        guard g.places.contains(k.id) || g.turn(k.id) else { return full() }
+        if let wrong = saving({ try store.put(g) }) { tell(wrong) } else { start.reveal(group: g.id) }
+    }
     private func remove(server s: TermServer) {
-        removing(s.name, L("The server itself and the key file are not touched.", "Server và file key vẫn còn nguyên.")) { try self.store.remove(server: s.id) }
+        let groups = store.groups.filter { $0.places.contains("saved:" + s.id) }.map { "“\($0.name)”" }, kept = L("The server itself and the key file are not touched.", "Server và file key vẫn còn nguyên.")
+        let more = groups.isEmpty ? kept : kept + " " + L("The group \(groups.joined(separator: ", ")) will open without it.", "Nhóm \(groups.joined(separator: ", ")) sẽ mở thiếu server này.")
+        removing(s.name, more) { try self.store.remove(server: s.id) }
     }
     /// A new one is made by naming it in the form of a command.
     private func rename(folder old: String) {
@@ -937,7 +979,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         removing(L("the group “\(name)”", "nhóm “\(name)”"), what) { try self.store.remove(folder: name); var f = TermFolds.saved(); f.forget("commands/" + name); f.save() }
     }
     private func remove(command c: TermCommand) { removing(c.title, c.text) { try self.store.remove(command: c.id) } }
-    private func remove(group g: TermGroup) { removing(g.name, L("Only the group goes; its servers stay.", "Chỉ xoá nhóm, các server trong nhóm vẫn còn.")) { try self.store.remove(group: g.id) } }
+    private func remove(group g: TermGroup) { removing(L("the group “\(g.name)”", "nhóm “\(g.name)”"), L("Only the group goes; its servers stay.", "Chỉ xoá nhóm, các server trong nhóm vẫn còn.")) { try self.store.remove(group: g.id) } }
     private func removing(_ name: String, _ more: String, _ body: @escaping () throws -> Void) {
         guard attachedSheet == nil else { return }
         let a = NSAlert()

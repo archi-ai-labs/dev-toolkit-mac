@@ -1,10 +1,13 @@
 import AppKit
 
-/// The Station, which a new tab shows: the servers and saved groups, the keys and the person's commands, a page each.
-/// One field finds in the page. Return opens the line that is lit; Cmd-click picks several servers to open side by side.
+/// The Station, which a new tab shows: the groups of servers and the servers, the keys and the person's commands, a page each.
+/// One field finds in the page. Return opens the line that is lit; Cmd-click picks several servers to open side by side or to
+/// keep as a group.
 final class TermStart: NSView, NSTextFieldDelegate {
-    enum Goal: Equatable { case place(TermSession.Kind), group(TermGroup, Int), key(String) }
+    enum Goal: Equatable { case place(TermSession.Kind), group(TermGroup), key(String) }
     var onOpen: ([TermSession.Kind]) -> Void = { _ in }, onGroup: (TermGroup) -> Void = { _ in }, onFiles: ((TermSession.Kind) -> Void)?
+    /// `onNewGroup`: with these in it already. `onEditGroup`: its name and its servers. `onJoin`: this server into that group.
+    var onNewGroup: ([String]) -> Void = { _ in }, onEditGroup: (TermGroup) -> Void = { _ in }, onJoin: (TermSession.Kind, TermGroup) -> Void = { _, _ in }
     var onRemoveGroup: (TermGroup) -> Void = { _ in }, onDrag: (TermSession.Kind, NSEvent) -> Void = { _, _ in }
     var onServer: (TermServer?) -> Void = { _ in }, onRemoveServer: (TermServer) -> Void = { _ in }, onServerWith: (String) -> Void = { _ in }
     var onAddCommand: () -> Void = {}
@@ -20,7 +23,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
     private var keys: [String] = [], commands: [TermCommand] = []
     private let look: FormLook, field = NSTextField(), box: FormBox, scroll = NSScrollView(), list = TermList(), none = NSTextField(labelWithString: "")
     private let foot = NSView(), count = NSTextField(labelWithString: ""), hint: NSTextField
-    private var go: FormButton!, clear: FormButton!, add: FormButton!, more: FormButton!
+    private var go: FormButton!, clear: FormButton!, keep: FormButton!, add: FormButton!, gather: FormButton!, more: FormButton!
     private var places: [TermSession.Kind] = [], recent: [String] = [], groups: [TermGroup] = []
     private var lines: [(head: NSView?, row: TermStartRow?)] = [], picked: [TermSession.Kind] = [], at = 0
     private var rows: [TermStartRow] { lines.compactMap(\.row) }
@@ -44,13 +47,16 @@ final class TermStart: NSView, NSTextFieldDelegate {
         count.textColor = look.ink; count.font = look.font(13, .medium)
         go = FormButton("", .primary, look) { [weak self] in self?.openPicked() }
         clear = FormButton(L("Clear", "Bỏ chọn"), .plain, look) { [weak self] in self?.picked = []; self?.mark() }
-        for v in [count, clear, go] as [NSView] { foot.addSubview(v) }
+        keep = FormButton(L("Save as a group", "Lưu thành nhóm"), .plain, look) { [weak self] in if let self { self.onNewGroup(self.picked.map(\.id)) } }
+        for v in [count, clear, keep, go] as [NSView] { foot.addSubview(v) }
         add = FormButton("", .plain, look, icon: "plus") { [weak self] in guard let self else { return }; if self.shelf == .servers { self.onServer(nil) } else { self.onAddCommand() } }
+        gather = FormButton("", .plain, look, icon: "square.grid.2x2") { [weak self] in self?.onNewGroup([]) }
+        gather.setAccessibilityLabel(L("New group of servers", "Nhóm server mới")); gather.toolTip = L("Servers that open together with one click", "Các server mở cùng nhau bằng một lần bấm")
         more = FormButton(TermAside.library.name, .plain, look, icon: TermAside.library.icon) { [weak self] in self?.onLibrary("") }
         more.toolTip = L("Ready commands, on the panel at the right", "Lệnh có sẵn, ở khung bên phải")
         deck.onLibrary = { [weak self] in self?.onLibrary($0) }
         dress()
-        for v in [add, more, box, deck, scroll, none, hint, foot] as [NSView] { addSubview(v) }
+        for v in [add, gather, more, box, deck, scroll, none, hint, foot] as [NSView] { addSubview(v) }
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
@@ -67,16 +73,19 @@ final class TermStart: NSView, NSTextFieldDelegate {
     func follow(_ old: TermStart) { joining = old.joining; turn(to: old.shelf); field.stringValue = old.field.stringValue; picked = old.picked; fill() }
     private func dress() {
         let find = switch shelf {
-        case .servers: L("Find a server or a group", "Tìm server hoặc nhóm")
+        case .servers: L("Find server or group", "Tìm server hoặc nhóm")
         case .keys: L("Find a key", "Tìm key")
         case .commands: L("Find a command, e.g. docker", "Tìm lệnh, VD: docker")
         }
         field.placeholderAttributedString = NSAttributedString(string: find, attributes: [.font: look.font(13), .foregroundColor: look.quiet])
         field.setAccessibilityLabel(find)
-        add.isHidden = shelf == .keys; more.isHidden = !isDeck
-        add.title = shelf == .servers ? L("Add a server", "Thêm server") : L("Add a command", "Thêm lệnh")
-        add.setAccessibilityLabel(add.title); add.invalidateIntrinsicContentSize()
+        add.isHidden = shelf == .keys; more.isHidden = !isDeck; gather.isHidden = shelf != .servers
+        add.setAccessibilityLabel(shelf == .servers ? L("Add a server", "Thêm server") : L("Add a command", "Thêm lệnh"))
+        needsLayout = true
     }
+    /// How wide a button with this on it is.
+    private func wide(_ s: String) -> CGFloat { max(76, (s as NSString).size(withAttributes: [.font: look.font(13, .medium)]).width + 32).rounded(.up) }
+    private func name(_ b: FormButton, _ s: String) { if b.title != s { b.title = s; b.invalidateIntrinsicContentSize(); b.needsDisplay = true } }
     func show(_ places: [TermSession.Kind], recent: [String], groups: [TermGroup], keys: [String], commands: [TermCommand], folders: [String]) {
         self.places = places; self.recent = recent; self.groups = groups; self.keys = keys; self.commands = commands
         deck.show(commands, folders: folders)
@@ -107,10 +116,10 @@ final class TermStart: NSView, NSTextFieldDelegate {
             lines.append((h, nil)); list.addSubview(h)
             return open
         }
-        func row(_ goal: Goal, _ title: String, _ detail: String, _ icon: String, tools: [(String, String, () -> Void)] = []) {
-            let r = TermStartRow(title, detail: detail, icon: icon, tools: tools, look)
+        func row(_ goal: Goal, _ title: String, _ detail: String, _ icon: String, tools: [(String, String, () -> Void)] = [], missing: String = "", says: String? = nil, menu: [TermDeed] = []) {
+            let r = TermStartRow(title, detail: detail, icon: icon, tools: tools, missing: missing, says: says, menu: menu, look)
             r.goal = goal
-            switch goal { case .place(let k): r.identifier = .init("place " + k.id); case .group(let g, _): r.identifier = .init("group " + g.id); case .key(let k): r.identifier = .init("key " + k) }
+            switch goal { case .place(let k): r.identifier = .init("place " + k.id); case .group(let g): r.identifier = .init("group " + g.id); case .key(let k): r.identifier = .init("key " + k) }
             r.onPress = { [weak self, weak r] flags in
                 guard let self, let r else { return }
                 if flags.contains(.command), case .place(let k) = goal { self.pick(k) } else { self.at = self.rows.firstIndex { $0 === r } ?? 0; self.open(goal) }
@@ -122,7 +131,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
             var about = ""
             if case .saved(let s) = k { about = s.place }
             row(.place(k), k.server ?? L("This Mac", "Máy này"), about, k == .local ? "laptopcomputer" : "server.rack",
-                tools: k == .local ? [] : own(k) + (onFiles.map { f in [("folder", L("Files", "Xem file"), { f(k) })] } ?? []))
+                tools: k == .local ? [] : own(k) + (onFiles.map { f in [("folder", L("Files", "Xem file"), { f(k) })] } ?? []), menu: menu(k))
         }
         func own(_ k: TermSession.Kind) -> [(String, String, () -> Void)] {
             guard case .saved(let s) = k else { return [] }
@@ -130,7 +139,8 @@ final class TermStart: NSView, NSTextFieldDelegate {
         }
         deck.isHidden = !isDeck; scroll.isHidden = isDeck
         defer {
-            at = 0
+            // The first place, not a group: Return alone opens this Mac, and never several servers by surprise.
+            at = rows.firstIndex { if case .group = $0.goal { false } else { true } } ?? (words.isEmpty ? -1 : 0)
             none.isHidden = isDeck || !rows.isEmpty
             none.stringValue = words.isEmpty && shelf == .keys
                 ? L("No keys in ~/.ssh. To make one: Library on the panel at the right, SSH.", "Chưa có key trong ~/.ssh. Muốn tạo: Thư viện ở khung bên phải, mục SSH.") : L("Nothing by that name.", "Không có gì tên như vậy.")
@@ -150,18 +160,54 @@ final class TermStart: NSView, NSTextFieldDelegate {
         let mac = fits(L("This Mac", "Máy này")) || fits("local")
         let found = places.filter { fits($0.server ?? "") }, latest = recent.compactMap { id in found.first { $0.id == id } }.prefix(5)
         let near = (mac ? [.local] : []) + latest
-        // This Mac first, so Return alone opens it.
-        if !near.isEmpty, latest.isEmpty || fold(L("Recent", "Gần đây"), "clock", "recent", near.count) { near.forEach(place) }
-        let known = Set(places.map(\.id) + ["local"])
-        let some = groups.filter { fits($0.name) }
-        if !some.isEmpty {
-            if fold(L("Groups", "Nhóm đã lưu"), "square.grid.2x2", "groups", some.count) { for g in some {
-                let n = g.places.filter(known.contains).count
-                row(.group(g, n), g.name, L(n == 1 ? "1 screen" : "\(n) screens", "\(n) màn"), "square.grid.2x2", tools: [("trash", L("Remove this group", "Xoá nhóm này"), { [weak self] in self?.onRemoveGroup(g) })])
-            } }
+        // The groups, over everything else.
+        let some = groups.filter { g in fits(g.name) || words.count > 1 && g.found(in: places).contains { fits($0.server ?? "") } }
+        if !some.isEmpty, fold(L("Server groups", "Nhóm server"), "square.grid.2x2", "groups", some.count) {
+            for g in some {
+                let all = [.local] + places, names = g.found(in: all).map { $0.server ?? L("This Mac", "Máy này") }, gone = g.missing(from: all).map(g.name(ofMissing:))
+                row(.group(g), g.name, (gone.isEmpty ? g.count + " · " : "") + names.joined(separator: ", "), "square.grid.2x2",
+                    tools: [("trash", L("Remove…", "Xoá…"), { [weak self] in self?.onRemoveGroup(g) }), ("pencil", L("Edit…", "Sửa…"), { [weak self] in self?.onEditGroup(g) })],
+                    missing: gone.isEmpty ? "" : L("Missing \(gone.joined(separator: ", "))", "Thiếu \(gone.joined(separator: ", "))"),
+                    says: ([g.name] + names).joined(separator: "\n"), menu: menu(g))
+            }
         }
+        if !near.isEmpty, latest.isEmpty && some.isEmpty || fold(L("Recent", "Gần đây"), "clock", "recent", near.count) { near.forEach(place) }
         let rest = found.filter { k in !latest.contains(k) }
         if !rest.isEmpty, fold(latest.isEmpty ? L("Servers", "Server") : L("Other servers", "Server khác"), "server.rack", "servers", rest.count) { rest.forEach(place) }
+    }
+    private func menu(_ g: TermGroup) -> [TermDeed] {
+        [TermDeed(name: L("Open", "Mở"), icon: "arrow.up.forward.square") { [weak self] in self?.onGroup(g) },
+         TermDeed(name: L("Edit…", "Sửa nhóm…"), icon: "pencil") { [weak self] in self?.onEditGroup(g) },
+         TermDeed(name: L("Remove the group…", "Xoá nhóm…"), icon: "trash", apart: true) { [weak self] in self?.onRemoveGroup(g) }]
+    }
+    private func menu(_ k: TermSession.Kind) -> [TermDeed] {
+        var all = [TermDeed(name: L("Open", "Mở"), icon: "arrow.up.forward.square") { [weak self] in self?.onOpen([k]) }]
+        if k != .local, let onFiles { all.append(TermDeed(name: L("Files", "Xem file"), icon: "folder") { onFiles(k) }) }
+        all.append(TermDeed(name: L("Add to a group…", "Thêm vào nhóm…"), icon: "square.grid.2x2", apart: true) { [weak self] in self?.askGroup(k) })
+        if case .saved(let s) = k {
+            all.append(TermDeed(name: L("Edit…", "Sửa server…"), icon: "pencil") { [weak self] in self?.onServer(s) })
+            all.append(TermDeed(name: L("Remove…", "Xoá server…"), icon: "trash", apart: true) { [weak self] in self?.onRemoveServer(s) })
+        }
+        return all
+    }
+    /// The groups it can go into, where its own menu was. Those that have it are ticked. The list does not scroll, so it stops at twenty.
+    private func askGroup(_ k: TermSession.Kind) {
+        guard groups.isEmpty == false else { return onNewGroup([k.id]) }
+        guard let r = rows.first(where: { $0.goal == .place(k) }) else { return }
+        var list = groups.prefix(20).map { g in
+            let has = g.places.contains(k.id)
+            return TermChoiceItem(title: g.name, detail: g.count, icon: "square.grid.2x2", on: has) { [weak self] in if !has { self?.onJoin(k, g) } }
+        }
+        list.append(TermChoiceItem(title: L("New group…", "Nhóm mới…"), icon: "plus", apart: true) { [weak self] in self?.onNewGroup([k.id]) })
+        TermMenu.open(list, under: r, at: r.asked, look)
+    }
+    /// It is seen: out of its fold, and in sight. What was picked for it is no longer needed.
+    func reveal(group id: String) {
+        picked = []; field.stringValue = ""
+        var f = TermFolds.saved(); f.forget("station/groups"); f.save()
+        fill(); layoutSubtreeIfNeeded()
+        guard shelf == .servers, let r = rows.first(where: { if case .group(let g) = $0.goal { g.id == id } else { false } }) else { return }
+        r.scrollToVisible(r.bounds.insetBy(dx: 0, dy: -40)); TermMotion.tap(r)
     }
     private static func reveal(_ key: String) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: (key as NSString).expandingTildeInPath)]) }
     private func mark() {
@@ -177,8 +223,8 @@ final class TermStart: NSView, NSTextFieldDelegate {
         case .commands: L("In a terminal: the panel at the top right, or \(TermKeys.label(.commands))", "Trong terminal: bấm nút góc trên bên phải, hoặc \(TermKeys.label(.commands))")
         }
         count.stringValue = L("\(n) picked", "Đã chọn \(n)")
-        go.title = n == 1 ? L("Open", "Mở") : L("Open \(n) side by side", "Mở \(n) màn cạnh nhau")
-        go.setAccessibilityLabel(go.title); go.invalidateIntrinsicContentSize()
+        go.setAccessibilityLabel(n == 1 ? L("Open", "Mở") : L("Open \(n) side by side", "Mở \(n) màn cạnh nhau"))
+        keep.isHidden = n < TermGroup.fewest
         needsLayout = true
     }
     private func pick(_ k: TermSession.Kind) {
@@ -189,7 +235,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
     private func open(_ g: Goal) {
         switch g {
         case .place(let k): onOpen([k])
-        case .group(let g, let n): if n > 0 { onGroup(g) } else { NSSound.beep() }
+        case .group(let g): onGroup(g)
         case .key(let k): Self.reveal(k)
         }
     }
@@ -208,7 +254,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
         }
         let all = rows
         func to(_ i: Int) { guard !all.isEmpty else { return }; at = (i + all.count) % all.count; mark(); layoutSubtreeIfNeeded(); all[at].scrollToVisible(all[at].bounds.insetBy(dx: 0, dy: -8)) }
-        func step(_ dx: Int, _ dy: Int) { if let i = TermTiling.next(from: at, dx: dx, dy: dy, in: all.map(\.frame)) { to(i) } else if dx != 0 { to(at + dx) } }
+        func step(_ dx: Int, _ dy: Int) { if at < 0 { to(0) } else if let i = TermTiling.next(from: at, dx: dx, dy: dy, in: all.map(\.frame)) { to(i) } else if dx != 0 { to(at + dx) } }
         switch s {
         case #selector(NSResponder.moveDown(_:)): step(0, 1)
         case #selector(NSResponder.moveUp(_:)): step(0, -1)
@@ -222,8 +268,9 @@ final class TermStart: NSView, NSTextFieldDelegate {
         }
         return true
     }
-    /// Cmd-Return picks the lit line, for those who keep to the keyboard.
+    /// Cmd-Return picks the lit line, for those who keep to the keyboard; Ctrl-Return asks what else can be done with it.
     override func performKeyEquivalent(with e: NSEvent) -> Bool {
+        if e.keyCode == 36, e.modifierFlags.intersection([.command, .shift, .option, .control]) == .control, field.currentEditor() != nil, !isDeck, rows.indices.contains(at), rows[at].openMenu() { return true }
         if e.keyCode == 36, e.modifierFlags.intersection([.command, .shift, .option, .control]) == .command, field.currentEditor() != nil, rows.indices.contains(at), case .place(let k) = rows[at].goal { pick(k); return true }
         return super.performKeyEquivalent(with: e)
     }
@@ -232,17 +279,25 @@ final class TermStart: NSView, NSTextFieldDelegate {
         super.layout()
         let w = min(980, bounds.width - 40), x = ((bounds.width - w) / 2).rounded(), top: CGFloat = 20
         // Beside the field; where that would leave it too short, the library goes: it is a page of the panel anyway.
-        let a = add.isHidden ? 0 : add.intrinsicContentSize.width + 8, l = more.intrinsicContentSize.width + 8
+        // In a narrow window the signs on the buttons say the rest.
+        var room: CGFloat = 12, names = (add: shelf == .servers ? L("Add a server", "Thêm server") : L("Add a command", "Thêm lệnh"), gather: L("New group", "Nhóm mới"))
+        if shelf == .servers, w - wide(names.add) - wide(names.gather) - 40 < 200 { names = (L("Server", "Server"), L("Group", "Nhóm")); room = 0 }
+        name(add, names.add); name(gather, names.gather)
+        let last = add.isHidden ? 0 : wide(names.add) + room, first = gather.isHidden ? 0 : wide(names.gather) + room, a = (last > 0 ? last + 8 : 0) + (first > 0 ? first + 8 : 0), l = more.intrinsicContentSize.width + 8
         let both = isDeck && w - a - l >= 180
         more.isHidden = !both
         box.frame = NSRect(x: x, y: top, width: w - a - (both ? l : 0), height: 36)
         more.frame = NSRect(x: box.frame.maxX + 8, y: top, width: l - 8, height: 36)
-        add.frame = NSRect(x: x + w - a + 8, y: top, width: max(0, a - 8), height: 36)
+        add.frame = NSRect(x: x + w - last, y: top, width: last, height: 36)
+        gather.frame = NSRect(x: x + w - a + 8, y: top, width: first, height: 36)
         let low: CGFloat = 52
         scroll.frame = NSRect(x: x - 8, y: top + 46, width: w + 16, height: max(0, bounds.height - top - 46 - low))
         deck.frame = NSRect(x: x, y: top + 48, width: w, height: max(0, bounds.height - top - 48 - low))
         // Cards, as many beside each other as there is room for.
-        let gap: CGFloat = 10, n = max(1, Int((w + gap) / (230 + gap))), each = ((w - gap * CGFloat(n - 1)) / CGFloat(n)).rounded(.down)
+        let gap: CGFloat = 10
+        func across(_ least: CGFloat) -> (Int, CGFloat) { let n = max(1, Int((w + gap) / (least + gap))); return (n, ((w - gap * CGFloat(n - 1)) / CGFloat(n)).rounded(.down)) }
+        // A group is wider: it names its servers.
+        let usual = across(230), broad = across(320)
         var y: CGFloat = 0, col = 0
         for l in lines {
             if let h = l.head {
@@ -251,6 +306,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
                 if h is TermFoldHead { h.frame = NSRect(x: 8, y: y, width: w, height: TermFoldHead.height); y += TermFoldHead.height + 4 } else { h.frame = NSRect(origin: NSPoint(x: 16, y: y + 8), size: h.fittingSize); y += 36 }
             }
             if let r = l.row {
+                let (n, each) = if case .group = r.goal { broad } else { usual }
                 r.frame = NSRect(x: 8 + CGFloat(col) * (each + gap), y: y, width: each, height: TermStartRow.height)
                 col += 1; if col == n { col = 0; y += TermStartRow.height + gap }
             }
@@ -260,23 +316,33 @@ final class TermStart: NSView, NSTextFieldDelegate {
         none.frame = NSRect(x: x + 8, y: top + 56, width: w, height: 18)
         hint.frame = NSRect(x: x + 8, y: bounds.height - 34, width: w, height: 18)
         foot.frame = NSRect(x: x, y: bounds.height - 44, width: w, height: 34)
-        let g = go.intrinsicContentSize.width, c = clear.intrinsicContentSize.width
-        go.frame = NSRect(x: w - g, y: 1, width: g, height: 32); clear.frame = NSRect(x: w - g - c - 8, y: 1, width: c, height: 32)
-        count.frame = NSRect(x: 8, y: 8, width: max(0, w - g - c - 24), height: 18)
+        // From the right: open, keep, clear; in a narrow window the button alone says how many.
+        let k = keep.isHidden ? 0 : keep.intrinsicContentSize.width + 8, c = clear.intrinsicContentSize.width + 8, all = picked.count
+        let whole = L("Open \(all) side by side", "Mở \(all) màn cạnh nhau")
+        name(go, all < 2 ? L("Open", "Mở") : w - wide(whole) - k - c < 84 ? L("Open \(all)", "Mở \(all) màn") : whole)
+        let g = go.intrinsicContentSize.width
+        go.frame = NSRect(x: w - g, y: 1, width: g, height: 32); keep.frame = NSRect(x: w - g - k, y: 1, width: max(0, k - 8), height: 32)
+        clear.frame = NSRect(x: w - g - k - c, y: 1, width: c - 8, height: 32)
+        count.isHidden = w - g - k - c < 84
+        count.frame = NSRect(x: 8, y: 8, width: max(0, w - g - k - c - 16), height: 18)
     }
 }
 
-/// A card of that page: what it is, and a word more under it. What else can be done with it is on buttons that come with the pointer.
+/// A card of that page: what it is, and a word more under it. What else can be done with it is on buttons that come with the pointer,
+/// and on a right click.
 final class TermStartRow: NSView {
     var goal: TermStart.Goal? { didSet { needsDisplay = true } }
     var onPress: (NSEvent.ModifierFlags) -> Void = { _ in }, onDrag: ((NSEvent) -> Void)?
     var lit = false { didSet { if lit != oldValue { needsDisplay = true; showTools() } } }
     var on = false { didSet { if on != oldValue { needsDisplay = true }; setAccessibilitySelected(on) } }
-    private let look: FormLook, title: String, detail: String, icon: String
+    private let look: FormLook, title: String, detail: String, icon: String, missing: String, says: Bool, offers: [TermDeed]
+    /// Where the menu was asked for; nil: from the keyboard.
+    private(set) var asked: NSPoint?
     private var tools: [FormButton] = []
     private var hovering = false { didSet { needsDisplay = true; showTools() } }
 
-    init(_ title: String, detail: String, icon: String, tools: [(String, String, () -> Void)], _ look: FormLook) {
+    init(_ title: String, detail: String, icon: String, tools: [(String, String, () -> Void)], missing: String = "", says: String? = nil, menu: [TermDeed] = [], _ look: FormLook) {
+        self.missing = missing; self.says = says != nil; offers = menu
         self.title = title; self.detail = detail; self.icon = icon; self.look = look
         super.init(frame: .zero)
         wantsLayer = true
@@ -286,9 +352,9 @@ final class TermStartRow: NSView {
             addSubview(b)
             return b
         }
-        toolTip = title
-        setAccessibilityElement(true); setAccessibilityRole(.button); setAccessibilityLabel([title, detail].filter { !$0.isEmpty }.joined(separator: ", "))
-        setAccessibilityCustomActions(tools.map { t in NSAccessibilityCustomAction(name: t.1) { t.2(); return true } })
+        toolTip = says ?? title
+        setAccessibilityElement(true); setAccessibilityRole(.button); setAccessibilityLabel([title, missing, detail].filter { !$0.isEmpty }.joined(separator: ", "))
+        setAccessibilityCustomActions(menu.isEmpty ? tools.map { t in NSAccessibilityCustomAction(name: t.1) { t.2(); return true } } : menu.map { t in NSAccessibilityCustomAction(name: t.name) { t.run(); return true } })
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
     }
     required init?(coder: NSCoder) { nil }
@@ -297,7 +363,19 @@ final class TermStartRow: NSView {
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
     override func accessibilityPerformPress() -> Bool { onPress([]); return true }
-    override func mouseDown(with e: NSEvent) { if window?.isDrag(e) == true { onDrag?(e) } else { TermMotion.tap(self); onPress(e.modifierFlags) } }
+    override func rightMouseDown(with e: NSEvent) { if !openMenu(at: convert(e.locationInWindow, from: nil)) { super.rightMouseDown(with: e) } }
+    override func accessibilityPerformShowMenu() -> Bool { openMenu() }
+    @discardableResult
+    func openMenu(at p: NSPoint? = nil) -> Bool {
+        guard !offers.isEmpty else { return false }
+        asked = p ?? NSPoint(x: 56, y: bounds.height - 6)
+        TermMenu.open(offers.map { a in TermChoiceItem(title: a.name, icon: a.icon, apart: a.apart, run: a.run) }, under: self, at: asked, look)
+        return true
+    }
+    override func mouseDown(with e: NSEvent) {
+        if e.modifierFlags.contains(.control), !offers.isEmpty { return rightMouseDown(with: e) }
+        if window?.isDrag(e) == true { onDrag?(e) } else { TermMotion.tap(self); onPress(e.modifierFlags) }
+    }
     private func showTools() { for b in tools { b.isHidden = !(hovering || lit) } }
     override func layout() { super.layout(); for (i, b) in tools.enumerated() { b.frame = NSRect(x: bounds.width - 36 - CGFloat(i) * 30, y: 15, width: 28, height: 26) } }
 
@@ -309,14 +387,23 @@ final class TermStartRow: NSView {
         let tile = NSRect(x: 11, y: 11, width: 34, height: 34)
         (on ? look.accent : look.tile(hue)).setFill(); NSBezierPath(roundedRect: tile, xRadius: min(look.small, 9), yRadius: min(look.small, 9)).fill()
         look.put(on ? "checkmark" : icon, 14, on ? look.onAccent : look.hue(hue), in: tile)
-        func text(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ c: NSColor) -> NSAttributedString {
-            let st = NSMutableParagraphStyle(); st.lineBreakMode = .byTruncatingMiddle
+        func text(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ c: NSColor, _ cut: NSLineBreakMode = .byTruncatingMiddle) -> NSAttributedString {
+            let st = NSMutableParagraphStyle(); st.lineBreakMode = cut
             return NSAttributedString(string: s, attributes: [.font: look.font(size, weight), .foregroundColor: c, .paragraphStyle: st])
         }
         let room = max(0, bounds.width - 56 - (hovering || lit ? 10 + CGFloat(tools.count) * 30 : 12))
         let t = text(title, 13.5, .medium, look.ink), h = t.size().height
         t.draw(in: NSRect(x: 56, y: detail.isEmpty ? ((bounds.height - h) / 2).rounded() : 11, width: room, height: h))
-        if !detail.isEmpty { text(detail, 12, .regular, look.quiet).draw(in: NSRect(x: 56, y: 30, width: room, height: 16)) }
+        guard !missing.isEmpty else {
+            if !detail.isEmpty { text(detail, 12, .regular, look.quiet, says ? .byTruncatingTail : .byTruncatingMiddle).draw(in: NSRect(x: 56, y: 30, width: room, height: 16)) }
+            return
+        }
+        // Who is missing comes first, with a sign of its own.
+        look.put("exclamationmark.triangle", 11, look.warn, in: NSRect(x: 56, y: 31, width: 14, height: 14))
+        let m = text(missing, 12, .medium, look.warn, .byTruncatingTail), wide = min(m.size().width + 1, room - 18)
+        m.draw(in: NSRect(x: 74, y: 30, width: wide, height: 16))
+        let rest = room - 18 - wide - 10
+        if rest > 40 { text(detail, 12, .regular, look.quiet, .byTruncatingTail).draw(in: NSRect(x: 74 + wide + 10, y: 30, width: rest, height: 16)) }
     }
     static let height: CGFloat = 56
 }

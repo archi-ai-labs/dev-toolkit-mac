@@ -122,13 +122,6 @@ extension TermCommand: Codable {
     }
 }
 
-/// Screens opened together often: which places, in order. Places go by their id, so an edited server is still found.
-struct TermGroup: Codable, Equatable {
-    var id = UUID().uuidString
-    var name = "", places: [String] = []
-    var isFine: Bool { !name.isEmpty && name.count <= 60 && TermCommand.isLine(name) && !places.isEmpty && places.count <= TermTiling.most }
-}
-
 final class TermStore {
     private struct File: Codable {
         var version = 1, servers: [TermServer] = [], commands: [TermCommand] = [], groups: [TermGroup] = [], recent: [String] = []
@@ -168,10 +161,17 @@ final class TermStore {
     /// Adds it, or puts it in the place of the one with the same id.
     func put(_ s: TermServer) throws { try change { Self.put(s, in: &$0.servers, \.id) } }
     func put(_ c: TermCommand) throws { try change { Self.put(c, in: &$0.commands, \.id) } }
-    func put(_ g: TermGroup) throws { try change { Self.put(g, in: &$0.groups, \.id) } }
+    func put(_ g: TermGroup) throws { try change { Self.put(g.tidied, in: &$0.groups, \.id) } }
     func remove(group id: String) throws { try change { $0.groups.removeAll { $0.id == id } } }
     func visited(_ place: String) { if file.recent.first != place { try? change { f in f.recent = Array(([place] + f.recent.filter { $0 != place }).prefix(8)) } } }
-    func remove(server id: String) throws { try change { $0.servers.removeAll { $0.id == id } } }
+    /// The groups it is in keep its place and its name, to say who is missing.
+    func remove(server id: String) throws {
+        try change { f in
+            guard let s = f.servers.first(where: { $0.id == id }) else { return }
+            f.servers.removeAll { $0.id == id }
+            for i in f.groups.indices where f.groups[i].places.contains("saved:" + id) { f.groups[i].names = (f.groups[i].names ?? [:]).merging(["saved:" + id: s.name]) { $1 } }
+        }
+    }
     func remove(command id: String) throws { try change { $0.commands.removeAll { $0.id == id } } }
     /// Its commands go with it.
     func rename(folder old: String, to new: String) throws {
