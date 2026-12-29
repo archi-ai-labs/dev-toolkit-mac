@@ -25,6 +25,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The library shows only when you press its tab.** The panel always opens at the commands or the history. A search in the commands
   finds your own, and says how many more the library has. The panel opens at the Station and beside files too, so the library can be
   reached with no terminal open: a click there saves the command instead of typing it.
+- **Clicking a saved command in the terminal never runs it.** It is only typed at the prompt, and you press Return. The choice “Run at
+  once when clicked” is gone; commands saved with it are kept and are typed like the others.
 
 ## [1.36.0] — 2026-12-29
 

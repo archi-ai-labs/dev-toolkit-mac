@@ -935,7 +935,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         guard attachedSheet == nil else { return }
         guard let list = space?.typists, current != nil else { return tell(L("Open a screen first.", "Hãy mở một màn trước.")) }
         if let wall = Self.wall(list) { return tell(wall) }
-        type(c.text + (c.runs ? "\r" : ""), into: list)
+        type(c.typed, into: list)
         root.over = false
         focusScreen()
     }

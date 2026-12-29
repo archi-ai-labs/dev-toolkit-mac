@@ -292,18 +292,16 @@ final class TermServerSheet: TermSheet {
 
 /// A command to keep.
 final class TermCommandSheet: TermSheet {
-    private var command: TermCommand
+    private let command: TermCommand
     private let keep: (TermCommand) -> String?
     private let text = NSTextField(), name = NSTextField(), group = NSTextField()
-    private var runs: TermChoice!, pressed = false
+    private var pressed = false
 
     init(_ look: FormLook, _ old: TermCommand, new: Bool, groups: [String], keep: @escaping (TermCommand) -> String?) {
         command = old; self.keep = keep
         super.init(look, new ? L("Save a command", "Lưu một lệnh") : L("Edit command", "Sửa lệnh"))
         let what = dress(text, old.text, example: "docker ps", code: true, says: L("Command", "Lệnh"))
         let called = dress(name, old.name, example: L("e.g. Running containers", "VD: Container đang chạy"), code: false, says: L("Name", "Tên"))
-        runs = TermChoice(L("Run at once when clicked", "Bấm là chạy ngay"), icon: nil, look, radio: false) { [weak self] in self?.command.runs.toggle(); self?.draw() }
-        runs.toolTip = L("Off: the command is typed and you press Return", "Tắt: lệnh được gõ sẵn, bạn nhấn Return")
         let into = dress(group, old.group, example: L("e.g. Docker", "VD: Docker"), code: false, says: L("Group", "Nhóm"))
         var known: FormButton!
         known = FormButton("", .plain, look, icon: "chevron.down") { [weak self] in
@@ -314,7 +312,7 @@ final class TermCommandSheet: TermSheet {
         known.widthAnchor.constraint(equalToConstant: 40).isActive = true
         let line = NSStackView(views: [into, known]); line.spacing = 8
         lay(lead: L("Kept as plain text on this Mac, so leave passwords out.", "Lưu dạng chữ thường trên máy này, đừng để mật khẩu trong lệnh."),
-            [(field(L("Command *", "Lệnh *"), what), 12, true), (field(L("Name", "Tên"), called), 12, true), (field(L("Group", "Nhóm"), line), 12, true), (runs, 8, false)], action: L("Save", "Lưu"))
+            [(field(L("Command *", "Lệnh *"), what), 12, true), (field(L("Name", "Tên"), called), 12, true), (field(L("Group", "Nhóm"), line), 12, true)], action: L("Save", "Lưu"))
         draw()
     }
     override func focusFirst() { _ = makeFirstResponder(text) }
@@ -322,7 +320,6 @@ final class TermCommandSheet: TermSheet {
     private func read() -> TermCommand { var c = command; c.text = text.stringValue; c.name = name.stringValue; c.group = group.stringValue; return c.tidied }
     private func draw() {
         guard run != nil else { return }
-        runs.on = command.runs
         let p = read().problem
         run.dimmed = p != nil
         let (words, at): (String?, NSTextField?) = switch p {

@@ -310,7 +310,7 @@ final class TermDeck: NSView {
     }
     private func put(_ some: [TermCard], _ height: CGFloat = TermCard.height, inset: CGFloat = 0) { guard !some.isEmpty else { return }; blocks.append(.cards(some, height, inset)); cards += some; some.forEach(list.addSubview) }
     private func card(_ c: TermCommand) -> TermCard {
-        let card = TermCard(c.title, code: c.text, asks: c.text.hasSuffix(" ") ? "…" : "", mark: c.runs ? "play.fill" : nil, says: c.runs ? L("Runs at once", "Chạy ngay") : says,
+        let card = TermCard(c.title, code: c.text, asks: c.text.hasSuffix(" ") ? "…" : "", mark: nil, says: says,
                  tools: [("trash", L("Remove…", "Xoá…"), { [weak self] in self?.onRemove(c) }), ("pencil", L("Edit…", "Sửa…"), { [weak self] in self?.onEdit(c) })], look) { [weak self] in self?.onCommand(c) }
         card.identifier = .init("card " + c.id)
         return card

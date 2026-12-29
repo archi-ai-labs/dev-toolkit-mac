@@ -241,12 +241,28 @@ check(own.problem(among: [own]) == nil && own.problem(among: [TermServer(name: "
 check(TermCommand(text: "ls").problem == nil && TermCommand(text: "a\rb").problem == .control && TermCommand(text: "a\u{1b}").problem == .control && TermCommand(text: "a\u{2028}b").problem == .control && TermCommand().problem == .empty, "commands")
 check(TermCommand(text: " docker ps \n").tidied.title == "docker ps", "its own name")
 
+// A click types and never runs, also for what was saved to run at once by an earlier version.
+do {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent("term-runs-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: home) }
+    try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+    let file = home.appendingPathComponent("terminal.json")
+    try Data(#"{"version":1,"servers":[],"groups":[],"recent":[],"commands":[{"id":"a","name":"Log","text":"tail -f x","group":"G","runs":true},{"id":"b","name":"","text":"cd ","group":"","runs":false}]}"#.utf8).write(to: file)
+    let old = TermStore(folder: home)
+    check(!old.isLocked && old.commands.map(\.text) == ["tail -f x", "cd "] && old.commands[0].name == "Log" && old.commands[0].group == "G", "saved to run at once: still there, whole")
+    check(old.commands.map(\.typed) == ["tail -f x", "cd "], "a click types it without a Return")
+    try old.put(old.commands[0])
+    let kept = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+    check((kept?["commands"] as? [[String: Any]])?.map { $0["runs"] as? Bool } == [false, false], "an earlier version put back reads the file and runs nothing")
+} catch { check(false, "\(error)") }
+check(["a\r", "a\nb", "\u{3}", "a\u{1b}[A", "\u{85}"].allSatisfy { TermCommand(text: $0).typed.isEmpty }, "a click presses no key")
+
 // The file: kept private, put back whole, never overwritten when it cannot be read.
 let fm = FileManager.default, folder = fm.temporaryDirectory.appendingPathComponent("term-store-\(UUID().uuidString)")
 defer { try? fm.removeItem(at: folder) }
 let store = TermStore(folder: folder)
 check(store.servers.isEmpty && !store.isLocked && !fm.fileExists(atPath: folder.path), "nothing is written by looking")
-var cmd = TermCommand(name: "Log", text: "tail -f 'a b'", runs: true)
+var cmd = TermCommand(name: "Log", text: "tail -f 'a b'")
 do {
     try store.put(own); try store.put(cmd); own.note = "ghi chú"; try store.put(own); cmd.text = "ls"; try store.put(cmd)
     let again = TermStore(folder: folder)
@@ -365,7 +381,7 @@ do {
         check(all.count > 50 && Set(all.map(\.text)).count == all.count && Set(all.map { $0.group + $0.name }).count == all.count, "each once")
         for r in all {
             let c = r.command
-            check(c.problem == nil && c.tidied == c && !c.runs, "can be saved as it is: \(r.text)")
+            check(c.problem == nil && c.tidied == c && c.typed == r.text, "can be saved as it is: \(r.text)")
             check(r.text.hasSuffix(" ") == !r.asks.isEmpty && !(r.text + r.asks).contains { "{}".contains($0) }, "what is asked for: \(r.text)")
             check(!r.text.hasSuffix("  ") && r.name.count <= 34, "short: \(r.name)")
         }
