@@ -51,7 +51,7 @@ enum HealthCLI {
         var s = HealthCollect.sample()
         let prev = store.state("procWritten", as: [String: Double].self)
         store.setState("procWritten", HealthCollect.fillProcesses(&s, previous: prev ?? [:], firstRun: prev == nil))
-        guard store.add(s) else { fputs("mac-health: " + L("cannot save the reading", "không ghi được bản đo") + "\n", stderr); return 1 }
+        guard store.add(s) else { fputs("mac-health: " + L("cannot save the reading", "không ghi được lần đo") + "\n", stderr); return 1 }
         store.prune(before: s.ts - 365 * HealthRules.day)
 
         let history = store.samples(since: s.ts - 31 * HealthRules.day)
@@ -152,10 +152,10 @@ enum HealthCLI {
         let now = Date().timeIntervalSince1970
         let h = store.samples(since: now - Double(days) * HealthRules.day)
         guard let last = h.last else {
-            print(L("No readings yet. Run `mac-health install` to take one every 15 minutes.", "Chưa có bản đo nào. Chạy `mac-health install` để bắt đầu đo mỗi 15 phút.")); return 0
+            print(L("No readings yet. Run `mac-health install` to take one every 15 minutes.", "Chưa có lần đo nào. Chạy `mac-health install` để bắt đầu đo mỗi 15 phút.")); return 0
         }
         let d = HealthRules.derive(store.samples(since: now - 31 * HealthRules.day))
-        print(L("Mac Health · \(days)-day report · \(h.count) readings since \(time(h[0].ts))\n", "Mac Health · báo cáo \(days) ngày · \(h.count) bản đo từ \(time(h[0].ts))\n"))
+        print(L("Mac Health · \(days)-day report · \(h.count) readings since \(time(h[0].ts))\n", "Mac Health · báo cáo \(days) ngày · \(h.count) lần đo từ \(time(h[0].ts))\n"))
         print(L("Day         Swap max  Swap-out   SSD write SSD wear Batt  Readings", "Ngày        Swap max  Swap-out   SSD ghi   Mòn SSD  Pin   Bản đo"))
         for x in HealthRules.daily(h) {
             print("\(x.day)  \(pad(HealthRules.gbText(x.swapUsedMaxGB), 9)) \(pad(HealthRules.gbText(x.swapOutGB), 10)) "
@@ -246,7 +246,7 @@ enum HealthCLI {
         }
         let n = store?.count(since: s.ts - HealthRules.day) ?? 0
         let agent = FileManager.default.fileExists(atPath: agentURL.path)
-        print(L("\n\(n) readings in the last 24 h · ", "\n\(n) bản đo trong 24 giờ qua · ")
+        print(L("\n\(n) readings in the last 24 h · ", "\n\(n) lần đo trong 24 giờ qua · ")
               + (agent ? L("automatic readings on", "đo tự động đang bật") : L("automatic readings off: mac-health install", "chưa bật đo tự động: mac-health install")))
     }
 

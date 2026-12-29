@@ -252,7 +252,7 @@ enum AgentGuard {
     private static func one(_ action: AgentAction, _ t: AgentTarget, _ apps: [String]) -> Verdict {
         if t.own { return .tell("A window of Dev Buddy is there. It is the user's control panel for you and off limits.") }
         let bundle = t.bundle.lowercased()
-        if neverApps.contains(bundle) { return .never(L("\(t.app) is off limits for me.", "\(t.app) nằm ngoài phạm vi tôi được đụng vào.")) }
+        if neverApps.contains(bundle) { return .never(L("\(t.app) is off limits for me.", "\(t.app) nằm ngoài phạm vi tôi được thao tác.")) }
         if case .move = action { return .go }
         if ["com.apple.dock", "com.apple.spotlight", "com.apple.controlcenter"].contains(bundle) { return .tell("Do not use the Dock, Spotlight or Control Center. Use open_app.") }
         if case .key(let k, _) = action, ownShortcuts().contains(where: { $0.code == k.code && $0.mods == k.mods }) {

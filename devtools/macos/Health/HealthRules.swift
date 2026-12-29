@@ -202,7 +202,7 @@ enum HealthRules {
             add("swap.used", lv, L("Swap at \(gbText(last.swapUsed / gib)) (limit \(gbText(lim)))",
                                       "Swap đang dùng \(gbText(last.swapUsed / gib)) (ngưỡng \(gbText(lim)))"),
                 L("The Mac is short of RAM and pages memory out to the SSD.\(hog) Quit or restart the app using the most.",
-                  "Máy thiếu RAM nên đẩy bộ nhớ ra SSD.\(hog) Đóng hoặc khởi động lại app ăn RAM nhất."))
+                  "Máy thiếu RAM nên đẩy bộ nhớ ra SSD.\(hog) Đóng hoặc khởi động lại app tốn nhiều RAM nhất."))
         }
         if let r = d.swapOutGBPerDay, let (lv, lim) = over(.swapOut, r) {
             add("swap.out", lv, L("Swap-out \(gbText(r))/day (limit \(gbText(lim)))",
@@ -223,7 +223,7 @@ enum HealthRules {
             guard let (lv, _) = over(.growth, perHour) else { continue }
             add("proc.grow:\(p.app)", lv,
                 L("\(label(p)) grew \(gbText(perHour)) in an hour: possible memory leak",
-                  "\(label(p)) tăng \(gbText(perHour)) RAM trong 1 giờ, nghi rò bộ nhớ"),
+                  "\(label(p)) tăng \(gbText(perHour)) RAM trong 1 giờ, nghi bị rò rỉ bộ nhớ"),
                 L("Now at \(gbText(p.footprint / gib)) and has kept growing. Restart \(p.app); if it happens again, report it to the developer.",
                   "Đang ở \(gbText(p.footprint / gib)) và vẫn tăng đều. Khởi động lại \(p.app); nếu lặp lại thì báo lỗi cho nhà phát triển."))
         }
@@ -270,7 +270,7 @@ enum HealthRules {
                 add("bat.temp", lv, L("Battery at \(numText(tc, 1)) °C (limit \(numText(lim, lim == lim.rounded() ? 0 : 1)) °C)",
                                          "Pin nóng \(numText(tc, 1))°C (ngưỡng \(numText(lim, lim == lim.rounded() ? 0 : 1))°C)"),
                     L("Give the Mac air, unplug for a while and stop heavy work: heat wears batteries fast.",
-                      "Để máy chỗ thoáng, rút sạc tạm thời và đóng việc nặng; nhiệt làm pin mòn nhanh."))
+                      "Để máy chỗ thoáng, rút sạc tạm thời và đóng việc nặng; nhiệt làm pin chai nhanh."))
             }
             // Plugged in for the last 2 hours and above the limit: the charge limiter is not working.
             let plugged = window(h, 2 * hour)
@@ -287,7 +287,7 @@ enum HealthRules {
         let up = (last.ts - last.bootTime) / day
         if let (lv, _) = over(.uptime, up) {
             add("uptime", lv, L("Up for \(Int(up)) days without a restart", "Máy chạy liên tục \(Int(up)) ngày"),
-                L("Restart to clear swap and compressed memory.", "Khởi động lại để xả swap và bộ nhớ nén."))
+                L("Restart to clear swap and compressed memory.", "Khởi động lại để xoá swap và bộ nhớ nén."))
         }
         return out
     }
@@ -314,7 +314,7 @@ enum HealthRules {
                               "Hạ RAM ở Docker Desktop › Settings › Resources, hoặc tắt máy ảo khi không dùng.")
         }
         return L("Restart \(p.app) to free the RAM; if it grows back fast, it may be leaking memory.",
-                 "Khởi động lại \(p.app) để trả RAM; nếu nó lại phình nhanh thì có thể bị rò bộ nhớ.")
+                 "Khởi động lại \(p.app) để trả RAM; nếu nó lại tăng nhanh thì có thể bị rò rỉ bộ nhớ.")
     }
 
     // MARK: Text

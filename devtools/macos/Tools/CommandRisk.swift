@@ -512,7 +512,7 @@ private final class RiskEngine {
     private func pipedCode(_ source: CommandSegment, _ seg: CommandSegment) -> RiskVerdict? {
         guard let fetcher = fetchesCode(source), let runner = codeRunner(seg) else { return nil }
         return RiskVerdict(3, L("Fetches content with \(fetcher) and pipes it straight into \(runner): it runs code you cannot read on the card.",
-                            "Lấy nội dung bằng \(fetcher) rồi đưa thẳng vào \(runner) qua ống, tức là chạy mã mà bạn không đọc được trên thẻ duyệt."))
+                            "Lấy nội dung bằng \(fetcher) rồi đưa thẳng vào \(runner) qua pipe, tức là chạy mã mà bạn không đọc được trên thẻ duyệt."))
     }
 
     private static let codeFlag = re(#"^-[ce]$"#)
@@ -878,7 +878,7 @@ private final class RiskEngine {
             for target in sqliteTargets(seg.argv) {
                 if let hit = installTargetHit(target, dirs, local, paths.isInstallDb, paths.mayBeInstallDb) {
                     return RiskVerdict(3, L("sqlite3 opens \(hit) without -readonly. That is a protected database, so it may only be opened to read.",
-                                        "sqlite3 mở \(hit) mà không có cờ -readonly. Đây là DB được bảo vệ, nên chỉ được mở nó để đọc."))
+                                        "sqlite3 mở \(hit) mà không có tuỳ chọn -readonly. Đây là DB được bảo vệ, nên chỉ được mở nó để đọc."))
                 }
             }
         }
@@ -1194,11 +1194,11 @@ private final class RiskEngine {
 
         if allowed, let pinned = unliftableHttp(seg.argv) {
             return RiskVerdict(2, L("An allow rule cannot lift a command using \(pinned): that flag loads the URL, method or body from a place the classifier cannot read.",
-                                "extra_allow không nâng được lệnh dùng cờ \(pinned): cờ này nạp URL, method hay body từ chỗ bộ phân loại không đọc được."), raw)
+                                "extra_allow không cho qua được lệnh dùng tuỳ chọn \(pinned): tuỳ chọn này lấy URL, method hay body từ chỗ bộ phân loại không đọc được."), raw)
         }
         if allowed, let configVar = httpConfigEnv(seg) {
             return RiskVerdict(2, L("An allow rule cannot lift a command that sets \(configVar): it moves where \(commandName(seg.argv)) loads its config file, which can set the URL, method or body.",
-                                "extra_allow không nâng được lệnh gán \(configVar): biến này đổi chỗ \(commandName(seg.argv)) nạp file cấu hình, mà file đó đặt được URL, method hay body."), raw)
+                                "extra_allow không cho qua được lệnh gán \(configVar): biến này đổi chỗ \(commandName(seg.argv)) nạp file cấu hình, mà file đó đặt được URL, method hay body."), raw)
         }
 
         if !seg.redirectTargets.isEmpty && !allowed {
@@ -1856,10 +1856,10 @@ private final class RiskEngine {
             let two = ((sub ?? "") + " " + (second ?? "")).jsTrim
             if sub == "system" && second == "prune" {
                 return RiskVerdict(3, L("docker system prune deletes unused resources in bulk, volumes too with a flag.",
-                                    "docker system prune xoá hàng loạt tài nguyên không dùng, gồm cả volume nếu có cờ."))
+                                    "docker system prune xoá hàng loạt tài nguyên không dùng, gồm cả volume nếu có tuỳ chọn."))
             }
             if sub == "volume" && (second == "rm" || second == "prune") {
-                return RiskVerdict(3, L("Deleting a volume loses the container's lasting data.", "Xoá volume là mất dữ liệu bền của container."))
+                return RiskVerdict(3, L("Deleting a volume loses the container's lasting data.", "Xoá volume là mất dữ liệu lưu lâu dài của container."))
             }
             if sub == "container" && second == "prune" {
                 return RiskVerdict(3, L("Deletes stopped containers in bulk.", "Xoá hàng loạt container đã dừng."))
@@ -1916,23 +1916,23 @@ private final class RiskEngine {
             if ["stop", "disable", "mask"].contains(sub) {
                 let unit = second ?? ""
                 if RiskEngine.criticalUnits.test(unit) || unit.jsStarts("systemd-") {
-                    return RiskVerdict(3, L("\(sub) of the unit \(unit) may cut the way into the machine.", "\(sub) unit \(unit) có thể cắt đường vào máy."))
+                    return RiskVerdict(3, L("\(sub) of the unit \(unit) may cut the way into the machine.", "\(sub) unit \(unit) có thể làm mất đường truy cập vào máy."))
                 }
             }
         }
 
         if name == "kill" && argv.contains("-9") && (argv.contains("-1") || argv.contains("1")) {
-            return RiskVerdict(3, L("kill -9 on PID 1 or every process brings the system down.", "kill -9 vào PID 1 hoặc toàn bộ tiến trình sẽ hạ hệ thống."))
+            return RiskVerdict(3, L("kill -9 on PID 1 or every process brings the system down.", "kill -9 vào PID 1 hoặc toàn bộ tiến trình sẽ làm sập hệ thống."))
         }
         if name == "killall" && argv.contains("-9") && argv.contains("-u") {
-            return RiskVerdict(3, L("Kills every process of a user.", "Giết mọi tiến trình của một user."))
+            return RiskVerdict(3, L("Kills every process of a user.", "Buộc dừng mọi tiến trình của một user."))
         }
         if name == "pkill" {
             if argv.contains("-9") && argv.contains("-f") && argv.contains(".") {
                 return RiskVerdict(3, L("pkill -9 -f . matches every process.", "pkill -9 -f . khớp mọi tiến trình."))
             }
             if argv.contains(where: { RiskEngine.sshd.test($0) }) {
-                return RiskVerdict(3, L("Killing sshd cuts remote access to the machine.", "Giết sshd sẽ cắt đường vào máy từ xa."))
+                return RiskVerdict(3, L("Killing sshd cuts remote access to the machine.", "Buộc dừng sshd sẽ làm mất đường truy cập máy từ xa."))
             }
         }
 
@@ -2256,7 +2256,7 @@ private final class RiskEngine {
         let shortValue = RiskEngine.httpFlags[tool]?.shortValue ?? []
 
         func method(_ m: String) -> String { L("uses the method \(m)", "dùng method \(m)") }
-        func body(_ f: String) -> String { L("sends a body through the flag \(f)", "gửi body qua cờ \(f)") }
+        func body(_ f: String) -> String { L("sends a body through the flag \(f)", "gửi body qua tuỳ chọn \(f)") }
         let unknown = L("(unknown)", "(không rõ)")
 
         var i = 0
@@ -2402,7 +2402,7 @@ private final class RiskEngine {
                 let eq = a.jsIndexOf("=")
                 let flag = eq == -1 ? a : a.jsSlice(0, eq)
                 if flags.rerouteLong.contains(flag) {
-                    return L("the flag \(flag) changes the real target or loads the URL from elsewhere", "cờ \(flag) đổi đích thật hoặc nạp URL từ chỗ khác")
+                    return L("the flag \(flag) changes the real target or loads the URL from elsewhere", "tuỳ chọn \(flag) đổi đích thật hoặc nạp URL từ chỗ khác")
                 }
                 let glued: String? = eq == -1 ? nil : a.jsSlice(eq + 1)
                 if flags.urlFlags.contains(flag) {
@@ -2423,7 +2423,7 @@ private final class RiskEngine {
                     let c = u[j]
                     if flags.rerouteShort.contains(c) {
                         let f = "-" + jsString([c])
-                        return L("the flag \(f) changes the real target or loads the URL from elsewhere", "cờ \(f) đổi đích thật hoặc nạp URL từ chỗ khác")
+                        return L("the flag \(f) changes the real target or loads the URL from elsewhere", "tuỳ chọn \(f) đổi đích thật hoặc nạp URL từ chỗ khác")
                     }
                     if flags.shortValue.contains(c) {
                         if j == u.count - 1 { i += 1 }

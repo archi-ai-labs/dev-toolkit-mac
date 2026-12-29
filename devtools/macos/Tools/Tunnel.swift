@@ -562,7 +562,7 @@ final class Tunnel {
         guard let file, (response as? HTTPURLResponse)?.statusCode == 200 else { return L("GitHub did not send cloudflared.", "GitHub không trả về cloudflared.") }
         guard let data = try? Data(contentsOf: file), data.count == size,
               SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == sha256 else {
-            return L("The download does not match the pinned SHA-256: not installed.", "File tải về không khớp SHA-256 đã ghim nên không cài.")
+            return L("The download does not match the pinned SHA-256: not installed.", "File tải về không khớp SHA-256 định trước nên không cài.")
         }
         let fm = FileManager.default
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)

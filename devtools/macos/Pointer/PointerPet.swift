@@ -49,9 +49,9 @@ import AppKit
         self.watch = watch
         watch.lost = { [weak self] in
             guard let self else { return }
-            self.giveBack(); self.problem = L("What gives the pointer back after a crash stopped, so it was switched off.", "Phần canh trả chuột không chạy được nên đã tắt."); self.onChange()
+            self.giveBack(); self.problem = L("What gives the pointer back after a crash stopped, so it was switched off.", "Phần theo dõi để trả lại chuột không chạy được nên đã tắt."); self.onChange()
         }
-        guard watch.start() else { giveBack(); problem = L("What gives the pointer back after a crash does not start, so nothing was changed.", "Phần canh trả chuột không chạy được nên không đổi gì."); return }
+        guard watch.start() else { giveBack(); problem = L("What gives the pointer back after a crash does not start, so nothing was changed.", "Phần theo dõi để trả lại chuột không chạy được nên không đổi gì."); return }
         do { try keeper.apply(PointerArt.set()) } catch { let why = words(error); giveBack(); problem = problem ?? why; return }
         on = true; problem = nil
         showStage(); look()

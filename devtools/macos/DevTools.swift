@@ -1779,7 +1779,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if w.awdlBack { add(L("AWDL is back on. Turn It Off…", "AWDL đã bật lại. Tắt đi…"), #selector(workAwdlOff)) }
         if w.lockOnce { add("⚠︎ " + L("Lock once (⌃⌘Q) to bring automatic lock back", "Khoá máy một lần (⌃⌘Q) để tự khoá chạy lại"), nil) }
         if w.stillLocks { add(L("This Mac Still Locks by Itself…", "Máy vẫn tự khoá…"), #selector(openWorkSettings)) }
-        if w.lockStopped { add("⚠︎ " + L("No automatic lock. Lock by hand: ⌃⌘Q", "Máy không tự khoá. Khoá tay: ⌃⌘Q"), nil) }
+        if w.lockStopped { add("⚠︎ " + L("No automatic lock. Lock by hand: ⌃⌘Q", "Máy không tự khoá. Khoá bằng tay: ⌃⌘Q"), nil) }
         if w.isRemote { add("⚠︎ " + L("Do not put the Mac in a bag.", "Đừng cho máy vào túi."), nil) }
         sub.addItem(.separator())
         add(L("Settings…", "Cài đặt…"), #selector(openWorkSettings))
