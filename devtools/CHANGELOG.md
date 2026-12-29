@@ -69,6 +69,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   saved with it are kept.
 - **Edit and Remove are in a right click on a command**, and under “…” on the opened one, instead of buttons that came with the pointer.
 
+### Fixed
+
+- **⌘Q no longer makes Dev Buddy disappear.** It shuts the window or panel in front and the app stays in the menu bar. To quit, choose
+  “Quit Dev Buddy” in the menu of the menu bar icon or in Settings. Why the app ended is kept in `quit.log` in its data folder.
+
 ## [1.36.0] — 2026-12-29
 
 One card after a copy when you work on another Mac through Screen Sharing, and less work for the processor.

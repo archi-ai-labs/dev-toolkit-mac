@@ -140,6 +140,9 @@ suite "$tmp/run-flick-tests" -- -target $app_target "$here"/Lang.swift "$here"/C
 # Mac Health rules (Health/HealthModel.swift, HealthRules.swift) and the SMART parser: made-up samples, no live system.
 suite "$tmp/run-health-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthSuggest.swift "$here"/Health/HealthStore.swift "$here"/Health/HealthNative.swift "$here/Tests/Health/main.swift"
 
+# ⌘Q never ends the app, and every ending leaves a line (Tools/Quit.swift).
+suite "$tmp/run-quit-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Tools/Quit.swift "$here/Tests/Quit/main.swift"
+
 # Work mode (Tools/WorkMode.swift): display mode picking, saved values, root commands; made-up modes, no root, no display change.
 suite "$tmp/run-work-tests" -- -target $app_target "$here"/Tools/WorkMode.swift "$here/Tests/WorkMode/main.swift"
 

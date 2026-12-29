@@ -76,6 +76,7 @@ enum AppControl {
                 guard stopped else { return failed() }
                 if login { try? SMAppService.mainApp.unregister() }
                 if removing { return remove(failed: failed) }
+                (NSApp.delegate as? AppDelegate)?.quitting = .off
                 NSApp.terminate(nil)
             }
         }
@@ -99,6 +100,7 @@ enum AppControl {
                 UserDefaults.standard.removeObject(forKey: setupSeenKey)
                 exec("/usr/bin/tccutil", ["reset", "Accessibility", Bundle.main.bundleIdentifier ?? "local.devtools.menubar"])
                 exec("/usr/bin/tccutil", ["reset", "ScreenCapture", Bundle.main.bundleIdentifier ?? "local.devtools.menubar"])
+                (NSApp.delegate as? AppDelegate)?.quitting = .off
                 NSApp.terminate(nil)
             }
         }
@@ -291,7 +293,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             }
             return
         }
-        if body["quit"] != nil { replyHandler([:] as [String: Any], nil); NSApp.terminate(nil); return }
+        if body["quit"] != nil { replyHandler([:] as [String: Any], nil); (NSApp.delegate as? AppDelegate)?.quitting = .settings; NSApp.terminate(nil); return }
         if body["off"] != nil { AppControl.turnOff { reply(error: "off") }; return }
         if body["remove"] != nil { AppControl.turnOff(removing: true) { reply(error: "off") }; return }
         if let id = body["show"] as? String { AppControl.reveal(id); return reply() }
