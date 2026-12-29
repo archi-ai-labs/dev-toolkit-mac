@@ -10755,7 +10755,7 @@ function usagePaint(u) {
     </div>
     <div class="us-sec"><h3>${esc(L('Per day', 'Theo ngày'))}</h3>${usChart(u.daily)}</div>
     <div class="us-grid">
-      <div class="us-sec"><h3>${esc(L('What happens to the pill', 'Nút giải mã sau khi hiện'))}</h3>
+      <div class="us-sec"><h3>${esc(L('What happens to the pill', 'Chuyện gì xảy ra với nút giải mã'))}</h3>
         <p class="help">${esc(L(`Shows ${usDur(b.latencyP50)} after the selection (median) and stays ${usDur(b.dwellP50)}.`, `Hiện sau khi bôi đen ${usDur(b.latencyP50)} (trung vị), ở lại ${usDur(b.dwellP50)}.`))}</p>
         ${usBars(outcomes, usLabel, b.shown)}</div>
       <div class="us-sec"><h3>${esc(L('How long Dev Buddy stays open', 'Dev Buddy mở bao lâu'))}</h3>${usBars(p.dwellHist.map(r => ({ key: r.label, n: r.n })), k => k, 0, true)}</div>
@@ -10766,7 +10766,7 @@ function usagePaint(u) {
         <p class="help">${esc(L('A single press that never became a double may mean the double tap is hard to hit.', 'Bấm một lần mà không thành bấm đúp có thể là do bấm đúp khó.'))}</p>
         ${usBars([{ key: 'double', n: h.translateDouble }, { key: 'single', n: h.translateSingle }].filter(r => r.n), k => k === 'double' ? L('Double (opened)', 'Bấm đúp (mở panel)') : L('Single only', 'Chỉ một lần'))}</div>
       <div class="us-sec"><h3>${esc(L('Card after ⌘C', 'Thẻ sau ⌘C'))}</h3>
-        <p class="help">${esc(L(`Kept quiet ${nInt(c.quiet)} times where it is usually closed.`, `Tự không hiện ${nInt(c.quiet)} lần ở nơi hay bị đóng.`))}</p>${copyRows(c.kinds, copyKind)}</div>
+        <p class="help">${esc(L(`Kept quiet ${nInt(c.quiet)} times where it is usually closed.`, `Đã không hiện ${nInt(c.quiet)} lần ở nơi hay bị đóng.`))}</p>${copyRows(c.kinds, copyKind)}</div>
       <div class="us-sec"><h3>${esc(L('Card after ⌘C, per app', 'Thẻ sau ⌘C, theo app'))}</h3>${copyRows(c.apps, k => k)}</div>
       <div class="us-sec"><h3>${esc(L('Shortcut presses', 'Lần bấm phím tắt'))}</h3>${usBars([['clip', h.clip], ['translate', h.translateDouble], ['open', h.open], ['speak', h.speak], ['send', h.send], ['palette', h.palette], ['terminal', h.terminal || 0]].map(([key, n]) => ({ key, n })), hot, 0, true)}</div>
       <div class="us-sec"><h3>${esc(L('⌘⇧V panel', 'Bảng ⌘⇧V'))}</h3>${usBars(h.clipOutcomes, usLabel)}</div>
@@ -11192,7 +11192,7 @@ function permPaint() {
   const word = p => p.state === 'on' ? ['on', '✓', L('Granted', 'Đã cấp')]
     : p.id === 'keys' ? ['need', '!', L('Locked', 'Đang khoá')]
     // Accessibility and Screen Recording have no "no" button: off there only means not switched on yet.
-    : lacks(p) ? ['need', '!', p.few ? L('A few apps only', 'Mới cấp vài app') : p.state === 'off' && !['accessibility', 'screen'].includes(p.id) ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')]
+    : lacks(p) ? ['need', '!', p.few ? L('A few apps only', 'Chỉ vài app') : p.state === 'off' && !['accessibility', 'screen'].includes(p.id) ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')]
     : p.state === 'off' ? ['', '✕', L('Refused', 'Đã từ chối')] : ['', '◷', L('Asked on first use', 'Hỏi khi dùng')];
   const line = p => !p.uses.length ? L('No feature uses it now', 'Chưa tính năng nào đang dùng')
     : (p.state === 'off' || lacks(p) ? L('Not working: ', 'Chưa chạy được: ') : L('Used by: ', 'Dùng cho: ')) + p.uses.join(', ');
@@ -12129,7 +12129,7 @@ const HOME = {
       : `<p class="hm-none">${esc(L('Nothing copied yet', 'Chưa chép gì'))}</p>` } },
   sky: { name: () => L('Sky today', 'Trời hôm nay'), icon: 'i-cloud', sizes: 'w', here: () => !!appCtl(), html: cnSky },
   rest: { name: () => L('Time for a break', 'Đến lúc nghỉ'), icon: 'i-clock', sizes: 'w', here: () => !!nowBridge(), html: cnRest },
-  hands: { name: () => L('A helping hand', 'Buddy giúp một tay'), icon: 'i-check', sizes: 'w', here: () => !!appCtl(), html: cnHands },
+  hands: { name: () => L('A helping hand', 'Buddy giúp bạn'), icon: 'i-check', sizes: 'w', here: () => !!appCtl(), html: cnHands },
 };
 function homeRead() {
   let v; try { v = JSON.parse(LS.get('dt.home', '')) } catch {}
