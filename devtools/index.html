@@ -5439,19 +5439,19 @@ function hlMetrics(x) {
         what: [w != null && w > .1 && (b.amperageMA < 0 ? L(`Drawing ${hlN(w)} W from the battery.`, `Đang lấy ${hlN(w)} W từ pin.`) : L(`Taking in ${hlN(w)} W.`, `Đang nạp ${hlN(w)} W.`)),
                b.adapterW && L(`Charger: ${b.adapterW} W.`, `Bộ sạc: ${b.adapterW} W.`),
                b.voltageMV && L(`Voltage ${hlN(b.voltageMV / 1000, 2)} V.`, `Điện áp ${hlN(b.voltageMV / 1000, 2)} V.`)].filter(Boolean).join(' ') || L('The charge at this reading.', 'Mức pin lúc đo.'),
-        normal: L('Changes all day; it says nothing about the battery health.', 'Đổi liên tục trong ngày; không nói lên độ chai của pin.') });
+        normal: L('Changes all day; it says nothing about the battery health.', 'Thay đổi liên tục trong ngày; không nói lên độ chai của pin.') });
     }
     if (b.tempC != null) m({ id: 'btemp', group: 'bat', uses: ['personal', 'server'], name: L('Battery temperature', 'Nhiệt độ pin'), value: `${hlN(b.tempC)} °C`,
       lv: hlLevel(t, 'bat.temp', b.tempC),
-      what: L('Heat wears a battery faster than use does.', 'Nóng làm pin mòn nhanh hơn cả việc dùng.'),
+      what: L('Heat wears a battery faster than use does.', 'Nhiệt làm pin chai nhanh hơn cả việc sử dụng.'),
       normal: L(`Under ${t.batteryTempC} °C; around 30–35 °C in normal use.`, `Dưới ${t.batteryTempC} °C; dùng bình thường khoảng 30–35 °C.`),
-      hint: L('Find what heats it and give it air.', 'Tìm app làm nóng máy, để máy thoáng.'),
-      fix: [L('Put the Mac on a hard surface with the vents clear, not on a bed or blanket.', 'Kê máy trên mặt cứng, thoáng khe tản nhiệt, không đặt trên chăn đệm.'),
+      hint: L('Find what heats it and give it air.', 'Tìm nguyên nhân làm nóng máy, để máy thoáng.'),
+      fix: [L('Put the Mac on a hard surface with the vents clear, not on a bed or blanket.', 'Đặt máy trên mặt phẳng cứng, không che khe tản nhiệt, không để trên giường hay chăn.'),
             L('Find what is using the CPU and quit it.', 'Tìm app đang chiếm CPU và tắt nó.'), L('Avoid heavy work while charging.', 'Tránh vừa sạc vừa chạy nặng.')], act: HL_ACT.activity() });
     if (d.batteryDropPerMonth != null) {
       const drop = d.batteryDropPerMonth, toLimit = b.maxCapacity != null && drop > 0 ? (b.maxCapacity - t.batteryCapacityPercent) / drop : null;
-      m({ id: 'drop', group: 'bat', uses: [], name: L('Capacity lost per month', 'Dung lượng mất mỗi tháng'), value: `${hlN(drop)}%`, lv: 'info',
-        what: toLimit > 0 ? L(`At this pace it reaches ${t.batteryCapacityPercent}% in about ${hlSpan(toLimit * 30.4)}.`, `Theo tốc độ này, khoảng ${hlSpan(toLimit * 30.4)} nữa thì xuống ${t.batteryCapacityPercent}%.`)
+      m({ id: 'drop', group: 'bat', uses: [], name: L('Capacity lost per month', 'Dung lượng giảm mỗi tháng'), value: `${hlN(drop)}%`, lv: 'info',
+        what: toLimit > 0 ? L(`At this pace it reaches ${t.batteryCapacityPercent}% in about ${hlSpan(toLimit * 30.4)}.`, `Với tốc độ này, khoảng ${hlSpan(toLimit * 30.4)} nữa pin sẽ còn ${t.batteryCapacityPercent}%.`)
           : L('From the readings of the last weeks.', 'Tính từ các lần đo mấy tuần qua.'),
         normal: L('The lower the better.', 'Càng thấp càng tốt.') });
     }
@@ -5459,17 +5459,17 @@ function hlMetrics(x) {
     m({ id: 'limit', group: 'bat', uses: ['personal', 'server'], name: L('Charge limit', 'Giới hạn sạc'),
       value: unknown ? L('Unknown', 'Chưa đọc được') : lim != null ? `${lim}%` : L('Not set', 'Chưa đặt'),
       lv: lim != null && lim <= capAt ? 'ok' : server && b.onAC ? 'warn' : 'info',
-      what: L('The highest charge the Mac allows, so the battery does not sit at 100%.', 'Mức sạc cao nhất máy cho phép, để pin không nằm ở 100% lâu.'),
-      normal: server ? L('50–80% for a Mac plugged in all the time: at 100% the battery swells.', '50–80% với máy cắm sạc suốt ngày: để 100% lâu pin dễ phồng.')
+      what: L('The highest charge the Mac allows, so the battery does not sit at 100%.', 'Mức sạc cao nhất máy cho phép, để pin không ở mức 100% quá lâu.'),
+      normal: server ? L('50–80% for a Mac plugged in all the time: at 100% the battery swells.', '50–80% với máy cắm sạc liên tục: giữ ở 100% lâu thì pin dễ bị phồng.')
                      : L('Optimised charging on, or a limit of about 80%.', 'Bật Sạc pin tối ưu, hoặc giới hạn khoảng 80%.'),
       hint: L('Set it to 80%.', 'Đặt về 80%.'),
       fix: [L('System Settings › Battery › Charge Limit: 80%.', 'Cài đặt hệ thống › Pin › Giới hạn sạc: 80%.')],
       act: HL_ACT.battery() });
   }
   if (z) {
-    m({ id: 'worn', group: 'ssd', uses: ['personal'], name: L('SSD wear', 'SSD đã mòn'), value: `${z.percentUsed}%`, lv: z.percentUsed >= 80 ? 'warn' : 'ok',
+    m({ id: 'worn', group: 'ssd', uses: ['personal'], name: L('SSD wear', 'Độ mòn SSD'), value: `${z.percentUsed}%`, lv: z.percentUsed >= 80 ? 'warn' : 'ok',
       what: L('Share of the write endurance the maker promises that is used up.', 'Phần độ bền ghi nhà sản xuất cam kết đã dùng hết.'),
-      normal: L('Under 10% reads as almost new. 100% is the promise running out, not the SSD failing.', 'Dưới 10% coi như còn mới. 100% là hết mốc cam kết, chưa phải SSD hỏng.'),
+      normal: L('Under 10% reads as almost new. 100% is the promise running out, not the SSD failing.', 'Dưới 10% coi như còn mới. 100% là hết mức cam kết, chưa phải là SSD đã hỏng.'),
       fix: [L('Back up with Time Machine regularly.', 'Sao lưu Time Machine đều đặn.'), L('Write less: find the apps that write most.', 'Giảm ghi: tìm app ghi nhiều nhất.')], act: HL_ACT.writers() });
     m({ id: 'spare', group: 'ssd', uses: [], name: L('Spare blocks', 'Khối dự phòng'), value: `${z.spare}%`, lv: z.spare < 100 ? 'warn' : 'ok',
       what: L('Blocks kept to replace worn ones.', 'Khối để thay cho khối bị mòn.'),
@@ -5479,11 +5479,11 @@ function hlMetrics(x) {
       what: L('Data the SSD could not read back correctly.', 'Dữ liệu SSD không đọc lại được đúng.'),
       normal: L('Always 0.', 'Luôn là 0.'),
       fix: [L('Back up now, before anything else.', 'Sao lưu ngay, trước mọi việc khác.'), L('Take the Mac to Apple: the SSD is soldered to the board.', 'Mang máy tới Apple: SSD hàn trên bo mạch.')] });
-    if (z.criticalWarning != null) m({ id: 'critical', group: 'ssd', uses: [], name: L('SSD warning flag', 'Cờ cảnh báo SSD'), value: z.criticalWarning ? `0x${z.criticalWarning.toString(16)}` : L('None', 'Không có'), lv: z.criticalWarning ? 'bad' : 'ok',
-      what: L('The SSD raises it for low spare, heat, read-only mode or failing memory.', 'SSD tự bật cờ này khi hết khối dự phòng, quá nóng, chuyển sang chỉ đọc hoặc bộ nhớ hỏng.'),
+    if (z.criticalWarning != null) m({ id: 'critical', group: 'ssd', uses: [], name: L('SSD warning flag', 'Cảnh báo từ SSD'), value: z.criticalWarning ? `0x${z.criticalWarning.toString(16)}` : L('None', 'Không có'), lv: z.criticalWarning ? 'bad' : 'ok',
+      what: L('The SSD raises it for low spare, heat, read-only mode or failing memory.', 'SSD tự báo khi hết khối dự phòng, quá nóng, chuyển sang chỉ đọc hoặc bộ nhớ hỏng.'),
       normal: L('None (0).', 'Không có (0).'),
       fix: [L('Back up now.', 'Sao lưu ngay.'), L('Take the Mac to Apple to check the SSD.', 'Mang máy tới Apple kiểm tra SSD.')] });
-    if (z.errorLogEntries != null) m({ id: 'errlog', group: 'ssd', uses: [], name: L('Error log entries', 'Mục nhật ký lỗi'), value: hlN(z.errorLogEntries, 0), lv: z.errorLogEntries > 0 ? 'warn' : 'ok',
+    if (z.errorLogEntries != null) m({ id: 'errlog', group: 'ssd', uses: [], name: L('Error log entries', 'Số lỗi trong nhật ký'), value: hlN(z.errorLogEntries, 0), lv: z.errorLogEntries > 0 ? 'warn' : 'ok',
       what: L('Errors the SSD controller logged, including ones it recovered from.', 'Lỗi bộ điều khiển SSD đã ghi lại, kể cả lỗi tự khắc phục được.'),
       normal: L('0, or a number that does not grow.', '0, hoặc một số không tăng thêm.'),
       fix: [L('Watch whether it grows over the next readings.', 'Theo dõi xem số này có tăng qua các lần đo.'), L('If it grows: back up and have the SSD checked.', 'Nếu tăng: sao lưu và mang SSD đi kiểm tra.')] });
@@ -5497,7 +5497,7 @@ function hlMetrics(x) {
       ref: perHour != null ? L(`${hlGB(perHour)} per powered-on hour, against ≈ ${HL_REF.gbPerHour} GB for everyday use (an estimate: about ${HL_REF.gbPerDay} GB over an 8-hour day).`,
                                `${hlGB(perHour)} mỗi giờ máy bật, so với ≈ ${hlN(HL_REF.gbPerHour)} GB khi dùng phổ thông (ước lượng chung: khoảng ${HL_REF.gbPerDay} GB cho một ngày 8 giờ).`) : '',
       what: L('Total written since new.', 'Tổng đã ghi từ lúc mới.'),
-      normal: L('Wear follows what is written.', 'Độ mòn đi theo lượng ghi.') });
+      normal: L('Wear follows what is written.', 'Ghi càng nhiều, SSD càng mòn.') });
     const usualMonth = ratedGB ? HL_REF.gbPerDay * 30 / ratedGB * 100 : null;   // % a month at everyday writing
     if (d.wear30d) m({ id: 'wear30', group: 'ssd', uses: [], name: L('Wear in the last 30 days', 'Mòn thêm 30 ngày qua'), value: `+${d.wear30d.delta}%`, lv: 'info',
       // No ratio: the SSD counts wear in whole percents, so one month's +1% would read as a huge multiple.
@@ -5524,14 +5524,14 @@ function hlMetrics(x) {
       what: (life.byWrites ? L('If you keep writing as much as now.', 'Nếu vẫn ghi nhiều như hiện nay.') : L('From its wear since new.', 'Tính theo độ mòn từ lúc mới.'))
         + (life.short ? L(' Under a week of readings so far, so this can still move a lot.', ' Mới đo chưa đủ một tuần nên số này còn thay đổi nhiều.') : '')
         + L(' An estimate: the SSD reports wear in whole percents.', ' Đây là ước lượng: SSD chỉ báo độ mòn theo từng 1%.'),
-      normal: L('Several years. The SSD is soldered: when it wears out, the board is replaced.', 'Vài năm trở lên. SSD hàn trên bo: mòn hết là thay cả bo.'),
+      normal: L('Several years. The SSD is soldered: when it wears out, the board is replaced.', 'Vài năm trở lên. SSD hàn trên bo mạch: mòn hết là thay cả bo.'),
       fix: [L('Write less: find the apps that write most.', 'Giảm ghi: tìm app ghi nhiều nhất.'), L('Move heavy writes to an external disk.', 'Chuyển phần ghi nặng sang ổ ngoài.')], act: HL_ACT.writers() });
     // What the write rate means if it carries on. 1% of wear ≈ bytes written so far ÷ Percentage Used: this disk's
     // own figure, so an estimate (ước lượng), not the maker's rating.
     const perPct = hlPerPct(z);
     if (perPct) m({ id: 'wearpace', group: 'ssd', uses: [], name: L('1% of wear', '1% mòn'), value: L(`≈ ${hlN(perPct / 1e12, 1)} TB written`, `≈ ${hlN(perPct / 1e12, 1)} TB ghi`), lv: 'info',
       chip: life?.byWrites ? hlTxt(L(`+1% in ≈ ${hlSpan(life.pctDays)}`, `+1% sau ≈ ${hlSpan(life.pctDays)}`)) : null,
-      what: L('How much this SSD writes for each 1% of wear, from what it wrote so far. The steps are under “SSD life left”.', 'SSD này ghi chừng đó thì mòn thêm 1%, tính từ lượng đã ghi tới nay. Các bước tính nằm ở mục “SSD còn dùng được”.'),
+      what: L('How much this SSD writes for each 1% of wear, from what it wrote so far. The steps are under “SSD life left”.', 'Lượng dữ liệu SSD này ghi cho mỗi 1% độ mòn, tính từ lượng đã ghi đến nay. Các bước tính nằm ở mục “SSD còn dùng được”.'),
       normal: L('Only to know.', 'Chỉ để biết.') });
     if (z.unsafeShutdowns != null) m({ id: 'unsafe', group: 'ssd', uses: ['server'], name: L('Unsafe shutdowns', 'Tắt máy đột ngột'), value: hlN(z.unsafeShutdowns, 0), lv: 'info',
       chip: z.powerCycles > 0 ? hlTxt(L(`${hlN(z.unsafeShutdowns / z.powerCycles * 100, 0)}% of starts`, `${hlN(z.unsafeShutdowns / z.powerCycles * 100, 0)}% số lần bật`)) : null,
@@ -5547,12 +5547,12 @@ function hlMetrics(x) {
   const now = SYS.last, ramLv = now ? memLv(now) : 'info';
   m({ id: 'ram', group: 'mem', uses: [], name: 'RAM', value: now ? L(`${pct(now.ram.percent)} of ${hlGB(s.ramTotal / GIB, 0)} in use`, `đã dùng ${pct(now.ram.percent)} của ${hlGB(s.ramTotal / GIB, 0)}`) : hlGB(s.ramTotal / GIB, 0), lv: ramLv === 'ok' ? 'info' : ramLv,
     chip: now?.pressure ? hlTxt(`macOS: ${LV[levelOf('pressure', now)].toLowerCase()}`) : null,
-    what: L('Apps, macOS and compressed memory, as on the System page.', 'Gồm ứng dụng, macOS và phần nén, như ở trang Hệ thống.')
+    what: L('Apps, macOS and compressed memory, as on the System page.', 'Gồm ứng dụng, macOS và bộ nhớ đã nén, như ở trang Hệ thống.')
       + (s.memFreePercent != null ? L(` macOS can still use ${s.memFreePercent}% right away: that also counts memory it can take back.`, ` macOS vẫn dùng được ngay ${s.memFreePercent}%: số này tính cả phần nó lấy lại được.`) : ''),
     normal: L(`Under ${t.memoryUsedPercent}%, and macOS says normal.`, `Dưới ${t.memoryUsedPercent}% và macOS đánh giá bình thường.`),
     fix: [L('Quit the app that uses most memory.', 'Tắt app tốn bộ nhớ nhất.')], act: HL_ACT.ram() });
   m({ id: 'swap', group: 'mem', uses: ['server'], name: 'Swap', value: s.swapTotal ? `${hlN(swapGB)} / ${hlGB(s.swapTotal / GIB)}` : hlGB(swapGB), lv: hlLevel(t, 'swap.used', swapGB),
-    what: L('Memory that did not fit in RAM, kept on the SSD.', 'Phần bộ nhớ không vừa RAM, đẩy xuống SSD.'),
+    what: L('Memory that did not fit in RAM, kept on the SSD.', 'Phần bộ nhớ không đủ chỗ trong RAM, được lưu trên SSD.'),
     normal: L(`Under ${t.swapUsedGB} GB.`, `Dưới ${t.swapUsedGB} GB.`),
     hint: L('Quit the app that uses most memory.', 'Tắt app tốn bộ nhớ nhất.'),
     fix: [L('Quit the app that uses most memory (Activity Monitor › Memory).', 'Tắt app tốn bộ nhớ nhất (Activity Monitor › Bộ nhớ).'), L('Restart the Mac to clear swap.', 'Khởi động lại máy để xoá swap.')], act: HL_ACT.activity() });
@@ -5564,12 +5564,12 @@ function hlMetrics(x) {
   // If swap-out carries on at this pace: the last 24 h, else the average since the restart.
   const swapDay = d.swapOutPerDay != null ? d.swapOutPerDay * GIB : s.swapouts / Math.max(upDays, 1 / 24);
   const wearPct = hlPerPct(z);
-  if (swapDay > 0) m({ id: 'swappace', group: 'mem', uses: [], name: L('At this pace', 'Nhịp độ này'),
+  if (swapDay > 0) m({ id: 'swappace', group: 'mem', uses: [], name: L('At this pace', 'Theo đà này'),
     value: L(`1 TB in ≈ ${hlSpan(1e12 / swapDay)}`, `1 TB sau ≈ ${hlSpan(1e12 / swapDay)}`), lv: 'info',
     chip: wearPct ? hlTxt(L(`+1% SSD wear in ≈ ${hlSpan(wearPct / swapDay)}`, `SSD mòn thêm 1% sau ≈ ${hlSpan(wearPct / swapDay)}`)) : null,
     what: L(`${hlGB(swapDay / GIB, 0)} a day${d.swapOutPerDay == null ? ' (average since restart)' : ''}. Swap writes straight to the SSD: it wears it (soldered: a worn SSD means a new board) and slows apps.`,
-            `${hlGB(swapDay / GIB, 0)} mỗi ngày${d.swapOutPerDay == null ? ' (trung bình từ lần khởi động)' : ''}. Swap ghi thẳng xuống SSD: làm SSD mòn (hàn trên bo, hỏng là thay cả bo) và làm app chậm.`),
-    normal: L('Swapping now and then is fine; tens of GB a day for days is not.', 'Thỉnh thoảng swap không sao; vài chục GB mỗi ngày kéo dài nhiều ngày thì nên giảm.'),
+            `${hlGB(swapDay / GIB, 0)} mỗi ngày${d.swapOutPerDay == null ? ' (trung bình từ lần khởi động lại)' : ''}. Swap ghi thẳng xuống SSD: làm SSD mòn (SSD hàn trên bo mạch, mòn hết là phải thay cả bo) và làm app chạy chậm.`),
+    normal: L('Swapping now and then is fine; tens of GB a day for days is not.', 'Thỉnh thoảng có swap thì không sao; vài chục GB mỗi ngày, kéo dài nhiều ngày, thì không ổn.'),
     fix: [L('Give Docker less memory.', 'Giảm RAM cấp cho Docker.'), L('Quit heavy apps and tabs.', 'Đóng app và tab nặng.'), L('Restart every few days.', 'Khởi động lại vài ngày một lần.')] });
   if (s.swapins > 0 || s.swapouts > 0) m({ id: 'swapboot', group: 'mem', uses: [], name: L('Swap since restart', 'Swap từ lần khởi động'), value: `↓ ${hlGB(s.swapouts / GIB, 0)} · ↑ ${hlGB(s.swapins / GIB, 0)}`, lv: 'info',
     chip: s.ramTotal > 0 ? hlTxt(L(`↓ ${hlN(s.swapouts / s.ramTotal, 1)}× the RAM`, `↓ bằng ${hlN(s.swapouts / s.ramTotal, 1)} lần RAM`)) : null,
@@ -5607,7 +5607,7 @@ const hlChip = mt => {
 function hlWatchPaint(x) {
   const items = HL_METRICS.filter(mt => mt.uses.includes(HL_USE) || hlOff(mt));
   const offN = items.filter(hlOff).length, box = $('#hlWatchBox');
-  $('#hlWatchT').textContent = HL_USE === 'server' ? L('Watched on a 24/7 server', 'Theo dõi khi chạy 24/7') : L('Watched to keep its value', 'Theo dõi để giữ giá');
+  $('#hlWatchT').textContent = HL_USE === 'server' ? L('Watched on a 24/7 server', 'Theo dõi khi chạy 24/7') : L('Watched to keep its value', 'Theo dõi để giữ giá máy');
   $('#hlWatchN').textContent = offN ? L(`${offN} of ${items.length} to look at`, `${offN}/${items.length} mục cần chú ý`) : L(`${items.length} ${plural(items.length, 'reading')}, all fine`, `${items.length} mục, đều ổn`);
   // Opens by itself when something is off, and only when that changes, so a fold made by hand stays.
   if (box.dataset.off !== String(offN)) { box.dataset.off = offN; box.open = offN > 0 }
@@ -5938,14 +5938,14 @@ async function limSuggest(how) {
 function limAsk() {
   const d = LIM.data, ai = d.ai, enough = d.known > 0, box = $('#limDlg');
   const acts = b => `<div class="ai-dlg-acts">${b}</div>`, cancel = limBtn('close', L('Cancel', 'Huỷ'));
-  box.innerHTML = !enough ? `<h2 id="limDlgT">${L('Not enough history yet', 'Chưa đủ lịch sử')}</h2><p>${L(`This Mac has ${d.days} full ${plural(d.days, 'day')} of readings. Suggestions follow its own habits, so they need ${d.need}. Until then the limits stay as they are.`, `Máy mới có ${d.days} ngày đủ số đo. Gợi ý dựa trên thói quen của chính máy này nên cần ${d.need} ngày. Trước đó ngưỡng giữ nguyên.`)}</p>${acts(limBtn('close', L('Close', 'Đóng'), { pri: true }))}`
+  box.innerHTML = !enough ? `<h2 id="limDlgT">${L('Not enough history yet', 'Chưa đủ lịch sử')}</h2><p>${L(`This Mac has ${d.days} full ${plural(d.days, 'day')} of readings. Suggestions follow its own habits, so they need ${d.need}. Until then the limits stay as they are.`, `Máy hiện mới có ${d.days} ngày đủ kết quả đo. Gợi ý dựa trên thói quen của chính máy này nên cần ${d.need} ngày. Trước đó, ngưỡng được giữ nguyên.`)}</p>${acts(limBtn('close', L('Close', 'Đóng'), { pri: true }))}`
     : !ai.ok ? `<h2 id="limDlgT">${L('No AI chosen yet', 'Chưa chọn AI')}</h2><p>${L('This Mac can still suggest limits from its own readings, by a simple sum. Nothing is sent. To use an AI, choose one with /ai in the buddy’s chat.', 'Máy vẫn tự gợi ý được từ lịch sử của chính nó, bằng phép tính đơn giản. Không gửi gì đi. Muốn dùng AI thì gõ /ai trong khung chat của buddy.')}</p>${acts(cancel + limBtn('here', L('Work it out here', 'Tính trên máy này'), { pri: true }))}`
     : `<h2 id="limDlgT">${L('Suggest limits for this Mac', 'Gợi ý ngưỡng cho máy này')}</h2>
       <div class="lim-who">${limIc(ai.local ? 'chip' : 'spark')}<span>${esc(ai.name)}<small>${ai.local ? L('On this Mac, nothing leaves it', 'Chạy trên máy này, không gửi đi đâu') : L(`${esc(ai.company)}, over the internet`, `${esc(ai.company)}, gửi qua mạng`)}</small></span></div>
       <dl><dt>${L('Based on', 'Dựa trên')}</dt><dd>${L(`<b>${d.days} days</b> of this Mac's own readings`, `<b>${d.days} ngày</b> số đo của chính máy này`)}</dd>
       <dt>${ai.local ? L('It reads', 'AI đọc') : L('Sent', 'Gửi đi')}</dt><dd>${L(`${d.known} measures: now, low, usual, high, days over, limits. RAM size, how the Mac is used.`, `${d.known} chỉ số: hiện tại, thấp, thường, cao, số ngày vượt, ngưỡng. Dung lượng RAM, cách dùng máy.`)}</dd>
       <dt>${ai.local ? L('Never', 'Không đọc') : L('Never sent', 'Không gửi')}</dt><dd>${L('Names of apps, files, projects or this Mac.', 'Tên app, file, dự án, tên máy.')}</dd></dl>
-      <details><summary>${L('See exactly what', 'Xem đúng nội dung')}</summary><pre tabindex="0">${esc(d.sent)}</pre></details>${acts(cancel + limBtn('here', L('Without AI', 'Không dùng AI')) + limBtn('ai', ai.local ? L('Get suggestions', 'Lấy gợi ý') : L('Send and suggest', 'Gửi và lấy gợi ý'), { pri: true }))}`;
+      <details><summary>${L('See exactly what', 'Xem chính xác nội dung')}</summary><pre tabindex="0">${esc(d.sent)}</pre></details>${acts(cancel + limBtn('here', L('Without AI', 'Không dùng AI')) + limBtn('ai', ai.local ? L('Get suggestions', 'Lấy gợi ý') : L('Send and suggest', 'Gửi và lấy gợi ý'), { pri: true }))}`;
   $('#limBack').hidden = false; box.querySelector('.btn.pri').focus();
 }
 const limAskClose = () => { $('#limBack').hidden = true };
