@@ -302,6 +302,47 @@ do {
     var f = TermFolds(shut: ["commands/a", "commands/b"]); f.rename("commands/a", to: "commands/b"); check(f.shut == ["commands/b"], "folded as it was, by its new name"); f.forget("commands/b"); check(f.shut.isEmpty, "forgotten")
 }
 
+// What is removed comes back whole, into the file as it is by then.
+do {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent("term-undo-\(UUID().uuidString)"); defer { try? FileManager.default.removeItem(at: home) }
+    let st = TermStore(folder: home), saved = { TermStore(folder: home) }
+    for i in ["a", "b", "c", "d"] { try st.put(TermServer(id: i, name: "S" + i, address: "203.0.113.1")) }
+    for (i, g) in [("1", "X"), ("2", "X"), ("3", "Y"), ("4", "")] { try st.put(TermCommand(id: i, name: "", text: "cmd" + i, group: g)) }
+    for i in ["p", "q", "r"] { try st.put(TermGroup(id: i, name: "G" + i, places: ["saved:a", "saved:b"])) }
+    let servers = st.servers, commands = st.commands, groups = st.groups, folders = Set(st.folders)
+    func whole() -> Bool { let s = saved(); return s.servers == servers && s.commands == commands && s.groups == groups && Set(s.folders) == folders }
+    for i in ["a", "b", "d"] { let g = try st.remove(server: i)!; check(saved().servers.count == 3, "removed"); try st.restore(g); check(whole(), "server \(i): its place, and the groups are as they were") }
+    for i in ["1", "3", "4"] { let g = try st.remove(command: i)!; try st.restore(g); check(whole(), "command \(i): its place and its group") }
+    for i in ["p", "q", "r"] { let g = try st.remove(group: i)!; try st.restore(g); check(whole(), "group \(i): its place") }
+    do { let g = try st.remove(folder: "X")!; check(st.commands.allSatisfy { $0.group != "X" }, "its commands stay"); try st.restore(g); check(whole(), "a group of commands with all that was in it") }
+    // Two in a row, the later one first; and the other way round.
+    var one = try st.remove(server: "b")!, two = try st.remove(server: "c")!
+    try st.restore(two); try st.restore(one); check(whole(), "two in a row")
+    one = try st.remove(command: "1")!; two = try st.remove(command: "2")!
+    try st.restore(two); try st.restore(one); check(whole(), "the first two: \(st.commands.map(\.id))")
+    try st.restore(two); check(whole(), "twice is once")
+    // After other changes: those stay.
+    one = try st.remove(command: "2")!; try st.rename(folder: "X", to: "Z"); try st.put(TermCommand(id: "5", name: "", text: "new", group: ""))
+    try st.restore(one); check(st.commands.map(\.id) == ["1", "2", "3", "4", "5"] && st.commands[1].group == "Z" && !st.folders.contains("X"), "its group has another name by now")
+    one = try st.remove(folder: "Z")!; var moved = st.commands[0]; moved.group = "Y"; try st.put(moved)
+    try st.restore(one); check(st.commands[0].group == "Y" && st.commands[1].group == "Z", "a command that was put elsewhere meanwhile stays there")
+    one = try st.remove(command: "3")!; _ = try st.remove(folder: "Y"); try st.restore(one); check(st.folders.contains("Y") && st.commands.first { $0.id == "3" }?.group == "Y", "its group went too: it is there again")
+    one = try st.remove(server: "b")!; _ = try st.remove(server: "a"); try st.restore(one); check(st.servers.map(\.id) == ["b", "c", "d"] && st.groups[0].names?["saved:b"] == nil && st.groups[0].names?["saved:a"] == "Sa", "the one before it is gone: \(st.servers.map(\.id))")
+    one = try st.remove(server: "b")!; var g = st.groups[0]; g.name = "Other"; try st.put(g); try st.restore(one); check(st.groups[0].name == "Other" && st.groups[0].places == ["saved:a", "saved:b"], "a group that was changed keeps its change")
+    let none = [try st.remove(server: "no"), try st.remove(command: "no"), try st.remove(group: "no"), try st.remove(folder: "no")]
+    check(none.allSatisfy { $0 == nil }, "nothing there, nothing to put back")
+    // The history.
+    let re = TermRecall(folder: home), t = Date()
+    for i in 0..<5 { re.add("run \(i)", place: i == 2 ? "saved:c" : "local", name: "", at: t.addingTimeInterval(Double(i))) }
+    let all = re.all, mid = all[2]
+    re.remove(mid); re.restore([mid]); check(re.all == all, "a line of the history: its place by date")
+    re.remove(all[1]); re.remove(all[3]); re.restore([all[3]]); re.restore([all[1]]); check(re.all == all, "two of them")
+    re.clear(); check(re.all.isEmpty, "cleared"); re.restore(all); check(re.all == all, "all of it back")
+    re.clear(); re.add("run 1", place: "local", name: "", at: t.addingTimeInterval(9)); re.add("new", place: "local", name: "", at: t.addingTimeInterval(10)); re.restore(all)
+    check(re.all.map(\.text) == ["new", "run 1", "run 4", "run 3", "run 2", "run 0"] && re.all[1].times == 2, "what was run since stays, and one line for one command: \(re.all.map(\.text))")
+    re.saveNow(); check(TermRecall(folder: home).all.map(\.text) == re.all.map(\.text), "and so it is saved")
+}
+
 // How wide the panel is.
 do {
     typealias W = TermAsideWidth

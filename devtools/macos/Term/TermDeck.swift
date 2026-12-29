@@ -61,6 +61,8 @@ struct TermCardFace {
     var under: String?
     /// Said under the command once it is open.
     var note: String?
+    /// One press on the line itself, while it is pointed at.
+    var quick: TermDeed?
     /// On the opened card, the main one first; and what a right click has.
     var acts: [TermDeed] = [], menu: [TermDeed] = []
 }
@@ -68,10 +70,25 @@ struct TermCardFace {
 /// One command: what it is for, and under it the command as it is typed, with a mark where a name is still to come. A click opens it in
 /// its place, with the whole command and its buttons; it never runs or types anything by itself. A right click has the rest.
 final class TermCard: NSButton {
-    private let look: FormLook, face: TermCardFace
+    let face: TermCardFace
+    private let look: FormLook
     var onTurn: () -> Void = {}
     private var buttons: [FormButton] = []
-    private var hovering = false { didSet { needsDisplay = true } }
+    private var hovering = false { didSet { needsDisplay = true; showQuick() } }
+    private var quick: FormButton?
+    private func showQuick() {
+        guard let q = face.quick else { return }
+        let here = window?.firstResponder, on = !isOpen && (hovering || here === self || quick != nil && here === quick)
+        if on, quick == nil {
+            let b = FormButton("", .link, look, icon: q.icon, run: q.run)
+            b.hint(q.name, look); b.setAccessibilityLabel(q.name + ", " + face.name)
+            addSubview(b); quick = b; needsLayout = true
+        }
+        quick?.isHidden = !on
+        needsDisplay = true
+    }
+    /// After the keyboard has moved on.
+    private func showQuickSoon() { if face.quick != nil { DispatchQueue.main.async { [weak self] in self?.showQuick() } } }
     /// Without a name the command is all there is to show.
     private var isBare: Bool { face.name == face.code && face.under == nil }
     static let height: CGFloat = 42, bareHeight: CGFloat = 30
@@ -103,8 +120,8 @@ final class TermCard: NSButton {
         default: super.keyDown(with: e)
         }
     }
-    override func becomeFirstResponder() -> Bool { needsDisplay = true; scrollToVisible(bounds); return true }
-    override func resignFirstResponder() -> Bool { needsDisplay = true; return true }
+    override func becomeFirstResponder() -> Bool { needsDisplay = true; showQuickSoon(); scrollToVisible(bounds); return true }
+    override func resignFirstResponder() -> Bool { needsDisplay = true; showQuickSoon(); return true }
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
     override func mouseDown(with e: NSEvent) { if e.modifierFlags.contains(.control) { rightMouseDown(with: e) } else { super.mouseDown(with: e) } }
@@ -117,7 +134,7 @@ final class TermCard: NSButton {
 
     private func turned() {
         hint(isOpen ? "" : L("Click to see all of it", "Bấm để xem đầy đủ"), look)
-        setAccessibilityExpanded(isOpen)
+        setAccessibilityExpanded(isOpen); showQuick()
         if isOpen, buttons.isEmpty {
             buttons = face.acts.enumerated().map { i, a in
                 let b = FormButton(a.name, i == 0 ? .primary : .plain, look, run: a.run)
@@ -165,6 +182,7 @@ final class TermCard: NSButton {
 
     override func layout() {
         super.layout()
+        quick?.frame = NSRect(x: bounds.width - 34, y: 8, width: 28, height: 26)
         guard isOpen else { return }
         let y = parts(bounds.width).foot
         var x = Self.inset
@@ -193,7 +211,7 @@ final class TermCard: NSButton {
         if let note = face.note { notes(note).draw(with: p.note, options: [.usesLineFragmentOrigin, .usesFontLeading]) }
     }
     private func drawLine() {
-        let room = bounds.width - 22
+        let room = bounds.width - 22 - (quick?.isHidden == false ? 28 : 0)
         let st = NSMutableParagraphStyle(); st.lineBreakMode = .byTruncatingTail
         if !isBare {
             let name = face.under == nil ? look.words(title, 13, .medium, look.ink) : NSAttributedString(string: face.code, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular), .foregroundColor: look.ink, .paragraphStyle: st]), wide = min(name.size().width + 1, max(0, room - (face.mark == nil ? 0 : 20)))
@@ -234,7 +252,7 @@ struct TermCardActs {
         var f = TermCardFace(name: name, code: c.text, asks: asks)
         let changes = TermRecipe.all.contains { $0.changes && $0.text == c.text } ? L("Changes something on that machine.", "Lệnh này có thay đổi trên máy đó.") : nil
         guard types else {
-            f.acts = [mine ? TermDeed(name: L("Edit…", "Sửa…"), icon: "pencil") { keep(c) } : TermDeed(name: L("Save…", "Lưu…"), icon: "star") { keep(c) }]
+            f.acts = [mine ? TermDeed(name: L("Edit", "Sửa"), icon: "pencil") { keep(c) } : TermDeed(name: L("Save", "Lưu"), icon: "star") { keep(c) }]
             f.note = changes
             return f
         }
@@ -422,6 +440,14 @@ final class TermDeck: NSView {
         c.focusSafe()
     }
     private func turn(_ c: TermCard) { TermCard.turn(c, in: list, &opened) { needsLayout = true; layoutSubtreeIfNeeded() } }
+    /// The name of a group is typed in its heading. False: the heading is not there.
+    func name(folder g: String, _ field: TermInPlace) -> Bool {
+        guard let h = list.subviews.first(where: { ($0 as? TermFoldHead)?.key == "commands/" + g }), !isHiddenOrHasHiddenAncestor else { return false }
+        layoutSubtreeIfNeeded(); h.scrollToVisible(h.bounds)
+        field.frame = NSRect(x: 2, y: h.frame.minY + 2, width: h.frame.width - 4, height: h.frame.height - 4); field.autoresizingMask = .width
+        list.addSubview(field); field.begin()
+        return true
+    }
     /// It is seen: out of its fold, and in sight.
     func reveal(folder g: String) {
         guard !library, let h = list.subviews.first(where: { ($0 as? TermFoldHead)?.key == "commands/" + g }) else { return }
@@ -497,9 +523,9 @@ final class TermDeck: NSView {
         needsLayout = true
     }
     private func menu(folder g: String) -> [TermDeed] {
-        [TermDeed(name: L("Add a command…", "Thêm lệnh vào nhóm…"), icon: "plus") { [weak self] in self?.onAdd(g) },
-         TermDeed(name: L("Rename…", "Đổi tên nhóm…"), icon: "pencil") { [weak self] in self?.onRename(g) },
-         TermDeed(name: L("Remove the group…", "Xoá nhóm…"), icon: "trash", apart: true) { [weak self] in self?.onUngroup(g) }]
+        [TermDeed(name: L("Add a command", "Thêm lệnh vào nhóm"), icon: "plus") { [weak self] in self?.onAdd(g) },
+         TermDeed(name: L("Rename", "Đổi tên nhóm"), icon: "pencil") { [weak self] in self?.onRename(g) },
+         TermDeed(name: L("Remove the group", "Xoá nhóm"), icon: "trash", apart: true) { [weak self] in self?.onUngroup(g) }]
     }
     private static func count(_ n: Int) -> String { L(n == 1 ? "1 command" : "\(n) commands", "\(n) lệnh") }
     /// The Station and the panel show the same folders; the other one follows when it is next filled.
@@ -517,9 +543,9 @@ final class TermDeck: NSView {
     private func put(_ some: [TermCard], _ height: CGFloat = TermCard.height, inset: CGFloat = 0) { guard !some.isEmpty else { return }; blocks.append(.cards(some, height, inset)); cards += some; some.forEach(list.addSubview) }
     private func card(_ c: TermCommand) -> TermCard {
         var f = acts.face(c, name: c.title, asks: c.text.hasSuffix(" ") ? "…" : "", mine: true, types: types, screens: screens)
-        f.menu = (c.name.isEmpty && TermNamingMode.saved() != .off ? [TermDeed(name: L("Suggest a name…", "Gợi ý tên…"), icon: "character.cursor.ibeam") { [weak self] in self?.onName(c) }] : [])
-            + [TermDeed(name: L("Edit…", "Sửa…"), icon: "pencil") { [weak self] in self?.onEdit(c) },
-                  TermDeed(name: L("Remove…", "Xoá…"), icon: "trash", apart: true) { [weak self] in self?.onRemove(c) }]
+        f.menu = (c.name.isEmpty && TermNamingMode.saved() != .off ? [TermDeed(name: L("Suggest a name", "Gợi ý tên"), icon: "character.cursor.ibeam") { [weak self] in self?.onName(c) }] : [])
+            + [TermDeed(name: L("Edit", "Sửa"), icon: "pencil") { [weak self] in self?.onEdit(c) },
+                  TermDeed(name: L("Remove", "Xoá"), icon: "trash", apart: true) { [weak self] in self?.onRemove(c) }]
         let card = TermCard(f, look)
         card.identifier = .init("card " + c.id)
         return card
@@ -528,7 +554,7 @@ final class TermDeck: NSView {
         let kept = saved.contains { $0.text == r.text }
         var f = acts.face(r.command, name: r.name, asks: r.asks, mine: false, types: types, screens: screens)
         f.mark = r.changes ? "exclamationmark.triangle" : kept ? "star.fill" : nil
-        f.menu = (kept ? [] : [TermDeed(name: L("Save to my commands…", "Lưu vào lệnh của tôi…"), icon: "star") { [weak self] in self?.onKeep(r) }]) + [.copy(r.text)]
+        f.menu = (kept ? [] : [TermDeed(name: L("Save to my commands", "Lưu vào lệnh của tôi"), icon: "star") { [weak self] in self?.onKeep(r) }]) + [.copy(r.text)]
         let card = TermCard(f, look)
         card.identifier = .init("recipe " + r.text)
         return card

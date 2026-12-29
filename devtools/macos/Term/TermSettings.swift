@@ -6,6 +6,9 @@ final class TermSettings: NSView {
     private let look: FormLook, scroll = NSScrollView(), list = TermList(), note: NSTextField
     private var heads: [NSStackView] = [], cards: [TermThemeCard] = [], lines: TermSwitch!, sizes: TermSwitch!, names: TermSwitch!, told: NSTextField, keys: FormButton!
     private var keep = TermKeep()
+    /// Asked here, right under what was picked: lines that are kept now would go.
+    private var words: NSTextField!, drop: FormButton!, stay: FormButton!, yes: () -> Void = {}
+    private(set) var isAsking = false
 
     /// `app`: Dev Buddy's own look, which one of the themes is.
     init(_ look: FormLook, app: FormLook) {
@@ -42,12 +45,40 @@ final class TermSettings: NSView {
         keys.setAccessibilityLabel(TermKeys.name(.keys))
         list.addSubview(note); list.addSubview(keys)
         for (v, s) in [(lines!, heads[1]), (sizes!, heads[2]), (names!, heads[3])] { v.setAccessibilityElement(true); v.setAccessibilityRole(.radioGroup); v.setAccessibilityLabel((s.views[1] as? NSTextField)?.stringValue) }
+        words = NSTextField(wrappingLabelWithString: ""); words.font = look.font(12.5, .medium); words.textColor = look.ink; words.isSelectable = false
+        drop = FormButton(L("Drop them", "Bỏ dòng cũ"), .plain, look) { [weak self] in self?.answer(true) }
+        stay = FormButton(L("Keep them", "Giữ nguyên"), .primary, look) { [weak self] in self?.answer(false) }
+        for v in [words, drop, stay] as [NSView] { v.isHidden = true; list.addSubview(v) }
         show(.saved(), .saved)
     }
+    /// `k`: what was picked. It holds only after a yes.
+    func ask(_ says: String, for k: TermKeep, yes: @escaping () -> Void) {
+        show(k, .saved)
+        isAsking = true; self.yes = yes; words.stringValue = says
+        dress()
+        for v in [drop!, stay!] { v.scrollToVisible(v.bounds) }
+        window?.makeFirstResponder(stay)
+        NSAccessibility.post(element: window ?? self, notification: .announcementRequested, userInfo: [.announcement: says, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+    func answer(_ drops: Bool) {
+        guard isAsking else { return }
+        let had = window?.firstResponder === drop || window?.firstResponder === stay, then = yes
+        isAsking = false; yes = {}
+        dress()
+        if drops { then() } else { show(.saved(), .saved) }
+        if had { focusFirst() }
+    }
+    private func dress() {
+        for v in [words, drop, stay] as [NSView] { v.isHidden = !isAsking }
+        note.isHidden = isAsking
+        needsLayout = true; layoutSubtreeIfNeeded()
+    }
+    override func viewDidHide() { super.viewDidHide(); answer(false) }
+    override func keyDown(with e: NSEvent) { if e.keyCode == 53, isAsking { answer(false) } else { super.keyDown(with: e) } }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
 
-    private func pick(_ change: (inout TermKeep) -> Void) { var k = keep; change(&k); if k != keep { onKeep(k) } }
+    private func pick(_ change: (inout TermKeep) -> Void) { answer(false); var k = keep; change(&k); if k != keep { onKeep(k) } }
     /// As it is now.
     func show(_ k: TermKeep, _ theme: TermTheme) {
         keep = k
@@ -127,7 +158,13 @@ final class TermSettings: NSView {
         head(1); lines.frame = NSRect(x: m, y: y, width: w, height: 34); y += 34 + 26
         head(2); sizes.frame = NSRect(x: m, y: y, width: w, height: 34); y += 34 + 12
         let h = note.sizeThatFits(NSSize(width: w, height: 400)).height
-        note.frame = NSRect(x: m, y: y, width: w, height: h); y += h + 26
+        note.frame = NSRect(x: m, y: y, width: w, height: h)
+        if isAsking {
+            let t = words.sizeThatFits(NSSize(width: w + 4, height: 400)).height, half = (w - 8) / 2
+            words.frame = NSRect(x: m - 2, y: y, width: w + 4, height: t)
+            drop.frame = NSRect(x: m, y: y + t + 10, width: half, height: 34); stay.frame = drop.frame.offsetBy(dx: half + 8, dy: 0)
+            y += t + 44 + 26
+        } else { y += h + 26 }
         head(3); names.frame = NSRect(x: m, y: y, width: w, height: 34); y += 34 + 12
         // Room for the longest of them all, so that the page does not jump when another is picked.
         let could = [told.stringValue] + TermNamingMode.allCases.flatMap { m in [TermNamingModel(), .init(usable: true), .init(usable: true, name: models[m]?.name ?? "Claude Haiku 5.5")].map { Self.words(m, $0) } }

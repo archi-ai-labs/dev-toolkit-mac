@@ -88,6 +88,16 @@ final class TermWatch {
         return s
     }
 
+    /// What stands at the prompt and was not run yet. nil: nothing, or it is not plain that a shell is asking.
+    func waiting(_ core: TermCore) -> String? {
+        guard !core.isAlternate else { return nil }
+        let l = Self.whole(core)
+        guard !l.long, !l.hidden else { return nil }
+        let n: Int
+        if let t = typing, t.fine, l.text.starts(with: t.prompt) { n = t.prompt.count } else if let u = TermPrompt.usual(Self.string(l.text)) { n = u } else { return nil }
+        return TermPrompt.command(Self.string(Self.cut(Array(l.text[n...]))))
+    }
+
     private struct Line { var row: Int, text: [UInt32], cursor: Int, hidden = false, long = false }
     private static let mostRows = 60
     /// The line the cursor is on, over all its rows.

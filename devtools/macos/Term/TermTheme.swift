@@ -103,7 +103,7 @@ extension FormLook {
 @MainActor
 enum TermMotion {
     static var isOff: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    static let time = 0.24
+    static let time = 0.18
     private static let ease = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
 
     /// `was`: where it was seen last, in the same parent. nil: it is new, and comes in.

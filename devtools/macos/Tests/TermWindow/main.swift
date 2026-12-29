@@ -207,7 +207,7 @@ import AppKit
     check(stands(f) == "ffmpeg in.mov", "no small model: the rules' name stays")
     TermNamingMode.off.save(); f = form(TermCommand(text: "docker logs -f web", group: "Docker")); check(stands(f).hasPrefix("e.g.") && chips(f).isEmpty, "off is off"); f.go(); check(kept?.name == "", "and saves none")
     do {
-        let d = UserDefaults(suiteName: "term-naming-test")!; defer { d.removePersistentDomain(forName: "term-naming-test") }
+        let d = UserDefaults(suiteName: "term-naming-test-\(getpid())")!; defer { d.removePersistentDomain(forName: "term-naming-test-\(getpid())") }
         for old in ["buddy", "", "x"] { d.set(old, forKey: TermNamingMode.key); check(TermNamingMode.saved(d) == .offline, "“\(old)” was saved: offline") }
         for m in TermNamingMode.allCases { m.save(d); check(TermNamingMode.saved(d) == m, "\(m) is kept") }
         func says(_ m: TermNamingMode, _ usable: Bool, _ name: String? = nil) -> String { TermSettings.words(m, .init(usable: usable, name: name)) }
@@ -246,7 +246,7 @@ import AppKit
         for g in forms {
             _ = hold(g, size); g.go(); g.layoutSubtreeIfNeeded()
             check(g.bounds.contains(g.save.convert(g.save.bounds, to: g)), "\(g.title) at \(size): Save is in sight")
-            check(g.fields.allSatisfy { let r = $0.convert($0.bounds, to: g); return r.minX >= 16 && r.maxX <= size.width - 15.9 }, "\(g.title) at \(size): the fields are in the panel")
+            check(g.fields.filter { !$0.isHiddenOrHasHiddenAncestor }.allSatisfy { let r = $0.convert($0.bounds, to: g); return r.minX >= 16 && r.maxX <= size.width - 15.9 }, "\(g.title) at \(size): the fields are in the panel")
             if let l = all(g, TermTickList.self).first { let b = l.convert(l.bounds, to: g); check(l.room == nil || b.maxY <= g.save.convert(g.save.bounds, to: g).minY, "its list ends over Save") }
         }
     }
@@ -263,6 +263,7 @@ import AppKit
     func keyboard() -> NSView? { let r = w.firstResponder as? NSView; return (r as? NSTextView)?.delegate as? NSView ?? r }
     func rowsNow() -> Int { w.store.commands.count }
     w.setContentSize(NSSize(width: 1100, height: 640)); w.contentView!.frame.size = NSSize(width: 1100, height: 640)
+    w.pick(0); settle(); let usual = w.root.shown
     w.newPage(); settle(); if w.root.shown { w.run(.commands) }; settle()
     check(!w.root.shown, "the panel is shut at the Station")
     w.start.onAddCommand(); settle()
@@ -285,7 +286,7 @@ import AppKit
     now.focus(); now.back(); check(now.isAsking && panel().form === now && keyboard() === now.stay, "back asks, on the panel, and Return goes on writing")
     now.back(); check(!now.isAsking && now.hasKeyboard, "Esc again: go on writing")
     now.back(); now.drop.performClick(nil); settle(); check(panel().form == nil && rowsNow() == had, "let go: nothing is kept")
-    check(w.root.shown == (TermAside.isOpen ?? (w.current?.kind != .local)), "and the panel is as it was here")
+    check(w.root.shown == usual, "and the panel is as it was here")
     w.start.onAddCommand(); put(panel().form!, "Command", "one"); check(!w.windowShouldClose(w) && panel().form!.isAsking, "the window asks for what was typed too"); panel().form!.stay.performClick(nil); panel().form!.back(); panel().form!.drop.performClick(nil); settle()
     // Another form over a draft: asked first.
     w.start.onAddCommand(); put(panel().form!, "Command", "one"); let a1 = panel().form!; w.start.onServer(nil); check(panel().form === a1 && a1.isAsking, "one at a time")
@@ -305,6 +306,146 @@ import AppKit
     if w.root.shown { w.run(.commands) }; settle()
     w.start.onServer(nil); settle(); check(w.root.over && panel().isForm && panel().bounds.contains(panel().form!.save.convert(panel().form!.save.bounds, to: panel())), "smallest window: over the page, Save in sight")
     look("a form"); panel().form!.back(); settle(); check(!w.root.shown, "and gone after")
+
+    // MARK: No boxes over the window. What is removed goes at once, with the way back; what would be lost for good is asked on the panel.
+
+    /// Nothing is ever put over the window.
+    func still(_ what: String, line: Int = #line) { check(w.attachedSheet == nil && NSApp.modalWindow == nil && w.childWindows?.isEmpty != false, "\(what): a box over the window", line: line) }
+    func grow(_ x: CGFloat, _ y: CGFloat) { w.setContentSize(NSSize(width: x, height: y)); w.contentView!.frame.size = NSSize(width: x, height: y); settle() }
+    func open(_ on: Bool) { if w.root.shown != on { w.run(.commands) }; settle() }
+    let undoKey = press("z", 6, .command), escKey = press("\u{1b}", 53), returnKey = press("\r", 36)
+    let foot = { w.root.notice }
+    func deed(_ v: [TermDeed], _ name: String) { v.first { $0.name == name }!.run() }
+    func card(_ id: String) -> TermCard? { all(panel(), TermCard.self).first { $0.identifier?.rawValue == "card " + id } }
+    grow(1100, 640); w.pick(0); open(true); panel().turn(to: .commands); settle()
+    let st = w.store, was = (st.servers, st.commands, st.groups, Set(st.folders))
+    func whole() -> Bool { st.servers == was.0 && st.commands == was.1 && st.groups == was.2 && Set(st.folders) == was.3 }
+    let one = st.commands[0], two = st.commands[1]
+    deed(card(one.id)!.face.menu, "Remove"); settle(); still("removing a command")
+    check(!st.commands.contains { $0.id == one.id } && foot().says == "Removed “\(one.title)”" && !foot().slim && panel().frame.contains(foot().frame), "a command goes at once, and the foot of the panel says so: \(foot().says)")
+    check(all(foot(), FormButton.self).allSatisfy { $0.isHidden || foot().bounds.contains($0.frame) }, "its buttons are in it")
+    deed(card(two.id)!.face.menu, "Remove"); check(foot().ways.count == 2, "a second one")
+    w.tell("Something else"); check(foot().says == "Something else" && foot().ways.count == 2, "a word in between loses neither")
+    w.focusScreen(); check(!w.performKeyEquivalent(with: undoKey) && foot().ways.count == 2, "Cmd-Z in the shell is not ours")
+    w.makeFirstResponder(nil); check(w.performKeyEquivalent(with: undoKey) && foot().ways.count == 1 && st.commands.contains { $0.id == two.id } && foot().says.contains(one.title), "Cmd-Z: the later one first, and the first can still come back")
+    all(foot(), FormButton.self).first { $0.title == "Undo" }!.performClick(nil); check(whole() && foot().isHidden, "both are where they were")
+    check(!w.performKeyEquivalent(with: undoKey), "nothing left to undo")
+    let held = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0, context: nil, characters: "z", charactersIgnoringModifiers: "z", isARepeat: true, keyCode: 6)!
+    deed(card(one.id)!.face.menu, "Remove"); w.makeFirstResponder(nil); check(w.performKeyEquivalent(with: held) && foot().ways.count == 1, "held down it does not go on"); foot().undo()
+    // Server, group of servers, group of commands.
+    w.start.onRemoveServer(st.servers[0]); check(st.servers.count == was.0.count - 1 && foot().says.contains("The group “Shop” is without it now"), "a server: \(foot().says)"); foot().undo(); check(whole(), "is back, in its group too")
+    w.pick(w.tabs.count - 1); w.newPage(); open(true); w.makeFirstResponder(nil); w.start.onRemoveGroup(st.groups[0]); check(keyboard()?.isDescendant(of: w.start) == true, "removed at the Station: the keyboard stays there"); foot().undo()
+    w.start.onRemoveGroup(st.groups[0]); check(st.groups.count == was.2.count - 1, "a group"); foot().undo(); check(whole(), "is back")
+    let folder = "Machine", foldKey = "commands/" + folder
+    if TermFolds.saved().isOpen(foldKey) { var f = TermFolds.saved(); f.turn(foldKey); f.save() }
+    w.start.deck.onUngroup(folder); check(!st.folders.contains(folder) && TermFolds.saved().isOpen(foldKey), "a group of commands"); foot().undo(); check(whole() && !TermFolds.saved().isOpen(foldKey), "is back with its commands, folded as it was")
+    do { var f = TermFolds.saved(); f.turn(foldKey); f.save() }
+    still("removing"); w.recall.clear()
+    for i in 0..<3 { w.recall.add("ran \(i)", place: "local", name: "", at: Date().addingTimeInterval(Double(i) - 10)) }
+    let past = w.recall.all
+    panel().past.onRemove(past[1]); check(w.recall.all.count == 2 && foot().says == "Removed “ran 1” from the history", "a line of the history"); foot().undo(); check(w.recall.all == past, "is back")
+    panel().past.onClear(); check(w.recall.all.isEmpty, "all of it"); foot().undo(); check(w.recall.all == past, "is back"); still("the history")
+    TermNotice.time = 0.05; w.start.onRemoveGroup(st.groups[0]); let went = foot(); wait { went.isHidden }; check(went.isHidden && !went.canUndo && !w.performKeyEquivalent(with: undoKey), "after its time it is gone, and so is the way back")
+    try! st.put(was.2[0]); TermNotice.time = 8
+
+    // The panel is shut: the same line at the foot of the window.
+    open(false); w.tell("A word"); settle(); check(foot().slim && foot().frame.minY > w.contentView!.bounds.height - 40, "with the panel shut it is at the window's foot"); foot().close()
+    let gone = TermGroup(id: "gone", name: "Gone", places: ["config:x", "config:y"]); w.start.onGroup(gone); check(foot().says.contains("Not opened") && all(foot(), FormButton.self).contains { $0.title == "Edit the group" && !$0.isHidden }, "nothing to open: said in words, with the way to put it right: \(foot().says)"); still("a group that is gone"); foot().close()
+
+    // A question. In place of ssh: a program that fills the screen.
+    let full = home.appendingPathComponent("full"); try! "#!/bin/sh\nstty raw -echo\nprintf '\\033[?1049h'\nexec cat\n".write(to: full, atomically: true, encoding: .utf8)
+    try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: full.path)
+    func busy() -> TermSession { TermWindow.ssh = full.path; w.newPage(); w.open([.saved(servers[0])]); TermWindow.ssh = ssh.path; let s = w.current!; wait { s.busyWith != nil }; settle(); return s }
+    let run = busy(), tabs = w.tabs.count
+    open(false); w.focusScreen(); w.run(.close); settle(); still("closing with a program running")
+    let ask = { panel().guest as? TermAsk }
+    check(w.root.shown && ask() != nil && w.tabs.count == tabs && w.sessions.contains { $0 === run }, "a program is running: the panel opens and asks, and nothing is closed yet")
+    check(ask()!.safe.title == "Cancel" && keyboard() === ask()!.safe && ask()!.buttons.first!.title == "Close and stop" && ask()!.question.title.contains("End"), "the safe answer has the keyboard")
+    check(ask()!.safe.frame.minY - ask()!.subviews.compactMap { $0 as? NSTextField }.map(\.frame.maxY).max()! < 30, "the buttons are right under the words")
+    look("a question"); (keyboard() as! FormButton).keyDown(with: returnKey); settle()
+    check(ask() == nil && w.tabs.count == tabs && run.busyWith != nil && !w.root.shown && w.firstResponder is TermView, "Return never closes: the panel is shut again and the keyboard in the terminal")
+    w.run(.close); settle(); w.firstResponder!.keyDown(with: escKey); settle(); check(ask() == nil && w.tabs.count == tabs && !w.root.shown, "Esc: the same")
+    w.run(.close); w.run(.close); settle(); check(all(panel(), TermAsk.self).count == 1, "asked twice is one question")
+    w.run(.commands); settle(); check(ask() == nil && !w.root.shown && w.tabs.count == tabs, "the panel's own key: no answer, nothing closed")
+    // A draft waits under it.
+    w.start.onAddCommand(); put(panel().form!, "Command", "half written"); let half = panel().form!; w.focusScreen(); w.run(.close); settle()
+    check(ask() != nil && half.isHidden && panel().form === half, "the question is in place of the form")
+    ask()!.safe.performClick(nil); settle(); check(ask() == nil && panel().isForm && !half.isHidden && field(half, "Command").stringValue == "half written", "and the draft is there again")
+    half.back(); half.drop.performClick(nil); settle()
+    // Another tab comes to the front: the question goes, unanswered.
+    w.run(.close); settle(); w.pick(0); settle(); check(ask() == nil && w.tabs.count == tabs, "another tab: the question is over")
+    w.pick(tabs - 1); settle()
+    // The window: asked, and shut only on yes.
+    check(!w.windowShouldClose(w) && ask()?.question.title.contains("End") == true, "the window asks too"); ask()!.safe.performClick(nil); settle(); check(w.tabs.count == tabs, "and stays")
+    // It ends by itself while it is asked about.
+    open(true); w.run(.close); settle(); check(ask() != nil, "asked with the panel open")
+    ask()!.buttons[0].performClick(nil); settle(); check(ask() == nil && !w.sessions.contains { $0 === run } && w.tabs.count == tabs - 1, "yes: closed"); w.pick(0); settle(); check(w.root.shown, "and beside a terminal the panel is open as it was")
+    // Every size: the buttons are in sight.
+    let again = busy(); _ = again
+    for z in [NSSize(width: 560, height: 320), NSSize(width: 1100, height: 640)] {
+        grow(z.width, z.height); w.run(.close); settle()
+        check(ask()!.buttons.allSatisfy { panel().bounds.contains($0.convert($0.bounds, to: panel())) } , "the buttons are in sight at \(z)"); ask()!.safe.performClick(nil); settle()
+    }
+    w.run(.close); settle(); ask()!.buttons[0].performClick(nil); settle()
+
+    // Files: what cannot be taken back is asked on the panel; the safe answer has the keyboard.
+    var did: [String] = []
+    w.ask(TermQuestion(head: "Copy files", title: "There already", words: "Cannot be undone.", acts: [.init(name: "Keep both", safe: true) { did.append("both") }, .init(name: "Replace") { did.append("over") }])); settle()
+    check(ask()!.safe.title == "Keep both" && ask()!.buttons.map(\.title) == ["Keep both", "Replace", "Cancel"], "three answers"); (keyboard() as! FormButton).keyDown(with: returnKey); check(did == ["both"], "Return keeps both, it never replaces")
+    let mac = home.appendingPathComponent("files"); try! FileManager.default.createDirectory(at: mac, withIntermediateDirectories: true); for n in ["one.txt", "two.txt"] { try! Data("x".utf8).write(to: mac.appendingPathComponent(n)) }
+    w.openFiles(.saved(servers[2])); settle(); let desk = w.space!.page as! FileDesk, files = all(w.contentView!, TermFilesView.self)[0]
+    desk.go(.mac, mac.path); wait { !desk[.mac].busy && desk[.mac].shown.count == 2 }; settle()
+    files.remove(["one.txt"], on: .mac); settle(); still("removing files"); check(ask()!.question.words.contains("Trash") && ask()!.safe.title == "Cancel" && keyboard() === ask()!.safe, "this Mac: the Trash, and it is asked"); (keyboard() as! FormButton).keyDown(with: returnKey)
+    files.remove(["one.txt"], on: .server); settle(); check(ask()!.question.words.contains("cannot be undone") && ask()!.question.title.contains(desk.name), "a server: for good, and which one"); ask()!.safe.performClick(nil); settle()
+    check(FileManager.default.fileExists(atPath: mac.appendingPathComponent("one.txt").path), "nothing was removed")
+    // Names in the list itself.
+    func inPlace() -> TermInPlace? { all(w.contentView!, TermInPlace.self).first }
+    func retype(_ s: String) { inPlace()!.input.stringValue = s; inPlace()!.input.currentEditor()?.string = s }
+    let col = files.left!
+    col.name("one.txt"); settle(); still("a new name for a file")
+    check(inPlace()?.input.stringValue == "one.txt" && inPlace()?.input.currentEditor()?.selectedRange == NSRange(location: 0, length: 3), "typed in the list, all but the ending is picked")
+    retype("a/b"); inPlace()!.go(); check(inPlace()?.wrong == true && !bubbles().isEmpty, "what is wrong is said under it, and it stays")
+    retype("two.txt"); inPlace()!.go(); wait { inPlace()?.wrong == true && !desk[.mac].busy }; check(inPlace() != nil && FileManager.default.fileExists(atPath: mac.appendingPathComponent("one.txt").path), "a name that is there already: said, and nothing is lost")
+    retype("three.txt"); inPlace()!.go(); wait { inPlace() == nil && !desk[.mac].busy }; check(FileManager.default.fileExists(atPath: mac.appendingPathComponent("three.txt").path), "then it has its name")
+    col.name(nil); settle(); retype("New one"); inPlace()!.go(); wait { inPlace() == nil && !desk[.mac].busy }; var isFolder: ObjCBool = false
+    check(FileManager.default.fileExists(atPath: mac.appendingPathComponent("New one").path, isDirectory: &isFolder) && isFolder.boolValue, "a new folder")
+    col.goTo(); settle(); check(inPlace()?.input.stringValue == desk[.mac].path, "the path itself is typed in"); retype(home.path); inPlace()!.go(); wait { !desk[.mac].busy && !desk[.mac].path.hasSuffix("files") }; check(inPlace() == nil && desk[.mac].path.hasSuffix(home.lastPathComponent), "and it goes there")
+    col.name(nil); _ = inPlace()!.control(inPlace()!.input, textView: NSTextView(), doCommandBy: #selector(NSResponder.cancelOperation(_:))); check(inPlace() == nil, "Esc leaves it")
+    w.run(.close); settle(); if let a = ask() { a.buttons[0].performClick(nil) }; settle()
+
+    // The name of a tab, in the tab.
+    w.pick(0); settle(); let tab0 = w.tabs[0], called = tab0.name
+    w.strip.onName(0); settle(); still("a tab's name"); check(inPlace() != nil && keyboard() === inPlace()!.input && inPlace()!.frame.width >= 150, "typed in the tab")
+    retype("Mine"); inPlace()!.go(); settle(); check(inPlace() == nil && tab0.name == "Mine" && w.firstResponder is TermView, "Return: its name, and the keyboard in the terminal")
+    w.strip.onName(0); retype(String(repeating: "x", count: 61)); inPlace()!.go(); check(inPlace()?.wrong == true && tab0.name == "Mine", "too long: said, and it stays"); inPlace()!.end()
+    w.strip.onName(0); retype("Other"); w.focusScreen(); wait { inPlace() == nil }; check(inPlace() == nil && tab0.name == "Other" && w.firstResponder is TermView, "a click elsewhere keeps it")
+    w.strip.onName(0); retype(""); inPlace()!.go(); check(tab0.name.isEmpty, "left empty: called after its server"); tab0.name = called; w.focusScreen()
+    // The name of a group of commands, in its heading.
+    open(true); panel().turn(to: .commands); settle(); panel().deck.onRename("Machine"); settle(); still("a group's name"); check(inPlace() != nil && keyboard() === inPlace()!.input, "typed in the heading")
+    let other = st.folders.first { $0 != "Machine" }; if let other { retype(other); inPlace()!.go(); check(inPlace()?.wrong == true, "a name that is taken") }
+    retype("Box"); inPlace()!.go(); settle(); check(st.folders.contains("Box") && !st.folders.contains("Machine") && st.commands.contains { $0.group == "Box" }, "its new name, with its commands")
+
+    // The keys: a page of the panel.
+    open(false); w.focusScreen(); w.run(.keys); settle(); still("the keys"); check(w.root.shown && panel().guest is TermKeysPage, "a page of the panel"); look("the keys")
+    w.run(.keys); settle(); check(panel().guest == nil && !w.root.shown && w.firstResponder is TermView, "once more: away, and the keyboard is back")
+    // Saving in one press and Return.
+    w.recall.add("df -h /srv", place: w.current!.kind.id, name: "", at: Date()); w.run(.save); settle()
+    check(panel().isForm && field(panel().form!, "Command").stringValue == "df -h /srv" && keyboard() === field(panel().form!, "Name"), "Cmd-S: the last one that was run, the cursor at its name: \(field(panel().form!, "Command").stringValue)")
+    let kepts = st.commands.count; panel().form!.go(); settle(); check(st.commands.count == kepts + 1 && w.firstResponder is TermView && !w.root.shown, "Return: saved, and back in the terminal")
+    // The log.
+    w.run(.log); settle(); still("the log"); let lf = panel().form as! TermLogForm; field(lf, "Container").stringValue = "api"; lf.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field(lf, "Container")))
+    check(lf.save.title == "Run" && !lf.save.dimmed, "ready to run"); look("the log"); seen = [:]; for x in w.space!.panes { seen[ObjectIdentifier(x)] = text(x) }; let front = w.current!; lf.go(); settle()
+    wait { text(front).count > seen[ObjectIdentifier(front)]!.count }; check(text(front).contains("docker") && panel().form == nil && w.firstResponder is TermView, "it is typed in the screen in front")
+    // The folded fields of a server.
+    w.newPage(); settle(); w.start.onServer(nil); let sf = panel().form as! TermServerForm
+    check(!sf.isWhole && field(sf, "Port").isHiddenOrHasHiddenAncestor && !field(sf, "Address").isHiddenOrHasHiddenAncestor, "the rare ones are folded")
+    put(sf, "Address", "203.0.113.7"); put(sf, "Port", "99999999"); sf.go(); settle(); check(sf.isWhole && !field(sf, "Port").isHiddenOrHasHiddenAncestor && box(sf, "Port").wrong, "one that is wrong opens them"); panel().takeForm(); w.root.leave(); settle()
+
+    // Fewer lines kept: asked in the settings, under what was picked.
+    let set = panel().settings; var cut = 0
+    if panel().page != .settings || !w.root.shown { w.run(.settings) }; settle()
+    set.ask("Some go for good.", for: .saved()) { cut += 1 }; settle(); check(set.isAsking && (keyboard() as? FormButton)?.title == "Keep them", "asked there, the safe answer has the keyboard")
+    (keyboard() as! FormButton).keyDown(with: returnKey); check(!set.isAsking && cut == 0, "Return keeps them"); set.ask("Some go for good.", for: .saved()) { cut += 1 }; set.answer(true); check(cut == 1 && !set.isAsking, "only the other one drops them"); still("the settings")
 
     w.tabs.flatMap(\.panes).forEach { $0.close() }
     TermWindow.hangUp()

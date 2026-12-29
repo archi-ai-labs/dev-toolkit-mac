@@ -26,7 +26,8 @@ final class TermFieldSign: NSView {
     /// 0: at rest, in the middle. 1: up, small.
     @objc dynamic var rise: CGFloat = 0 { didSet { needsDisplay = true } }
     var colour = NSColor.labelColor { didSet { if colour != oldValue { needsDisplay = true } } }
-    private let name: String, look: FormLook
+    var name: String { didSet { if name != oldValue { needsDisplay = true } } }
+    private let look: FormLook
     init(_ name: String, _ look: FormLook) { self.name = name; self.look = look; super.init(frame: .zero); setAccessibilityElement(false) }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
@@ -73,6 +74,8 @@ final class TermField: NSView {
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
 
+    /// Another name: what is asked for depends on something else in the form.
+    func name(_ s: String, needed: Bool) { sign.name = needed ? s + " *" : s; input.setAccessibilityLabel(s) }
     /// The name where it belongs, and what stands in an empty field.
     func show() {
         let up = input.isActive || !input.isBlank || stand != nil

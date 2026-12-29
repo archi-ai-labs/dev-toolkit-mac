@@ -4,7 +4,7 @@ import AppKit
 enum TermAct: String, CaseIterable {
     case newTab, close, reopen, nextTab, previousTab
     case split, splitChoose, left, right, up, down, moveLeft, moveRight, big, together
-    case commands, log, files
+    case commands, save, log, files
     case find, next, previous, clear, larger, smaller, usual, again
     case full, side, settings, keys, minimize, shut
 }
@@ -51,6 +51,7 @@ enum TermKeys {
         case .big: Key(mods: [.command, .shift], char: "\r", code: 36)
         case .together: c("b")
         case .commands: c("j")
+        case .save: c("s")
         case .log: sc("l")
         case .files: sc("s")
         case .find: c("f")
@@ -103,6 +104,7 @@ enum TermKeys {
         case .big: L("One over the whole tab", "Phóng to một màn")
         case .together: L("Type in all (broadcast)", "Gõ vào mọi màn (broadcast)")
         case .commands: L("Commands and history", "Lệnh và lịch sử")
+        case .save: L("Save as a command", "Lưu thành lệnh")
         case .log: L("View log", "Xem log")
         case .files: L("Files of this server", "File của server này")
         case .find: L("Find", "Tìm")
@@ -139,7 +141,7 @@ enum TermKeys {
                 l(.split), l(.splitChoose), l(.left, .right, .up, .down, says: L("Go to another screen", "Sang màn khác")),
                 l(.moveLeft, .moveRight, says: L("Move the screen", "Đổi chỗ màn")), l(.big), l(.together)]),
             Part(name: L("Commands and servers", "Lệnh và server"), icon: "star", lines: [
-                l(.commands), l(.log), l(.files, more: [.again])]),
+                l(.commands), l(.save), l(.log), l(.files, more: [.again])]),
             Part(name: L("In a screen", "Trong màn"), icon: "text.alignleft", lines: [
                 l(.find), l(.next, .previous, says: L("Next, previous", "Kết quả sau, trước")), l(.clear),
                 l(.larger, .smaller, says: L("Larger, smaller", "Chữ to, nhỏ")), l(.usual)]),

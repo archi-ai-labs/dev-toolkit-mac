@@ -135,7 +135,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
         }
         func own(_ k: TermSession.Kind) -> [(String, String, () -> Void)] {
             guard case .saved(let s) = k else { return [] }
-            return [("trash", L("Remove…", "Xoá…"), { [weak self] in self?.onRemoveServer(s) }), ("pencil", L("Edit…", "Sửa…"), { [weak self] in self?.onServer(s) })]
+            return [("trash", L("Remove", "Xoá"), { [weak self] in self?.onRemoveServer(s) }), ("pencil", L("Edit", "Sửa"), { [weak self] in self?.onServer(s) })]
         }
         deck.isHidden = !isDeck; scroll.isHidden = isDeck
         defer {
@@ -166,7 +166,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
             for g in some {
                 let all = [.local] + places, names = g.found(in: all).map { $0.server ?? L("This Mac", "Máy này") }, gone = g.missing(from: all).map(g.name(ofMissing:))
                 row(.group(g), g.name, (gone.isEmpty ? g.count + " · " : "") + names.joined(separator: ", "), "square.grid.2x2",
-                    tools: [("trash", L("Remove…", "Xoá…"), { [weak self] in self?.onRemoveGroup(g) }), ("pencil", L("Edit…", "Sửa…"), { [weak self] in self?.onEditGroup(g) })],
+                    tools: [("trash", L("Remove", "Xoá"), { [weak self] in self?.onRemoveGroup(g) }), ("pencil", L("Edit", "Sửa"), { [weak self] in self?.onEditGroup(g) })],
                     missing: gone.isEmpty ? "" : L("Missing \(gone.joined(separator: ", "))", "Thiếu \(gone.joined(separator: ", "))"),
                     says: ([g.name] + names).joined(separator: "\n"), menu: menu(g))
             }
@@ -177,16 +177,16 @@ final class TermStart: NSView, NSTextFieldDelegate {
     }
     private func menu(_ g: TermGroup) -> [TermDeed] {
         [TermDeed(name: L("Open", "Mở"), icon: "arrow.up.forward.square") { [weak self] in self?.onGroup(g) },
-         TermDeed(name: L("Edit…", "Sửa nhóm…"), icon: "pencil") { [weak self] in self?.onEditGroup(g) },
-         TermDeed(name: L("Remove the group…", "Xoá nhóm…"), icon: "trash", apart: true) { [weak self] in self?.onRemoveGroup(g) }]
+         TermDeed(name: L("Edit", "Sửa nhóm"), icon: "pencil") { [weak self] in self?.onEditGroup(g) },
+         TermDeed(name: L("Remove the group", "Xoá nhóm"), icon: "trash", apart: true) { [weak self] in self?.onRemoveGroup(g) }]
     }
     private func menu(_ k: TermSession.Kind) -> [TermDeed] {
         var all = [TermDeed(name: L("Open", "Mở"), icon: "arrow.up.forward.square") { [weak self] in self?.onOpen([k]) }]
         if k != .local, let onFiles { all.append(TermDeed(name: L("Files", "Xem file"), icon: "folder") { onFiles(k) }) }
         all.append(TermDeed(name: L("Add to a group…", "Thêm vào nhóm…"), icon: "square.grid.2x2", apart: true) { [weak self] in self?.askGroup(k) })
         if case .saved(let s) = k {
-            all.append(TermDeed(name: L("Edit…", "Sửa server…"), icon: "pencil") { [weak self] in self?.onServer(s) })
-            all.append(TermDeed(name: L("Remove…", "Xoá server…"), icon: "trash", apart: true) { [weak self] in self?.onRemoveServer(s) })
+            all.append(TermDeed(name: L("Edit", "Sửa server"), icon: "pencil") { [weak self] in self?.onServer(s) })
+            all.append(TermDeed(name: L("Remove", "Xoá server"), icon: "trash", apart: true) { [weak self] in self?.onRemoveServer(s) })
         }
         return all
     }
@@ -198,7 +198,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
             let has = g.places.contains(k.id)
             return TermChoiceItem(title: g.name, detail: g.count, icon: "square.grid.2x2", on: has) { [weak self] in if !has { self?.onJoin(k, g) } }
         }
-        list.append(TermChoiceItem(title: L("New group…", "Nhóm mới…"), icon: "plus", apart: true) { [weak self] in self?.onNewGroup([k.id]) })
+        list.append(TermChoiceItem(title: L("New group", "Nhóm mới"), icon: "plus", apart: true) { [weak self] in self?.onNewGroup([k.id]) })
         TermMenu.open(list, under: r, at: r.asked, look)
     }
     /// It is seen: out of its fold, and in sight. What was picked for a group is no longer needed.

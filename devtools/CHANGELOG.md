@@ -46,6 +46,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   window: the panel at the right turns to the form, and Save or back brings you to where you were, with what you were searching for. The
   terminal beside it stays usable, and what you type in the form never reaches it, also with “Type in all” on. Look at another page or
   tab and your draft waits; you are asked once before it goes. The name of a field is inside it and moves to the top when you click.
+- **No more boxes over the terminal.** Removing a command, a server, a group or a line of the history happens at once, with a line at the
+  foot of the panel to undo it; `⌘Z` does the same while it stands there, and it comes back in its place and its group. The whole
+  history can be cleared and brought back the same way. The name of a tab (double-click it), of a group of commands, of a file, a new
+  folder and the folder to go to are typed right where they are. What went wrong is said in a line, not in a window with OK. The
+  shortcuts (`⌘/`) and “View log” are pages of the panel.
+- **What would be lost for good is still asked about, on the panel:** closing something with a program running or files being copied,
+  removing files, replacing files. The safe answer has the keyboard, so Return never removes anything. The panel opens for the question
+  and shuts again, and a form you were filling in waits under it.
+- **Fewer steps.** `⌘S` saves the command at the prompt, or the one you ran last, with the cursor already at its name; the star on a line of
+  the history does the same. A server's port, key file and note are folded into one line until you need them. The panel slides faster.
 - **Everything about the terminal is in its right panel: commands, history, the library and the settings.** The page you are on shows
   its name beside its icon. Settings hold as soon as you pick them, with the terminal beside them to see; `⌘,` opens them, and pressed
   again goes back to what was there. It asks first when a lower limit would drop log lines you have. The settings window and the gear in

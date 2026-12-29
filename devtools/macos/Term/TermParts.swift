@@ -165,7 +165,7 @@ final class TermList: NSView { override var isFlipped: Bool { true } }
 /// The tabs. They share the width there is; the names shorten before anything is cut off.
 final class TermStrip: NSView {
     struct Tab { var id: ObjectIdentifier, name: String, icon: String, ended = false, alone = true }
-    var onPick: (Int) -> Void = { _ in }, onClose: (Int) -> Void = { _ in }, onDrag: (Int, NSEvent) -> Void = { _, _ in }, onMenu: (Int, NSView) -> Void = { _, _ in }
+    var onPick: (Int) -> Void = { _ in }, onClose: (Int) -> Void = { _ in }, onDrag: (Int, NSEvent) -> Void = { _, _ in }, onMenu: (Int, NSView) -> Void = { _, _ in }, onName: (Int) -> Void = { _ in }
     var onNew: () -> Void = {}, onSide: () -> Void = {}, onLog: () -> Void = {}, onFind: () -> Void = {}, onAside: () -> Void = {}
     var onSplit: (NSView) -> Void = { _ in }, onTogether: () -> Void = {}
     var sideHidden = false { didSet { needsLayout = true } }
@@ -223,7 +223,8 @@ final class TermStrip: NSView {
             v.onClose = { [weak self] in if let k = i() { self?.onClose(k) } }
             v.onDrag = { [weak self] e in if let k = i() { self?.onDrag(k, e) } }
             v.onMenu = { [weak self, weak v] in if let k = i(), let v { self?.onMenu(k, v) } }
-            addSubview(v)
+            v.onName = { [weak self] in if let k = i() { self?.onName(k) } }
+            if let f = naming?.field, f.superview === self { addSubview(v, positioned: .below, relativeTo: f) } else { addSubview(v) }
             return (l.id, v)
         }
         for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, ended: list[k].ended, on: k == at, keys: TermKeys.tab(k, of: list.count), alone: list[k].alone) }
@@ -238,6 +239,16 @@ final class TermStrip: NSView {
         guard !same, !first else { return }
         layoutSubtreeIfNeeded()
         for t in tabs { TermMotion.glide(t.view, from: was[t.id], scales: false) }
+    }
+
+    /// The name of a tab is typed in the tab itself, which gets the room for it.
+    private var naming: (id: ObjectIdentifier, field: TermInPlace)?
+    func name(_ i: Int, _ field: TermInPlace) {
+        guard tabs.indices.contains(i) else { return }
+        naming?.field.end()
+        naming = (tabs[i].id, field)
+        addSubview(field); needsLayout = true; layoutSubtreeIfNeeded()
+        field.begin()
     }
 
     // MARK: Dropping. Points are in this view.
@@ -280,11 +291,16 @@ final class TermStrip: NSView {
             t.view.frame = NSRect(x: x + CGFloat(max(0, i - first)) * w, y: y, width: max(0, w - 4), height: h)
         }
         new.frame = NSRect(x: x + CGFloat(min(n, fit)) * w + 2, y: y, width: 30, height: h)
+        guard let one = naming, one.field.superview === self else { naming = nil; return }
+        guard let t = tabs.first(where: { $0.id == one.id })?.view, !t.isHidden else { naming = nil; return DispatchQueue.main.async { one.field.end() } }
+        // Over the plus too, which is not needed meanwhile, but never over what is on the right.
+        let end = right - 8, wide = min(max(t.frame.width, 170), end - x)
+        one.field.frame = NSRect(x: max(x, min(t.frame.minX, end - wide)), y: y, width: wide, height: h)
     }
 }
 
 final class TermTab: NSButton {
-    var onPick: () -> Void = {}, onClose: () -> Void = {}, onDrag: (NSEvent) -> Void = { _ in }, onMenu: () -> Void = {}
+    var onPick: () -> Void = {}, onClose: () -> Void = {}, onDrag: (NSEvent) -> Void = { _ in }, onMenu: () -> Void = {}, onName: () -> Void = {}
     /// Something dragged would go into this tab.
     var lit = false { didSet { if lit != oldValue { needsDisplay = true } } }
     private let look: FormLook
@@ -311,7 +327,7 @@ final class TermTab: NSButton {
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
-    override func mouseDown(with e: NSEvent) { if window?.isDrag(e) == true { onDrag(e) } else { TermMotion.tap(self); onPick() } }
+    override func mouseDown(with e: NSEvent) { if e.clickCount == 2 { onName() } else if window?.isDrag(e) == true { onDrag(e) } else { TermMotion.tap(self); onPick() } }
     override func rightMouseDown(with event: NSEvent) { onMenu() }
     override func otherMouseUp(with event: NSEvent) { if event.buttonNumber == 2 { onClose() } }
     override func keyDown(with e: NSEvent) { if [36, 76].contains(e.keyCode) { performClick(nil) } else if e.keyCode == 125 { onMenu() } else { super.keyDown(with: e) } }

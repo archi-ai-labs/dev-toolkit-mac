@@ -122,6 +122,14 @@ extension TermCommand: Codable {
     }
 }
 
+/// Something that was removed, with what it takes to put it back into the file as that is by then, whatever was changed meanwhile.
+struct TermGone {
+    enum Thing { case server(TermServer, groups: [String]), command(TermCommand), group(TermGroup), folder(String, commands: [String]) }
+    fileprivate var thing: Thing
+    /// Those that stood before it, by id, and how many groups of commands had been renamed by then.
+    fileprivate var before: [String] = [], renamed = 0
+}
+
 final class TermStore {
     private struct File: Codable {
         var version = 1, servers: [TermServer] = [], commands: [TermCommand] = [], groups: [TermGroup] = [], recent: [String] = []
@@ -162,30 +170,80 @@ final class TermStore {
     func put(_ s: TermServer) throws { try change { Self.put(s, in: &$0.servers, \.id) } }
     func put(_ c: TermCommand) throws { try change { Self.put(c, in: &$0.commands, \.id) } }
     func put(_ g: TermGroup) throws { try change { Self.put(g.tidied, in: &$0.groups, \.id) } }
-    func remove(group id: String) throws { try change { $0.groups.removeAll { $0.id == id } } }
+    /// What is removed can be put back with `restore`. nil: it was not there.
+    @discardableResult
+    func remove(group id: String) throws -> TermGone? {
+        guard let i = file.groups.firstIndex(where: { $0.id == id }) else { return nil }
+        let gone = TermGone(thing: .group(file.groups[i]), before: file.groups[..<i].map(\.id))
+        try change { $0.groups.removeAll { $0.id == id } }
+        return gone
+    }
     func visited(_ place: String) { if file.recent.first != place { try? change { f in f.recent = Array(([place] + f.recent.filter { $0 != place }).prefix(8)) } } }
     /// The groups it is in keep its place and its name, to say who is missing.
-    func remove(server id: String) throws {
+    @discardableResult
+    func remove(server id: String) throws -> TermGone? {
+        guard let i = file.servers.firstIndex(where: { $0.id == id }) else { return nil }
+        let s = file.servers[i], place = "saved:" + id, inside = file.groups.filter { $0.places.contains(place) }.map(\.id)
+        let gone = TermGone(thing: .server(s, groups: inside), before: file.servers[..<i].map(\.id))
         try change { f in
-            guard let s = f.servers.first(where: { $0.id == id }) else { return }
             f.servers.removeAll { $0.id == id }
-            for i in f.groups.indices where f.groups[i].places.contains("saved:" + id) { f.groups[i].names = (f.groups[i].names ?? [:]).merging(["saved:" + id: s.name]) { $1 } }
+            for i in f.groups.indices where inside.contains(f.groups[i].id) { f.groups[i].names = (f.groups[i].names ?? [:]).merging([place: s.name]) { $1 } }
+        }
+        return gone
+    }
+    @discardableResult
+    func remove(command id: String) throws -> TermGone? {
+        guard let i = file.commands.firstIndex(where: { $0.id == id }) else { return nil }
+        let gone = TermGone(thing: .command(file.commands[i]), before: file.commands[..<i].map(\.id), renamed: renamed.count)
+        try change { $0.commands.removeAll { $0.id == id } }
+        return gone
+    }
+    /// Back where it stood, in the group it was in. What was changed since stays as it is.
+    func restore(_ g: TermGone) throws {
+        try change { f in
+            switch g.thing {
+            case .server(let s, let groups):
+                Self.back(s, g.before, in: &f.servers, \.id)
+                for i in f.groups.indices where groups.contains(f.groups[i].id) { f.groups[i].names?["saved:" + s.id] = nil; f.groups[i] = f.groups[i].tidied }
+            case .command(var c):
+                for r in renamed.dropFirst(g.renamed) where r.old == c.group { c.group = r.new }
+                c.group = TermFolder.settled(c.group, f.folders ?? [])
+                Self.back(c, g.before, in: &f.commands, \.id)
+            case .group(let one): Self.back(one, g.before, in: &f.groups, \.id)
+            case .folder(let name, let commands):
+                // One that was put in another group since stays there.
+                let name = TermFolder.settled(name, f.folders ?? [])
+                f.folders = (f.folders ?? []) + [name]
+                for i in f.commands.indices where f.commands[i].group.isEmpty && commands.contains(f.commands[i].id) { f.commands[i].group = name }
+            }
         }
     }
-    func remove(command id: String) throws { try change { $0.commands.removeAll { $0.id == id } } }
+    /// After the nearest of those that stood before it and are still there.
+    private static func back<T>(_ x: T, _ before: [String], in list: inout [T], _ id: KeyPath<T, String>) {
+        guard !list.contains(where: { $0[keyPath: id] == x[keyPath: id] }) else { return }
+        let ids = list.map { $0[keyPath: id] }, near = before.reversed().lazy.compactMap { ids.firstIndex(of: $0) }.first
+        list.insert(x, at: near.map { $0 + 1 } ?? 0)
+    }
+    /// Names that groups of commands were given since the app was opened.
+    private var renamed: [(old: String, new: String)] = []
     /// Its commands go with it.
     func rename(folder old: String, to new: String) throws {
         try change { f in
             f.folders = (f.folders ?? []).map { $0 == old ? new : $0 }
             for i in f.commands.indices where f.commands[i].group == old { f.commands[i].group = new }
         }
+        renamed.append((old, new))
     }
     /// Its commands stay, in no group.
-    func remove(folder name: String) throws {
+    @discardableResult
+    func remove(folder name: String) throws -> TermGone? {
+        guard folders.contains(name) else { return nil }
+        let gone = TermGone(thing: .folder(name, commands: file.commands.filter { $0.group == name }.map(\.id)))
         try change { f in
             f.folders?.removeAll { $0 == name }
             for i in f.commands.indices where f.commands[i].group == name { f.commands[i].group = "" }
         }
+        return gone
     }
 
     private static func put<T>(_ x: T, in list: inout [T], _ id: KeyPath<T, String>) {

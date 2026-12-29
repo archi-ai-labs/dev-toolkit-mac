@@ -19,7 +19,8 @@ class TermForm: NSView, NSTextFieldDelegate {
     private weak var held: NSView?
     var isAsking: Bool { after != nil }
 
-    init(_ look: FormLook, _ title: String) {
+    /// `action`: what its button does.
+    init(_ look: FormLook, _ title: String, action: String = L("Save", "Lưu")) {
         self.look = look; self.title = title
         super.init(frame: .zero)
         wantsLayer = true
@@ -27,7 +28,7 @@ class TermForm: NSView, NSTextFieldDelegate {
         scroll.documentView = page
         line.wantsLayer = true; line.layer?.backgroundColor = look.shade(0.12).cgColor
         said.isSelectable = false
-        save = FormButton(L("Save", "Lưu"), .primary, look) { [weak self] in self?.go() }
+        save = FormButton(action, .primary, look) { [weak self] in self?.go() }
         stay = FormButton(L("Go on writing", "Viết tiếp"), .primary, look) { [weak self] in self?.answer(drop: false) }
         drop = FormButton(L("Discard", "Bỏ đi"), .plain, look) { [weak self] in self?.answer(drop: true) }
         for v in [said, save, stay, drop] as [NSView] { foot.addSubview(v) }
@@ -160,13 +161,13 @@ class TermForm: NSView, NSTextFieldDelegate {
         // A list takes what is left over and scrolls in it; where that is too little it is whole, and the page scrolls.
         let list = parts.lazy.compactMap { $0 as? TermTickList }.first
         list?.room = nil
-        var heights = parts.map { $0.lay(inner) }
+        var heights = parts.map { $0.isHidden ? 0 : $0.lay(inner) }
         if let list, let i = parts.firstIndex(where: { $0 === list }) {
             let rest = room - 14 - (heights.reduce(0, +) - heights[i])
             if heights[i] > rest, rest >= TermTickList.least { list.room = rest; heights[i] = list.lay(inner) }
         }
         var at: CGFloat = 14
-        for (p, h) in zip(parts, heights) { p.frame = NSRect(x: Self.rim, y: at, width: inner, height: h); at += h }
+        for (p, h) in zip(parts, heights) where !p.isHidden { p.frame = NSRect(x: Self.rim, y: at, width: inner, height: h); at += h }
         page.frame = NSRect(x: 0, y: 0, width: w, height: at)
         let had = scroll.frame.height
         scroll.frame = NSRect(x: 0, y: 0, width: w, height: min(at, room))
@@ -281,7 +282,9 @@ final class TermServerForm: TermForm {
     private var server: TermServer
     private let others: [TermServer], put: (TermServer) -> String?
     private var address: TermField!, port: TermField!, user: TermField!, called: TermNameRow!, note: TermField!, key: TermPicker!
-    private var top: TermFieldRow!, who: TermFieldRow!, lock: TermFieldRow!, more: TermFieldRow!
+    private var top: TermFieldRow!, who: TermFieldRow!, lock: TermFieldRow!, more: TermFieldRow!, rest: TermMoreLine!
+    /// The port, the key file and the note are there to be filled in.
+    private(set) var isWhole = false
 
     /// `keep` saves it, and answers with what went wrong.
     init(_ look: FormLook, _ old: TermServer?, new: Bool, others: [TermServer], keep: @escaping (TermServer) -> String?) {
@@ -289,18 +292,32 @@ final class TermServerForm: TermForm {
         super.init(look, new ? L("Add a server", "Thêm server") : L("Edit server", "Sửa server"))
         let s = server
         address = field(L("Address", "Địa chỉ"), s.address, example: L("e.g. 203.0.113.10", "VD: 203.0.113.10"), code: true, needed: true)
-        port = field(L("Port", "Cổng"), s.port, example: "22", code: true)
         user = field(L("User", "Tên đăng nhập"), s.user, example: L("e.g. deploy", "VD: deploy"), code: true)
         called = TermNameRow(look, field(L("Name", "Tên"), s.name, example: L("e.g. Web shop", "VD: Web bán hàng"), needed: true))
         called.onPick = { [weak self] in self?.draw() }
+        port = field(L("Port", "Cổng"), s.port, example: "22", code: true)
         key = TermPicker(look, L("Key file", "File key")) { [weak self] in self?.keyItems() ?? [] }
         note = field(L("Note", "Ghi chú"), s.note, example: L("e.g. runs the shop's API", "VD: chạy API bán hàng"))
-        top = TermFieldRow(look, [(address, nil), (port, 76)]); who = TermFieldRow(look, user); lock = TermFieldRow(look, key); more = TermFieldRow(look, note)
-        lay([top, who, lock, more, called], stops: [address.input, port.input, user.input, key, note.input, called.field.input] + called.lines)
+        top = TermFieldRow(look, address); who = TermFieldRow(look, user); lock = TermFieldRow(look, [(port, 76), (key, nil)]); more = TermFieldRow(look, note)
+        rest = TermMoreLine(look) { [weak self] in self?.unfold(); self?.port.focus() }
+        lock.isHidden = true; more.isHidden = true
+        lay([top, who, rest, lock, more, called], stops: [address.input, user.input, rest, port.input, key, note.input, called.field.input] + called.lines)
+    }
+    private func unfold() {
+        guard !isWhole else { return }
+        isWhole = true; rest.isHidden = true; lock.isHidden = false; more.isHidden = false
+        for f in [port!, note!] { f.moves = true }
+        needsLayout = true; layoutSubtreeIfNeeded()
+    }
+    /// What the folded ones hold, in short.
+    private var short: String {
+        let p = port.input.stringValue, n = note.input.stringValue
+        let held = [p.isEmpty ? "" : L("Port \(p)", "Cổng \(p)"), server.key.isEmpty ? "" : "Key " + Self.parts(server.key).0, n].filter { !$0.isEmpty }
+        return held.isEmpty ? L("Port, key file, note", "Cổng, file key, ghi chú") : held.joined(separator: " · ")
     }
     required init?(coder: NSCoder) { nil }
     override var stamp: [String] { super.stamp + [server.key] }
-    override func follow(_ old: TermForm) { if let o = old as? TermServerForm { server.key = o.server.key }; super.follow(old) }
+    override func follow(_ old: TermForm) { if let o = old as? TermServerForm { server.key = o.server.key; if o.isWhole { unfold() } }; super.follow(old) }
 
     private func keyItems() -> [TermChoiceItem] {
         func item(_ path: String) -> TermChoiceItem {
@@ -343,12 +360,14 @@ final class TermServerForm: TermForm {
         let p = problem
         save.dimmed = p != nil
         let (words, view) = pressed ? Self.words(p) : (nil, .none), spot = place(view)
-        for (f, r) in [(address, top), (port, top), (user, who), (called.field, called), (note, more)] as [(TermField, TermFieldRow)] {
+        for (f, r) in [(address, top), (port, lock), (user, who), (called.field, called), (note, more)] as [(TermField, TermFieldRow)] {
             f.wrong = words != nil && f === spot; f.input.setAccessibilityHelp(f.wrong ? words : nil)
-            if r !== top { r.say(f.wrong ? words : nil) }
+            if r !== lock { r.say(f.wrong ? words : nil) }
         }
-        top.say(address.wrong || port.wrong ? words : nil)
-        lock.say(view == .key ? words : gone)
+        lock.say(port.wrong || view == .key ? words : gone)
+        rest.say(short)
+        // Something in them is to be put right.
+        if rest.superview != nil, [.port, .key, .note].contains(view) || gone != nil { unfold() }
         called.draw()
     }
     /// The key file was there once.

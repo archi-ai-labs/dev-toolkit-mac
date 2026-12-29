@@ -5,7 +5,7 @@ import AppKit
 
 final class TermFilesView: NSView {
     var onTerminal: (TermSession.Kind) -> Void = { _ in }
-    /// Forms and questions are the window's.
+    /// Questions, and what went wrong, are the window's to show.
     weak var host: TermWindow?
     private let look: FormLook
     private(set) var left: FileColumn!, right: FileColumn!
@@ -26,6 +26,7 @@ final class TermFilesView: NSView {
 
     func show(_ d: FileDesk?) {
         guard d !== desk else { return }
+        left.stopTyping(); right.stopTyping()
         desk?.onChange = { _ in }
         desk = d
         d?.onChange = { [weak self] s in self?.column(s).refresh() }
@@ -40,23 +41,14 @@ final class TermFilesView: NSView {
     func send(_ names: [String], from folder: String, to side: FileDesk.Side, into: String) {
         guard let desk, !names.isEmpty else { return }
         desk.taken(names, on: side, in: into) { [weak self] r in
-            guard let self, let window = self.window, self.desk === desk else { return }
+            guard let self, let host = self.host, self.desk === desk else { return }
             switch r {
             case .failure(let e): self.host?.tell(FileDesk.words(e as? FileTrouble ?? .garbled))
             case .success(let there):
                 let low = Set(there.map { $0.lowercased() }), same = names.filter { side == .mac ? low.contains($0.lowercased()) : there.contains($0) }
                 let plain = names.map { (old: $0, new: $0) }
                 guard !same.isEmpty else { return desk.copy(to: side, from: folder, names: plain, into: into, over: false) }
-                let a = NSAlert()
-                a.messageText = same.count == 1 ? L("“\(Self.short(same[0]))” is there already", "Đã có “\(Self.short(same[0]))” ở đó") : L("\(same.count) of these are there already", "\(same.count) mục đã có ở đó")
-                a.informativeText = L("Replacing cannot be undone. A folder is filled up: files of the same name in it are replaced, the others stay.",
-                                      "Thay thế rồi thì không lấy lại được bản cũ. Với thư mục: file trùng tên bên trong bị thay, file khác giữ nguyên.")
-                a.addButton(withTitle: L("Keep both", "Giữ cả hai"))
-                a.addButton(withTitle: L("Replace", "Thay thế")).hasDestructiveAction = true
-                a.addButton(withTitle: L("Cancel", "Huỷ")).keyEquivalent = "\u{1b}"
-                a.beginSheetModal(for: window) { b in
-                    if b == .alertSecondButtonReturn { desk.copy(to: side, from: folder, names: plain, into: into, over: true) }
-                    guard b == .alertFirstButtonReturn else { return }
+                let both: () -> Void = {
                     var all = there
                     let free = names.map { n -> (old: String, new: String) in
                         let new = same.contains(n) ? FileCopy.free(n, among: all) : n
@@ -65,46 +57,28 @@ final class TermFilesView: NSView {
                     }
                     desk.copy(to: side, from: folder, names: free, into: into, over: false)
                 }
+                host.ask(TermQuestion(head: L("Copy files", "Chép file"),
+                    title: same.count == 1 ? L("“\(Self.short(same[0]))” is there already", "Đã có “\(Self.short(same[0]))” ở đó") : L("\(same.count) of these are there already", "\(same.count) mục đã có ở đó"),
+                    words: L("Replacing cannot be undone. A folder is filled up: files of the same name in it are replaced, the others stay.",
+                             "Thay thế rồi thì không lấy lại được bản cũ. Với thư mục: file trùng tên bên trong bị thay, file khác giữ nguyên."),
+                    acts: [.init(name: L("Keep both", "Giữ cả hai"), safe: true, run: both),
+                           .init(name: L("Replace", "Thay thế")) { desk.copy(to: side, from: folder, names: plain, into: into, over: true) }],
+                    stands: { [weak self] in self?.desk === desk }))
             }
         }
     }
     static func short(_ s: String) -> String { let r = FileItem.readable(s); return r.count > 40 ? r.prefix(24) + "…" + r.suffix(12) : r }
 
+    /// Asked on the panel: what goes from a server is gone for good, and the Trash of this Mac is not ours to empty or fill unasked.
     func remove(_ names: [String], on side: FileDesk.Side) {
-        guard let desk, let window, !names.isEmpty else { return }
-        let a = NSAlert(), what = names.count == 1 ? "“\(Self.short(names[0]))”" : L("\(names.count) items", "\(names.count) mục")
-        if side == .mac {
-            a.messageText = L("Move \(what) to the Trash?", "Chuyển \(what) vào Thùng rác?")
-            a.informativeText = L("You can take it back from the Trash.", "Có thể lấy lại từ Thùng rác.")
-        } else {
-            a.alertStyle = .warning
-            a.messageText = L("Delete \(what) on \(desk.name)?", "Xoá \(what) trên \(desk.name)?")
-            a.informativeText = L("A server has no Trash: this cannot be undone. A folder goes with all that is in it.", "Server không có thùng rác, xoá rồi không lấy lại được. Thư mục bị xoá cùng mọi thứ bên trong.")
-        }
-        a.addButton(withTitle: side == .mac ? L("Move to Trash", "Chuyển vào Thùng rác") : L("Delete", "Xoá")).hasDestructiveAction = true
-        a.addButton(withTitle: L("Keep", "Giữ lại")).keyEquivalent = "\u{1b}"
-        a.beginSheetModal(for: window) { [weak self] b in
-            guard b == .alertFirstButtonReturn else { return }
-            desk.remove(side, names) { if let w = $0 { self?.host?.tell(FileDesk.words(w)) } }
-        }
-    }
-    func name(_ side: FileDesk.Side, _ old: String?) {
-        guard let desk, let host, host.attachedSheet == nil else { return }
-        let title = old == nil ? L("New folder", "Thư mục mới") : L("Rename", "Đổi tên")
-        host.present(TermNameSheet(look, title, side == .mac ? L("On this Mac", "Trên máy này") : L("On \(desk.name)", "Trên \(desk.name)"), old ?? "", needed: true, example: old == nil ? L("e.g. backup", "VD: backup") : "", most: 255) { [weak self] n in
-            guard FileItem.isName(n) else { return L("A name cannot have a slash in it, or be only dots.", "Tên không được có dấu gạch chéo hay chỉ gồm dấu chấm.") }
-            if n == old { return nil }
-            let then: (FileTrouble?) -> Void = { if let w = $0 { self?.host?.tell(FileDesk.words(w)) } }
-            if let old { desk.rename(side, old, n, then: then) } else { desk.makeFolder(side, n, then: then) }
-            return nil
-        })
-    }
-    func goTo(_ side: FileDesk.Side) {
-        guard let desk, let host, host.attachedSheet == nil else { return }
-        host.present(TermNameSheet(look, L("Go to folder", "Đi tới thư mục"), side == .mac ? L("On this Mac", "Trên máy này") : L("On \(desk.name)", "Trên \(desk.name)"), desk[side].path, needed: true, example: "/var/log", most: 1000) { p in
-            desk.go(side, side == .mac ? (p as NSString).expandingTildeInPath : p)
-            return nil
-        })
+        guard let desk, let host, !names.isEmpty else { return }
+        let what = names.count == 1 ? "“\(Self.short(names[0]))”" : L("\(names.count) items", "\(names.count) mục"), mac = side == .mac
+        host.ask(TermQuestion(head: mac ? L("Move to Trash", "Bỏ vào Thùng rác") : L("Delete files", "Xoá file"),
+            title: mac ? L("Move \(what) to the Trash?", "Chuyển \(what) vào Thùng rác?") : L("Delete \(what) on \(desk.name)?", "Xoá \(what) trên \(desk.name)?"),
+            words: mac ? L("You can take it back from the Trash.", "Có thể lấy lại từ Thùng rác.")
+                : L("A server has no Trash: this cannot be undone. A folder goes with all that is in it.", "Server không có thùng rác, xoá rồi không lấy lại được. Thư mục bị xoá cùng mọi thứ bên trong."),
+            acts: [.init(name: mac ? L("Move", "Chuyển") : L("Delete", "Xoá")) { [weak host] in desk.remove(side, names) { if let w = $0 { host?.tell(FileDesk.words(w)) } } }],
+            stands: { [weak self] in self?.desk === desk }))
     }
 
     override func layout() {
@@ -193,7 +167,7 @@ final class FileColumn: NSView, NSTableViewDataSource, NSTableViewDelegate, NSTe
         foot.wantsLayer = true; foot.layer?.backgroundColor = look.shade(0.06).cgColor
         count.font = look.font(12.5, .medium); count.textColor = look.ink; count.lineBreakMode = .byTruncatingTail
         across = FormButton(side == .mac ? L("Copy to server", "Chép sang server") : L("Copy to this Mac", "Chép về máy"), .primary, look) { [weak self] in self?.sendAcross() }
-        pen = tool("pencil", L("Rename", "Đổi tên")) { [weak self] in guard let self, let n = self.pickedNames.first else { return }; self.page.name(self.side, n) }
+        pen = tool("pencil", L("Rename", "Đổi tên")) { [weak self] in guard let self, let n = self.pickedNames.first else { return }; self.name(n) }
         bin = tool("trash", side == .mac ? L("Move to Trash", "Chuyển vào Thùng rác") : L("Delete", "Xoá")) { [weak self] in self?.removePicked() }
         for v in [count, pen, bin, across] as [NSView] { foot.addSubview(v) }
         job.onEnd = { [weak self] c in self?.desk?.forget(c) }
@@ -249,6 +223,8 @@ final class FileColumn: NSView, NSTableViewDataSource, NSTableViewDelegate, NSTe
         if had { window?.makeFirstResponder(terminal.isHidden ? retry : terminal) }
         job.show(desk.copying(to: side))
         showFoot()
+        if typing?.path == true { crumbs.isHidden = true }
+        placeName()
         needsLayout = true
     }
     private var pickedNames: [String] { table.selectedRowIndexes.compactMap { rows.indices.contains($0) && rows[$0].usable ? rows[$0].name : nil } }
@@ -275,12 +251,69 @@ final class FileColumn: NSView, NSTableViewDataSource, NSTableViewDelegate, NSTe
     }
     private func openMore() {
         guard let desk else { return }
-        let s = side
-        TermMenu.open([TermChoiceItem(title: L("New folder…", "Thư mục mới…"), icon: "folder.badge.plus") { [weak self] in self?.page.name(s, nil) },
-                       TermChoiceItem(title: L("Go to folder…", "Đi tới thư mục…"), icon: "arrow.right") { [weak self] in self?.page.goTo(s) },
+        TermMenu.open([TermChoiceItem(title: L("New folder", "Thư mục mới"), icon: "folder.badge.plus") { [weak self] in self?.name(nil) },
+                       TermChoiceItem(title: L("Go to folder", "Đi tới thư mục"), icon: "arrow.right") { [weak self] in self?.goTo() },
                        TermChoiceItem(title: L("Show hidden files", "Hiện file ẩn"), icon: desk.showsHidden ? "checkmark.square" : "square", apart: true) { desk.showsHidden.toggle() }], under: more, look)
     }
+
+    // MARK: Names, typed in the list itself
+
+    /// What is being typed in the list or in the path. `old`: the one that gets another name; nil: a new folder, on a line of its own at the top.
+    private var typing: (field: TermInPlace, old: String?, path: Bool)?
+    /// The new folder's line is there.
+    private var makes: Bool { typing.map { $0.old == nil && !$0.path && $0.field.superview != nil } ?? false }
+    private func begin(_ f: TermInPlace, old: String?, path: Bool = false, in host: NSView, upTo n: Int? = nil) {
+        typing?.field.end()
+        typing = (f, old, path)
+        f.onLate = { [weak self] in self?.page.host?.tell($0) }
+        f.onEnd = { [weak self, weak f] held in
+            guard let self, self.typing?.field === f else { return }
+            self.typing = nil; self.crumbs.isHidden = !self.box.isHidden
+            self.needsLayout = true
+            if held { self.window?.makeFirstResponder(self.table) }
+        }
+        host.addSubview(f)
+        needsLayout = true; layoutSubtreeIfNeeded(); placeName()
+        f.begin(upTo: n)
+    }
+    func name(_ old: String?) {
+        guard let desk, desk[side].trouble == nil, !desk[side].path.isEmpty else { return }
+        let s = side, readable = old ?? ""
+        let f = TermInPlace(look, readable, says: old == nil ? L("Name of the new folder", "Tên thư mục mới") : L("New name", "Tên mới"), example: old == nil ? L("New folder, e.g. backup", "Thư mục mới, VD: backup") : "", leaves: false) { n in
+            n.isEmpty ? L("The name is missing.", "Còn thiếu tên.") : n.utf8.count > 255 ? L("The name is too long.", "Tên quá dài.")
+                : FileItem.isName(n) ? nil : L("A name cannot have a slash in it, or be only dots.", "Tên không được có dấu gạch chéo hay chỉ gồm dấu chấm.")
+        } keep: { n, then in
+            let end: (FileTrouble?) -> Void = { then($0.map(FileDesk.words)) }
+            if let old { desk.rename(s, old, n, then: end) } else { desk.makeFolder(s, n, then: end) }
+        }
+        let stem = (readable as NSString).deletingPathExtension.utf16.count, folder = rows.first { $0.name == old }?.isFolder == true
+        begin(f, old: old, in: old == nil ? self : table, upTo: folder ? nil : stem)
+    }
+    func goTo() {
+        guard let desk else { return }
+        let s = side
+        let f = TermInPlace(look, desk[s].path, says: L("Folder to go to", "Thư mục cần tới"), example: "/var/log", code: true, leaves: false) { p in
+            p.isEmpty ? L("The folder is missing.", "Còn thiếu đường dẫn.") : p.utf8.count > 1000 || !TermCommand.isLine(p) ? L("The path is too long.", "Đường dẫn quá dài.") : nil
+        } keep: { p, then in
+            desk.go(s, s == .mac ? (p as NSString).expandingTildeInPath : p)
+            then(nil)
+        }
+        crumbs.isHidden = true
+        begin(f, old: nil, path: true, in: self)
+    }
+    func stopTyping() { typing?.field.end() }
+    /// Over the name it changes, wherever that is by now.
+    private func placeName() {
+        guard let t = typing else { return }
+        if t.path { t.field.frame = NSRect(x: 10, y: 38, width: bounds.width - 20, height: 27) }
+        else if let old = t.old {
+            guard let i = rows.firstIndex(where: { $0.name == old }) else { return DispatchQueue.main.async { t.field.end() } }
+            let r = table.rect(ofRow: i), w = FileGrid.size(r.width)
+            t.field.frame = NSRect(x: r.minX + 27, y: r.minY + 1, width: max(120, r.width - 27 - w - (FileGrid.showsDate(r.width) ? FileGrid.date + 8 : 0) - 8), height: r.height - 2)
+        } else { t.field.frame = NSRect(x: 35, y: 98, width: bounds.width - 45, height: 28) }
+    }
     func flipFilter() {
+        if typing?.path == true { typing?.field.end() }
         let open = box.isHidden
         box.isHidden = !open; crumbs.isHidden = open
         if open { window?.makeFirstResponder(filter); box.focused = true } else { filter.stringValue = ""; desk?.filter(side, ""); window?.makeFirstResponder(table) }
@@ -364,9 +397,9 @@ final class FileColumn: NSView, NSTableViewDataSource, NSTableViewDelegate, NSTe
         let low: CGFloat = foot.isHidden ? 0 : 44, jobs: CGFloat = job.isHidden ? 0 : FileJob.height
         foot.frame = NSRect(x: 0, y: h - low, width: w, height: 44)
         job.frame = NSRect(x: 0, y: h - low - jobs, width: w, height: FileJob.height)
-        let t = NSRect(x: 8, y: 96, width: w - 16, height: max(0, h - 96 - low - jobs))
+        let top: CGFloat = makes ? 130 : 96, t = NSRect(x: 8, y: top, width: w - 16, height: max(0, h - top - low - jobs))
         if scroll.frame != t { scroll.frame = t }
-        table.sizeLastColumnToFit()
+        table.sizeLastColumnToFit(); placeName()
         landing.frame = NSRect(x: 4, y: 70, width: w - 8, height: max(0, h - 74 - low - jobs))
         let nw = min(340, w - 40), nh = note.sizeThatFits(NSSize(width: nw, height: 200)).height, y = max(110, h * 0.32)
         note.frame = NSRect(x: (w - nw) / 2, y: y, width: nw, height: nh)

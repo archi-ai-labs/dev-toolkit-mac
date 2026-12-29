@@ -26,7 +26,12 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     private var make: ((FormLook) -> TermForm)?, under = TermAside.commands, ended: (Bool) -> Void = { _ in }
     private var back: FormButton!, head = NSTextField(labelWithString: ""), mark = NSView()
     /// It is what the panel shows.
-    var isForm: Bool { form != nil && page == under }
+    var isForm: Bool { form != nil && page == under && guest == nil }
+    /// Something is asked or shown here for a moment, over the page and over a form, which wait.
+    private(set) var guest: TermGuest?
+    private var makeGuest: ((FormLook) -> TermGuest)?, left: (_ stays: Bool, _ held: Bool) -> Void = { _, _ in }
+    /// It has more than a page of its own on it.
+    var isTaken: Bool { isForm || guest != nil }
 
     init(_ look: FormLook, app: FormLook) {
         self.look = look
@@ -60,7 +65,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         away = tool("xmark", L("Stop searching", "Thôi tìm")) { [weak self] in self?.search(false) }
         sort = tool("arrow.up.arrow.down", L("Sort", "Sắp xếp")) { [weak self] in self?.openSort() }
         more = tool("ellipsis", L("More", "Thêm lựa chọn")) { [weak self] in self?.openMore() }
-        back = tool("chevron.left", L("Back", "Quay lại")) { [weak self] in self?.form?.back() }
+        back = tool("chevron.left", L("Back", "Quay lại")) { [weak self] in guard let self else { return }; if self.guest != nil { self.dismiss() } else { self.form?.back() } }
         back.hint(L("Back", "Quay lại"), keys: "esc", look)
         head.font = look.font(13.5, .semibold); head.textColor = look.ink; head.lineBreakMode = .byTruncatingTail
         mark.wantsLayer = true; mark.layer?.backgroundColor = look.accent.cgColor; mark.layer?.cornerRadius = 3
@@ -93,6 +98,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     func show(_ kept: [TermCommand], folders: [String]) { deck.show(kept, folders: folders); library.show(kept, folders: []); past.saved = Set(kept.map(\.text)) }
     /// The screen in front: where the history is of. Nil: there is none, so it is of every place, and a click keeps a command instead.
     func show(place: String?, local: Bool, screens: Int = 0) {
+        (form as? TermLogForm)?.draw()
         deck.screens = screens; library.screens = screens; past.screens = screens
         if types != (place != nil) { types = place != nil; says(); dress() }
         past.everywhere = place == nil || TermAside.everywhere
@@ -105,7 +111,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
 
     // MARK: From page to page
 
-    private func turn(to p: TermAside) { var w = way; w.turn(to: p); go(w); if isForm { form?.focus() } }
+    func turn(to p: TermAside) { dismiss(stays: true); var w = way; w.turn(to: p); go(w); if isForm { form?.focus() } }
     private func go(_ next: TermAsideWay, moves: Bool = true) {
         let old = way.page, was = tabs.map(\.1.frame), held = (window?.firstResponder as? NSView).flatMap { $0.isDescendant(of: self) ? $0 : nil }
         way = next
@@ -156,8 +162,38 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     /// To the form that waits.
     func showForm() { if form != nil, !isForm { turn(to: under) } }
     func slideForm() { if let form { TermMotion.push(form, forward: true) } }
+
+    // MARK: A question, or the keys
+
+    /// Shows it; another one that is there goes, as if it had been left. `onLeft`: `stays` when the panel is wanted for something else at
+    /// once, `held` when the keyboard was in it.
+    func visit(_ make: @escaping (FormLook) -> TermGuest, onLeft: @escaping (_ stays: Bool, _ held: Bool) -> Void) {
+        let moves = window != nil && !isHidden
+        takeGuest()
+        let g = make(look)
+        guest = g; makeGuest = make; left = onLeft
+        g.onEnd = { [weak self] then in self?.dismiss(); then?() }
+        addSubview(g, positioned: .below, relativeTo: back)
+        g.stops.last?.nextKeyView = back; back.nextKeyView = g.stops.first
+        dress(); layoutSubtreeIfNeeded()
+        if moves { TermMotion.push(g, forward: true) }
+    }
+    private func takeGuest() { guest?.removeFromSuperview(); guest = nil; makeGuest = nil }
+    /// It goes and nothing is done; what was under it is there again.
+    func dismiss(stays: Bool = false) {
+        guard let g = guest else { return }
+        let r = window?.firstResponder as? NSView, held = r === back || r?.isDescendant(of: g) == true, then = left
+        takeGuest(); left = { _, _ in }
+        if let form { form.stay.nextKeyView = back; back.nextKeyView = form.stops.first }
+        dress(); layoutSubtreeIfNeeded()
+        then(stays, held)
+    }
+    /// What it asks about is gone meanwhile.
+    func checkGuest() { if let a = guest as? TermAsk, !a.question.stands() { dismiss() } }
+
     /// The settings' key. False: the panel is to be shut.
     func turnSettings(open: Bool) -> Bool {
+        dismiss(stays: true)
         var w = way
         let stays = w.settings(open: open)
         go(w, moves: open)
@@ -175,6 +211,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     func follow(_ old: TermPanel) {
         way = old.way; seeking = old.seeking; types = old.types
         if let f = old.form, let make = old.make { put(make, at: old.under, old.ended); form?.follow(f); f.stop() }
+        if let g = old.guest, let make = old.makeGuest { _ = g; visit(make, onLeft: old.left) }
         library.follow(old.library)
         says(); dress()
         if asks { filter.stringValue = old.filter.stringValue; find(filter.stringValue) }
@@ -186,15 +223,16 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     private func dress() {
         for (p, b) in tabs {
             let on = p == page, waits = form != nil && p == under && !on
-            b.isHidden = on && isForm
+            b.isHidden = on && isTaken
             b.title = on ? p.name : ""
             b.layer?.backgroundColor = on ? look.shade(look.dark ? 0.14 : 0.09).cgColor : nil
             b.setAccessibilityLabel(waits ? p.name + ", " + L("not saved yet", "có nội dung chưa lưu") : p.name); b.setAccessibilityValue(on ? 1 : 0); b.needsDisplay = true
-            view(p).isHidden = !on || isForm
+            view(p).isHidden = !on || isTaken
         }
-        form?.isHidden = !isForm; back.isHidden = !isForm; head.isHidden = !isForm; head.stringValue = form?.title ?? ""
-        mark.isHidden = form == nil || isForm
-        defer { if isForm { for v in [add, sort, more, scope, seek, box, away] as [NSView] { v.isHidden = true } } }
+        form?.isHidden = !isForm; back.isHidden = !isTaken; head.isHidden = !isTaken; head.stringValue = guest?.title ?? form?.title ?? ""
+        mark.isHidden = form == nil || page == under
+        superview?.needsLayout = true   // what is said at the foot has another place then
+        defer { if isTaken { for v in [add, sort, more, scope, seek, box, away] as [NSView] { v.isHidden = true } } }
         add.isHidden = page != .commands; sort.isHidden = add.isHidden
         more.isHidden = page != .history || seeking; scope.isHidden = more.isHidden || !types
         seek.isHidden = asks || page == .settings; box.isHidden = !asks; away.isHidden = !seeking
@@ -205,7 +243,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         needsLayout = true
     }
     /// Shown or not: what is not seen is not kept up to date.
-    private func live() { let on = !isHidden && !isForm; deck.isLive = on && page == .commands; past.isLive = on && page == .history; library.isLive = on && page == .library }
+    private func live() { let on = !isHidden && !isTaken; deck.isLive = on && page == .commands; past.isLive = on && page == .history; library.isLive = on && page == .library }
     override func viewDidHide() { super.viewDidHide(); live() }
     override func viewDidUnhide() { super.viewDidUnhide(); live() }
 
@@ -220,6 +258,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     private func focusFirst() { switch page { case .commands: deck.focusFirst(); case .history: past.focusFirst(); case .library: library.focusFirst(); case .settings: settings.focusFirst() } }
     /// The keyboard comes here: to the field, or to the settings.
     func focus() {
+        if let guest { return guest.focusFirst() }
         if isForm { form?.focus(); return }
         switch page {
         case .settings: settings.focusFirst()
@@ -227,6 +266,8 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         default: search(true)
         }
     }
+    /// What had the keyboard is gone: the first of what is there has it.
+    func regain() { if isTaken { focus() } else { focusFirst() } }
     /// The keyboard is in the search field; and back into it, with the words as they are.
     var isFinding: Bool { !box.isHidden && filter.currentEditor() != nil }
     func focusFinding() { window?.makeFirstResponder(filter); box.focused = true; filter.currentEditor()?.selectedRange = NSRange(location: filter.stringValue.utf16.count, length: 0) }
@@ -249,7 +290,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         if seeking { search(false) }
         onShut()
     }
-    override func keyDown(with e: NSEvent) { if e.keyCode == 53 { escape() } else { super.keyDown(with: e) } }
+    override func keyDown(with e: NSEvent) { if e.keyCode == 53 { if guest != nil { dismiss() } else { escape() } } else { super.keyDown(with: e) } }
 
     private func openSort() {
         func item(_ t: String, _ icon: String, _ newest: Bool) -> TermChoiceItem {
@@ -260,7 +301,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     private func openMore() {
         let on = past.isOn
         var list = [TermChoiceItem(title: on ? L("Stop recording", "Ngừng ghi lịch sử") : L("Record again", "Ghi lại lịch sử"), icon: on ? "pause.circle" : "record.circle") { [weak self] in self?.past.onTurn(!on) }]
-        if !past.isEmpty { list.append(TermChoiceItem(title: L("Clear all…", "Xoá tất cả…"), icon: "trash", apart: true) { [weak self] in self?.past.onClear() }) }
+        if !past.isEmpty { list.append(TermChoiceItem(title: L("Clear all", "Xoá tất cả"), icon: "trash", apart: true) { [weak self] in self?.past.onClear() }) }
         TermMenu.open(list, under: more, look)
     }
 
@@ -274,13 +315,13 @@ final class TermPanel: NSView, NSTextFieldDelegate {
             b.frame = NSRect(x: p == .settings ? w - m - wide : x, y: 9, width: wide, height: 30)
             x += wide + 4
         }
-        if isForm {   // the way back and what this is, and the other pages closer together at the end
+        if isTaken {   // the way back and what this is, and the other pages closer together at the end
             x = w - m + 4
             for (_, b) in tabs.reversed() where !b.isHidden { x -= 32; b.frame = NSRect(x: x, y: 9, width: 30, height: 30) }
             back.frame = NSRect(x: 8, y: 10, width: 28, height: 28)
             let h = head.intrinsicContentSize.height
             head.frame = NSRect(x: 38, y: 9 + ((30 - h) / 2).rounded(), width: max(0, x - 38 - 6), height: h)
-            form?.frame = NSRect(x: 0, y: 48, width: w, height: max(0, bounds.height - 48))
+            for v in [form, guest] as [NSView?] { v?.frame = NSRect(x: 0, y: 48, width: w, height: max(0, bounds.height - 48)) }
         }
         if let t = tabs.first(where: { $0.0 == under })?.1 { mark.frame = NSRect(x: t.frame.maxX - 9, y: t.frame.minY + 4, width: 6, height: 6) }
         line.frame = NSRect(x: 0, y: 47, width: w, height: 1)
@@ -393,7 +434,8 @@ final class TermPast: NSView {
         let under = ((everywhere ? [name] : []) + [at] + (r.times > 1 ? [L("\(r.times) times", "\(r.times) lần")] : [])).joined(separator: " · ")
         var f = acts.face(TermCommand(text: r.text), name: r.text, mine: false, types: types, screens: screens)
         f.mark = kept ? "star.fill" : nil; f.under = under
-        f.menu = (kept ? [] : [TermDeed(name: L("Save as a command…", "Lưu thành lệnh…"), icon: "star") { [weak self] in self?.onSave(r) }])
+        if !kept { f.quick = TermDeed(name: TermKeys.name(.save), icon: "star") { [weak self] in self?.onSave(r) } }
+        f.menu = [f.quick].compactMap { $0 }
             + [.copy(r.text), TermDeed(name: L("Remove from the history", "Xoá khỏi lịch sử"), icon: "trash", apart: true) { [weak self] in self?.onRemove(r) }]
         let c = TermCard(f, look)
         c.identifier = .init("ran " + r.place + " " + r.text)
