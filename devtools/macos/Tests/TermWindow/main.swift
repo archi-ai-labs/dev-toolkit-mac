@@ -448,6 +448,22 @@ import AppKit
     set.ask("Some go for good.", for: .saved()) { cut += 1 }; settle(); check(set.isAsking && (keyboard() as? FormButton)?.title == "Keep them", "asked there, the safe answer has the keyboard")
     (keyboard() as! FormButton).keyDown(with: returnKey); check(!set.isAsking && cut == 0, "Return keeps them"); set.ask("Some go for good.", for: .saved()) { cut += 1 }; set.answer(true); check(cut == 1 && !set.isAsking, "only the other one drops them"); still("the settings")
 
+    // Cmd-Q shuts the window and no more, whatever is on the panel; the app's own menu never hears of it.
+    final class Ear: NSObject { var heard = 0; @objc func quit() { heard += 1 } }
+    let ear = Ear(), bar = NSMenu(), top = NSMenuItem(), sub = NSMenu(), had0 = app.mainMenu
+    sub.addItem(withTitle: "Close", action: #selector(Ear.quit), keyEquivalent: "q").target = ear; top.submenu = sub; bar.addItem(top); app.mainMenu = bar
+    func quitKey() { let e = press("q", 12, .command); if !w.performKeyEquivalent(with: e) { _ = app.mainMenu!.performKeyEquivalent(with: e) }; settle() }
+    open(true); let last = busy(), open0 = w.tabs.count
+    w.start.onAddCommand(); put(panel().form!, "Command", "half"); quitKey()
+    check(ear.heard == 0 && panel().form?.isAsking == true && w.tabs.count == open0 && last.busyWith != nil, "Cmd-Q with a draft: it is asked about, the window stays"); quitKey(); check(ear.heard == 0 && panel().form != nil && w.tabs.count == open0, "pressed again: still asked")
+    panel().form!.stay.performClick(nil); panel().takeForm(); w.root.leave(); settle()
+    w.focusScreen(); w.run(.close); settle(); check(ask() != nil, "a question"); quitKey()
+    check(ear.heard == 0 && ask()?.title == "Close the window" && w.tabs.count == open0 && keyboard() === ask()!.safe, "Cmd-Q over a question: now it is the window's, one question, the safe answer first")
+    ask()!.safe.performClick(nil); w.run(.keys); settle(); quitKey(); check(ear.heard == 0 && ask() != nil && w.tabs.count == open0, "over the keys too"); ask()!.safe.performClick(nil)
+    w.strip.onName(0); quitKey(); check(ear.heard == 0 && ask() != nil && w.tabs.count == open0, "and while a name is typed"); ask()!.safe.performClick(nil); settle()
+    last.close(); wait { last.busyWith == nil }; w.start.onAddCommand(); settle(); quitKey(); check(ear.heard == 0 && w.tabs.isEmpty, "nothing to lose, an empty form: the window shuts, the app does not hear of it")
+    app.mainMenu = had0
+
     w.tabs.flatMap(\.panes).forEach { $0.close() }
     TermWindow.hangUp()
     print(failed == 0 ? "\(ran) terminal window checks passed" : "\(failed) of \(ran) FAILED")
