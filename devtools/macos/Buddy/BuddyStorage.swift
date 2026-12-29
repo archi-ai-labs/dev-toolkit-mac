@@ -48,10 +48,12 @@ struct BuddyStorage: Sendable {
         static let keep = 30, key = "buddy.storage.days"
         var days: [String: Int64] = [:]
 
-        static func day(_ d: Date) -> String {
-            let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
-            return f.string(from: d)
-        }
+        /// Kept: it is asked at every reading, and making it costs far more than using it.
+        private static let days: DateFormatter = {
+            let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = .autoupdatingCurrent; f.dateFormat = "yyyy-MM-dd"
+            return f
+        }()
+        static func day(_ d: Date) -> String { days.string(from: d) }
 
         mutating func note(_ bytes: Int64, on d: Date = Date()) {
             days[Self.day(d)] = bytes

@@ -73,6 +73,19 @@ enum SensorMath {
         return Double(energy) * scale / seconds
     }
 
+    /// What a channel of the chip's report is read for; nil: not used, so it is not asked for either. "Energy Model" alone has far
+    /// more channels (each core, each controller) than the four sums that are shown.
+    enum Part { case gpu, eCore, pCore, cpuEnergy, gpuEnergy, aneEnergy, ramEnergy }
+    static func part(group: String, channel: String) -> Part? {
+        switch group {
+        case "GPU Stats": channel == "GPUPH" ? .gpu : nil
+        case "CPU Stats": channel.contains("ECPU") ? .eCore : channel.contains("PCPU") ? .pCore : nil
+        case "Energy Model": channel.hasSuffix("CPU Energy") ? .cpuEnergy : channel.hasSuffix("GPU Energy") ? .gpuEnergy
+            : channel.hasPrefix("ANE") ? .aneEnergy : channel.hasPrefix("DRAM") ? .ramEnergy : nil
+        default: nil
+        }
+    }
+
     static func isWanted(_ name: String) -> Bool {
         name.hasPrefix("PMU tdie") || (name.hasPrefix("PMU TP") && name.hasSuffix("g")) || name.hasPrefix("NAND")
     }
@@ -164,6 +177,14 @@ private final class ChipReport {
                 if let more = copyGroup(g as CFString, sub, 0, 0, 0)?.takeRetainedValue() { merge(wanted, more, nil) }
             }
         }
+        // Only what is used: every channel costs time in every reading. Left whole should the report ever look different.
+        let list = wanted as NSMutableDictionary
+        if let all = list["IOReportChannels"] as? [NSDictionary] {
+            let used = all.filter { c in
+                SensorMath.part(group: group(c as CFDictionary)?.takeUnretainedValue() as String? ?? "", channel: name(c as CFDictionary)?.takeUnretainedValue() as String? ?? "") != nil
+            }
+            if !used.isEmpty { list["IOReportChannels"] = used }
+        }
         var subscribed: Unmanaged<CFMutableDictionary>?
         guard let sub = createSub(nil, wanted, &subscribed, 0, nil), let channels = subscribed?.takeRetainedValue() else { return nil }
         (self.samples, self.delta, self.name, self.count, self.stateName, self.residency) = (samples, delta, name, count, stateName, residency)
@@ -189,8 +210,12 @@ private final class ChipReport {
     }
 
     private func text(_ f: Name, _ c: CFDictionary) -> String { f(c)?.takeUnretainedValue() as String? ?? "" }
-    private func states(_ c: CFDictionary) -> [(name: String, residency: Int64)] {
-        (0..<max(count(c), 0)).map { i in (stateName(c, i)?.takeUnretainedValue() as String? ?? "", residency(c, i)) }
+    /// The names of a channel's states never change, and reading them is most of what the states cost: asked once.
+    private var stateNames: [String: [String]] = [:]
+    private func states(_ c: CFDictionary, of channel: String) -> [(name: String, residency: Int64)] {
+        let n = max(count(c), 0)
+        if stateNames[channel]?.count != Int(n) { stateNames[channel] = (0..<n).map { stateName(c, $0)?.takeUnretainedValue() as String? ?? "" } }
+        return zip(stateNames[channel] ?? [], 0..<n).map { ($0, residency(c, $1)) }
     }
     /// The cores of one kind added up, state by state.
     private func add(_ a: inout [(name: String, residency: Int64)], _ b: [(name: String, residency: Int64)]) {
@@ -205,21 +230,20 @@ private final class ChipReport {
               let items = d["IOReportChannels"] as? [NSDictionary] else { return r }
         let seconds = now - last.at
         var e: [(name: String, residency: Int64)] = [], p = e, eBusy: [String: Double] = [:], pBusy = eBusy
+        func energy(_ part: WritableKeyPath<SensorReading, Double?>, _ c: CFDictionary) {
+            if let w = SensorMath.watts(whole(c, 0), unit: text(unit, c), seconds: seconds) { r[keyPath: part] = (r[keyPath: part] ?? 0) + w }
+        }
         for item in items {
             let c = item as CFDictionary, channel = text(name, c)
-            switch text(group, c) {
-            case "GPU Stats" where channel == "GPUPH":
-                let s = states(c); r.gpu = SensorMath.gpuBusy(s); r.gpuMHz = SensorMath.clock(s, table: clocks.gpu, exact: false)
-            case "CPU Stats":
-                let s = states(c)
-                if channel.contains("ECPU") { add(&e, s); eBusy[channel] = SensorMath.gpuBusy(s) }
-                else if channel.contains("PCPU") { add(&p, s); pBusy[channel] = SensorMath.gpuBusy(s) }
-            case "Energy Model":   // an Ultra has one channel per die: they add up
-                let part: WritableKeyPath<SensorReading, Double?>
-                if channel.hasSuffix("CPU Energy") { part = \.cpuW } else if channel.hasSuffix("GPU Energy") { part = \.gpuW }
-                else if channel.hasPrefix("ANE") { part = \.aneW } else if channel.hasPrefix("DRAM") { part = \.ramW } else { continue }
-                if let w = SensorMath.watts(whole(c, 0), unit: text(unit, c), seconds: seconds) { r[keyPath: part] = (r[keyPath: part] ?? 0) + w }
-            default: continue
+            switch SensorMath.part(group: text(group, c), channel: channel) {
+            case .gpu: let s = states(c, of: channel); r.gpu = SensorMath.gpuBusy(s); r.gpuMHz = SensorMath.clock(s, table: clocks.gpu, exact: false)
+            case .eCore: let s = states(c, of: channel); add(&e, s); eBusy[channel] = SensorMath.gpuBusy(s)
+            case .pCore: let s = states(c, of: channel); add(&p, s); pBusy[channel] = SensorMath.gpuBusy(s)
+            case .cpuEnergy: energy(\.cpuW, c)   // an Ultra has one channel per die: they add up
+            case .gpuEnergy: energy(\.gpuW, c)
+            case .aneEnergy: energy(\.aneW, c)
+            case .ramEnergy: energy(\.ramW, c)
+            case nil: continue
             }
         }
         r.eCores = eBusy.sorted { $0.key < $1.key }.map(\.value); r.pCores = pBusy.sorted { $0.key < $1.key }.map(\.value)

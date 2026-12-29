@@ -26,6 +26,8 @@ import QuartzCore
     private let beam: CGSize?, ball: CGSize?
     /// Pictures drawn since it came on.
     private(set) var turns = 0
+    /// What is on the screen now: a picture nobody could tell from it is not drawn (Creature.differs).
+    private var drawn: Creature.Shape?
     /// For measuring: another place than the pointer's.
     var pretendPointer: (() -> CGPoint)?
     /// And other fingers: whether they press, and how far they scroll.
@@ -45,11 +47,13 @@ import QuartzCore
         let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .rightMouseDragged, .scrollWheel]
         if let m = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] e in self?.felt(e) }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] e in self?.felt(e); return e }) { monitors.append(m) }
+        screens = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.on = nil } }
         volume = VolumeWatch { [weak self] in MainActor.assumeIsolated { self?.louder = true; self?.felt() } }
     }
 
     func hide() {
         monitors.forEach(NSEvent.removeMonitor); monitors = []; volume?.stop(); volume = nil
+        if let screens { NotificationCenter.default.removeObserver(screens) }; screens = nil; on = nil
         close(); creature = nil; mark = nil; calls = []; turns = 0
     }
     private func close() { strike?.close(); strike = nil; later?.invalidate(); later = nil; link?.invalidate(); link = nil; window?.orderOut(nil); window = nil }
@@ -63,7 +67,14 @@ import QuartzCore
     private var stays: CGPoint?
     private var pointer: CGPoint { stays ?? pretendPointer?() ?? NSEvent.mouseLocation }
     private func ease() { if Ease.now < .least { stays = nil } else if stays == nil { stays = pointer } }
-    private func screen() -> NSScreen? { let m = pointer; return NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main }
+    /// The screen with the pointer. Kept while the pointer stays on it: making the list of screens for every picture costs more than moving the animal.
+    private func screen() -> NSScreen? {
+        let m = pointer
+        if let on, NSMouseInRect(m, on.frame, false) { return on }
+        on = NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main
+        return on
+    }
+    private var on: NSScreen?, screens: NSObjectProtocol?
     /// The pointer from the upper left corner of the screen, y down.
     private func place(on screen: NSScreen) -> SIMD2<Float> { let m = pointer; return SIMD2(Float(m.x - screen.frame.minX), Float(screen.frame.maxY - m.y)) }
 
@@ -102,7 +113,7 @@ import QuartzCore
         w.setFrame(screen.frame, display: false); w.orderFrontRegardless()
         let link = view.displayLink(target: self, selector: #selector(turn))
         link.add(to: .main, forMode: .common)
-        window = w; self.link = link; creature = Creature(at: place(on: screen), kind: kind); last = 0
+        window = w; self.link = link; creature = Creature(at: place(on: screen), kind: kind); last = 0; drawn = nil
     }
 
     // MARK: Time
@@ -152,7 +163,7 @@ import QuartzCore
         if screen.frame != window.frame { open(); return }
         let now = CACurrentMediaTime(), dt = last == 0 ? 1 / 60 : now - last, clicks = c.clicks, called = c.calls, struck = c.strikes
         c.yields = yields
-        last = now; turns += 1
+        last = now
         lookAtPointer(now)
         let at = place(on: screen)
         let hand = stays != nil ? (pressed: false, scrolled: 0) : pretendHand?() ?? (pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled)
@@ -167,19 +178,25 @@ import QuartzCore
         creature = c
         let shape = c.shape(), scale = screen.backingScaleFactor
         func whole(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
-        painter.draw(shape, on: animal) {
-            animal.position = CGPoint(x: whole(CGFloat(c.body.x)), y: whole(screen.frame.height - CGFloat(c.body.y)))
+        let spot = CGPoint(x: whole(CGFloat(c.body.x)), y: whole(screen.frame.height - CGFloat(c.body.y)))
+        // Not while something beside its body is to be seen, or in its sleep: the breath is small and slow, and shows every picture left out.
+        let plain = c.lie < 0.02 && c.call == 0 && c.dizzy == 0 && snore.opacity == 0 && bubble.opacity == 0 && stars.allSatisfy { $0.opacity == 0 }
+        let same = plain && spot == animal.position && drawn.map { !Creature.differs(shape, $0, strength: c.strength, scale: Float(scale)) } ?? false
+        if !same, painter.draw(shape, on: animal, place: {
+            animal.position = spot
             let top = CGPoint(x: CGFloat(shape.top.x), y: Creature.side - CGFloat(shape.top.y))
-            bubble.position = CGPoint(x: top.x - 6, y: top.y + 17);
             // The z's stand beside its head. They do not rise, and do not go up and down with its breath either.
-            if c.lie < 0.99 { snore.position = CGPoint(x: top.x + 11, y: top.y - 3) }
-            snore.opacity = c.lie < 0.02 ? 0 : c.lie
+            if c.lie >= 0.02, c.lie < 0.99 { snore.position = CGPoint(x: top.x + 11, y: top.y - 3) }
+            let z = c.lie < 0.02 ? 0 : c.lie
+            if snore.opacity != z { snore.opacity = z }
             for (i, l) in stars.enumerated() where c.dizzy > 0 || l.opacity > 0 {   // round the head, smaller behind it; none for Archi, which is angry, not dizzy
                 let a = now * 4.4 + Double(i) * 2.094, near = 0.85 + 0.2 * sin(a)
                 l.position = CGPoint(x: top.x + cos(a) * 19, y: top.y - 5 - sin(a) * 5); l.setAffineTransform(.init(scaleX: near, y: near)); l.opacity = kind == .archi ? 0 : c.dizzy * (sin(a) < -0.3 ? 0.55 : 1)
             }
+            guard c.call > 0 || bubble.opacity > 0 else { return }
+            bubble.position = CGPoint(x: top.x - 6, y: top.y + 17)
             bubble.contents = calls[c.call > 0.75 ? 1 : 0]; bubble.opacity = min(1, c.call * 3); bubble.setAffineTransform(.init(scaleX: CGFloat(0.5 + 0.5 * c.call), y: CGFloat(0.5 + 0.5 * c.call)))
-        }
+        }) { drawn = shape; turns += 1 }
         if golem.here {
             painter.draw(golem.shape(), on: worker) { worker.position = CGPoint(x: whole(CGFloat(golem.ground.x)), y: whole(screen.frame.height - CGFloat(golem.ground.y))); worker.opacity = 1 }
         } else if worker.opacity != 0 { CATransaction.begin(); CATransaction.setDisableActions(true); worker.opacity = 0; CATransaction.commit() }

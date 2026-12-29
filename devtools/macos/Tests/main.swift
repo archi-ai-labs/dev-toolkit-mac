@@ -137,6 +137,9 @@ do {
     func pairs(_ v: [UInt32]) -> Data { v.reduce(into: Data()) { d, x in for y in [x, 7] { withUnsafeBytes(of: y) { d.append(contentsOf: $0) } } } }
     check(SensorMath.clockTable(pairs([0, 600_000_000, 2_064_000_000])) == [600, 2064] && SensorMath.clockTable(pairs([1_020_000, 4_512_000])) == [1020, 4512], "clock tables in Hz (M1–M3) and kHz (M4)")
     check(near(SensorMath.watts(3000, unit: "mJ", seconds: 2) ?? -1, 1.5) && near(SensorMath.watts(4_000_000_000, unit: "nJ ", seconds: 2) ?? -1, 2) && SensorMath.watts(1, unit: "x", seconds: 1) == nil, "energy → watts")
+    check(SensorMath.part(group: "CPU Stats", channel: "PCPU10") == .pCore && SensorMath.part(group: "CPU Stats", channel: "ECPU0") == .eCore && SensorMath.part(group: "GPU Stats", channel: "GPUPH") == .gpu, "the cores and the GPU are asked for")
+    check(["CPU Energy", "DIE_1_CPU Energy", "GPU Energy", "ANE0", "DRAM0"].allSatisfy { SensorMath.part(group: "Energy Model", channel: $0) != nil }, "the four sums of power are asked for, of every die")
+    check(["ECPU", "PCPU3", "ISP", "DCS0"].allSatisfy { SensorMath.part(group: "Energy Model", channel: $0) == nil } && SensorMath.part(group: "GPU Stats", channel: "GPU_SW") == nil, "what is not shown is not asked for")
 }
 
 // Nobody looks: a reading keeps the CPU's temperature and leaves out the sensors that only the panel shows.

@@ -9,6 +9,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Less work for the processor while you use the Mac.** The companion beside the pointer cost the most: it is no longer drawn again
+  when nobody could see a difference, Archi's throne is worked out once instead of 60 times a second, and hidden parts are left alone.
+  The sensors are asked only for what Dev Buddy shows. Everything looks and moves as before.
+
 ### Fixed
 
 - **One card, not two, when you work on another Mac through Screen Sharing** and both have Dev Buddy: the Mac you copied on shows it.
