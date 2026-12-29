@@ -158,6 +158,15 @@ enum CopyRules {
         !ours && ClipFilter.shouldRecord(types: types) && !types.contains(remoteType) && !passwordApps.contains(app.lowercased())
     }
 
+    /// Another Mac's screen in a window. That Mac's own Dev Buddy shows the card, and the clipboard is shared: here it would be a second one.
+    static let viewers: Set<String> = ["com.apple.screensharing", "com.apple.remotedesktop"]
+    /// Whether the other Mac shows the card. `session`: seconds since a key or a click reached this Mac, by hand or from another
+    /// Mac; `hands`: since the last one on its own keyboard or mouse. Driven from elsewhere, with nothing pressed here just now:
+    /// the copy was made on the Mac somebody sits at.
+    static func shownElsewhere(app: String, session: Double, hands: Double) -> Bool {
+        viewers.contains(app.lowercased()) || (session > 3 && hands > session + 60)
+    }
+
     /// What to offer; nil for ordinary text. `decoded` is what the decoder calls it, `target` the language translated into.
     static func offer(text: String?, files: Int, canSend: Bool, decoded: Decoded?, target: String) -> CopyKind? {
         if files > 0 { return canSend ? .send : nil }   // the text beside a copied file is only its name

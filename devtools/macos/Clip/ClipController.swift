@@ -516,9 +516,13 @@ final class ClipController: NSObject {
     private func copied(_ types: [String], _ text: String?, _ count: Int) {
         copySeen += 1
         let mine = copySeen, app = NSWorkspace.shared.frontmostApplication, ours = isOurs(app)
+        func since(_ state: CGEventSourceStateID) -> Double {
+            [CGEventType.keyDown, .leftMouseUp, .rightMouseUp].map { CGEventSource.secondsSinceLastEventType(state, eventType: $0) }.min() ?? 0
+        }
+        let elsewhere = CopyRules.shownElsewhere(app: app?.bundleIdentifier ?? "", session: since(.combinedSessionState), hands: since(.hidSystemState))
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self, mine == self.copySeen, self.watcher.isStill(count) else { return }
-            self.look(types, text, count, app: app?.bundleIdentifier ?? "", ours: ours)
+            self.look(types, text, count, app: app?.bundleIdentifier ?? "", ours: ours, elsewhere: elsewhere)
         }
     }
 
@@ -532,13 +536,14 @@ final class ClipController: NSObject {
     }
 
     /// Whatever has something to say about a copy speaks here, one at a time: the warning, the button, else the buddy.
-    private func look(_ types: [String], _ text: String?, _ count: Int, app: String, ours: Bool) {
+    private func look(_ types: [String], _ text: String?, _ count: Int, app: String, ours: Bool, elsewhere: Bool) {
         guard !badge.isEditing else { return }   // it asks when it is saved
         let files = types.contains("public.file-url") ? watcher.files() : []
         var key = Hasher(); key.combine(text); key.combine(files)
         guard copyTwice.isNew(key.finalize(), at: ProcessInfo.processInfo.systemUptime) else { return }
         if let text, badge.note != nil, text == badge.shownText { return }   // said already
         if let text, files.isEmpty, warnCommand(text, selected: false) { return }
+        guard !elsewhere else { return }
         let decoded = files.isEmpty ? text.flatMap { $0.utf8.count <= CopyRules.maxBytes ? SelectionDecode.decode($0, disabled: decodeRulesOff) : nil } : nil
         guard copyMemory.on, !copyMemory.offApps.contains(app), CopyRules.mayOffer(types: types, app: app, ours: ours) else {
             if let text { onCopied?(text) }

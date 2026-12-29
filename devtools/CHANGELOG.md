@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **One card, not two, when you work on another Mac through Screen Sharing** and both have Dev Buddy: the Mac you copied on shows it.
+  Both Macs need this version. The history still has the copy on both, and a warning about a dangerous command still shows on both.
+
 ## [1.35.0] — 2026-12-29
 
 The news opens inside Dev Buddy, each app gets back the keyboard you use in it, and secrets are masked when you paste them from ⌘⇧V.

@@ -58,6 +58,13 @@ for app in ["com.apple.Passwords", "com.1password.1password", "com.bitwarden.des
     check(!CopyRules.mayOffer(types: plain, app: app, ours: false), "password manager \(app)")
 }
 
+// MARK: Two Macs, one of them seen in a window of the other: one card
+check(CopyRules.shownElsewhere(app: "com.apple.ScreenSharing", session: 0, hands: 0), "copied in the other Mac's window: that Mac shows it")
+check(!CopyRules.shownElsewhere(app: "com.apple.Notes", session: 0.4, hands: 200_000), "driven from elsewhere, copied here")
+check(CopyRules.shownElsewhere(app: "com.apple.Notes", session: 20, hands: 200_000), "driven from elsewhere, nothing pressed here: copied over there")
+check(!CopyRules.shownElsewhere(app: "com.apple.Notes", session: 0.4, hands: 0.4), "nobody else: a copy by hand")
+check(!CopyRules.shownElsewhere(app: "com.apple.Terminal", session: 90, hands: 90), "nobody else: a script copies later")
+
 // MARK: Written twice for one copy
 var twice = CopyTwice()
 check(twice.isNew(1, at: 10) && !twice.isNew(1, at: 10.3), "the same again at once is one copy")
