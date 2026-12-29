@@ -7,7 +7,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
     var onOpen: ([TermSession.Kind]) -> Void = { _ in }, onGroup: (TermGroup) -> Void = { _ in }, onFiles: ((TermSession.Kind) -> Void)?
     var onRemoveGroup: (TermGroup) -> Void = { _ in }, onDrag: (TermSession.Kind, NSEvent) -> Void = { _, _ in }
     var onServer: (TermServer?) -> Void = { _ in }, onRemoveServer: (TermServer) -> Void = { _ in }, onServerWith: (String) -> Void = { _ in }
-    var onAddCommand: () -> Void = {}
+    var onAddCommand: () -> Void = {}, onFolder: () -> Void = {}
     /// To the library on the panel, with what was searched for here.
     var onLibrary: (String) -> Void = { _ in }
     /// The person's commands.
@@ -20,7 +20,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
     private var keys: [String] = [], commands: [TermCommand] = []
     private let look: FormLook, field = NSTextField(), box: FormBox, scroll = NSScrollView(), list = TermList(), none = NSTextField(labelWithString: "")
     private let foot = NSView(), count = NSTextField(labelWithString: ""), hint: NSTextField
-    private var go: FormButton!, clear: FormButton!, add: FormButton!, more: FormButton!
+    private var go: FormButton!, clear: FormButton!, add: FormButton!, folder: FormButton!, more: FormButton!
     private var places: [TermSession.Kind] = [], recent: [String] = [], groups: [TermGroup] = []
     private var lines: [(head: NSView?, row: TermStartRow?)] = [], picked: [TermSession.Kind] = [], at = 0
     private var rows: [TermStartRow] { lines.compactMap(\.row) }
@@ -29,7 +29,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
         self.look = look
         box = FormBox(field, look)
         hint = NSTextField(labelWithString: L("⌘-click to pick several and open them side by side", "Giữ ⌘ và bấm để chọn nhiều, mở cạnh nhau"))
-        deck = TermDeck(look, says: L("Opens it to edit", "Mở ra để sửa"))
+        deck = TermDeck(look, types: false)
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = look.ground.cgColor
@@ -46,11 +46,12 @@ final class TermStart: NSView, NSTextFieldDelegate {
         clear = FormButton(L("Clear", "Bỏ chọn"), .plain, look) { [weak self] in self?.picked = []; self?.mark() }
         for v in [count, clear, go] as [NSView] { foot.addSubview(v) }
         add = FormButton("", .plain, look, icon: "plus") { [weak self] in guard let self else { return }; if self.shelf == .servers { self.onServer(nil) } else { self.onAddCommand() } }
+        folder = FormButton(L("New group", "Nhóm mới"), .plain, look, icon: "folder.badge.plus") { [weak self] in self?.onFolder() }
         more = FormButton(TermAside.library.name, .plain, look, icon: TermAside.library.icon) { [weak self] in self?.onLibrary("") }
         more.toolTip = L("Ready commands, on the panel at the right", "Lệnh có sẵn, ở khung bên phải")
         deck.onLibrary = { [weak self] in self?.onLibrary($0) }
         dress()
-        for v in [add, more, box, deck, scroll, none, hint, foot] as [NSView] { addSubview(v) }
+        for v in [add, folder, more, box, deck, scroll, none, hint, foot] as [NSView] { addSubview(v) }
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
@@ -73,13 +74,13 @@ final class TermStart: NSView, NSTextFieldDelegate {
         }
         field.placeholderAttributedString = NSAttributedString(string: find, attributes: [.font: look.font(13), .foregroundColor: look.quiet])
         field.setAccessibilityLabel(find)
-        add.isHidden = shelf == .keys; more.isHidden = !isDeck
+        add.isHidden = shelf == .keys; more.isHidden = !isDeck; folder.isHidden = !isDeck
         add.title = shelf == .servers ? L("Add a server", "Thêm server") : L("Add a command", "Thêm lệnh")
         add.setAccessibilityLabel(add.title); add.invalidateIntrinsicContentSize()
     }
-    func show(_ places: [TermSession.Kind], recent: [String], groups: [TermGroup], keys: [String], commands: [TermCommand]) {
+    func show(_ places: [TermSession.Kind], recent: [String], groups: [TermGroup], keys: [String], commands: [TermCommand], folders: [String]) {
         self.places = places; self.recent = recent; self.groups = groups; self.keys = keys; self.commands = commands
-        deck.show(commands)
+        deck.show(commands, folders: folders)
         picked = picked.filter { p in p == .local || places.contains(p) }
         fill()
     }
@@ -233,10 +234,12 @@ final class TermStart: NSView, NSTextFieldDelegate {
         let w = min(980, bounds.width - 40), x = ((bounds.width - w) / 2).rounded(), top: CGFloat = 20
         // Beside the field; where that would leave it too short, the library goes: it is a page of the panel anyway.
         let a = add.isHidden ? 0 : add.intrinsicContentSize.width + 8, l = more.intrinsicContentSize.width + 8
-        let both = isDeck && w - a - l >= 180
+        let made = isDeck ? folder.intrinsicContentSize.width + 8 : 0
+        let both = isDeck && w - a - made - l >= 180
         more.isHidden = !both
-        box.frame = NSRect(x: x, y: top, width: w - a - (both ? l : 0), height: 36)
+        box.frame = NSRect(x: x, y: top, width: w - a - made - (both ? l : 0), height: 36)
         more.frame = NSRect(x: box.frame.maxX + 8, y: top, width: l - 8, height: 36)
+        folder.frame = NSRect(x: x + w - a - made + 8, y: top, width: max(0, made - 8), height: 36)
         add.frame = NSRect(x: x + w - a + 8, y: top, width: max(0, a - 8), height: 36)
         let low: CGFloat = 52
         scroll.frame = NSRect(x: x - 8, y: top + 46, width: w + 16, height: max(0, bounds.height - top - 46 - low))

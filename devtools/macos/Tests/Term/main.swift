@@ -257,6 +257,69 @@ do {
 } catch { check(false, "\(error)") }
 check(["a\r", "a\nb", "\u{3}", "a\u{1b}[A", "\u{85}"].allSatisfy { TermCommand(text: $0).typed.isEmpty }, "a click presses no key")
 
+// Run is only for a command with nothing left to type, and it is the whole line.
+for t in ["ls", "docker ps -a", "echo 'a b' | wc -l", "sort <in >out", "cat <a.txt", "a && b", "echo … done".replacingOccurrences(of: "…", with: "..")] {
+    check(TermCommand(text: t).run == "\u{15}" + t + "\r", "can be run: \(t)")
+}
+for t in ["", "docker logs -f ", "ssh …", "docker exec -it <name> sh", "ssh deploy@<host>", "curl /<tên file>", "ls |", "make &&", "echo \\", "a\nb", "a\rb"] { check(TermCommand(text: t).run == nil, "cannot be run: \(t.debugDescription)") }
+for r in TermRecipe.all { check((r.command.run != nil) == r.asks.isEmpty, "run only when nothing is asked for: \(r.text)") }
+
+// The groups of commands: there from when they are made until they are removed.
+do {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent("term-folders-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: home) }
+    try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+    let file = home.appendingPathComponent("terminal.json")
+    // Of 1.36: the groups are those the commands name, and an untidy one written by hand does not lock the file.
+    try Data(#"{"version":1,"servers":[],"groups":[],"recent":[],"commands":[{"id":"a","name":"","text":"ls","group":"Tệp","runs":true},{"id":"b","name":"","text":"df","group":" Đĩa","runs":false},{"id":"c","name":"","text":"w","group":"","runs":false}]}"#.utf8).write(to: file)
+    let st = TermStore(folder: home)
+    check(Set(st.folders) == ["Tệp", " Đĩa"] && !st.isLocked, "groups of an earlier file: \(st.folders)")
+    try st.add(folder: "Trống"); try st.remove(command: "a")
+    var again = TermStore(folder: home)
+    check(Set(again.folders) == ["Tệp", " Đĩa", "Trống"] && !again.isLocked, "an empty group stays, also when its last command went")
+    try again.put(TermCommand(id: "d", text: "du", group: "Mới"))
+    check(again.folders.contains("Mới"), "a command's new group is made")
+    try again.rename(folder: "Mới", to: "Khác")
+    check(again.folders.contains("Khác") && !again.folders.contains("Mới") && again.commands.first { $0.id == "d" }?.group == "Khác", "renamed with its commands")
+    try again.remove(folder: "Khác")
+    again = TermStore(folder: home)
+    check(!again.folders.contains("Khác") && again.commands.count == 3 && again.commands.first { $0.id == "d" }?.group == "", "removed: its commands stay, in no group")
+    try Data(#"{"version":1,"servers":[],"groups":[],"recent":[],"commands":[],"folders":["ok","a\u0007b"]}"#.utf8).write(to: file)
+    check(TermStore(folder: home).isLocked, "a name that cannot be used is not dropped from the file")
+} catch { check(false, "\(error)") }
+do {
+    let all = ["Docker", "Dự án", "Git", "Kho đồ án"]
+    func offers(_ t: String, _ c: String = "") -> [TermFolder.Offer] { TermFolder.offers(t, all, command: c) }
+    func pick(_ s: String, _ h: Bool = false) -> TermFolder.Offer { .pick(s, hint: h) }
+    check(offers("") == all.map { pick($0) }, "nothing typed: all of them")
+    check(offers("", "sudo docker compose up -d") == [pick("Docker", true), pick("Dự án"), pick("Git"), pick("Kho đồ án")], "the one the command belongs to comes first")
+    check(offers("du an") == [pick("Dự án"), .make("du an")] && offers("DO") == [pick("Docker"), pick("Kho đồ án"), .make("DO")], "found without marks or capitals, first those that begin with it: \(offers("DO"))")
+    check(offers("docker") == [pick("Docker")] && offers(" dự án ") == [pick("Dự án")], "nothing to make when it is there")
+    check(offers("Mới") == [.make("Mới")] && offers(String(repeating: "x", count: 41)).isEmpty, "a new one")
+    check(TermFolder.settled("docker ", all) == "Docker" && TermFolder.settled("du an", all) == "du an" && TermFolder.settled(" ", all) == "", "typed whole it is the one that is there")
+    check(["git pull", "/usr/bin/git status", "GIT_DIR=x git log"].allSatisfy { TermFolder.hint($0, all) == "Git" } && ["", "gitk", "echo git", "-x", "./docker.sh"].allSatisfy { TermFolder.hint($0, all) == nil }, "a hint only when it is plain")
+    check(TermFolder.problem("docker", among: all) == .taken && TermFolder.problem("docker", among: all, old: "Docker") == nil && TermFolder.problem("  ", among: all) == .empty && TermFolder.problem("Du an", among: all) == nil, "names of groups")
+    var f = TermFolds(shut: ["commands/a", "commands/b"]); f.rename("commands/a", to: "commands/b"); check(f.shut == ["commands/b"], "folded as it was, by its new name"); f.forget("commands/b"); check(f.shut.isEmpty, "forgotten")
+}
+
+// How wide the panel is.
+do {
+    typealias W = TermAsideWidth
+    let name = "term-width-\(UUID().uuidString)", d = UserDefaults(suiteName: name)!
+    defer { d.removePersistentDomain(forName: name) }
+    check(W.saved(d) == W.usual, "the usual one at first")
+    W.save(420, d); check(W.saved(d) == 420, "remembered"); W.save(9999, d); check(W.saved(d) == W.most, "not too wide"); W.save(3, d); check(W.saved(d) == W.least, "not too narrow")
+    W.save(W.usual, d); check(d.object(forKey: "terminalPanelWidth") == nil, "the usual one is not written down")
+    for bad in ["x", Double.nan, Double.infinity] as [Any] { d.set(bad, forKey: "terminalPanelWidth"); check((W.least...W.most).contains(W.saved(d)), "a bad one: \(bad)") }
+    for room in stride(from: CGFloat(300), through: 2000, by: 7) { for chosen in [W.least, W.usual, 420, W.most] {
+        let w = W(chosen: chosen, room: room)
+        check(w.width <= chosen && w.width <= W.most && (!w.docks || w.width >= W.least && room - w.width >= W.beside) && w.docks == (room >= W.least + W.beside), "room \(room), chosen \(chosen): \(w)")
+        check(w.docks || w.width <= room - 40, "over the page some of it still shows")
+        check([-900, -3, 0, 5, 900].allSatisfy { let n = w.dragged(from: w.width, by: $0); return n <= w.limit && n <= W.most && (n >= W.least || n == w.limit) }, "dragged it stays inside")
+    } }
+    check(W(chosen: 560, room: 836).width == 356 && W(chosen: 560, room: 1500).width == 560, "a small window takes less, a large one gives it back")
+}
+
 // The file: kept private, put back whole, never overwritten when it cannot be read.
 let fm = FileManager.default, folder = fm.temporaryDirectory.appendingPathComponent("term-store-\(UUID().uuidString)")
 defer { try? fm.removeItem(at: folder) }

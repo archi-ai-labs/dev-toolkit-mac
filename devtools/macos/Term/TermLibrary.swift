@@ -1,6 +1,6 @@
 import Foundation
 
-// Commands that come with the terminal, to click instead of remember. A click only types one: the person reads it and presses Return.
+// Commands that come with the terminal, to click instead of remember. A click only shows one whole; Run and Paste are buttons on it.
 // What still has to be named (a container, a file) is always the last word, so it can be typed right after.
 
 /// The pages of the Station, where the servers, keys and commands are kept. The library is on the panel (TermPanel).
@@ -34,10 +34,7 @@ struct TermRecipe: Equatable {
     }
 
     /// Letters without their marks find it too: "o dia" is "Ổ đĩa".
-    static func found(_ words: String, in s: String) -> Bool {
-        func bare(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "đ", with: "d") }
-        return words.isEmpty || bare(s).contains(bare(words))
-    }
+    static func found(_ words: String, in s: String) -> Bool { words.isEmpty || bare(s).contains(bare(words)) }
 
     /// In the language of the moment.
     static var all: [TermRecipe] {

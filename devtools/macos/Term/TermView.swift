@@ -368,11 +368,13 @@ final class TermView: NSView, NSTextInputClient {
     override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); fit(); redrawAll() }
 
     private var sizing: DispatchWorkItem?
+    /// While an edge beside it is dragged the text stands as it is; the rows and columns follow when this is let go.
+    var holds = false { didSet { if !holds, oldValue { fit(); redrawAll() } } }
     /// Rows and columns that fit. The program is told a moment after the last change, not at every step of a drag.
     private func fit() {
         let c = min(max(Int((bounds.width - Self.pad * 2) / cell.width), 2), TermCore.colsRange.upperBound)
         let r = min(max(Int((bounds.height - Self.pad * 1.5) / cell.height), 1), TermCore.rowsRange.upperBound)
-        guard bounds.width > 40, bounds.height > 20 else { return }
+        guard !holds, bounds.width > 40, bounds.height > 20 else { return }
         if c != cols || r != rows {
             shown.deallocate(); scratch.deallocate()
             cols = c; rows = r

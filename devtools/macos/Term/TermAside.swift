@@ -87,3 +87,31 @@ struct TermAsideStand: Equatable {
         return true
     }
 }
+
+/// How wide the panel is. The person drags its edge; what they chose holds for every window and is never changed by a narrow one.
+struct TermAsideWidth: Equatable {
+    /// `least`: every page can still be read. `beside`: what the page keeps next to the panel; with less the panel lies over it.
+    static let usual: CGFloat = 288, least: CGFloat = 276, most: CGFloat = 560, beside: CGFloat = 480, step: CGFloat = 16
+    private static let key = "terminalPanelWidth"
+
+    static func saved(_ d: UserDefaults = .standard) -> CGFloat {
+        guard let n = d.object(forKey: key) as? NSNumber, n.doubleValue.isFinite else { return usual }
+        return fit(CGFloat(n.doubleValue))
+    }
+    /// The usual one is not written down, so that it can change with a new version.
+    static func save(_ w: CGFloat, _ d: UserDefaults = .standard) { if fit(w) == usual { d.removeObject(forKey: key) } else { d.set(Double(fit(w)), forKey: key) } }
+    static func fit(_ w: CGFloat) -> CGFloat { min(max(w.rounded(), least), most) }
+
+    /// It stands beside the page, or lies over it.
+    var docks: Bool, width: CGFloat
+    /// The widest it can be made here.
+    var limit: CGFloat
+    /// `room`: the page and the panel together, without what is between them.
+    init(chosen: CGFloat, room: CGFloat) {
+        docks = room - Self.least >= Self.beside
+        limit = docks ? min(Self.most, room - Self.beside) : min(Self.most, max(0, room - 40))
+        width = min(Self.fit(chosen), limit)
+    }
+    /// The edge was moved to the left by so much, from this width.
+    func dragged(from start: CGFloat, by dx: CGFloat) -> CGFloat { min(Self.fit(start + dx), max(limit, 0)) }
+}

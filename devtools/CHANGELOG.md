@@ -15,6 +15,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   left for History, right for Dev Buddy, down for nothing. Arrow keys work too, and holding ⌥⌘ while you flick opens it at once. Off
   until you switch it on in Settings › Shortcuts. It needs no permission and never knows which key you press; password fields are
   left alone.
+- **Groups of commands in the terminal.** “New group” stands beside adding a command. A right click on a group adds a command to it,
+  renames it or removes it; its commands stay when it goes, and an empty group stays until you remove it. In the form, the groups drop
+  down as soon as you are in the field, typing searches them (“du an” finds “Dự án”), and a name that is not there can be made on the spot.
+- **The terminal's right panel can be made wider or narrower.** Drag its left edge; a double click puts the usual width back, and the
+  arrow keys work too. The width is remembered for every window. The terminal's text stands still while you drag.
 
 ### Changed
 
@@ -24,9 +29,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the top bar are gone.
 - **The library shows only when you press its tab.** The panel always opens at the commands or the history. A search in the commands
   finds your own, and says how many more the library has. The panel opens at the Station and beside files too, so the library can be
-  reached with no terminal open: a click there saves the command instead of typing it.
-- **Clicking a saved command in the terminal never runs it.** It is only typed at the prompt, and you press Return. The choice “Run at
-  once when clicked” is gone; commands saved with it are kept and are typed like the others.
+  reached with no terminal open: an opened command there is saved instead of typed.
+- **Clicking a command in the terminal's panel never runs it.** It opens in its place with the whole command and two buttons: Run, and
+  Paste, which types it and leaves Return to you. Run runs that line alone, whatever was begun at the prompt. A command with a part
+  still to type has only Paste. The same goes for the history and the library. The choice “Run at once when clicked” is gone; commands
+  saved with it are kept.
+- **Edit and Remove are in a right click on a command**, and under “…” on the opened one, instead of buttons that came with the pointer.
 
 ## [1.36.0] — 2026-12-29
 

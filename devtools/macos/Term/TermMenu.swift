@@ -20,12 +20,13 @@ final class TermMenu: NSWindow {
     private static let row: CGFloat = 34, pad: CGFloat = 5, line: CGFloat = 9
 
     /// Opens it under `view`, or above where there is no room below. As wide as `width`, or as its longest line.
-    static func open(_ items: [TermChoiceItem], under view: NSView, width: CGFloat? = nil, _ look: FormLook, done: @escaping () -> Void = {}) {
+    /// `at`: a point in the view, for a right click.
+    static func open(_ items: [TermChoiceItem], under view: NSView, at point: NSPoint? = nil, width: CGFloat? = nil, _ look: FormLook, done: @escaping () -> Void = {}) {
         now?.shut()
         guard let parent = view.window, !items.isEmpty else { return }
         let m = TermMenu(items, width: width, look, done: done)
-        let box = parent.convertToScreen(view.convert(view.bounds, to: nil)), area = parent.screen?.visibleFrame ?? box
-        var x = width == nil ? box.maxX - m.frame.width : box.minX, y = box.minY - 4 - m.frame.height
+        let box = parent.convertToScreen(view.convert(point.map { NSRect(origin: $0, size: .zero) } ?? view.bounds, to: nil)), area = parent.screen?.visibleFrame ?? box
+        var x = width == nil && point == nil ? box.maxX - m.frame.width : box.minX, y = box.minY - 4 - m.frame.height
         if y < area.minY + 4 { y = min(box.maxY + 4, area.maxY - m.frame.height - 4) }
         x = max(area.minX + 4, min(x, area.maxX - m.frame.width - 4))
         m.setFrameOrigin(NSPoint(x: x.rounded(), y: y.rounded()))
@@ -72,7 +73,7 @@ final class TermMenu: NSWindow {
             if e.type == .keyDown { self.key(e); return nil }
             if e.window === self { return e }
             self.shut()
-            return e.type == .scrollWheel ? e : nil   // the click only shuts the list
+            return [.scrollWheel, .rightMouseDown].contains(e.type) ? e : nil   // the click only shuts the list; a right click asks for another
         }
         let c = NotificationCenter.default
         for (n, o) in [(NSApplication.didResignActiveNotification, nil), (NSWindow.didResignKeyNotification, parent), (NSWindow.willCloseNotification, parent), (NSWindow.didResizeNotification, parent)] as [(Notification.Name, Any?)] {
@@ -156,6 +157,92 @@ final class TermMenu: NSWindow {
             }
             let t = text(item.title, 13, item.on ? .semibold : .regular, look.ink), h = t.size().height
             t.draw(in: NSRect(x: 34, y: ((bounds.height - h) / 2).rounded(), width: max(0, right - 34), height: h))
+        }
+    }
+}
+
+/// The list under a field that is typed in: what is there to choose from, less with every letter. The field keeps the keyboard and hands
+/// on the arrows and Return.
+@MainActor
+final class TermSuggest: NSWindow {
+    private let look: FormLook, scroll = NSScrollView(), list = TermList(), ground = NSView()
+    private var rows: [TermMenu.Row] = []
+    private var monitor: Any?, watches: [NSObjectProtocol] = []
+    private weak var under: NSView?
+    private var at: Int? { didSet { for (i, r) in rows.enumerated() { r.lit = i == at }; if let at, rows.indices.contains(at) { rows[at].scrollToVisible(rows[at].bounds); NSAccessibility.post(element: rows[at], notification: .focusedUIElementChanged) } } }
+    private static let row: CGFloat = 34, pad: CGFloat = 5, most = 6
+    var isOpen: Bool { parent != nil }
+    /// A line is lit, so Return is for the list.
+    var isPicking: Bool { isOpen && at != nil }
+    var titles: [String] { rows.map(\.item.title) }
+
+    init(_ look: FormLook) {
+        self.look = look.front
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: [.borderless], backing: .buffered, defer: true)
+        isReleasedWhenClosed = false; isOpaque = false; backgroundColor = .clear; hasShadow = true; animationBehavior = .none
+        appearance = NSAppearance(named: look.dark ? .darkAqua : .aqua)
+        ground.wantsLayer = true
+        ground.layer?.backgroundColor = self.look.shade(look.dark ? 0.09 : 0).cgColor
+        ground.layer?.cornerRadius = min(look.small + 3, 11); ground.layer?.borderWidth = 1; ground.layer?.borderColor = self.look.shade(0.24).cgColor
+        scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.scrollerStyle = .overlay; scroll.autohidesScrollers = true
+        scroll.documentView = list
+        list.setAccessibilityElement(true); list.setAccessibilityRole(.list); list.setAccessibilityLabel(L("Suggestions", "Gợi ý"))
+        ground.addSubview(scroll); contentView = ground
+    }
+    override var canBecomeKey: Bool { false }
+
+    /// `lit`: the first line is lit at once. Nothing to show: it goes.
+    func show(_ items: [TermChoiceItem], under view: NSView, lit: Bool) {
+        guard let home = view.window, !items.isEmpty else { return shut() }
+        rows.forEach { $0.removeFromSuperview() }
+        rows = items.map { TermMenu.Row($0, look) }
+        let w = view.bounds.width, inner = w - Self.pad * 2, apart = items.contains(where: \.apart) && items.count > 1
+        var y: CGFloat = 0
+        list.subviews.forEach { $0.removeFromSuperview() }
+        for (i, r) in rows.enumerated() {
+            if items[i].apart, i > 0 {
+                let l = NSView(frame: NSRect(x: 7, y: y + 4, width: inner - 14, height: 1))
+                l.wantsLayer = true; l.layer?.backgroundColor = look.shade(0.18).cgColor
+                list.addSubview(l); y += 9
+            }
+            r.frame = NSRect(x: 0, y: y, width: inner, height: Self.row); y += Self.row
+            r.onEnter = { [weak self] in self?.at = i }
+            r.onPick = { [weak self] in self?.at = i; self?.pick() }
+            list.addSubview(r)
+        }
+        list.frame = NSRect(x: 0, y: 0, width: inner, height: y)
+        let h = min(y, CGFloat(Self.most) * Self.row + (apart ? 9 : 0)) + Self.pad * 2
+        let box = home.convertToScreen(view.convert(view.bounds, to: nil)), floor = home.screen?.visibleFrame.minY ?? -.greatestFiniteMagnitude
+        var low = box.minY - 4 - h
+        if low < floor + 4 { low = box.maxY + 4 }
+        setFrame(NSRect(x: box.minX, y: low, width: w, height: h), display: true)
+        scroll.frame = NSRect(x: Self.pad, y: Self.pad, width: inner, height: h - Self.pad * 2)
+        list.scroll(.zero)
+        at = lit ? 0 : nil
+        under = view
+        if parent !== home { home.addChildWindow(self, ordered: .above); watch(home) }
+    }
+    func step(_ n: Int) { guard !rows.isEmpty else { return }; at = at.map { ($0 + n + rows.count) % rows.count } ?? (n > 0 ? 0 : rows.count - 1) }
+    func pick() { guard let at, rows.indices.contains(at) else { return }; let run = rows[at].item.run; shut(); run() }
+    func shut() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        watches.forEach(NotificationCenter.default.removeObserver); watches = []
+        at = nil
+        guard let parent else { return }
+        parent.removeChildWindow(self); orderOut(nil)
+    }
+    private func watch(_ home: NSWindow) {
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] e in
+            guard let self, e.window !== self else { return e }
+            // A press on the field itself leaves it open.
+            if let v = self.under, e.window === v.window, v.bounds.contains(v.convert(e.locationInWindow, from: nil)) { return e }
+            self.shut()
+            return e
+        }
+        let c = NotificationCenter.default
+        for (n, o) in [(NSApplication.didResignActiveNotification, nil), (NSWindow.willCloseNotification, home)] as [(Notification.Name, Any?)] {
+            watches.append(c.addObserver(forName: n, object: o, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.shut() } })
         }
     }
 }

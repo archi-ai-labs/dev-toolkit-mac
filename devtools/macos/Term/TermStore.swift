@@ -60,7 +60,7 @@ struct TermServer: Codable, Equatable {
     }
 }
 
-/// A command used often. A click types it at the prompt and never runs it.
+/// A command used often. A click shows it whole; it is typed at the prompt by Paste, and run only by Run.
 struct TermCommand: Equatable {
     var id = UUID().uuidString
     var name = "", text = "", group = ""
@@ -80,8 +80,17 @@ struct TermCommand: Equatable {
             return here.filter(\.name.isEmpty) + here.filter { !$0.name.isEmpty }
         }
     }
-    /// What a click types: never a Return, nor any other key.
+    /// What Paste types: never a Return, nor any other key.
     var typed: String { Self.isLine(text) ? text : "" }
+    /// Nothing is left to be typed in it, so it can be run as it stands: no word missing at the end, no `…` or `<name>` to fill in,
+    /// and nothing the shell would go on asking about.
+    var isWhole: Bool {
+        guard problem == nil, !text.hasSuffix(" "), !text.contains("…") else { return false }
+        if ["\\", "|", "&&"].contains(where: text.hasSuffix) { return false }
+        return text.range(of: #"(^|[\s=/:@"'])<[\p{L}][\p{L}\p{N}_. -]*>($|[\s/:@"'])"#, options: .regularExpression) == nil
+    }
+    /// What Run types: Ctrl-U first, so that the line is this command alone, whatever was begun or pasted at the prompt before.
+    var run: String? { isWhole ? "\u{15}" + text + "\r" : nil }
     /// Without a name the command is its own.
     var title: String { name.isEmpty ? text : name }
     var problem: Problem? {
@@ -121,7 +130,11 @@ struct TermGroup: Codable, Equatable {
 }
 
 final class TermStore {
-    private struct File: Codable { var version = 1, servers: [TermServer] = [], commands: [TermCommand] = [], groups: [TermGroup] = [], recent: [String] = [] }
+    private struct File: Codable {
+        var version = 1, servers: [TermServer] = [], commands: [TermCommand] = [], groups: [TermGroup] = [], recent: [String] = []
+        /// The groups of commands. Not in files of 1.36 and before: then they are those the commands name.
+        var folders: [String]?
+    }
     enum Failure: Error { case unreadable, full, disk }
     static let most = 500, version = 1
 
@@ -132,6 +145,8 @@ final class TermStore {
     var servers: [TermServer] { file.servers }
     var commands: [TermCommand] { file.commands }
     var groups: [TermGroup] { file.groups }
+    /// The groups of commands, in the order they are listed; the empty ones too.
+    var folders: [String] { TermFolder.inOrder(file.folders ?? []) }
     /// Where the person was last, newest first.
     var recent: [String] { file.recent }
 
@@ -144,6 +159,9 @@ final class TermStore {
         file.servers = f.servers.filter { $0.problem() == nil }
         file.commands = f.commands.filter { $0.problem == nil }
         file.groups = f.groups.filter(\.isFine)
+        let named = (f.folders ?? []).filter(TermFolder.isFine)
+        file.folders = TermFolder.inOrder(named + file.commands.map(\.group))
+        if named.count != f.folders?.count ?? 0 { isLocked = true }
         if file.servers.count != f.servers.count || file.commands.count != f.commands.count || file.groups.count != f.groups.count { isLocked = true }   // never drop them from the file
     }
 
@@ -155,6 +173,21 @@ final class TermStore {
     func visited(_ place: String) { if file.recent.first != place { try? change { f in f.recent = Array(([place] + f.recent.filter { $0 != place }).prefix(8)) } } }
     func remove(server id: String) throws { try change { $0.servers.removeAll { $0.id == id } } }
     func remove(command id: String) throws { try change { $0.commands.removeAll { $0.id == id } } }
+    func add(folder name: String) throws { try change { $0.folders = ($0.folders ?? []) + [name] } }
+    /// Its commands go with it.
+    func rename(folder old: String, to new: String) throws {
+        try change { f in
+            f.folders = (f.folders ?? []).map { $0 == old ? new : $0 }
+            for i in f.commands.indices where f.commands[i].group == old { f.commands[i].group = new }
+        }
+    }
+    /// Its commands stay, in no group.
+    func remove(folder name: String) throws {
+        try change { f in
+            f.folders?.removeAll { $0 == name }
+            for i in f.commands.indices where f.commands[i].group == name { f.commands[i].group = "" }
+        }
+    }
 
     private static func put<T>(_ x: T, in list: inout [T], _ id: KeyPath<T, String>) {
         if let i = list.firstIndex(where: { $0[keyPath: id] == x[keyPath: id] }) { list[i] = x } else { list.append(x) }
@@ -163,7 +196,9 @@ final class TermStore {
         guard !isLocked else { throw Failure.unreadable }
         var next = file
         body(&next)
-        guard next.servers.count <= Self.most, next.commands.count <= Self.most, next.groups.count <= Self.most else { throw Failure.full }
+        // A command saved with a new name for its group makes that group; the last command to go leaves it empty.
+        next.folders = TermFolder.inOrder((next.folders ?? []) + next.commands.map(\.group))
+        guard next.folders!.count <= Self.most, next.servers.count <= Self.most, next.commands.count <= Self.most, next.groups.count <= Self.most else { throw Failure.full }
         let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -184,6 +219,9 @@ struct TermFolds: Equatable {
     func save(_ d: UserDefaults = .standard) { d.set(shut, forKey: Self.name) }
     /// While something is searched for every group is open, so nothing found stays out of sight.
     func isOpen(_ key: String, searching: Bool = false) -> Bool { searching || !shut.contains(key) }
+    /// A group that got another name is as it was.
+    mutating func rename(_ old: String, to new: String) { shut = shut.filter { $0 != new }.map { $0 == old ? new : $0 } }
+    mutating func forget(_ key: String) { shut.removeAll { $0 == key } }
     mutating func turn(_ key: String) {
         if let i = shut.firstIndex(of: key) { shut.remove(at: i) } else { shut = (shut + [key]).suffix(Self.most) }
     }

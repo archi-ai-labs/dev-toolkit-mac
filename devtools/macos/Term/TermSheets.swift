@@ -295,29 +295,65 @@ final class TermCommandSheet: TermSheet {
     private let command: TermCommand
     private let keep: (TermCommand) -> String?
     private let text = NSTextField(), name = NSTextField(), group = NSTextField()
-    private var pressed = false
+    private let groups: [String]
+    private var pressed = false, into: FormBox!, list: TermSuggest!
+    /// The group was typed in since the keyboard came to it: then the list is searched, and before that it is whole.
+    private var typed = false
 
     init(_ look: FormLook, _ old: TermCommand, new: Bool, groups: [String], keep: @escaping (TermCommand) -> String?) {
-        command = old; self.keep = keep
+        command = old; self.keep = keep; self.groups = groups
         super.init(look, new ? L("Save a command", "Lưu một lệnh") : L("Edit command", "Sửa lệnh"))
         let what = dress(text, old.text, example: "docker ps", code: true, says: L("Command", "Lệnh"))
         let called = dress(name, old.name, example: L("e.g. Running containers", "VD: Container đang chạy"), code: false, says: L("Name", "Tên"))
-        let into = dress(group, old.group, example: L("e.g. Docker", "VD: Docker"), code: false, says: L("Group", "Nhóm"))
-        var known: FormButton!
-        known = FormButton("", .plain, look, icon: "chevron.down") { [weak self] in
-            TermMenu.open(groups.map { g in TermChoiceItem(title: g, icon: "folder", on: self?.group.stringValue == g) { self?.group.stringValue = g; self?.draw() } }, under: known, width: 220, look)
-        }
-        known.setAccessibilityLabel(L("Groups there are", "Các nhóm đã có")); known.toolTip = L("Groups there are", "Các nhóm đã có")
-        known.isHidden = groups.isEmpty
-        known.widthAnchor.constraint(equalToConstant: 40).isActive = true
-        let line = NSStackView(views: [into, known]); line.spacing = 8
+        into = dress(group, old.group, example: L("None. Click to pick or type a new one", "Chưa có. Bấm để chọn hoặc gõ tên mới"), code: false, says: L("Group", "Nhóm"))
+        list = TermSuggest(look)
         lay(lead: L("Kept as plain text on this Mac, so leave passwords out.", "Lưu dạng chữ thường trên máy này, đừng để mật khẩu trong lệnh."),
-            [(field(L("Command *", "Lệnh *"), what), 12, true), (field(L("Name", "Tên"), called), 12, true), (field(L("Group", "Nhóm"), line), 12, true)], action: L("Save", "Lưu"))
+            [(field(L("Command *", "Lệnh *"), what), 12, true), (field(L("Name", "Tên"), called), 12, true), (field(L("Group", "Nhóm"), into), 12, true)], action: L("Save", "Lưu"))
         draw()
     }
     override func focusFirst() { _ = makeFirstResponder(text) }
-    func controlTextDidChange(_ n: Notification) { draw() }
-    private func read() -> TermCommand { var c = command; c.text = text.stringValue; c.name = name.stringValue; c.group = group.stringValue; return c.tidied }
+    func controlTextDidChange(_ n: Notification) {
+        draw()
+        if n.object as? NSTextField === group { typed = true; suggest() }
+    }
+
+    // MARK: The groups, under their field
+
+    override func makeFirstResponder(_ r: NSResponder?) -> Bool {
+        let was = group.currentEditor() != nil, done = super.makeFirstResponder(r)
+        guard list != nil else { return done }
+        let here = group.currentEditor() != nil
+        if here, !was { typed = false; suggest() } else if !here { list.shut() }
+        return done
+    }
+    private func suggest() {
+        guard isVisible else { return }
+        let now = group.stringValue
+        let items = TermFolder.offers(typed ? now : "", groups, command: text.stringValue).map { o in
+            switch o {
+            case .pick(let g, let hint):
+                TermChoiceItem(title: g, detail: hint ? L("Suggested", "Gợi ý") : "", icon: "folder", on: TermFolder.same(g, now)) { [weak self] in self?.take(g) }
+            case .make(let g):
+                TermChoiceItem(title: L("Make the group “\(g)”", "Tạo nhóm “\(g)”"), icon: "folder.badge.plus", apart: true) { [weak self] in self?.take(g) }
+            }
+        }
+        list.show(items, under: into, lit: typed && !TermFolder.tidied(now).isEmpty)
+    }
+    private func take(_ g: String) { group.stringValue = g; group.currentEditor()?.selectedRange = NSRange(location: g.utf16.count, length: 0); typed = false; draw() }
+    override func control(_ c: NSControl, textView: NSTextView, doCommandBy s: Selector) -> Bool {
+        guard c === group else { return super.control(c, textView: textView, doCommandBy: s) }
+        switch s {
+        case #selector(NSResponder.moveDown(_:)): if list.isOpen { list.step(1) } else { typed = false; suggest() }
+        case #selector(NSResponder.moveUp(_:)) where list.isOpen: list.step(-1)
+        case #selector(NSResponder.insertNewline(_:)) where list.isPicking: list.pick()
+        case #selector(NSResponder.cancelOperation(_:)) where list.isOpen: list.shut()
+        default: return super.control(c, textView: textView, doCommandBy: s)
+        }
+        return true
+    }
+    override func finish() { list.shut(); super.finish() }
+
+    private func read() -> TermCommand { var c = command; c.text = text.stringValue; c.name = name.stringValue; c.group = TermFolder.settled(group.stringValue, groups); return c.tidied }
     private func draw() {
         guard run != nil else { return }
         let p = read().problem
@@ -457,5 +493,41 @@ final class TermChoice: NSButton {
         if brief { return }
         let t = words
         t.draw(at: NSPoint(x: 29, y: ((bounds.height - t.size().height) / 2).rounded()))
+    }
+}
+
+/// The name of a group of commands: a new one, or another one for it.
+final class TermFolderSheet: TermSheet {
+    private let name = NSTextField(), old: String?, groups: [String], keep: (String) -> String?
+    private var pressed = false
+
+    init(_ look: FormLook, _ old: String?, groups: [String], keep: @escaping (String) -> String?) {
+        self.old = old; self.groups = groups; self.keep = keep
+        super.init(look, old == nil ? L("New group", "Nhóm mới") : L("Rename group", "Đổi tên nhóm"))
+        let box = dress(name, old ?? "", example: L("e.g. Docker", "VD: Docker"), code: false, says: L("Group name", "Tên nhóm"))
+        lay(lead: old == nil ? L("Keeps commands together. Commands can be added to it later.", "Để gom các lệnh cùng loại. Có thể thêm lệnh vào sau.") : L("Its commands stay in it.", "Các lệnh trong nhóm vẫn giữ nguyên."),
+            [(field(L("Name *", "Tên nhóm *"), box), 8, true)], action: old == nil ? L("Create", "Tạo nhóm") : L("Save", "Lưu"))
+        draw()
+    }
+    override func focusFirst() { _ = makeFirstResponder(name) }
+    func controlTextDidChange(_ n: Notification) { draw() }
+    private func draw() {
+        guard run != nil else { return }
+        let p = TermFolder.problem(name.stringValue, among: groups, old: old)
+        run.dimmed = p != nil
+        let words: String? = switch p {
+        case nil: nil
+        case .empty: pressed ? L("The name is missing.", "Còn thiếu tên nhóm.") : nil
+        case .long: L("The name is too long.", "Tên nhóm quá dài.")
+        case .control: L("The name has characters that cannot be used.", "Tên có ký tự không dùng được.")
+        case .taken: L("There is a group with this name already.", "Đã có nhóm tên này.")
+        }
+        say(words, at: name)
+    }
+    override func go() {
+        pressed = true; draw()
+        guard TermFolder.problem(name.stringValue, among: groups, old: old) == nil else { return focusFirst() }
+        if let wrong = keep(TermFolder.tidied(name.stringValue)) { return say(wrong) }
+        finish()
     }
 }

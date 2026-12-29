@@ -162,12 +162,16 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         start.onRemoveServer = { [weak self] in self?.remove(server: $0) }
         start.onServerWith = { [weak self] in self?.edit(server: TermServer(key: $0), new: true) }
         start.onAddCommand = { [weak self] in self?.edit(command: nil) }
-        start.deck.onCommand = { [weak self] in self?.edit(command: $0) }
+        start.onFolder = { [weak self] in self?.edit(folder: nil) }
+        start.deck.acts.keep = { [weak self] in self?.edit(command: $0) }
         start.onLibrary = { [weak self] in self?.showLibrary($0) }
         for d in [start.deck, aside.deck, aside.library] {
             d.onKeep = { [weak self] in self?.edit(command: $0.command, new: true) }
             d.onEdit = { [weak self] in self?.edit(command: $0) }
             d.onRemove = { [weak self] in self?.remove(command: $0) }
+            d.onAdd = { [weak self] in self?.edit(command: TermCommand(group: $0), new: true) }
+            d.onRename = { [weak self] in self?.edit(folder: $0) }
+            d.onUngroup = { [weak self] in self?.remove(folder: $0) }
         }
         start.onRemoveGroup = { [weak self] in self?.remove(group: $0) }
         start.onDrag = { [weak self] kind, e in self?.drag(.place(kind), e) }
@@ -181,7 +185,10 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         side.onScreen = { [weak self] i in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; if t.big { t.focus(on: t.panes[i]); self.arrange() }; self.focus(on: t.panes[i]) }
         side.onDragScreen = { [weak self] i, e in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; self.drag(.screen(t.panes[i]), e) }
         side.onSplit = { [weak self] in self?.splitMenu(under: $0) }
-        aside.onCommand = { [weak self] c, ready in guard let self else { return }; if self.current == nil { self.edit(command: c, new: ready) } else { self.use(c) } }
+        aside.onRun = { [weak self] in self?.use($0, runs: true) }
+        aside.onPaste = { [weak self] in self?.use($0) }
+        aside.onKeep = { [weak self] c, ready in self?.edit(command: c, new: ready) }
+        aside.onFolder = { [weak self] in self?.edit(folder: nil) }
         aside.settings.onTheme = { [weak self] in if $0 != TermTheme.saved { TermTheme.saved = $0; self?.build() } }
         aside.settings.onKeep = { [weak self] in self?.keep($0) }
         aside.settings.onKeys = { [weak self] in self?.showKeys() }
@@ -221,10 +228,10 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         measure()
     }
     private func showLists() {
-        aside.show(store.commands)
+        aside.show(store.commands, folders: store.folders)
         showStation()
     }
-    private func showStation() { start.show(places, recent: store.recent, groups: store.groups, keys: TermServer.keys(), commands: store.commands) }
+    private func showStation() { start.show(places, recent: store.recent, groups: store.groups, keys: TermServer.keys(), commands: store.commands, folders: store.folders) }
     func focusScreen() {
         if let term { makeFirstResponder(term) } else if space?.body == .start { start.focus() } else if space?.body == .files { files.focus() }
     }
@@ -909,10 +916,27 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         // What is selected in the terminal is most likely the one to keep.
         let picked = old == nil ? current.flatMap { s in s.selection.map(s.text) }?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" : ""
         let first = old ?? TermCommand(text: TermCommand.isLine(picked) && picked.count <= 500 ? picked : "")
-        present(TermCommandSheet(look, first, new: new || old == nil, groups: Set(store.commands.map(\.group)).subtracting([""]).sorted()) { [weak self] c in self.flatMap { me in me.saving { try me.store.put(c) } } })
+        present(TermCommandSheet(look, first, new: new || old == nil, groups: store.folders) { [weak self] c in self.flatMap { me in me.saving { try me.store.put(c) } } })
     }
     private func remove(server s: TermServer) {
         removing(s.name, L("The server itself and the key file are not touched.", "Server và file key vẫn còn nguyên.")) { try self.store.remove(server: s.id) }
+    }
+    /// Nil: a new one.
+    private func edit(folder old: String?) {
+        guard attachedSheet == nil else { return }
+        present(TermFolderSheet(look, old, groups: store.folders) { [weak self] name in
+            guard let self else { return nil }
+            var folds = TermFolds.saved()
+            if let old { folds.rename("commands/" + old, to: "commands/" + name) } else { folds.forget("commands/" + name) }
+            let wrong = self.saving { if let old { try self.store.rename(folder: old, to: name) } else { try self.store.add(folder: name) }; folds.save() }
+            if wrong == nil { for d in [self.start.deck, self.aside.deck] { d.reveal(folder: name) } }
+            return wrong
+        })
+    }
+    private func remove(folder name: String) {
+        let n = store.commands.count { $0.group == name }
+        let what = n == 0 ? L("There is nothing in it.", "Nhóm này đang trống.") : L("Only the group goes; its commands stay, in no group.", "Chỉ xoá nhóm. \(n) lệnh trong nhóm vẫn còn, nằm ngoài nhóm.")
+        removing(L("the group “\(name)”", "nhóm “\(name)”"), what) { try self.store.remove(folder: name); var f = TermFolds.saved(); f.forget("commands/" + name); f.save() }
     }
     private func remove(command c: TermCommand) { removing(c.title, c.text) { try self.store.remove(command: c.id) } }
     private func remove(group g: TermGroup) { removing(g.name, L("Only the group goes; its servers stay.", "Chỉ xoá nhóm, các server trong nhóm vẫn còn.")) { try self.store.remove(group: g.id) } }
@@ -931,11 +955,13 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         }
     }
     /// Types the command at the prompt of the tab in front, and presses Return only when it was saved so.
-    func use(_ c: TermCommand) {
+    /// Typed at the prompt; `runs`: and run there, only ever by its Run button.
+    func use(_ c: TermCommand, runs: Bool = false) {
         guard attachedSheet == nil else { return }
         guard let list = space?.typists, current != nil else { return tell(L("Open a screen first.", "Hãy mở một màn trước.")) }
         if let wall = Self.wall(list) { return tell(wall) }
-        type(c.typed, into: list)
+        guard let words = runs ? c.run : c.typed else { return }
+        type(words, into: list)
         root.over = false
         focusScreen()
     }
@@ -950,10 +976,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 /// Where the parts go: tabs along the top, the list on the left, the page, and the panel at its right. Plain frames, so a drag of the
 /// window's edge does no more work than it has to.
 final class TermRoot: NSView {
-    private let side: NSView, aside: TermPanel, strip: TermStrip, stage: NSView, pages: [NSView], find: NSView, status: NSView
+    private let side: NSView, aside: TermPanel, strip: TermStrip, stage: TermStage, pages: [NSView], find: NSView, status: NSView
+    private let edge: TermEdge
     static let sideWidth: CGFloat = 188, top: CGFloat = 40, rim: CGFloat = 8, endHeight: CGFloat = 44
-    /// The page keeps at least this much beside the panel; with less the panel lies over it.
-    private static let least: CGFloat = 480
     var sideHidden = false { didSet { strip.sideHidden = sideHidden; needsLayout = true } }
     /// Screens are in front.
     var screens: Bool { get { stand.screens } set { if newValue != stand.screens { over = false; stand.screens = newValue; needsLayout = true } } }
@@ -966,15 +991,18 @@ final class TermRoot: NSView {
         didSet {
             guard over != oldValue else { return }
             needsLayout = true
-            let away = TermPanel.width + 40
+            let away = aside.frame.width + 40
             guard over else { if !docks { up = false; strip.aside = false; TermMotion.leave(aside, by: away) }; return }
             layoutSubtreeIfNeeded()
-            TermMotion.glide(aside, from: aside.frame.offsetBy(dx: away, dy: 0), scales: false)
+            TermMotion.glide(aside, from: aside.frame.offsetBy(dx: aside.frame.width + 40, dy: 0), scales: false)
         }
     }
     /// It was there when things were last laid out.
     private var up = false
-    private var docks: Bool { bounds.width - (sideHidden ? Self.rim : Self.sideWidth) - Self.rim * 2 - TermPanel.width >= Self.least }
+    /// The width the person chose, for every window; while the edge is dragged, the one under the pointer.
+    private var chosen = TermAsideWidth.saved()
+    private var width: TermAsideWidth { TermAsideWidth(chosen: chosen, room: bounds.width - (sideHidden ? Self.rim : Self.sideWidth) - Self.rim * 2) }
+    private var docks: Bool { width.docks }
     var shown: Bool { docks ? stand.open : over }
     /// The button: opens or shuts it, in the way there is room for. `visit`: only for now, and not remembered.
     func flip(visit: Bool = false) {
@@ -991,21 +1019,66 @@ final class TermRoot: NSView {
         if next.open { stand = next; aside.start() } else { move(next) }
     }
     private func move(_ next: TermAsideStand) {
-        let far = TermPanel.width + 40, was = aside.frame
+        let was = aside.frame
         slide { stand = next }
+        let far = aside.frame.width + 40
         if next.open { return TermMotion.glide(aside, from: aside.frame.offsetBy(dx: far, dy: 0), scales: false) }
         aside.isHidden = false; aside.frame = was; strip.aside = false
         TermMotion.leave(aside, by: far)
     }
+
+    // MARK: How wide the panel is
+
+    private static let changed = Notification.Name("TermAsideWidth")
+    private var start: CGFloat = 0, pause: DispatchWorkItem?
+    /// The edge went `dx` to the left since it was taken hold of. The text stands still until the hand rests; only then are the
+    /// programs told of a new size.
+    private func drag(_ dx: CGFloat) {
+        let next = width.dragged(from: start, by: dx)
+        pause?.cancel()
+        let rest = DispatchWorkItem { [weak self] in self?.hold(false) }
+        pause = rest
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: rest)
+        guard next != aside.frame.width else { return }
+        hold(true)
+        chosen = next
+        needsLayout = true; layoutSubtreeIfNeeded()
+    }
+    private func hold(_ on: Bool) { for p in stage.panes { p.term.holds = on } }
+    /// Chosen: remembered, and the other windows follow.
+    private func settle(_ w: CGFloat) {
+        pause?.cancel(); pause = nil
+        TermAsideWidth.save(w)
+        NotificationCenter.default.post(name: Self.changed, object: nil)
+        layoutSubtreeIfNeeded()
+        hold(false)
+    }
+    private func watchWidth() {
+        edge.onTake = { [weak self] in if let self { self.start = self.aside.frame.width } }
+        edge.onMove = { [weak self] in self?.drag($0) }
+        edge.onDrop = { [weak self] in if let self { self.settle(self.chosen) } }
+        edge.onStep = { [weak self] n in
+            guard let self else { return }
+            // From what is seen: in a narrow window that is less than what was chosen, and pressing for more must not lose the rest.
+            let now = self.aside.frame.width, next = self.width.dragged(from: now, by: CGFloat(n) * TermAsideWidth.step)
+            if next != now { self.settle(next) }
+        }
+        edge.onUsual = { [weak self] in self?.settle(TermAsideWidth.usual) }
+        NotificationCenter.default.addObserver(self, selector: #selector(widthChanged), name: Self.changed, object: nil)
+    }
+    @objc private func widthChanged() { chosen = TermAsideWidth.saved(); needsLayout = true }
+
     /// On the page, and not on the panel over it.
     func isPage(_ p: NSPoint) -> Bool { stage.frame.contains(p) && !aside.frame.contains(p) }
 
     /// `pages`: what can be there in place of the screens. `old`: the one it takes the place of, open or shut as that was.
     init(side: TermSide, aside: TermPanel, strip: TermStrip, stage: TermStage, pages: [NSView], find: TermFindBar, status: TermStatus, as old: TermRoot? = nil) {
         self.side = side; self.aside = aside; self.strip = strip; self.stage = stage; self.pages = pages; self.find = find; self.status = status
+        edge = TermEdge(aside.look)
         super.init(frame: NSRect(x: 0, y: 0, width: 1040, height: 640))
-        ([stage] + pages + [find, aside, side, strip, status]).forEach(addSubview)
-        find.isHidden = true; aside.isHidden = true
+        ([stage] + pages + [find, aside, edge, side, strip, status] as [NSView]).forEach(addSubview)
+        find.isHidden = true; aside.isHidden = true; edge.isHidden = true
+        watchWidth()
         guard let old else { return }
         frame = old.frame; sideHidden = old.sideHidden
         stand = old.stand; over = old.over; up = old.up
@@ -1034,15 +1107,20 @@ final class TermRoot: NSView {
         // The page never touches the window's own edge.
         let x = sideHidden ? Self.rim : Self.sideWidth, all = NSRect(x: x, y: Self.top, width: max(0, w - Self.rim - x), height: max(0, h - Self.top))
         var t = all
-        if shown, docks { t.size.width -= TermPanel.width + Self.rim }
+        let wide = width
+        if shown, docks { t.size.width -= wide.width + Self.rim }
         if stage.frame != t { stage.frame = t }
         for v in pages where v.frame != t { v.frame = t }
-        let d = min(TermPanel.width, max(0, all.width - 48)), p = NSRect(x: all.maxX - d, y: all.minY, width: d, height: all.height)
+        let d = wide.width, p = NSRect(x: all.maxX - d, y: all.minY, width: d, height: all.height)
         if shown || aside.layer?.animation(forKey: "leave") == nil {
             if shown { aside.layer?.removeAnimation(forKey: "leave") }
             aside.isHidden = !shown; aside.floats = !docks; strip.aside = shown
             if aside.frame != p { aside.frame = p }
         }
+        edge.isHidden = !shown; edge.width = d; edge.limit = wide.limit
+        // Over the gap and a little of the panel, where nothing is to be pressed.
+        let e = NSRect(x: p.minX - Self.rim, y: p.minY, width: TermEdge.width, height: p.height)
+        if edge.frame != e { edge.frame = e }
         let f = min(360, t.width - 24)
         find.frame = NSRect(x: t.maxX - f - 10, y: Self.top + 10, width: f, height: 40)
     }

@@ -5,16 +5,18 @@ import AppKit
 // for as long as it is needed. When it is on which page is in TermAside.swift.
 
 final class TermPanel: NSView, NSTextFieldDelegate {
-    static let width: CGFloat = 288
-    /// `ready`: it is not one of the person's own.
-    var onCommand: (_ c: TermCommand, _ ready: Bool) -> Void = { _, _ in }, onAdd: () -> Void = {}, onShut: () -> Void = {}
+    var onRun: (TermCommand) -> Void = { _ in }, onPaste: (TermCommand) -> Void = { _ in }
+    /// Where there is no terminal. `ready`: it is not one of the person's own.
+    var onKeep: (_ c: TermCommand, _ ready: Bool) -> Void = { _, _ in }
+    var onAdd: () -> Void = {}, onFolder: () -> Void = {}, onShut: () -> Void = {}
     let deck: TermDeck, past: TermPast, library: TermDeck, settings: TermSettings
     /// It lies over the terminal and has a shadow; otherwise it stands beside it.
     var floats = false { didSet { layer?.shadowOpacity = floats ? (look.dark ? 0.5 : 0.22) : 0 } }
     var page: TermAside { way.page }
     private var way = TermAsideWay(home: TermAside.home())
-    private let look: FormLook, filter = NSTextField(), box: FormBox, line = NSView()
-    private var tabs: [(TermAside, FormButton)] = [], add: FormButton!, seek: FormButton!, sort: FormButton!, more: FormButton!, away: FormButton!, scope: TermSwitch!
+    let look: FormLook
+    private let filter = NSTextField(), box: FormBox, line = NSView()
+    private var tabs: [(TermAside, FormButton)] = [], add: FormButton!, folder: FormButton!, seek: FormButton!, sort: FormButton!, more: FormButton!, away: FormButton!, scope: TermSwitch!
     private var seeking = false
     /// There is a terminal for a command to be typed into.
     private var types = true
@@ -22,8 +24,8 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     init(_ look: FormLook, app: FormLook) {
         self.look = look
         box = FormBox(filter, look)
-        deck = TermDeck(look, says: "", aside: true)
-        library = TermDeck(look, says: "", library: true, aside: true)
+        deck = TermDeck(look, types: true, aside: true)
+        library = TermDeck(look, types: true, library: true, aside: true)
         past = TermPast(look)
         settings = TermSettings(look, app: app)
         super.init(frame: .zero)
@@ -46,7 +48,10 @@ final class TermPanel: NSView, NSTextFieldDelegate {
             if p == .settings { b.toolTip = p.name + "  " + TermKeys.label(.settings) }
             return (p, b)
         }
-        add = FormButton(L("New command", "Lệnh mới"), .plain, look, icon: "plus") { [weak self] in self?.onAdd() }
+        add = FormButton(L("Command", "Lệnh mới"), .plain, look, icon: "plus") { [weak self] in self?.onAdd() }
+        add.setAccessibilityLabel(L("New command", "Lệnh mới")); add.toolTip = L("New command", "Lệnh mới")
+        folder = FormButton(L("Group", "Nhóm mới"), .plain, look, icon: "folder.badge.plus") { [weak self] in self?.onFolder() }
+        folder.setAccessibilityLabel(L("New group", "Nhóm mới")); folder.toolTip = L("New group of commands", "Nhóm lệnh mới")
         seek = tool("magnifyingglass", L("Search", "Tìm")) { [weak self] in self?.search(true) }
         away = tool("xmark", L("Stop searching", "Thôi tìm")) { [weak self] in self?.search(false) }
         sort = tool("arrow.up.arrow.down", L("Sort", "Sắp xếp")) { [weak self] in self?.openSort() }
@@ -55,12 +60,13 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         scope.pick(TermAside.everywhere ? 1 : 0)
         past.everywhere = TermAside.everywhere
         past.onAll = { [weak self] in TermAside.everywhere = true; self?.scope.pick(1); self?.past.everywhere = true }
-        deck.onCommand = { [weak self] in self?.onCommand($0, false) }
+        func acts(ready: Bool) -> TermCardActs {
+            TermCardActs(run: { [weak self] in self?.onRun($0) }, paste: { [weak self] in self?.onPaste($0) }, keep: { [weak self] in self?.onKeep($0, ready) })
+        }
+        deck.acts = acts(ready: false); library.acts = acts(ready: true); past.acts = acts(ready: true)
         deck.onLibrary = { [weak self] in self?.showLibrary($0); self?.focus() }
-        library.onRecipe = { [weak self] in self?.onCommand($0.command, true) }
-        past.onCommand = { [weak self] in self?.onCommand(TermCommand(text: $0.text), true) }
         setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel(L("Commands, history, library and settings", "Lệnh, lịch sử, thư viện và cài đặt"))
-        for v in tabs.map(\.1) + [line, add, scope, seek, sort, more, box, away, deck, past, library, settings] as [NSView] { addSubview(v) }
+        for v in tabs.map(\.1) + [line, add, folder, scope, seek, sort, more, box, away, deck, past, library, settings] as [NSView] { addSubview(v) }
         says()
         dress()
     }
@@ -76,7 +82,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         b.wantsLayer = true; b.toolTip = help; b.setAccessibilityLabel(help)
         return b
     }
-    func show(_ kept: [TermCommand]) { deck.show(kept); library.show(kept); past.saved = Set(kept.map(\.text)) }
+    func show(_ kept: [TermCommand], folders: [String]) { deck.show(kept, folders: folders); library.show(kept, folders: []); past.saved = Set(kept.map(\.text)) }
     /// The screen in front: where the history is of. Nil: there is none, so it is of every place, and a click keeps a command instead.
     func show(place: String?, local: Bool) {
         if types != (place != nil) { types = place != nil; says(); dress() }
@@ -85,10 +91,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         past.place = place; scope.name(0, local ? L("This Mac", "Máy này") : L("This server", "Server này"))
     }
     private func says() {
-        let type = L("Types it; you press Return", "Gõ sẵn, bạn nhấn Return"), keep = L("Saves it to my commands", "Lưu vào lệnh của tôi")
-        deck.says = types ? type : L("Opens it to edit", "Mở ra để sửa")
-        library.says = types ? type : keep
-        past.says = types ? type : keep
+        deck.types = types; library.types = types; past.types = types
     }
 
     // MARK: From page to page
@@ -142,7 +145,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
             b.setAccessibilityLabel(p.name); b.setAccessibilityValue(on ? 1 : 0); b.needsDisplay = true
             view(p).isHidden = !on
         }
-        add.isHidden = page != .commands || seeking; sort.isHidden = add.isHidden
+        add.isHidden = page != .commands || seeking; sort.isHidden = add.isHidden; folder.isHidden = add.isHidden
         more.isHidden = page != .history || seeking; scope.isHidden = more.isHidden || !types
         seek.isHidden = asks || page == .settings; box.isHidden = !asks; away.isHidden = !seeking
         live()
@@ -219,7 +222,10 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         }
         line.frame = NSRect(x: 0, y: 47, width: w, height: 1)
         let y: CGFloat = 58
-        add.frame = NSRect(x: m, y: y, width: add.intrinsicContentSize.width, height: 30)
+        // The two of them side by side; in a narrow panel they give up some of the room round their names.
+        let two = [add.intrinsicContentSize.width, folder.intrinsicContentSize.width + 10], less = max(0, two[0] + two[1] + 6 - (w - m - 58 - 6 - m)) / 2
+        add.frame = NSRect(x: m, y: y, width: (two[0] - less).rounded(.down), height: 30)
+        folder.frame = NSRect(x: add.frame.maxX + 6, y: y, width: (two[1] - less).rounded(.down), height: 30)
         for b in [sort, more] as [FormButton] { b.frame = NSRect(x: w - m - 28, y: y + 1, width: 28, height: 28) }
         seek.frame = NSRect(x: w - m - 58, y: y + 1, width: 28, height: 28)
         scope.frame = NSRect(x: m, y: y, width: max(0, w - m * 2 - 66), height: 30)
@@ -232,15 +238,18 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     }
 }
 
-/// The commands that were run, by day. A click types one again; it can be copied, or saved with a name and a folder.
+/// The commands that were run, by day. A click opens one, to run or type it again; it can be copied, or saved with a name and a group.
 final class TermPast: NSView {
-    var onCommand: (TermRan) -> Void = { _ in }, onSave: (TermRan) -> Void = { _ in }, onRemove: (TermRan) -> Void = { _ in }
+    var acts = TermCardActs()
+    var onSave: (TermRan) -> Void = { _ in }, onRemove: (TermRan) -> Void = { _ in }
     var onTurn: (Bool) -> Void = { _ in }, onClear: () -> Void = {}, onAll: () -> Void = {}
     /// Where it comes from, asked when it is drawn.
     var source: () -> [TermRan] = { [] }
     var isOn = true { didSet { if isOn != oldValue { changed() } } }
-    /// What a click does.
-    var says = "" { didSet { if says != oldValue { changed() } } }
+    /// There is a terminal to type into.
+    var types = true { didSet { if types != oldValue { changed() } } }
+    /// The card that shows all of its command.
+    private var opened: NSUserInterfaceItemIdentifier?
     var place = "" { didSet { if place != oldValue, !everywhere { changed() } } }
     var everywhere = false { didSet { if everywhere != oldValue { most = Self.step; changed() } } }
     var saved: Set<String> = [] { didSet { if saved != oldValue { changed() } } }
@@ -267,7 +276,12 @@ final class TermPast: NSView {
 
     func changed() { if isLive { fill() } else { stale = true } }
     func find(_ s: String) { let w = s.trimmingCharacters(in: .whitespaces); if w != words { words = w; most = Self.step; changed(); scroll.contentView.scroll(to: .zero) } }
-    func pressFirst() { (rows.first { $0 is TermCard } as? TermCard)?.performClick(nil) }
+    func pressFirst() {
+        guard let c = rows.first(where: { $0 is TermCard }) as? TermCard else { return }
+        if !c.isOpen { turn(c) }
+        c.focusSafe()
+    }
+    private func turn(_ c: TermCard) { TermCard.turn(c, in: list, &opened) { needsLayout = true; layoutSubtreeIfNeeded() } }
     func focusFirst() { if let c = rows.first(where: { $0 is TermCard }) { window?.makeFirstResponder(c) } }
 
     private static let clock: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm"; return f }()
@@ -314,11 +328,14 @@ final class TermPast: NSView {
     private func card(_ r: TermRan) -> TermCard {
         let kept = saved.contains(r.text), at = Self.clock.string(from: r.at), name = r.place == "local" ? L("This Mac", "Máy này") : r.name
         let under = ((everywhere ? [name] : []) + [at] + (r.times > 1 ? [L("\(r.times) times", "\(r.times) lần")] : [])).joined(separator: " · ")
-        var tools: [(icon: String, name: String, run: () -> Void)] = [("trash", L("Remove", "Xoá"), { [weak self] in self?.onRemove(r) })]
-        if !kept { tools.append(("star", L("Save as a command…", "Lưu thành lệnh…"), { [weak self] in self?.onSave(r) })) }
-        tools.append(("doc.on.doc", L("Copy", "Chép"), { let p = NSPasteboard.general; p.clearContents(); p.setString(r.text, forType: .string) }))
-        let c = TermCard(r.text, code: r.text, asks: "", mark: kept ? "star.fill" : nil, says: says + (kept ? ". " + L("Saved in Commands", "Đã lưu trong Lệnh") : ""), under: under, tools: tools, look) { [weak self] in self?.onCommand(r) }
+        var f = acts.face(TermCommand(text: r.text), name: r.text, mine: false, types: types)
+        f.mark = kept ? "star.fill" : nil; f.under = under
+        f.menu = (kept ? [] : [TermDeed(name: L("Save as a command…", "Lưu thành lệnh…"), icon: "star") { [weak self] in self?.onSave(r) }])
+            + [.copy(r.text), TermDeed(name: L("Remove from the history", "Xoá khỏi lịch sử"), icon: "trash", apart: true) { [weak self] in self?.onRemove(r) }]
+        let c = TermCard(f, look)
         c.identifier = .init("ran " + r.place + " " + r.text)
+        c.isOpen = c.identifier == opened
+        c.onTurn = { [weak self, weak c] in if let c { self?.turn(c) } }
         return c
     }
     override func layout() {
@@ -327,7 +344,7 @@ final class TermPast: NSView {
         let w = bounds.width
         var y: CGFloat = 0
         for v in rows {
-            if v is TermCard { v.frame = NSRect(x: 0, y: y, width: w, height: TermCard.height); y += TermCard.height + 2 }
+            if let c = v as? TermCard { let h = c.height(in: w, flat: TermCard.height); v.frame = NSRect(x: 0, y: y, width: w, height: h); y += h + 2 }
             else if v is FormButton { v.frame = NSRect(x: 0, y: y + 4, width: w, height: 30); y += 40 }
             else { v.frame = NSRect(x: 9, y: y + (y == 0 ? 2 : 12), width: w - 18, height: 17); y = v.frame.maxY + 5 }
         }
