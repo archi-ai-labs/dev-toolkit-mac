@@ -7821,7 +7821,7 @@ const cmdBridge = () => window.webkit?.messageHandlers?.cmd;
 const CMD_LV = { 1: 'lv-ok', 2: 'lv-warn', 3: 'lv-bad' };
 let cmdTimer = 0, cmdSeq = 0;
 function cmdOpen() {
-  if (!cmdBridge()) { $('#cmdErr').textContent = L('Checking commands needs the Dev Buddy app.', 'Kiểm lệnh cần app Dev Buddy.'); $('#cmdErr').hidden = false }
+  if (!cmdBridge()) { $('#cmdErr').textContent = L('Checking commands needs the Dev Buddy app.', 'Kiểm tra lệnh cần app Dev Buddy.'); $('#cmdErr').hidden = false }
   cmdRun();
   $('#cmdIn').focus({ preventScroll: true });
 }
@@ -8412,7 +8412,7 @@ function jdiff() {
     return;
   }
   const ops = lineDiff(a.split('\n'), b.split('\n'));
-  if (!ops) return o.innerHTML = bad(L('The two versions are too long to compare line by line here (line count product over 4 million).', 'Hai bản quá dài để so theo dòng ở đây (tích số dòng quá 4 triệu).'));
+  if (!ops) return o.innerHTML = bad(L('The two versions are too long to compare line by line here (line count product over 4 million).', 'Hai bản quá dài để so theo dòng ở đây (số dòng hai bản nhân với nhau quá 4 triệu).'));
   const changed = ops.filter(x => x[0] !== 'same').length;
   if (!changed) return o.innerHTML = L('<div class="diff-sum"><span class="badge ok">Identical</span></div>', '<div class="diff-sum"><span class="badge ok">Giống hệt nhau</span></div>');
   const keep = ops.map((x, i) => x[0] !== 'same' || ops.slice(Math.max(0, i - 2), i + 3).some(y => y[0] !== 'same'));
@@ -8691,7 +8691,7 @@ function urlc() {
   $('#urlIn').placeholder = urlMode() === 'enc' ? L('e.g. a b&c=é', 'VD: a b&c=đ') : L('e.g. a%20b%26c%3D%C3%A9', 'VD: a%20b%26c%3D%C4%91');
   if (!v) return o.innerHTML = '';
   if (urlMode() === 'enc') return o.innerHTML = out(encodeURIComponent(v), 'encodeURIComponent');
-  try { o.innerHTML = out(decodeURIComponent(v.replace(/\+/g, ' '))) } catch { o.innerHTML = bad(L('Broken percent-encoding, for example a stray % sign.', 'Mã hoá phần trăm bị hỏng, ví dụ có dấu % đứng một mình.')) }
+  try { o.innerHTML = out(decodeURIComponent(v.replace(/\+/g, ' '))) } catch { o.innerHTML = bad(L('Broken percent-encoding, for example a stray % sign.', 'Đoạn mã hoá %xx bị lỗi, ví dụ có dấu % đứng một mình.')) }
 }
 $('#urlIn').oninput = urlc;
 
@@ -8806,7 +8806,7 @@ function chainAddr() {
     const h = v.slice(2), mixed = h !== h.toLowerCase() && h !== h.toUpperCase(), sum = eip55(h);
     if (mixed && sum !== v) return o.innerHTML = bad(L(`Wrong EIP-55 checksum (letter case does not match): a character was mistyped. It should be ${sum} if these 40 characters are right.`, `Checksum EIP-55 sai (chữ hoa thường không khớp): có ký tự bị gõ nhầm. Đúng phải là ${sum} nếu 40 ký tự này đúng.`));
     const body = unhex('41' + h.toLowerCase());
-    return ok('EVM: Ethereum, BNB Chain, Polygon…', mixed ? L('Valid, EIP-55 checksum correct', 'Hợp lệ, checksum EIP-55 đúng') : L('Valid (single letter case, so there is no checksum to verify)', 'Hợp lệ (viết một kiểu chữ nên không có checksum để kiểm)'),
+    return ok('EVM: Ethereum, BNB Chain, Polygon…', mixed ? L('Valid, EIP-55 checksum correct', 'Hợp lệ, checksum EIP-55 đúng') : L('Valid (single letter case, so there is no checksum to verify)', 'Hợp lệ (viết một kiểu chữ nên không có checksum để kiểm tra)'),
       [row(L('With EIP-55 checksum', 'Có checksum EIP-55'), sum), row(L('Lowercase', 'Chữ thường'), '0x' + h.toLowerCase()), row(L('Same 20 bytes as TRON', 'Cùng 20 byte dạng TRON'), b58enc(Uint8Array.from([...body, ...check4(body)])))]);
   }
   // Bitcoin bech32: bc1… / tb1…
@@ -8825,7 +8825,7 @@ function chainAddr() {
       return ok(net, L('Valid, checksum correct', 'Hợp lệ, checksum đúng'), [row('Hash160', hex(raw.slice(1, 21)))]);
     }
     if (raw.length === 32) return o.innerHTML = `<div class="sub-h"><span class="badge">Solana</span><span class="badge">${L('32 bytes, correct length', '32 byte, đúng độ dài')}</span></div>
-      <p class="help">${L('Solana addresses have no checksum, so only the length and character set can be checked; mistyping one character still gives another “valid” address.', 'Địa chỉ Solana không có checksum nên chỉ kiểm được độ dài và bảng ký tự; gõ nhầm một ký tự vẫn ra một địa chỉ “hợp lệ” khác.')}</p><div class="rows">${row('Hex', hex(raw))}</div>`;
+      <p class="help">${L('Solana addresses have no checksum, so only the length and character set can be checked; mistyping one character still gives another “valid” address.', 'Địa chỉ Solana không có checksum nên chỉ kiểm tra được độ dài và bảng ký tự; gõ nhầm một ký tự vẫn ra một địa chỉ “hợp lệ” khác.')}</p><div class="rows">${row('Hex', hex(raw))}</div>`;
     return o.innerHTML = bad(raw.length === 25 ? L('Base58Check 25 bytes but wrong checksum: a character was mistyped.', 'Base58Check 25 byte nhưng checksum sai: có ký tự bị gõ nhầm.') : L(`Base58 decodes to ${raw.length} bytes: matches neither TRON, Bitcoin nor Solana.`, `Base58 giải ra ${raw.length} byte: không khớp TRON, Bitcoin hay Solana.`));
   }
   if (/^T/.test(v)) return o.innerHTML = bad(L(`A TRON address is 34 characters long; this string is ${v.length}.`, `Địa chỉ TRON dài 34 ký tự; chuỗi này dài ${v.length}.`));
@@ -8891,7 +8891,7 @@ const RX_WORKER = URL.createObjectURL(new Blob([`const rxRun = ${rxRun}; onmessa
 let rxNoWorker = false;  // where the page may not start a worker (plain browser preview), run on the page
 let rxW = null, rxTimer = 0, rxSeq = 0;
 const rxBridge = () => window.webkit?.messageHandlers?.rx;  // in the app: a JSContext with a hard 0,4 s limit
-const RX_SLOW = L('The expression ran too long and was stopped. Usually caused by nested quantifiers like (a+)+ triggering backtracking.', 'Biểu thức chạy quá lâu nên đã dừng. Thường do lồng lượng từ kiểu (a+)+ gây backtracking.');
+const RX_SLOW = L('The expression ran too long and was stopped. Usually caused by nested quantifiers like (a+)+ triggering backtracking.', 'Biểu thức chạy quá lâu nên đã dừng. Thường do quantifier lồng nhau kiểu (a+)+ gây backtracking.');
 ['rxI', 'rxM', 'rxS'].forEach(id => { $('#' + id).checked = LS.get('dt.' + id, '0') === '1' });
 function rx() {
   const o = $('#rxOut'), src = $('#rxPat').value, text = $('#rxText').value, rep = $('#rxRep').value;
@@ -9205,7 +9205,7 @@ function cron() {
   o.innerHTML = `<p class="cron-say">${esc(cronSay(fs))}</p>
     <div class="cron-fields">${fs.map((f, i) => `<div><b>${esc(f.src)}</b><span>${CRON_F[i].name}${f.any ? L(': any', ': mọi') : ''}</span></div>`).join('')}</div>
     ${next.length ? `<div class="sub-h">${L(`Next ${next.length} ${plural(next.length, 'run')}, in ${esc(z)}`, `${next.length} lần chạy tới, theo ${esc(z)}`)}</div><div class="rows">${next.map((t, i) => row(i ? L(`Run ${i + 1}`, `Lần ${i + 1}`) : L('Next run', 'Lần tới'), `${fmt(t, z)}, ${weekday(t, z)} (${rel(t)})`, null, fmt(t, z))).join('')}</div>`
-      : L(`<p class="help">No runs in the next 8 years (for example 31 February). Check the day and month fields.</p>`, `<p class="help">Không có lần chạy nào trong 8 năm tới (ví dụ ngày 31 tháng 2). Kiểm lại trường ngày và tháng.</p>`)}`;
+      : L(`<p class="help">No runs in the next 8 years (for example 31 February). Check the day and month fields.</p>`, `<p class="help">Không có lần chạy nào trong 8 năm tới (ví dụ ngày 31 tháng 2). Kiểm tra lại trường ngày và tháng.</p>`)}`;
 }
 $('#cronIn').addEventListener('input', cron); $('#cronUtc').onchange = cron;
 document.querySelector('.cron-ex').addEventListener('click', e => { const b = e.target.closest('[data-cron]'); if (b) { $('#cronIn').value = b.dataset.cron; cron() } });
@@ -9241,7 +9241,7 @@ function curlToFetch(src) {
   if (w[0] !== 'curl') throw new Error(L('The command must start with curl.', 'Lệnh phải bắt đầu bằng curl.'));
   let url = null, method = null, get = false; const headers = [], data = [], form = [], ignored = new Set(), unknown = [];
   const takes = new Set(['-X', '--request', '-H', '--header', '-d', '--data', '--data-raw', '--data-binary', '--data-ascii', '--data-urlencode', '--json', '-u', '--user', '-b', '--cookie', '-A', '--user-agent', '-e', '--referer', '-F', '--form', '--url', '-o', '--output', '-m', '--max-time', '--connect-timeout', '-x', '--proxy']);
-  const N_LOC = L('-L: fetch follows redirects by itself', '-L: fetch tự theo chuyển hướng'), N_CERT = L('-k: fetch cannot turn off certificate verification', '-k: fetch không tắt được kiểm chứng chỉ'), N_ZIP = L('--compressed: fetch decompresses by itself', '--compressed: fetch tự giải nén'), N_TMO = L('-m: use AbortSignal.timeout() if needed', '-m: dùng AbortSignal.timeout() nếu cần'), N_PRX = L('-x: fetch cannot set a proxy', '-x: fetch không đặt được proxy');
+  const N_LOC = L('-L: fetch follows redirects by itself', '-L: fetch tự theo chuyển hướng'), N_CERT = L('-k: fetch cannot turn off certificate verification', '-k: fetch không tắt được việc kiểm tra chứng chỉ'), N_ZIP = L('--compressed: fetch decompresses by itself', '--compressed: fetch tự giải nén'), N_TMO = L('-m: use AbortSignal.timeout() if needed', '-m: dùng AbortSignal.timeout() nếu cần'), N_PRX = L('-x: fetch cannot set a proxy', '-x: fetch không đặt được proxy');
   const NOTE = { '-L': N_LOC, '--location': N_LOC, '-k': N_CERT, '--insecure': N_CERT,
     '--compressed': N_ZIP, '-s': null, '--silent': null, '-S': null, '-v': null, '-i': null, '--include': null, '-o': null, '--output': null, '-m': N_TMO, '--max-time': N_TMO, '--connect-timeout': null, '-x': N_PRX, '--proxy': N_PRX };
   for (let i = 1; i < w.length; i++) {
@@ -9310,7 +9310,7 @@ function curl() {
   let r; try { r = curlToFetch(v) } catch (e) { return o.innerHTML = bad(e.message) }
   o.innerHTML = out(r.code, L('fetch (click to copy)', 'fetch (bấm để sao chép)')) +
     (r.notes.length ? L(`<p class="help curl-note">Ignored: ${r.notes.map(esc).join('; ')}.</p>`, `<p class="help curl-note">Đã bỏ qua: ${r.notes.map(esc).join('; ')}.</p>`) : '') +
-    (r.unknown.length ? L(`<p class="help curl-note">Unknown flags: ${r.unknown.map(x => `<code>${esc(x)}</code>`).join(' ')}. Check that part by hand.</p>`, `<p class="help curl-note">Chưa hiểu cờ: ${r.unknown.map(x => `<code>${esc(x)}</code>`).join(' ')}. Kiểm lại phần đó bằng tay.</p>`) : '');
+    (r.unknown.length ? L(`<p class="help curl-note">Unknown flags: ${r.unknown.map(x => `<code>${esc(x)}</code>`).join(' ')}. Check that part by hand.</p>`, `<p class="help curl-note">Chưa hiểu tuỳ chọn: ${r.unknown.map(x => `<code>${esc(x)}</code>`).join(' ')}. Kiểm tra lại phần đó bằng tay.</p>`) : '');
 }
 $('#curlIn').addEventListener('input', curl);
 
@@ -10519,8 +10519,8 @@ function palAnswers(q) {
   // A link, an address or a command: named before the date reader, which would take digits in them for a year.
   if (YT_RE.test(t)) { if (ytBridge()) r.push(palGo(L('Get the subtitles', 'Lấy phụ đề'), t, 'i-play', () => palOpenTool('yt', '#ytUrl', t))); return r }
   if (/^https?:\/\/\S+$/i.test(t)) { r.push(palGo(L('Take the link apart', 'Tách địa chỉ web'), t, 'i-link', () => palOpenTool('enc', '#qsIn', t, qs))); return r }
-  if (/^(0x[0-9a-fA-F]{40}|T[1-9A-HJ-NP-Za-km-z]{33}|(bc|tb)1[0-9a-z]{20,})$/.test(t)) { r.push(palGo(L('Check the address', 'Kiểm địa chỉ ví'), t, 'i-chain', () => palOpenTool('chain', '#chAddr', t, chainAddr))); return r }
-  const risk = () => palGo(L('Check how risky it is', 'Kiểm mức rủi ro'), t, 'i-term', () => palOpenTool('cmd', '#cmdIn', t, cmdRun));
+  if (/^(0x[0-9a-fA-F]{40}|T[1-9A-HJ-NP-Za-km-z]{33}|(bc|tb)1[0-9a-z]{20,})$/.test(t)) { r.push(palGo(L('Check the address', 'Kiểm tra địa chỉ ví'), t, 'i-chain', () => palOpenTool('chain', '#chAddr', t, chainAddr))); return r }
+  const risk = () => palGo(L('Check how risky it is', 'Kiểm tra mức rủi ro'), t, 'i-term', () => palOpenTool('cmd', '#cmdIn', t, cmdRun));
   if (cmdBridge() && CMD_RE.test(t) && !/^curl\s/i.test(t)) { r.push(risk()); return r }
   // pasted values
   if (JWT_RE.test(t)) {
