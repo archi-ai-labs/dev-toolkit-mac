@@ -629,8 +629,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     private func quitOnTerm() {
         signal(SIGTERM) { _ in }
         let s = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-        s.setEventHandler { NSApp.terminate(nil) }
+        s.setEventHandler { [weak self] in self?.quitting = .signal; NSApp.terminate(nil) }
         s.resume(); termSource = s
+    }
+
+    /// Set by whoever ends the app from inside; nil: macOS or something unknown did.
+    var quitting: QuitReason?
+    /// "Quit Dev Buddy" in the menu.
+    @objc func quitFromMenu() { quitting = .menu; NSApp.terminate(nil) }
+    /// ⌘Q: shuts what is in front, the app stays.
+    @objc func quitKey() { QuitKey.press(panel: popover.contentViewController?.view.window) { closePopover(reason: "cmdQ") } }
+    private func whyQuitting() -> QuitReason {
+        if let quitting { return quitting }
+        guard let e = NSAppleEventManager.shared().currentAppleEvent, e.eventID == AEEventID(kAEQuitApplication) else { return .other }
+        let pid = e.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value ?? 0
+        return .asked(pid > 0 ? NSRunningApplication(processIdentifier: pid)?.localizedName : nil)
+    }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if !AppControl.isTestCopy { QuitLog.write(whyQuitting(), version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") }
+        return .terminateNow
     }
 
     func applicationWillTerminate(_ n: Notification) { PointerPet.shared.stop(); TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush(); AgentApp.stop() }
@@ -1712,8 +1729,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         m.addItem(withTitle: L("About Dev Buddy", "Giới thiệu Dev Buddy"), action: #selector(openAboutFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("Turn Off Completely…", "Tắt hẳn…"), action: #selector(turnOffCompletely), keyEquivalent: "")
-        m.addItem(withTitle: L("Quit Dev Buddy", "Thoát Dev Buddy"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        for i in m.items where i.action != nil && i.action != #selector(NSApplication.terminate(_:)) { i.target = self }
+        m.addItem(withTitle: L("Quit Dev Buddy", "Thoát Dev Buddy"), action: #selector(quitFromMenu), keyEquivalent: "")
+        for i in m.items where i.action != nil { i.target = self }
         item.menu = m
         item.button?.performClick(nil)
         item.menu = nil
@@ -1832,7 +1849,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let main = NSMenu()
         let appItem = NSMenuItem(); main.addItem(appItem)
         let appMenu = NSMenu(); appItem.submenu = appMenu
-        appMenu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Close", action: #selector(quitKey), keyEquivalent: "q").target = self
         let editItem = NSMenuItem(); main.addItem(editItem)
         let edit = NSMenu(title: "Edit"); editItem.submenu = edit
         edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
