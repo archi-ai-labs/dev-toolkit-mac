@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **⌥⌘ and a flick of the pointer.** Touch ⌥ and ⌘ together once and three names stand around the pointer: flick up for the terminal,
+  left for History, right for Dev Buddy, down for nothing. Arrow keys work too, and holding ⌥⌘ while you flick opens it at once. Off
+  until you switch it on in Settings › Shortcuts. It needs no permission and never knows which key you press; password fields are
+  left alone.
+
 ## [1.36.0] — 2026-12-29
 
 One card after a copy when you work on another Mac through Screen Sharing, and less work for the processor.
