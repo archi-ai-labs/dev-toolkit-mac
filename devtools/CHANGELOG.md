@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.35.0] — 2026-12-29
+
+The news opens inside Dev Buddy, each app gets back the keyboard you use in it, and secrets are masked when you paste them from ⌘⇧V.
+
 ### Added
 
 - **Read the news inside Dev Buddy.** Press a headline and the article opens in place of the list, as plain text with its pictures;
@@ -33,6 +37,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   In the translate panel, "Copy original" copies all of it even when the card shows only the beginning.
 
 ### Changed
+
 - The translate and decode panel is wider and taller, with larger words and more room around them.
 - Translating and decoding look the same now: a neutral panel with one accent, in place of a teal and an indigo one.
 
