@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.36.0] — 2026-12-29
+
+One card after a copy when you work on another Mac through Screen Sharing, and less work for the processor.
+
 ### Changed
 
 - **Less work for the processor while you use the Mac.** The companion beside the pointer cost the most: it is no longer drawn again
