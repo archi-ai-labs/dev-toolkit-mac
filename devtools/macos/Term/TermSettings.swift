@@ -103,7 +103,7 @@ final class TermSettings: NSView {
                   "Khi quy tắc chưa chắc, \(name) trên máy này đọc câu lệnh và vài lệnh đã có tên. Không gửi gì ra ngoài.")
             } else if model.usable {
                 L("No small model is loaded now, so the rules on this Mac pick the names. Dev Buddy never loads one itself.",
-                  "Chưa có model nhẹ nào đang nạp sẵn, nên tên do quy tắc trên máy này đặt. Dev Buddy không tự nạp model.")
+                  "Chưa có model nhẹ nào đang bật sẵn, nên tên do quy tắc trên máy này đặt. Dev Buddy không tự bật model.")
             } else {
                 L("Neither oMLX nor Ollama is running, so the rules on this Mac pick the names.", "oMLX và Ollama đều chưa chạy, nên tên do quy tắc trên máy này đặt.")
             }
@@ -111,7 +111,7 @@ final class TermSettings: NSView {
     }
     static func hint(_ m: TermNamingMode, _ usable: Bool) -> String {
         if m == .haiku { return usable ? "Claude Haiku" : L("Needs a Claude key, added in the buddy's chat", "Cần khoá Claude, thêm trong khung chat của buddy") }
-        return usable ? L("A small model already loaded", "Model nhẹ đang nạp sẵn") : L("oMLX and Ollama are not running", "oMLX và Ollama chưa chạy")
+        return usable ? L("A small model already loaded", "Model nhẹ đang bật sẵn") : L("oMLX and Ollama are not running", "oMLX và Ollama chưa chạy")
     }
     private var models: [TermNamingMode: TermNamingModel] = [:], asking: Task<Void, Never>?
     private func showNaming() {
