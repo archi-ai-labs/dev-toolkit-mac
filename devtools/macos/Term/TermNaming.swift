@@ -106,9 +106,10 @@ enum TermNaming {
     // MARK: Commands
 
     /// `all`: every command kept, the one being edited left out.
-    static func command(_ text: String, group: String, among all: [TermCommand], language: Lang = Lang.current) -> TermNames {
-        let t = text.trimmingCharacters(in: .whitespaces)
-        guard t.count > 1, t.count <= 500 else { return TermNames() }
+    /// There is always one for a command that can be kept: a plain one, not sure of itself, where no rule knows it.
+    static func command(_ text: String, group: String, among all: [TermCommand], closed: [String] = [], language: Lang = Lang.current) -> TermNames {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard TermCommand(text: t).problem == nil else { return TermNames() }
         let secret = TermSecret.isIn(t), here = all.filter { TermFolder.same($0.group, group) }, named = here.filter { !$0.name.isEmpty }
         let lang = self.language(of: named.map(\.name)) ?? language, p = TermParts(t)
         var found: [(name: String, sure: Bool)] = []
@@ -119,7 +120,51 @@ enum TermNaming {
         if found.isEmpty || !p.piped, let r = rule(p, lang, bare: secret) { found += r.names.map { ($0, r.sure && !p.piped && !secret) } }
         let low = named.count >= 2 && named.count(where: { $0.name.first?.isLowercase == true }) * 2 > named.count
         let names = good(found.map { styled($0.name, low: low) }, taken: here.map(\.name) + [t])
+        if names.isEmpty { return TermNames(list: [plain(t, p, lang, secret: secret, closed: closed, taken: here.map(\.name))]) }
         return TermNames(list: names, sure: names.first.map { n in found.contains { $0.sure && TermFolder.same($0.name, n) } } ?? false)
+    }
+    /// The command's own words: the program, what it does, what it is about. Of a secret, an address or a key nothing is said.
+    static func plain(_ t: String, _ p: TermParts, _ lang: Lang, secret: Bool, closed: [String], taken: [String]) -> String {
+        let hidden = closed.map { $0.lowercased() }.filter { $0.count > 2 }
+        func fine(_ w: String) -> Bool {
+            let low = w.lowercased()
+            if low.contains(".ssh/") || low.contains("://") || low.contains("@") || low.contains("$") || low.contains("`") { return false }
+            if low.hasPrefix("id_") || low.contains("/id_") || [".pem", ".key", ".ppk", ".p12", ".pfx", ".gpg"].contains(where: low.hasSuffix) { return false }
+            return !saysWhere(w) && !hidden.contains(where: low.contains) && w.contains { $0.isLetter || $0.isNumber }
+        }
+        func short(_ w: String) -> String { let l = w.split(separator: "/").last.map(String.init) ?? w; return l.count > 24 ? String(l.prefix(23)) + "…" : l }
+        let some = lang == .vi ? "Lệnh" : "Command"
+        // A loop goes by what it does over and over.
+        if ["for", "while", "until"].contains(p.program) {
+            let inner = p.chain.first { ["do", "then"].contains($0.first ?? "") && $0.count > 1 }?.dropFirst().joined(separator: " ") ?? ""
+            let what = inner.isEmpty || secret ? p.program : short(TermParts(inner).program)
+            return free(lang == .vi ? "Lặp \(what)" : "\(what) over and over", taken)
+        }
+        // What only leads up to it is not what it is about.
+        if ["sleep", "echo", "export", "set", "source", "true", "clear", "wait"].contains(p.program), !secret,
+           let next = p.chain.map({ TermParts($0.joined(separator: " ")) }).first(where: { !$0.program.isEmpty && $0.program != p.program }) {
+            return plain(t, next, lang, secret: secret, closed: closed, taken: taken)
+        }
+        let program = p.program.isEmpty || !fine(p.program) || TermSecret.isIn(p.program) || p.program.contains("=") ? some : short(p.program)
+        var words = [program], spare: [String] = []
+        if !secret {
+            if !p.sub.isEmpty, fine(p.sub) { words.append(short(p.sub)) }
+            // What it reads from comes first: `ffmpeg -i a.mov a.mp4` is about a.mov.
+            let from = (p.value("-i", "--input", "-in").map { [$0] } ?? []) + p.args, things = from.map { w in w.firstIndex(of: "=").map { String(w[..<$0]) } ?? w }.filter(fine).map(short)
+            let flags = p.options.filter { $0.hasPrefix("-") }.map { $0.drop { $0 == "-" }.split(separator: "=").first.map(String.init) ?? "" }.filter { $0.count > 2 && fine($0) }
+            if let f = things.first { words.append(f) } else if p.sub.isEmpty, let f = flags.first { words.append(f) }
+            spare = Array(things.dropFirst().prefix(2)) + Array(flags.filter { !words.contains($0) }.prefix(2))
+        }
+        var name = words.joined(separator: " ")
+        // The bare command as its own name says nothing: at least that it is run.
+        if TermFolder.same(name, t) { name = (lang == .vi ? "Chạy " : "Run ") + name }
+        for w in spare where taken.contains(where: { TermFolder.same($0, name) }) { name += " " + w }
+        return free(name, taken)
+    }
+    /// With a number after it when it is taken.
+    private static func free(_ name: String, _ taken: [String]) -> String {
+        let n = String(name.prefix(54))
+        return ([n] + (2...(taken.count + 2)).map { "\(n) \($0)" }).first { x in !taken.contains { TermFolder.same($0, x) } } ?? n
     }
     private static func spaced(_ s: String) -> String { TermParts.split(s).joined(separator: " ") }
     private static func styled(_ s: String, low: Bool) -> String {
@@ -274,6 +319,7 @@ enum TermNaming {
             case "images": say("Images", "Các image")
             case "run": say("Run", "Chạy", bare ? "" : p.value("--name").map(label) ?? one, needs: true)
             case "system" where p.args.first == "prune": say("Clean up Docker", "Dọn Docker")
+            case "system" where p.args.first == "df": say("Space Docker takes", "Docker chiếm bao nhiêu ổ")
             case "network", "volume": say(p.sub == "network" ? "Docker networks" : "Docker volumes", p.sub == "network" ? "Mạng Docker" : "Volume Docker")
             default: break
             }
@@ -302,11 +348,14 @@ enum TermNaming {
             case "enable": say("Start at boot:", "Tự chạy khi bật máy:", x, needs: true)
             case "disable": say("Not at boot:", "Không tự chạy:", x, needs: true)
             case "daemon-reload": say("Reload service files", "Nạp lại file dịch vụ")
-            case "list-units": say("Services", "Các dịch vụ")
+            case "list-units": p.options.contains { $0.contains("running") } ? say("Running services", "Dịch vụ đang chạy") : say("Services", "Các dịch vụ")
+            case "list-timers": say("Timers", "Lịch chạy tự động")
+            case "" where p.has("--failed"): say("Failed services", "Dịch vụ bị lỗi")
             default: break
             }
         case "journalctl":
-            if p.has("--disk-usage") { break }
+            if p.has("--disk-usage") { say("Space the journal takes", "Log hệ thống nặng bao nhiêu"); break }
+            if let level = p.value("-p", "--priority"), p.value("-u", "--unit") == nil { ["err", "3", "crit", "2"].contains(level) ? say("Errors in the system log", "Lỗi trong log hệ thống") : say("System log", "Log hệ thống"); break }
             say("Log", "Log", bare ? "" : (p.value("-u", "--unit") ?? p.options.first { $0.hasPrefix("--unit=") }.map { String($0.dropFirst(7)) }).map(label) ?? one, needs: true)
             if follows, let first = list.first?.dropFirst(4) { say("Follow the log of", "Theo dõi log", String(first)) }
         case "tail", "less", "cat", "bat", "more", "head":
@@ -353,6 +402,7 @@ enum TermNaming {
             case "commit": say("Commit", "Commit")
             case "merge": say("Merge", "Gộp nhánh", x, needs: true)
             case "remote": say("Remote addresses", "Địa chỉ repo")
+            case "reset": p.has("--hard") ? say("Throw changes away, back to", "Bỏ thay đổi, về lại", last) : say("Back to", "Về lại", last)
             default: break
             }
         case "npm", "yarn", "pnpm", "bun":
@@ -398,16 +448,28 @@ enum TermNaming {
         case "traceroute", "mtr": say("Way to", "Đường đi tới", last, needs: true)
         case "lsof", "fuser", "ss", "netstat":
             let port = (p.options + p.args).compactMap { s in s.split(separator: ":").last.flatMap { Int($0.split(separator: "/")[0]) } }.first { $0 > 0 && $0 < 65536 }
-            if let port, !bare { say("Who has port", "Ai đang dùng cổng", "\(port)") } else if p.program != "fuser", p.args.isEmpty, p.options.contains(where: { $0.contains("l") || $0.contains("TCP") }) { say("Open ports", "Cổng đang mở") }
+            if let port, !bare, p.chain.contains(where: { $0.contains("kill") }) { say("Free port", "Dừng thứ dùng cổng", "\(port)") }
+            else if p.program == "ss", p.has("-s") { say("Number of connections", "Số kết nối đang có") }
+            else if let port, !bare { say("Who has port", "Ai đang dùng cổng", "\(port)") } else if p.program != "fuser", p.args.isEmpty, p.options.contains(where: { $0.contains("l") || $0.contains("TCP") }) { say("Open ports", "Cổng đang mở") }
         case "df": say("Disk space", "Ổ đĩa còn trống", one)
         case "du": one.isEmpty || [".", "*"].contains(one) ? say("Size of the folders here", "Dung lượng thư mục ở đây") : say("Size of", "Dung lượng", one)
         case "free": say("Memory", "Bộ nhớ")
         case "top", "htop", "btop", "glances": say("What is running", "Máy đang chạy gì")
+        case "ps":
+            let by = p.options.joined(separator: " ")
+            by.contains("cpu") ? say("Uses most CPU", "Tốn CPU nhất") : by.contains("mem") || by.contains("rss") ? say("Uses most memory", "Tốn RAM nhất") : say("Running processes", "Tiến trình đang chạy")
+        case "who", "w": say("Who is signed in", "Ai đang đăng nhập")
+        case "last": say("Last sign-ins", "Các lần đăng nhập gần đây")
+        case "ip", "ifconfig": if p.program == "ifconfig" || p.args.contains(where: { $0.hasPrefix("a") }) { say("Addresses of this machine", "Địa chỉ IP của máy") } else if p.args.contains(where: { $0.hasPrefix("r") }) { say("Network routes", "Đường đi của mạng") }
+        case "ssh-add": p.has("-l", "-L") ? say("Keys the agent holds", "Key đang nạp sẵn") : p.has("-D") ? say("Forget the keys", "Bỏ các key đã nạp") : say("Load a key", "Nạp key")
+        case "ssh-keygen": p.has("-R") ? say("Forget a server's key", "Quên key của server") : p.has("-t") || p.options.isEmpty ? say("Make a new key", "Tạo key mới") : ()
+        case "kill": say("Stop process", "Dừng tiến trình", bare ? "" : one.allSatisfy(\.isNumber) ? one : "")
         case "uptime": say("Up since", "Máy chạy bao lâu")
         case "nvidia-smi": say("Graphics card", "Card đồ hoạ")
         case "reboot": say("Restart the machine", "Khởi động lại máy")
         case "poweroff", "shutdown": p.has("-r") ? say("Restart the machine", "Khởi động lại máy") : say("Turn the machine off", "Tắt máy")
         case "crontab": p.has("-e") ? say("Edit scheduled jobs", "Sửa việc chạy theo giờ") : say("Scheduled jobs", "Việc chạy theo giờ")
+        case "nginx" where p.has("-t") && p.chain.contains { $0.contains("reload") || $0.contains("restart") }: say("Check, then reload Nginx", "Kiểm tra rồi nạp lại Nginx")
         case "nginx": p.has("-t") ? say("Check Nginx settings", "Kiểm tra cấu hình Nginx") : p.options.contains("reload") ? say("Reload Nginx", "Nạp lại Nginx") : ()
         case "certbot": p.sub == "renew" ? say("Renew certificates", "Gia hạn chứng chỉ") : p.sub == "certificates" ? say("Certificates", "Các chứng chỉ") : ()
         case "ufw": p.sub == "status" ? say("Firewall", "Tường lửa") : p.sub == "allow" ? say("Open port", "Mở cổng", one, needs: true) : ()
@@ -451,10 +513,11 @@ enum TermNaming {
         case "unzip", "gunzip": say("Unpack", "Giải nén", one, needs: true)
         case "zip", "gzip": say("Pack", "Nén", last, needs: true)
         case "pkill", "killall": say("Stop", "Dừng", last, needs: true)
-        case "find": if let n = p.words.firstIndex(where: { $0 == "-name" || $0 == "-iname" }), n + 1 < p.words.count, !bare { say("Find file", "Tìm file", p.words[n + 1].trimmingCharacters(in: CharacterSet(charactersIn: "*"))) }
+        case "find": if let n = p.words.firstIndex(where: { $0 == "-name" || $0 == "-iname" }), n + 1 < p.words.count, !bare { p.has("-delete") || p.words.contains("-delete") ? say("Delete files", "Xoá file", p.words[n + 1].trimmingCharacters(in: CharacterSet(charactersIn: "*"))) : say("Find file", "Tìm file", p.words[n + 1].trimmingCharacters(in: CharacterSet(charactersIn: "*"))) } else if let n = p.words.firstIndex(of: "-size"), n + 1 < p.words.count { p.words[n + 1].hasPrefix("+") ? say("Files over", "File trên", String(p.words[n + 1].dropFirst())) : say("Files by size", "File theo dung lượng") }
         case "ssh-copy-id": say("Let my key in on", "Cho key vào", last, needs: true)
+        case "dmesg" where p.chain.contains { $0.contains { $0.lowercased().contains("oom") || $0.lowercased().contains("out of memory") } }: say("Killed for lack of memory", "Bị dừng vì hết RAM")
         case "dmesg": say("Kernel log", "Log nhân hệ thống")
-        case "ls": say("Files in", "File trong", one, needs: true)
+        case "ls": one.isEmpty ? (p.options.contains { $0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains("t") } ? say("Files, latest first", "File mới sửa trước") : say("Files here", "File ở đây")) : say("Files in", "File trong", one)
         case "mkdir": say("Make folder", "Tạo thư mục", last, needs: true)
         case "rm": say("Delete", "Xoá", a, needs: true)
         case "grep", "rg", "ag": if p.args.count > 1, !bare { say("Find “\(one)” in", "Tìm “\(one)” trong", [".", "*"].contains(last) ? (lang == .vi ? "đây" : "here") : last) } else { say("Find", "Tìm", one.isEmpty ? "" : "“\(one)”", needs: true) }
@@ -508,7 +571,8 @@ enum TermNaming {
                 if parts.count > 1 { out.append(dressed(parts.last!)) }
             }
         }
-        return good(out, taken: names)
+        let list = good(out, taken: names)
+        return list.isEmpty ? [free("Server", names)] : list
     }
     /// The next of a row: web-1, web-2, web-3. `least`: so many there must be before it is a row.
     private static func next(_ names: [String], least: Int) -> [String] {
@@ -536,14 +600,20 @@ enum TermNaming {
             for w in [shared(cut), Array(shared(cut.map { $0.reversed() }).reversed())] where !w.isEmpty && !w.allSatisfy({ $0.allSatisfy(\.isNumber) }) { out.append(title(w)) }
             if names.count == 2 { out.append(names.joined(separator: " + ")) }
         } else { out.append(L("\(names[0]), \(servers.count) screens", "\(names[0]), \(servers.count) màn")) }
-        return good(out.filter { $0.count <= 40 }, taken: taken)
+        let list = good(out.filter { $0.count <= 40 }, taken: taken)
+        return list.isEmpty ? [free(L("Group \(taken.count + 1)", "Nhóm \(taken.count + 1)"), taken)] : list
     }
 
     // MARK: What a model is asked
 
     static let system = "Suggest 3 different names for the last shell command, best first, one per line, nothing else. At most 5 words each, in the language and style of the names above."
-    /// The most a request may be, and an answer. A ceiling: nothing is added only to fill it.
-    static let longest = 1000, answer = 48
+    /// The most a request may be, the shape of its answer counted in. A ceiling: nothing is added only to fill it.
+    static let longest = 1000
+    /// Three names and no more. Keys rather than a list: Claude cannot hold a list to three.
+    static let keys = ["best", "second", "third"]
+    static var shape: [String: Any] { ["type": "object", "properties": Dictionary(uniqueKeysWithValues: keys.map { ($0, ["type": "string"]) }), "required": keys, "additionalProperties": false] }
+    /// The shape and what the providers put round it.
+    static let shapeCost = 120
     private static let wide = 160, examples = 20
 
     /// A careful guess, more rather than less: about three letters of a command to a token, and more tokens for letters with marks.
@@ -574,7 +644,7 @@ enum TermNaming {
         guard t.count > 1, TermCommand.isLine(t), fine(t) else { return nil }
         func cut(_ s: String) -> String { let s = s.trimmingCharacters(in: .whitespaces); return s.count > wide ? String(s.prefix(wide - 1)) + "…" : s }
         let me = TermParts(t), last = cut(t) + " =>"
-        var room = longest - tokens(system) - tokens(last) - 8
+        var room = longest - tokens(system) - shapeCost - tokens(last) - 8
         func line(_ c: String, _ n: String) -> String { cut(c) + " => " + n }
         /// Takes what fits, the nearest first. The rules for secrets are slow, so only those that would go are looked at.
         func take(_ list: [TermCommand], _ most: Int, head: (TermCommand) -> String = { _ in "" }) -> [TermCommand] {
@@ -602,10 +672,23 @@ enum TermNaming {
         return (out + [last]).joined(separator: "\n")
     }
 
+    /// What stands whole under the keys, or in a list. nil: it is not JSON at all.
+    private static func shaped(_ s: String) -> [String]? {
+        func words(_ pattern: String, in s: Substring) -> [String] {
+            guard let rule = try? Regex(pattern) else { return [] }
+            return s.matches(of: rule).compactMap { m in m.output.last?.substring.flatMap { (try? JSONSerialization.jsonObject(with: Data("\"\($0)\"".utf8), options: .fragmentsAllowed)) as? String } }
+        }
+        let any = s.contains("{") && keys.contains { s.contains("\"\($0)\"") }
+        if any { return words(#""(?:best|second|third)"\s*:\s*"((?:[^"\\]|\\.)*)""#, in: s[...]) }
+        if let open = s.firstIndex(of: "["), s[..<open].allSatisfy({ !$0.isLetter }) || s.contains("[\"") { return words(#""((?:[^"\\]|\\.)*)""#, in: s[open...]) }
+        return s.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("{") ? [] : nil
+    }
     /// The names in an answer. Small models put numbers, bullets, quotes or a sentence round them. Whatever is left is only ever a name.
     static func read(_ answer: String, command: String, taken: [String]) -> [String] {
         var s = String(answer.prefix(4000))
         if let end = s.range(of: "</think>", options: .backwards) { s = String(s[end.upperBound...]) } else if s.contains("<think>") { return [] }
+        // The shape that was asked for, whole, cut off or with words round it. A model may put all three into one of them.
+        if let named = shaped(s) { s = named.joined(separator: "\n") }
         var lines = s.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         // It would not: none of it is a name.
         if lines.contains(where: { l in ["i'm ", "i’m ", "i am ", "i can", "sorry", "xin loi", "toi "].contains(where: TermRecipe.bare(l.trimmingCharacters(in: .whitespaces)).hasPrefix) }) { return [] }

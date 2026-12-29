@@ -26,7 +26,7 @@ import AppKit
         if !same || !open { stop() }
         if !same {
             last = (text, group); asked = false
-            let own = TermNaming.command(text, group: group, among: all)
+            let own = TermNaming.command(text, group: group, among: all, closed: closed)
             asked = own.sure   // then there is nothing to ask
             set(own.list)
         }

@@ -12,37 +12,15 @@ enum BuddyAsk {
         return (p, p.stays ? L("\(p.name), on this Mac", "\(p.name), trên máy này") : "\(p.name) (\(p.company))")
     }
 
-    /// `longest`: only a few words are wanted, and the answer ends at so many tokens. That is asked for while the person does
-    /// something else, so a key that is locked stays locked: no Touch ID comes up for it.
-    @MainActor static func once(_ ask: String, system: String, longest: Int? = nil) async throws -> String {
+    @MainActor static func once(_ ask: String, system: String) async throws -> String {
         let (ai, why) = chosen()
         guard let ai else { throw Problem(message: why) }
-        if let tool = ai as? ToolProvider { return try await run(tool, ask, system, longest == nil ? BuddySettings.effort : .low) }
-        var key = ""
-        func secret(_ name: String) async -> String? {
-            await withCheckedContinuation { c in
-                if longest == nil { VaultMemory.secret(name) { c.resume(returning: $0) } } else { VaultMemory.quietSecret(name) { c.resume(returning: $0) } }
-            }
-        }
-        // Finds where it listens, and that it still keeps the words on this Mac.
-        if let own = ai as? LocalProvider, await LocalAI.shared.check(own.engine) == .spread {
-            throw Problem(message: L("oMLX shares its work with other Macs, so nothing was sent.", "oMLX đang chạy chung với máy khác nên chưa gửi gì."))
-        }
-        if ai.needsKey {
-            guard let name = BuddySettings.keyName(ai.id) else { throw Problem(message: L("The buddy's AI has no key yet. Add it in the buddy's chat.", "AI của buddy chưa có khoá. Thêm trong khung chat của buddy.")) }
-            let read = await secret(name)
-            guard let read, let usable = ai.usable(read) else { throw Problem(message: L("Couldn't read \(name) from the Vault.", "Không đọc được \(name) từ Két.")) }
-            key = usable
-        } else if let own = BuddySettings.keyName(ai.id) {   // oMLX, when it asks for a key
-            key = await secret(own) ?? ""
-        }
+        if let tool = ai as? ToolProvider { return try await run(tool, ask, system, BuddySettings.effort) }
+        let key = try await key(for: ai, quiet: false)
         try Task.checkCancellation()
-        let whole = try ai.chatRequest([ChatTurn(role: .user, text: ask)], key: key, system: system)
+        let req = try ai.chatRequest([ChatTurn(role: .user, text: ask)], key: key, system: system)
         // A model on this Mac: past any proxy, and never on to another address.
-        let way = ai.stays ? LocalAI.session : URLSession.shared
-        var (bytes, response) = try await way.bytes(for: longest.map { ChatProviders.brief(whole, longest: $0) } ?? whole)
-        // Refused as it stands: once more without the word about thinking, which not every server takes.
-        if let longest, (response as? HTTPURLResponse)?.statusCode == 400 { (bytes, response) = try await way.bytes(for: ChatProviders.brief(whole, longest: longest, plain: true)) }
+        let (bytes, response) = try await (ai.stays ? LocalAI.session : URLSession.shared).bytes(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status != 200 {
             var data = Data()
@@ -58,7 +36,7 @@ enum BuddyAsk {
                     switch ai.read(line: line) {
                     case .text(let t): out += t
                     case .end(let note):
-                        if let note, longest == nil { out += "\n\n" + note }
+                        if let note { out += "\n\n" + note }
                         ended = true
                         // The counts may follow the last words; a server that sends none is not waited for.
                         if !meter.done { let task = bytes.task; Task { try? await Task.sleep(for: .seconds(2)); task.cancel() } }
@@ -69,7 +47,49 @@ enum BuddyAsk {
                 if ended, meter.done { break }
             }
         } catch where ended {}
-        return try full(out)
+        return try whole(out)
+    }
+
+    /// The key it needs, if any. `quiet`: one that is locked stays locked, and no Touch ID comes up for it.
+    @MainActor private static func key(for ai: ChatProvider, quiet: Bool) async throws -> String {
+        var key = ""
+        func secret(_ name: String) async -> String? {
+            await withCheckedContinuation { c in
+                if quiet { VaultMemory.quietSecret(name) { c.resume(returning: $0) } } else { VaultMemory.secret(name) { c.resume(returning: $0) } }
+            }
+        }
+        // Finds where it listens, and that it still keeps the words on this Mac.
+        if let own = ai as? LocalProvider, await LocalAI.shared.check(own.engine) == .spread {
+            throw Problem(message: L("oMLX shares its work with other Macs, so nothing was sent.", "oMLX đang chạy chung với máy khác nên chưa gửi gì."))
+        }
+        if ai.needsKey {
+            guard let name = BuddySettings.keyName(ai.id) else { throw Problem(message: L("The buddy's AI has no key yet. Add it in the buddy's chat.", "AI của buddy chưa có khoá. Thêm trong khung chat của buddy.")) }
+            let read = await secret(name)
+            guard let read, let usable = ai.usable(read) else { throw Problem(message: L("Couldn't read \(name) from the Vault.", "Không đọc được \(name) từ Két.")) }
+            key = usable
+        } else if let own = BuddySettings.keyName(ai.id) {   // oMLX, when it asks for a key
+            key = await secret(own) ?? ""
+        }
+        return key
+    }
+
+    /// What each model turned out to need, until the app quits.
+    @MainActor private static var needs: [String: ChatBrief.Needs] = [:]
+    /// A few words in a fixed shape, asked for while the person does something else: nothing comes up, whatever goes wrong.
+    @MainActor static func brief(_ ask: String, system: String, shape: [String: Any], good: @escaping (String) -> Bool) async -> String? {
+        guard let ai = chosen().ai else { return nil }
+        // The tools have a shape of their own or none, and no ceiling to set: as few words as they like.
+        if let tool = ai as? ToolProvider { return try? await run(tool, ask, system, .low) }
+        guard let key = try? await key(for: ai, quiet: true), !Task.isCancelled, let whole = try? ai.chatRequest([ChatTurn(role: .user, text: ask)], key: key, system: system) else { return nil }
+        let way = ai.stays ? LocalAI.session : URLSession.shared, name = ai.pick + " " + ChatBrief.model(of: whole)
+        let done = try? await ChatBrief.ask(whole, shape: shape, known: needs[name], good: good) { r in
+            let (data, response) = try await way.data(for: r), status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 200 { AISpend.shared.add(.of(data), id: ai.id, stays: ai.stays) }   // each round is billed
+            return (data, status)
+        }
+        guard let done else { return nil }
+        if done.status == 200 { needs[name] = done.needs }
+        return done.text
     }
 
     /// An AI tool on this Mac with its own sign-in (Claude Code, Codex…), as the chat runs it: no tools, nothing to read.
@@ -98,10 +118,10 @@ enum BuddyAsk {
         if let complaint {
             throw Problem(message: CLITool.signedOut(complaint) ? L("\(p.tool.name) needs you to sign in.", "\(p.tool.name) cần bạn đăng nhập.") : String(complaint.prefix(300)))
         }
-        return try full(out)
+        return try whole(out)
     }
 
-    private static func full(_ out: String) throws -> String {
+    private static func whole(_ out: String) throws -> String {
         let t = out.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty { throw Problem(message: L("The AI returned nothing.", "AI không trả về gì.")) }
         return t

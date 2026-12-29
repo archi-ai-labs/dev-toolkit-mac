@@ -166,7 +166,7 @@ import AppKit
     f = form(TermCommand()); f.fit(); check(chips(f).isEmpty && stands(f).hasPrefix("e.g."), "nothing yet: the example")
     put(f, "Command", "docker logs -f web"); put(f, "Group", "Docker")
     check(stands(f) == "Log web" && f.frame.height == high && field(f, "Group").convert(NSPoint.zero, to: nil).y == down, "names come and nothing moves")
-    put(f, "Command", "foo --bar"); check(stands(f).hasPrefix("e.g.") && chips(f).isEmpty, "and go with the command"); f.go(); check(kept?.name == "" , "no name is made up")
+    put(f, "Command", "foo --bar"); check(stands(f) == "foo bar" && chips(f).isEmpty, "one no rule knows gets a plain name"); f.go(); check(kept?.name == "foo bar", "and is kept with it")
     f = form(TermCommand(name: "Old", text: "docker logs -f web", group: "Docker"), new: false); check(field(f, "Name").stringValue == "Old" && chips(f).isEmpty, "a name that is there is left"); f.go(); check(kept?.name == "Old", "and kept")
     f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); RunLoop.main.run(until: Date().addingTimeInterval(0.1)); check(asked.isEmpty, "offline asks nobody")
 

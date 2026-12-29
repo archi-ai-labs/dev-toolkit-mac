@@ -714,7 +714,23 @@ do {
     // Taken, nearly the same, none.
     let taken = names("docker logs -f web", docker + [cmd("docker logs web", "log WEB")]).list
     check(!taken.isEmpty && !taken.contains { TermFolder.same($0, "Log web") }, "never a name the group has: \(taken)")
-    check(names("foo --bar baz") == TermNames() && names("") == TermNames() && names(String(repeating: "x", count: 600)) == TermNames(), "nothing good: nothing")
+    check(names("foo --bar baz") == TermNames(list: ["foo baz"]) && names("") == TermNames(), "no rule knows it: a plain name, not sure, so the model is still asked")
+    check(names("ffmpeg -i a.mov a.mp4") == TermNames(list: ["ffmpeg a.mov"]) && names("openssl x509 -in cert.pem -noout") == TermNames(list: ["openssl x509"]), "the program and what it is about")
+    for t in ["foo", "x", String(repeating: "x", count: 600), "ping 203.0.113.7", "nmap -p 22 203.0.113.7", "foo root@203.0.113.7", "foo -i ~/.ssh/id_shop", "foo ~/.ssh/config", "gpg --import shop.key", "foo --token=abcd1234abcd1234",
+              "export API_TOKEN=abcd1234abcd1234", "API_TOKEN=abcd1234abcd1234 foo", "foo https://user:hunter22@shop.example/x", "foo 2001:db8::7", "$(cat x)", "{ foo; }", "for i in 1 2; do foo $i; done", "| foo", "'", "…", "--", "a=b"] {
+        let n = TermNaming.command(t, group: "", among: [], closed: ["shop"], language: .vi)
+        check(n.list.count >= 1 && !n.sure && n.list.allSatisfy { x in !x.isEmpty && x.count <= 60 && x != t && !["203.0", "2001:", "shop", "hunter", "abcd", ".ssh", "id_", "root", ".key"].contains(where: x.contains) }, "always a name, and nothing private in it: \(t.prefix(40)) → \(n.list)")
+    }
+    do {
+        var all: [TermCommand] = []
+        for i in 0..<6 { let n = TermNaming.command("foo \(i)x", group: "g", among: all, language: .vi).list.first ?? ""; check(!n.isEmpty && !all.contains { TermFolder.same($0.name, n) }, "never a name the group has: \(n)"); all.append(TermCommand(name: n, text: "foo \(i)x", group: "g")) }
+        all = [TermCommand(name: "foo a", text: "foo a.b", group: "g"), TermCommand(name: "foo a 2", text: "foo b.a", group: "g")]
+        check(TermNaming.command("foo a", group: "g", among: all, language: .vi).list == ["Chạy foo a"], "nor the command itself")
+    }
+    for r in TermRecipe.all { for l in [Lang.vi, .en] {
+        let t = r.text + (r.asks.isEmpty ? "" : "api"), p = TermParts(t)
+        check(TermNaming.rule(p, l)?.names.isEmpty == false, "the rules name every command of the library: \(t)")
+    } }
     check(TermNaming.near("Log web", "xem log web") && !TermNaming.near("Log web", "Log api"), "nearly the same is no choice")
     // The library's own, in both languages; and by the rules alone, as for a command that is not quite in it.
     for (l, least) in [(Lang.vi, 0.7), (.en, 0.7)] {
@@ -738,15 +754,16 @@ do {
     check(TermNaming.server("api.shop.com.vn", user: "", among: []).first == "API shop", "a name from a name")
     check(!TermNaming.server("db.example", user: "", among: web).contains("db"), "not one that is there")
     check(TermNaming.group(["Web bán hàng", "API bán hàng"], taken: []).first == "Bán hàng" && TermNaming.group(["web-1", "web-2"], taken: ["web"]) == ["web-1 + web-2"], "what they share")
-    check(TermNaming.group(["web-1"], taken: []).isEmpty && TermNaming.group(["a", "b", "c"], taken: []).isEmpty, "nothing shared, nothing said")
+    check(TermNaming.group(["web-1"], taken: []).isEmpty && TermNaming.group(["a", "b", "c"], taken: []).count == 1 && TermNaming.group(["a", "b", "c"], taken: ["Group 1", "Nhóm 1"]).allSatisfy { !["Group 1", "Nhóm 1"].contains($0) }, "nothing shared: a number, and a free one")
 
     // The question: the approved words, the nearest last, inside its limit.
-    check(TermNaming.system == "Suggest 3 different names for the last shell command, best first, one per line, nothing else. At most 5 words each, in the language and style of the names above." && TermNaming.longest == 1000 && TermNaming.answer == 48, "as approved")
+    check(TermNaming.system == "Suggest 3 different names for the last shell command, best first, one per line, nothing else. At most 5 words each, in the language and style of the names above." && TermNaming.longest == 1000, "as approved")
+    check(TermNaming.tokens(String(decoding: try! JSONSerialization.data(withJSONObject: TermNaming.shape), as: UTF8.self)) <= TermNaming.shapeCost, "the shape is counted at no less than it is")
     let q = TermNaming.question("docker logs -f web", group: "Docker", among: docker)!
     check(q.hasSuffix("docker restart api => Khởi động lại api\ndocker logs -f worker => Log worker\ndocker logs -f api => Log api\ndocker logs -f web =>") && q.contains("Group: Docker\n"), "the nearest stand last: \(q)")
     let long = (0..<400).map { cmd("docker run --name việc-\($0) " + String(repeating: "đường/dẫn ", count: 30), "Chạy việc số \($0) đặc biệt") }
     let big = TermNaming.question("docker run --name web " + String(repeating: "x", count: 400), group: "Docker", among: long)!
-    check(TermNaming.tokens(TermNaming.system) + TermNaming.tokens(big) <= 1000 && big.split(separator: "\n").allSatisfy { $0.count <= 160 + 4 + 60 }, "never over the limit, each command cut")
+    check(TermNaming.tokens(TermNaming.system) + TermNaming.shapeCost + TermNaming.tokens(big) <= 1000 && big.split(separator: "\n").allSatisfy { $0.count <= 160 + 4 + 60 }, "never over the limit, each command cut")
     check(TermNaming.question("docker run x", group: "Docker", among: (0..<60).map { cmd("docker run a\($0)", "Chạy a\($0)") })!.components(separatedBy: "\n").count <= 1 + 20 + 3 + 1, "twenty examples at most")
     // What never leaves.
     let secret = "export API_TOKEN=abcd1234abcd1234abcd"
@@ -766,6 +783,13 @@ do {
     check(read("Here are 3 names:\n1. **Log web**\n2) \"Nhật ký web\"\n- docker logs -f web => `Web log mới`.") == ["Log web", "Nhật ký web", "Web log mới"], "numbers, quotes and a sentence go: \(read("Here are 3 names:\n1. **Log web**\n2) \"Nhật ký web\"\n- docker logs -f web => `Web log mới`."))")
     check(read("<think>hmm\nLog x</think>\nLog web") == ["Log web"] && read("<think>still at it") == [], "its thinking is not a name")
     check(read("Log api\nLog web\nlog WEB\n" + String(repeating: "rất dài ", count: 20)) == ["Log web"], "taken, twice, too long")
+    // In the shape that was asked for: whole, cut off, with words round it, empty.
+    let three = ["Log web", "Nhật ký web", "Web log mới"], shaped = #"{"best":"Log web","second":"Nhật ký web","third":"Web log mới"}"#
+    check(read(shaped) == three && read("Here you go:\n```json\n" + shaped + "\n```\nHope it helps!") == three && read("<think>{\"best\":\"no\"}</think>" + shaped) == three, "whole, or with words round it")
+    check(read(#"{ "best" : "Log web",\n "second" : "Nhật k"#) == ["Log web"] && read(#"{"best":"Log w"#) == [], "cut off: only what is whole")
+    check(read(#"{"best":"","second":"","third":""}"#) == [] && read("{}") == [] && read(#"{"best":"Log \"web\" a","second":"Log api","third":"Log api"}"#) == [#"Log "web" a"#], "empty, quoted, taken")
+    check(read(#"["Log web", "Nhật ký web"]"#) == ["Log web", "Nhật ký web"] && read(#"{"best":"Log web\nNhật ký web","second":"","third":""}"#) == ["Log web", "Nhật ký web"], "a list, and all in one")
+    check(read(#"{"error":"no"}"#) == [] && read("{\"error\":") == [], "another shape is no name")
     check(read("Log\u{1b}[31m web\u{7}\u{202e}").allSatisfy { TermCommand.isLine($0) && !$0.unicodeScalars.contains("\u{202e}") }, "no key is in it")
     check(read("") == [] && read("```\n```") == [] && read("I'm sorry, I can not help with naming that shell command for you today.") == [], "nothing usable")
 

@@ -482,14 +482,61 @@ for p in ChatProviders.all {
     check(p.problem(status: 401, body: Data()).contains("khoá"), "\(p.id) báo khoá sai")
 }
 let claude = ClaudeProvider(), router = OpenRouterProvider()
-// Một câu trả lời vài chữ: giới hạn thấp, không suy nghĩ khi model cho tắt.
-for m in ClaudeModel.allCases {
-    let b = body(ChatProviders.brief(try! ClaudeProvider(model: m).chatRequest(talk, key: key, system: "s"), longest: 48)), off = (b["thinking"] as? [String: Any])?["type"] as? String
-    check(b["max_tokens"] as? Int == 48 && (b["output_config"] as? [String: Any])?["effort"] as? String == "low" && off == [.haiku: "disabled", .sonnet: "between_tools"][m], "\(m): câu trả lời ngắn")
+// Vài chữ theo khuôn (BuddyShape): đúng khuôn, bị từ chối, bị cắt, trống, chỉ có suy nghĩ, chữ bao quanh. Mọi câu trả lời đều là giả.
+let mould: [String: Any] = ["type": "object", "properties": ["best": ["type": "string"]], "required": ["best"], "additionalProperties": false]
+func obj(_ a: Any?) -> [String: Any] { a as? [String: Any] ?? [:] }
+/// Hỏi `p`, trả lần lượt các câu trong `answers`; kết quả và những gì đã gửi.
+func shaped(_ p: ChatProvider, _ answers: [(Int, String)], known: ChatBrief.Needs? = nil) async -> (text: String?, needs: ChatBrief.Needs, sent: [[String: Any]]) {
+    var sent: [[String: Any]] = []
+    let r = try! await ChatBrief.ask(try! p.chatRequest(talk, key: key, system: "s"), shape: mould, known: known, good: { $0.contains("best") || $0.contains("Log") }) { q in
+        sent.append(body(q)); let a = answers[min(sent.count, answers.count) - 1]; return (Data(a.1.utf8), a.0)
+    }
+    return (r.text, r.needs, sent)
 }
-for p in [GroqProvider(model: nil), LocalProvider(model: "x"), OpenRouterProvider()] as [ChatProvider] {
-    let whole = try! p.chatRequest(talk, key: key, system: "s"), b = body(ChatProviders.brief(whole, longest: 48))
-    check(b["max_tokens"] as? Int == 48 && b["reasoning_effort"] as? String == (p.id == "groq" ? "low" : "none") && b["output_config"] == nil && body(ChatProviders.brief(whole, longest: 48, plain: true))["reasoning_effort"] == nil, "\(p.id): câu trả lời ngắn")
+do {
+    let asked: [ChatProvider] = [ClaudeProvider(model: .opus), ClaudeProvider(model: .sonnet), ClaudeProvider(model: .haiku), ClaudeProvider(model: .fable), GroqProvider(model: nil), GroqProvider(model: "qwen/qwen3.8-27b"), OpenRouterProvider(),
+                                 LocalProvider(engine: .ollama, model: "x"), LocalProvider(engine: .omlx, model: "x"), PortProvider(model: "qwen/qwen3.8-27b"), PortProvider(model: "claude-opus-5-5")]
+    for p in asked {
+        let native = p is ClaudeProvider, who = p.pick
+        /// Một câu trả lời của chính nhà cung cấp đó.
+        func says(_ t: String, cut: Bool = false, thought: String = "") -> (Int, String) {
+            let j: [String: Any] = native
+                ? ["content": (thought.isEmpty ? [] : [["type": "thinking", "thinking": thought]]) + (t.isEmpty ? [] : [["type": "text", "text": t]]), "stop_reason": cut ? "max_tokens" : "end_turn"]
+                : ["choices": [["message": ["content": t, "reasoning_content": thought], "finish_reason": cut ? "length" : "stop"]]]
+            return (200, String(decoding: try! JSONSerialization.data(withJSONObject: j), as: UTF8.self))
+        }
+        func form(_ b: [String: Any]) -> [String: Any] { native ? obj(obj(obj(b["output_config"])["format"])["schema"]) : obj(obj(obj(b["response_format"])["json_schema"])["schema"]) }
+        let good = #"{"best":"Log web"}"#
+        let ok = await shaped(p, [says(good)]), b = ok.sent[0], thinks = ok.needs.thinks
+        check(ok.text == good && ok.sent.count == 1 && obj(form(b)["properties"])["best"] != nil && b["stream"] as? Bool == false, "\(who): khuôn được gửi, đúng khuôn thì hỏi một lần")
+        check(b["max_tokens"] as? Int == (thinks ? 512 : 48), "\(who): trần \(b["max_tokens"] ?? "?")")
+        check(native || obj(b["response_format"])["type"] as? String == "json_schema" && obj(obj(b["response_format"])["json_schema"])["strict"] as? Bool == true, "\(who): khuôn chặt")
+        let no = await shaped(p, [(400, #"{"error":{"message":"json_schema response_format is not supported by this model"}}"#), says("Log web")])
+        check(no.text == "Log web" && no.sent.count == 2 && form(no.sent[1]).isEmpty && no.needs.plain && no.needs.thinks == thinks, "\(who): bị từ chối khuôn thì hỏi lại không khuôn, một lần")
+        let next = await shaped(p, [says("Log web")], known: no.needs)
+        check(next.sent.count == 1 && form(next.sent[0]).isEmpty, "\(who): lần sau nhớ là không gửi khuôn")
+        let never = await shaped(p, [(400, "schema"), (400, "reasoning"), says(good)])
+        check(never.text == nil && never.sent.count == 2, "\(who): bị từ chối hai lần thì thôi")
+        for (what, a) in [("trống", says("")), ("bị cắt", says("{", cut: true)), ("chỉ có suy nghĩ", says("", cut: true, thought: "Log best hmm"))] {
+            let r = await shaped(p, [a, says(good)]), still = await shaped(p, [a])
+            check(thinks ? r.text == nil && r.sent.count == 1 : r.text == good && r.sent.count == 2 && r.sent[1]["max_tokens"] as? Int == 512 && r.needs.thinks, "\(who): \(what) thì cho thêm chỗ một lần, đã có chỗ thì thôi")
+            check(still.text == nil && still.sent.count <= 2, "\(who): \(what) mãi thì dùng tên Offline")
+        }
+        let cut = await shaped(p, [says(#"{"best":"Log web","sec"#, cut: true)]), round = await shaped(p, [says("Sure! " + good + " Enjoy.")])
+        check(cut.text != nil && cut.sent.count == 1 && round.text != nil && round.sent.count == 1, "\(who): bị cắt mà đã có tên, hay có chữ bao quanh, thì không hỏi lại")
+        for s in [401, 402, 403, 429, 500, 529, 0] { let r = await shaped(p, [(s, "schema")]); check(r.text == nil && r.sent.count == 1, "\(who): lỗi \(s) thì không hỏi lại") }
+        let junk = await shaped(p, [(200, "<html>")]); check(junk.text == nil && junk.sent.count <= 2, "\(who): không phải JSON")
+    }
+    func first(_ p: ChatProvider, _ n: ChatBrief.Needs? = nil) -> [String: Any] { let w = try! p.chatRequest(talk, key: key, system: "s"); return body(ChatBrief.request(w, shape: mould, n ?? ChatBrief.first(w))) }
+    for m in ClaudeModel.allCases {
+        let b = first(ClaudeProvider(model: m)), off = [ClaudeModel.haiku: "disabled", .sonnet: "between_tools"][m]
+        check(obj(b["thinking"])["type"] as? String == off && obj(b["output_config"])["effort"] as? String == "low" && b["max_tokens"] as? Int == (off == nil ? 512 : 48), "\(m): tắt suy nghĩ nếu được, không thì có chỗ")
+        check(obj(first(ClaudeProvider(model: m), .init(thinks: true, mute: true))["thinking"])["type"] as? String != off || off == nil, "\(m): bị từ chối thì không nhắc nữa")
+    }
+    check(first(GroqProvider(model: nil))["reasoning_effort"] as? String == "low" && first(GroqProvider(model: "qwen/qwen3.8-27b"))["reasoning_effort"] as? String == "none", "gpt-oss luôn suy nghĩ, Qwen thì tắt được")
+    check(obj(first(OpenRouterProvider())["reasoning"])["effort"] as? String == "none" && first(OpenRouterProvider())["reasoning_effort"] == nil, "OpenRouter: tắt suy nghĩ theo cách của họ")
+    let told = await shaped(LocalProvider(model: "x"), [(400, "reasoning_effort: unknown value none"), (200, #"{"choices":[{"message":{"content":"Log"},"finish_reason":"stop"}]}"#)])
+    check(told.sent.count == 2 && told.sent[1]["reasoning_effort"] == nil && !obj(told.sent[1]["response_format"]).isEmpty && told.sent[1]["max_tokens"] as? Int == 512, "chỉ bị từ chối lời về suy nghĩ thì khuôn vẫn còn")
 }
 let cr = try! claude.chatRequest(talk, key: key, tasks: true)
 check(cr.value(forHTTPHeaderField: "x-api-key") == key && body(cr)["model"] as? String == "claude-opus-5-5", "Claude đúng header và model")
