@@ -42,6 +42,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Plainer Vietnamese across the app.** Clipped and word-by-word labels are written out in full (for example "Cỡ" is now "Kích thước", "Pill" is now "Nút giải mã").
 - **Adding and editing in the terminal happens on the panel.** A command, a server or a group of servers no longer opens a box over the
   window: the panel at the right turns to the form, and Save or back brings you to where you were, with what you were searching for. The
   terminal beside it stays usable, and what you type in the form never reaches it, also with “Type in all” on. Look at another page or
