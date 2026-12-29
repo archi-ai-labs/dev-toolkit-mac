@@ -15,7 +15,7 @@ enum BuddyAsk {
     @MainActor static func once(_ ask: String, system: String) async throws -> String {
         let (ai, why) = chosen()
         guard let ai else { throw Problem(message: why) }
-        if let tool = ai as? ToolProvider { return try await run(tool, ask, system, BuddySettings.effort) }
+        if let tool = ai as? ToolProvider { return try await run(tool, ask, system) }
         let key = try await key(for: ai, quiet: false)
         try Task.checkCancellation()
         let req = try ai.chatRequest([ChatTurn(role: .user, text: ask)], key: key, system: system)
@@ -73,33 +73,58 @@ enum BuddyAsk {
         return key
     }
 
-    /// What each model turned out to need, until the app quits.
-    @MainActor private static var needs: [String: ChatBrief.Needs] = [:]
-    /// A few words in a fixed shape, asked for while the person does something else: nothing comes up, whatever goes wrong.
-    @MainActor static func brief(_ ask: String, system: String, shape: [String: Any], good: @escaping (String) -> Bool) async -> String? {
-        guard let ai = chosen().ai else { return nil }
-        // The tools have a shape of their own or none, and no ceiling to set: as few words as they like.
-        if let tool = ai as? ToolProvider { return try? await run(tool, ask, system, .low) }
-        guard let key = try? await key(for: ai, quiet: true), !Task.isCancelled, let whole = try? ai.chatRequest([ChatTurn(role: .user, text: ask)], key: key, system: system) else { return nil }
-        let way = ai.stays ? LocalAI.session : URLSession.shared, name = ai.pick + " " + ChatBrief.model(of: whole)
-        let done = try? await ChatBrief.ask(whole, shape: shape, known: needs[name], good: good) { r in
-            let (data, response) = try await way.data(for: r), status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if status == 200 { AISpend.shared.add(.of(data), id: ai.id, stays: ai.stays) }   // each round is billed
+    /// The two that are light enough to be asked for a few words while the person types. The buddy's own AI is never used for that.
+    enum Light: String { case haiku, local }
+    /// Can it be used, and the model it would be. Nothing is loaded for it: with no small model loaded there is no name.
+    @MainActor static func light(_ who: Light) async -> (usable: Bool, name: String?) {
+        switch who {
+        case .haiku: return (BuddySettings.keyName(ClaudeProvider().id) != nil, ClaudeModel.haiku.name)
+        case .local: let now = await LocalAI.shared.loaded(); return (now.answers, now.small.map { LocalAI.short($0.name) })
+        }
+    }
+    /// Those that turned the shape down, until the app quits.
+    @MainActor private static var plain: Set<String> = []
+    /// A few words in a fixed shape. Nothing comes up, whatever goes wrong: then it is nil.
+    @MainActor static func brief(_ who: Light, _ ask: String, system: String, shape: [String: Any]) async -> String? {
+        await withTaskGroup(of: String?.self) { g in
+            g.addTask { try? await asked(who, ask, system, shape) }
+            g.addTask { try? await Task.sleep(for: .seconds(ChatBrief.patience)); return nil }
+            let first = await g.next() ?? nil
+            g.cancelAll()
+            return first
+        }
+    }
+    @MainActor private static func asked(_ who: Light, _ ask: String, _ system: String, _ shape: [String: Any]) async throws -> String? {
+        let ai: ChatProvider, here: LocalAI.Loaded?
+        switch who {
+        case .haiku: ai = ClaudeProvider(model: .haiku); here = nil
+        case .local:
+            // Looked up right before it is asked: one that has gone since would be loaded again.
+            guard let m = await LocalAI.shared.loaded().small else { return nil }
+            ai = LocalProvider(engine: m.engine, model: m.name); here = m
+        }
+        let key = try await key(for: ai, quiet: true)
+        try Task.checkCancellation()
+        let done = try await ChatBrief.ask(plain: plain.contains(ai.pick)) { shaped in
+            if let here, here.engine == .ollama { return try ChatBrief.ollama(here, home: LocalAI.home(.ollama), ask: ask, system: system, shape: shaped ? shape : nil) }
+            return ChatBrief.request(try ai.chatRequest([ChatTurn(role: .user, text: ask)], key: key, system: system), shape: shaped ? shape : nil)
+        } send: { r in
+            let (data, response) = try await (ai.stays ? LocalAI.session : URLSession.shared).data(for: r), status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 200 { AISpend.shared.add(.of(data), id: ai.id, stays: ai.stays) }
             return (data, status)
         }
-        guard let done else { return nil }
-        if done.status == 200 { needs[name] = done.needs }
+        if done.plain { plain.insert(ai.pick) }
         return done.text
     }
 
     /// An AI tool on this Mac with its own sign-in (Claude Code, Codex…), as the chat runs it: no tools, nothing to read.
-    @MainActor private static func run(_ p: ToolProvider, _ ask: String, _ system: String, _ effort: Effort) async throws -> String {
+    @MainActor private static func run(_ p: ToolProvider, _ ask: String, _ system: String) async throws -> String {
         guard let path = p.tool.path() else { throw Problem(message: L("\(p.tool.name) isn't installed on this Mac.", "Máy này chưa cài \(p.tool.name).")) }
         let run = ToolRun()
         var out = "", failed: String?, meter = AIMeter()
         defer { if !meter.uses.isEmpty || !out.isEmpty { AISpend.shared.add(meter, id: p.id) } }
         let lines: AsyncThrowingStream<String, Error>
-        do { lines = try run.lines(path, p.tool.arguments(prompt: ask, system: system, model: p.model, effort: effort)) }
+        do { lines = try run.lines(path, p.tool.arguments(prompt: ask, system: system, model: p.model, effort: BuddySettings.effort)) }
         catch { throw Problem(message: L("Couldn't start \(p.tool.name): \(error.localizedDescription)", "Không chạy được \(p.tool.name): \(error.localizedDescription)")) }
         try await withTaskCancellationHandler {
             reading: for try await line in lines {

@@ -28,10 +28,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   “Log web”), in their language. A command no rule knows gets a plain name out of its own words (`ffmpeg -i a.mov a.mp4` is “ffmpeg a.mov”),
   never with a password, an address or a key's file in it. A right click on a command without a name suggests one. All by rules on this
   Mac, and nothing is sent.
-  In the panel's Settings you can let the buddy's own model help when the rules are not sure: it then gets the command and a few commands
-  named like it, never one that looks as if it had a password or a server's address in it. The model has to answer with exactly
-  three names; when it can not, the name from this Mac stays. Servers are always named on this Mac. Or
-  switch the suggestions off.
+  In the panel's Settings you can let a quick model help when the rules are not sure: Claude Haiku, with the key the buddy has, or a small
+  model that Ollama or oMLX already has loaded on this Mac (none is ever loaded for it). It gets the command and a few commands named like
+  it, never one that looks as if it had a password or a server's address in it, and has six seconds to answer with exactly three names;
+  when it can not, the name from this Mac stays. The buddy's own model is no longer asked. Servers are always named on this Mac. Or switch
+  the suggestions off.
 - **The terminal's buttons say their shortcut.** Rest the pointer on one and its name comes up at once, with the key that does the same.
 - **Groups of commands in the terminal.** Type a new name in the Group field when you save a command and the group is made. A right click on a
   group adds a command to it, renames it or removes it; its commands stay when it goes, and an empty group stays until you remove it. In the form, the groups drop

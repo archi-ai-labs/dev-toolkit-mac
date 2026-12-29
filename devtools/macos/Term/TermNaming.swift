@@ -5,10 +5,21 @@ import Foundation
 
 /// Where suggestions come from.
 enum TermNamingMode: String, CaseIterable {
-    case offline, buddy, off
+    case offline, haiku, local, off
+    /// The rules may ask it when they are not sure.
+    var asks: Bool { self == .haiku || self == .local }
+    /// Anything else that was saved ("buddy" in 1.36.12) counts as offline.
     static let key = "terminalNaming"
     static func saved(_ d: UserDefaults = .standard) -> TermNamingMode { d.string(forKey: key).flatMap(Self.init) ?? .offline }
     func save(_ d: UserDefaults = .standard) { d.set(rawValue, forKey: Self.key) }
+}
+
+/// One of the two that can be asked, as it is now.
+struct TermNamingModel: Equatable {
+    /// Haiku: the buddy has a Claude key. This Mac: Ollama or oMLX answers.
+    var usable = false
+    /// nil: no small model is loaded.
+    var name: String?
 }
 
 struct TermNames: Equatable {

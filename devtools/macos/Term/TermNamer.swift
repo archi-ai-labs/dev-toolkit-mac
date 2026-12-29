@@ -3,10 +3,10 @@ import AppKit
 /// The names on offer in one form: the rules' at once, and the model's after them where the person chose that and the rules are
 /// not sure. It only ever offers; what is typed is the form's own business.
 @MainActor final class TermNamer {
-    /// Asks the model chosen for the buddy: the words for the system, the question; its answer, or nil. Set by the app.
-    static var ask: ((String, String) async -> String?)?
-    /// What that model is called, and whether what it is told stays on this Mac. nil: none is chosen.
-    static var model: () -> (name: String, stays: Bool)? = { nil }
+    /// Asks Haiku or the model on this Mac: which, the words for the system, the question; its answer, or nil. Set by the app.
+    static var ask: ((TermNamingMode, String, String) async -> String?)?
+    /// Whether that one can be used now, and which model it is.
+    static var look: (TermNamingMode) async -> TermNamingModel = { _ in TermNamingModel() }
     /// How long the typing must have rested.
     static var rest = Duration.milliseconds(700)
     /// Each question that was answered is asked once. In memory only.
@@ -30,18 +30,19 @@ import AppKit
             asked = own.sure   // then there is nothing to ask
             set(own.list)
         }
-        guard mode == .buddy, open, !asked, wait == nil, let ask = Self.ask, Self.model() != nil else { return }
-        let own = names
+        guard mode.asks, open, !asked, wait == nil, let ask = Self.ask else { return }
+        let own = names, mode = mode
         wait = Task { [weak self] in
             try? await Task.sleep(for: Self.rest)
             if Task.isCancelled { return }
             var answer = ""
             if let question = TermNaming.question(text, group: group, among: all, closed: closed) {
-                if let old = Self.known[question] { answer = old } else {
-                    let said = await ask(TermNaming.system, question)
+                let kept = mode.rawValue + question
+                if let old = Self.known[kept] { answer = old } else {
+                    let said = await ask(mode, TermNaming.system, question)
                     if Task.isCancelled { return }
                     if Self.known.count >= 100 { Self.known = [:] }
-                    if let said { answer = said; Self.known[question] = said }
+                    if let said { answer = said; Self.known[kept] = said }
                 }
             }
             guard let self else { return }

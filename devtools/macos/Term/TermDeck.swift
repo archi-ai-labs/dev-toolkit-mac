@@ -583,6 +583,8 @@ final class TermSwitch: NSView {
     }
     required init?(coder: NSCoder) { nil }
     func name(_ i: Int, _ s: String) { if parts[i].title != s { parts[i].title = s; parts[i].setAccessibilityLabel(s); parts[i].needsDisplay = true } }
+    /// One that can not be used now stays in its place, grey. `says`: what it is, or why not, when the pointer rests on it.
+    func allow(_ i: Int, _ yes: Bool, says: String, _ look: FormLook) { parts[i].isEnabled = yes; parts[i].alphaValue = yes ? 1 : 0.4; parts[i].hint(says, look) }
     func pick(_ i: Int) {
         at = i
         for (k, p) in parts.enumerated() { p.setAccessibilityValue(k == i ? 1 : 0) }
@@ -593,7 +595,8 @@ final class TermSwitch: NSView {
     override func layout() {
         super.layout()
         // As wide as one another, unless one has too long a name for that: then what is left over is shared.
-        let even = bounds.width / CGFloat(parts.count), need = parts.map { $0.intrinsicContentSize.width + 12 }, over = need.contains { $0 > even }
+        let even = bounds.width / CGFloat(parts.count), own = parts.map(\.intrinsicContentSize.width), roomy = own.reduce(0, +) + 12 * CGFloat(parts.count) <= bounds.width
+        let need = own.map { $0 + (roomy ? 12 : 4) }, over = need.contains { $0 > even }
         let spare = (bounds.width - need.reduce(0, +)) / CGFloat(parts.count)
         var x: CGFloat = 0
         for (i, p) in parts.enumerated() {

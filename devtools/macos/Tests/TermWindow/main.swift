@@ -153,7 +153,7 @@ import AppKit
     func form(_ c: TermCommand, new: Bool = true) -> TermCommandSheet { kept = nil; return TermCommandSheet(paper, c, new: new, groups: ["Docker"], all: has) { kept = $0; return nil } }
 
     TermNamingMode.offline.save()
-    var asked: [String] = []; TermNamer.ask = { _, q in asked.append(q); return "never" }; TermNamer.model = { ("made up", false) }; TermNamer.rest = .milliseconds(20)
+    var asked: [String] = []; TermNamer.ask = { _, _, q in asked.append(q); return "never" }; TermNamer.rest = .milliseconds(20)
     var f = form(TermCommand(text: "docker logs -f web", group: "Docker")); f.fit()
     let high = f.frame.height, down = field(f, "Group").convert(NSPoint.zero, to: nil).y
     check(stands(f) == "Log web" && field(f, "Name").stringValue.isEmpty && chips(f).count == 2, "the best stands there, two under it: \(stands(f)) \(chips(f).map(\.title))")
@@ -170,9 +170,9 @@ import AppKit
     f = form(TermCommand(name: "Old", text: "docker logs -f web", group: "Docker"), new: false); check(field(f, "Name").stringValue == "Old" && chips(f).isEmpty, "a name that is there is left"); f.go(); check(kept?.name == "Old", "and kept")
     f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); RunLoop.main.run(until: Date().addingTimeInterval(0.1)); check(asked.isEmpty, "offline asks nobody")
 
-    TermNamingMode.buddy.save()
+    TermNamingMode.haiku.save()
     var answers: [CheckedContinuation<String?, Never>] = []
-    TermNamer.ask = { _, q in asked.append(q); return await withCheckedContinuation { answers.append($0) } }
+    TermNamer.ask = { m, _, q in asked.append(q); check(m == TermNamingMode.saved(), "the one that was picked is asked"); return await withCheckedContinuation { answers.append($0) } }
     func rest() { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
     f = form(TermCommand(text: "docker logs -f web", group: "Docker")); rest(); check(asked.isEmpty, "the rules are sure: it is not asked")
     f = form(TermCommand()); for t in ["f", "ffm", "ffmpeg -i a", "ffmpeg -i in.mov out.mp4"] { put(f, "Command", t) }
@@ -194,9 +194,26 @@ import AppKit
     for t in ["export API_TOKEN=abcd1234abcd1234abcd", "rsync x deploy@203.0.113.10:/srv"] { f = form(TermCommand(text: t)); rest() }
     let sv = TermServerSheet(paper, TermServer(address: "api.shop.example", user: "deploy"), new: true, others: servers) { _ in nil }; rest()
     check(stands(sv) == "API shop" && asked.count == before && answers.isEmpty, "a secret and a server are never told: \(stands(sv))")
-    TermNamer.model = { nil }; f = form(TermCommand(text: "ffmpeg -i e.mov e.mp4")); rest(); check(asked.count == before, "no AI chosen: offline")
+    TermNamingMode.local.save(); f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); wait { !answers.isEmpty }; check(asked.count == before + 1, "the other one is asked anew"); answers.removeFirst().resume(returning: nil); rest()
+    check(stands(f) == "ffmpeg in.mov", "no small model: the rules' name stays")
     TermNamingMode.off.save(); f = form(TermCommand(text: "docker logs -f web", group: "Docker")); check(stands(f).hasPrefix("e.g.") && chips(f).isEmpty, "off is off"); f.go(); check(kept?.name == "", "and saves none")
-    check(TermNamingMode.allCases.allSatisfy { !TermSettings.words($0, nil).isEmpty } && TermSettings.words(.buddy, ("Model X", false)).contains("sent to Model X") && !TermSettings.words(.buddy, ("Model X", true)).contains("sent"), "the settings say where it goes")
+    do {
+        let d = UserDefaults(suiteName: "term-naming-test")!; defer { d.removePersistentDomain(forName: "term-naming-test") }
+        for old in ["buddy", "", "x"] { d.set(old, forKey: TermNamingMode.key); check(TermNamingMode.saved(d) == .offline, "“\(old)” was saved: offline") }
+        for m in TermNamingMode.allCases { m.save(d); check(TermNamingMode.saved(d) == m, "\(m) is kept") }
+        func says(_ m: TermNamingMode, _ usable: Bool, _ name: String? = nil) -> String { TermSettings.words(m, .init(usable: usable, name: name)) }
+        check(says(.haiku, true, "Haiku 9").contains("sent to Haiku 9") && says(.local, true, "small").contains("small on this Mac") && !says(.local, true, "small").contains("sent"), "the settings say where it goes")
+        check(says(.local, true).contains("No small model is loaded") && says(.local, false).contains("Neither") && says(.haiku, false).contains("key"), "and why it can not be used")
+        for (usable, on) in [(false, TermNamingMode.offline), (true, .offline), (false, .haiku)] {
+            on.save(); TermNamer.look = { m in .init(usable: usable, name: m == .haiku ? "Haiku 9" : nil) }
+            let st = TermSettings(paper, app: TermWindow.appLook()); st.frame = NSRect(x: 0, y: 0, width: 288, height: 700)
+            let holder = NSWindow(contentRect: st.frame, styleMask: .borderless, backing: .buffered, defer: true); holder.isReleasedWhenClosed = false; holder.contentView = st; rest(); st.layoutSubtreeIfNeeded()
+            let of = ["Offline", "Haiku", "On this Mac", "Off"].map { t in all(st, FormButton.self).first { $0.title == t }! }
+            check(of.map(\.isEnabled) == [true, usable || on == .haiku, usable, true], "only what can be used can be picked: \(of.map(\.isEnabled))")
+            check(of.allSatisfy { $0.isEnabled == ($0.alphaValue == 1) } && TermHint.of(of[1])?.name.hasPrefix(usable ? "Claude" : "Needs") == true && TermHint.of(of[2])?.name.contains(usable ? "loaded" : "not running") == true, "the others are grey and say why")
+            check(zip(of, of.dropFirst()).allSatisfy { $0.frame.maxX <= $1.frame.minX } && of.last!.frame.maxX <= of.last!.superview!.bounds.width && of.allSatisfy { $0.frame.width >= $0.intrinsicContentSize.width }, "four fit in the narrow panel: \(of.map { ($0.frame.width, $0.intrinsicContentSize.width) })")
+        }
+    }
 
     w.tabs.flatMap(\.panes).forEach { $0.close() }
     TermWindow.hangUp()

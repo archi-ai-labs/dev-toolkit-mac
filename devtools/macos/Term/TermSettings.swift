@@ -34,7 +34,7 @@ final class TermSettings: NSView {
         sizes = TermSwitch(TermKeep.megabyteSteps.map { "\($0) MB" }, look) { [weak self] i in self?.pick { $0.megabytes = TermKeep.megabyteSteps[i] } }
         list.addSubview(sizes)
         head(L("Suggested names", "Gợi ý tên"), "character.cursor.ibeam")
-        names = TermSwitch([L("Offline", "Offline"), L("Buddy's model", "Model của buddy"), L("Off", "Tắt")], look) { [weak self] i in TermNamingMode.allCases[i].save(); self?.showNaming() }
+        names = TermSwitch([L("Offline", "Offline"), "Haiku", L("On this Mac", "Model trên máy"), L("Off", "Tắt")], look) { [weak self] i in TermNamingMode.allCases[i].save(); self?.showNaming(); self?.lookUp() }
         list.addSubview(names)
         told.font = look.font(12); told.textColor = look.quiet; told.isSelectable = false; list.addSubview(told)
         note.font = look.font(12); note.textColor = look.quiet; note.isSelectable = false
@@ -57,25 +57,55 @@ final class TermSettings: NSView {
         showNaming()
     }
     /// What is sent, and where to, in a line.
-    static func words(_ m: TermNamingMode, _ model: (name: String, stays: Bool)?) -> String {
+    static func words(_ m: TermNamingMode, _ model: TermNamingModel) -> String {
         switch m {
         case .off: L("New commands and servers get no suggested name.", "Không gợi ý tên khi lưu lệnh hoặc server.")
         case .offline: L("Rules on this Mac pick the names. Nothing is sent.", "Tên do quy tắc trên máy này đặt, không gửi gì đi.")
-        case .buddy:
-            if let model {
-                model.stays ? L("When the rules are not sure, \(model.name) on this Mac reads the command and commands named like it. Never servers or passwords.",
-                                "Khi quy tắc chưa chắc, \(model.name) trên máy này đọc câu lệnh và vài lệnh đã có tên. Không gồm server hay mật khẩu.")
-                    : L("When the rules are not sure, the command and commands named like it are sent to \(model.name). Never servers or passwords.",
-                        "Khi quy tắc chưa chắc, câu lệnh và vài lệnh đã có tên được gửi tới \(model.name). Không gửi server hay mật khẩu.")
-            } else { L("No AI is chosen for the buddy yet, so the names come from the rules on this Mac.", "Buddy chưa chọn AI nên tên vẫn do quy tắc trên máy này đặt.") }
+        case .haiku:
+            model.usable ? L("When the rules are not sure, the command and commands named like it are sent to \(model.name ?? "Claude Haiku"). Never servers or passwords.",
+                             "Khi quy tắc chưa chắc, câu lệnh và vài lệnh đã có tên được gửi tới \(model.name ?? "Claude Haiku"). Không gửi server hay mật khẩu.")
+                : L("Claude Haiku needs a Claude key: add it in the buddy's chat. Until then the rules on this Mac pick the names.",
+                    "Claude Haiku cần khoá Claude: thêm trong khung chat của buddy. Chưa có thì tên do quy tắc trên máy này đặt.")
+        case .local:
+            if let name = model.name, model.usable {
+                L("When the rules are not sure, \(name) on this Mac reads the command and commands named like it. Nothing leaves this Mac.",
+                  "Khi quy tắc chưa chắc, \(name) trên máy này đọc câu lệnh và vài lệnh đã có tên. Không gửi gì ra ngoài.")
+            } else if model.usable {
+                L("No small model is loaded now, so the rules on this Mac pick the names. Dev Buddy never loads one itself.",
+                  "Chưa có model nhẹ nào đang nạp sẵn, nên tên do quy tắc trên máy này đặt. Dev Buddy không tự nạp model.")
+            } else {
+                L("Neither oMLX nor Ollama is running, so the rules on this Mac pick the names.", "oMLX và Ollama đều chưa chạy, nên tên do quy tắc trên máy này đặt.")
+            }
         }
     }
+    static func hint(_ m: TermNamingMode, _ usable: Bool) -> String {
+        if m == .haiku { return usable ? "Claude Haiku" : L("Needs a Claude key, added in the buddy's chat", "Cần khoá Claude, thêm trong khung chat của buddy") }
+        return usable ? L("A small model already loaded", "Model nhẹ đang nạp sẵn") : L("oMLX and Ollama are not running", "oMLX và Ollama chưa chạy")
+    }
+    private var models: [TermNamingMode: TermNamingModel] = [:], asking: Task<Void, Never>?
     private func showNaming() {
         let m = TermNamingMode.saved()
-        if let i = TermNamingMode.allCases.firstIndex(of: m), i != names.at { names.pick(i) }
-        told.stringValue = Self.words(m, TermNamer.model())
+        for (i, one) in TermNamingMode.allCases.enumerated() {
+            if one == m, i != names.at { names.pick(i) }
+            // The one that is on can always be seen to be on.
+            guard one.asks else { continue }
+            let can = models[one]?.usable == true
+            names.allow(i, can || one == m, says: Self.hint(one, can), look)
+        }
+        // Until it is known: the rules, which is what stands in the form in any case.
+        told.stringValue = m.asks && models[m] == nil ? Self.words(.offline, TermNamingModel()) : Self.words(m, models[m] ?? TermNamingModel())
         needsLayout = true
     }
+    /// Looked up each time the page comes up, not while it stands there.
+    private func lookUp() {
+        guard asking == nil, window != nil, !isHiddenOrHasHiddenAncestor else { return }
+        asking = Task { [weak self] in
+            for m in TermNamingMode.allCases where m.asks { let now = await TermNamer.look(m); self?.models[m] = now; self?.showNaming() }
+            self?.asking = nil
+        }
+    }
+    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); lookUp() }
+    override func viewDidUnhide() { super.viewDidUnhide(); lookUp() }
     /// The theme that is on has the keyboard first.
     func focusFirst() { if let c = cards.first(where: \.on) ?? cards.first { window?.makeFirstResponder(c) } }
     /// Where it was scrolled to, for the same page drawn in other colours.
@@ -99,9 +129,10 @@ final class TermSettings: NSView {
         let h = note.sizeThatFits(NSSize(width: w, height: 400)).height
         note.frame = NSRect(x: m, y: y, width: w, height: h); y += h + 26
         head(3); names.frame = NSRect(x: m, y: y, width: w, height: 34); y += 34 + 12
-        // Room for the longest of the three, so that the page does not jump when another is picked.
-        let most = TermNamingMode.allCases.map { mode in
-            let t = NSTextField(wrappingLabelWithString: Self.words(mode, TermNamer.model())); t.font = told.font
+        // Room for the longest of them all, so that the page does not jump when another is picked.
+        let could = [told.stringValue] + TermNamingMode.allCases.flatMap { m in [TermNamingModel(), .init(usable: true), .init(usable: true, name: models[m]?.name ?? "Claude Haiku 5.5")].map { Self.words(m, $0) } }
+        let most = Set(could).map { words in
+            let t = NSTextField(wrappingLabelWithString: words); t.font = told.font
             return t.sizeThatFits(NSSize(width: w, height: 400)).height
         }.max() ?? 0
         told.frame = NSRect(x: m, y: y, width: w, height: most); y += most + 26
