@@ -87,9 +87,10 @@ import AppKit
     }
 
     // One whose program has ended is left out, though it is the one in front.
-    s[0].send([4]); w.space!.panes[0].close()
+    s[0].pty?.hangUpNow()
     wait { s[0].ended != nil }
-    if s[0].ended != nil {
+    check(s[0].ended != nil, "its program is gone")
+    do {
         w.refresh()
         check(t.reach == 2 && t.typists.map(ObjectIdentifier.init) == [s[1], s[2]].map(ObjectIdentifier.init) && strip().title == "Typing in 2 screens", "an ended one does not count")
         for x in s { seen[ObjectIdentifier(x)] = text(x) }
