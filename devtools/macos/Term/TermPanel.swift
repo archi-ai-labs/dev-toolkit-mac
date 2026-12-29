@@ -145,7 +145,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
             b.setAccessibilityLabel(p.name); b.setAccessibilityValue(on ? 1 : 0); b.needsDisplay = true
             view(p).isHidden = !on
         }
-        add.isHidden = page != .commands || seeking; sort.isHidden = add.isHidden; folder.isHidden = add.isHidden
+        add.isHidden = page != .commands; sort.isHidden = add.isHidden; folder.isHidden = add.isHidden
         more.isHidden = page != .history || seeking; scope.isHidden = more.isHidden || !types
         seek.isHidden = asks || page == .settings; box.isHidden = !asks; away.isHidden = !seeking
         live()
@@ -221,7 +221,8 @@ final class TermPanel: NSView, NSTextFieldDelegate {
             x += wide + 4
         }
         line.frame = NSRect(x: 0, y: 47, width: w, height: 1)
-        let y: CGFloat = 58
+        // At the commands the field comes under the buttons: how to add one or make a group is always there to see.
+        let y: CGFloat = 58, under: CGFloat = seeking && page == .commands ? 40 : 0
         // The two of them side by side; in a narrow panel they give up some of the room round their names.
         let two = [add.intrinsicContentSize.width, folder.intrinsicContentSize.width + 10], less = max(0, two[0] + two[1] + 6 - (w - m - 58 - 6 - m)) / 2
         add.frame = NSRect(x: m, y: y, width: (two[0] - less).rounded(.down), height: 30)
@@ -229,9 +230,9 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         for b in [sort, more] as [FormButton] { b.frame = NSRect(x: w - m - 28, y: y + 1, width: 28, height: 28) }
         seek.frame = NSRect(x: w - m - 58, y: y + 1, width: 28, height: 28)
         scope.frame = NSRect(x: m, y: y, width: max(0, w - m * 2 - 66), height: 30)
-        away.frame = NSRect(x: w - m - 28, y: y + 1, width: 28, height: 28)
-        box.frame = NSRect(x: m, y: y - 1, width: w - m * 2 - (seeking ? 34 : 0), height: 32)
-        let r = NSRect(x: 8, y: y + 40, width: w - 16, height: max(0, bounds.height - y - 40 - 6))
+        away.frame = NSRect(x: w - m - 28, y: y + under + 1, width: 28, height: 28)
+        box.frame = NSRect(x: m, y: y + under - 1, width: w - m * 2 - (seeking ? 34 : 0), height: 32)
+        let r = NSRect(x: 8, y: y + under + 40, width: w - 16, height: max(0, bounds.height - y - under - 40 - 6))
         for v in [deck, past, library] as [NSView] where v.frame != r { v.frame = r }
         settings.frame = NSRect(x: 8, y: 48, width: w - 16, height: max(0, bounds.height - 48 - 6))
         layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: layer!.cornerRadius, cornerHeight: layer!.cornerRadius, transform: nil)
