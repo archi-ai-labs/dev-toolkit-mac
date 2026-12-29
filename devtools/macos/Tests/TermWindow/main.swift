@@ -268,6 +268,7 @@ import AppKit
     check(!w.root.shown, "the panel is shut at the Station")
     w.start.onAddCommand(); settle()
     check(w.root.shown && panel().isForm && keyboard() === panel().form!.fields[0].input && w.attachedSheet == nil, "a form opens the panel, no sheet, the cursor in it")
+    check(all(panel(), FormButton.self).filter { !$0.isHiddenOrHasHiddenAncestor && $0.convert($0.bounds, to: panel()).maxY < 48 }.count == 1, "over a form there is only the way back, no other pages")
     panel().form!.back(); settle(); check(!w.root.shown && panel().form == nil && keyboard()?.isDescendant(of: w.start) == true, "back: shut again, the keyboard at the Station: \(String(describing: keyboard()))")
     // A draft: another page and another tab leave it; back asks once.
     w.start.onAddCommand(); put(panel().form!, "Command", "docker ps -a"); settle()

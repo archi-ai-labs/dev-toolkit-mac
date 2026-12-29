@@ -45,7 +45,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Adding and editing in the terminal happens on the panel.** A command, a server or a group of servers no longer opens a box over the
   window: the panel at the right turns to the form, and Save or back brings you to where you were, with what you were searching for. The
   terminal beside it stays usable, and what you type in the form never reaches it, also with “Type in all” on. Look at another page or
-  tab and your draft waits; you are asked once before it goes. The name of a field is inside it and moves to the top when you click.
+  tab and your draft waits; you are asked once before it goes. The name of a field is inside it and moves onto its outline when you click.
 - **No more boxes over the terminal.** Removing a command, a server, a group or a line of the history happens at once, with a line at the
   foot of the panel to undo it; `⌘Z` does the same while it stands there, and it comes back in its place and its group. The whole
   history can be cleared and brought back the same way. The name of a tab (double-click it), of a group of commands, of a file, a new

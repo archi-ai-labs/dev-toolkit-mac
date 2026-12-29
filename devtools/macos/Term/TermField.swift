@@ -1,7 +1,7 @@
 import AppKit
 
-// What the terminal's forms on the panel are made of. A field has its name inside: at the size of the text while it is empty and at rest,
-// small and at the top from the moment the keyboard comes to it. The name moves in the field's own room, so nothing round it does.
+// What the terminal's forms on the panel are made of. A field is an outline with its name in it: at the size of the text while it is empty
+// and at rest, small and on the line itself, which opens for it, from the moment the keyboard comes to it. Nothing round it moves.
 
 /// A line of a form. It puts what is in it in place for this width, and says how high that is, with the room under it.
 protocol TermPart: NSView { func lay(_ w: CGFloat) -> CGFloat }
@@ -21,12 +21,14 @@ final class TermInput: NSTextField {
     func caretToEnd() { currentEditor()?.selectedRange = NSRange(location: stringValue.utf16.count, length: 0) }
 }
 
-/// The name in a field, on its way between its two places.
+/// The outline of a field and its name, on its way between its two places.
 final class TermFieldSign: NSView {
     /// 0: at rest, in the middle. 1: up, small.
     @objc dynamic var rise: CGFloat = 0 { didSet { needsDisplay = true } }
     var colour = NSColor.labelColor { didSet { if colour != oldValue { needsDisplay = true } } }
     var name: String { didSet { if name != oldValue { needsDisplay = true } } }
+    var line: CGFloat = 1
+    var edge = NSColor.gray { didSet { needsDisplay = true } }
     private let look: FormLook
     init(_ name: String, _ look: FormLook) { self.name = name; self.look = look; super.init(frame: .zero); setAccessibilityElement(false) }
     required init?(coder: NSCoder) { nil }
@@ -34,14 +36,14 @@ final class TermFieldSign: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override class func defaultAnimation(forKey key: NSAnimatablePropertyKey) -> Any? { key == "rise" ? CABasicAnimation() : super.defaultAnimation(forKey: key) }
     override func draw(_ dirtyRect: NSRect) {
-        let t = look.words(name, 13 - 2 * rise, .regular, colour), h = t.size().height, rest = (bounds.height - h) / 2
-        t.draw(in: NSRect(x: 0, y: rest + (7 - rest) * rise, width: bounds.width, height: h + 1))
+        look.outline(bounds, name, colour, rise: rise, line: line, edge: edge)
     }
 }
 
 /// One field with its name in it.
 final class TermField: NSView {
-    static let height: CGFloat = 50, inset: CGFloat = 12, time = 0.15
+    /// With the room over the line for the upper half of the name.
+    static let height: CGFloat = 50, head: CGFloat = 7, inset: CGFloat = 12, time = 0.15
     let input = TermInput(), sign: TermFieldSign
     private let look: FormLook, ghost = NSTextField(labelWithString: "")
     /// Seen while the field is empty and its name is up. `stand`: a name on offer in its place, which is kept if nothing is typed.
@@ -57,8 +59,6 @@ final class TermField: NSView {
         self.look = look; self.example = example
         sign = TermFieldSign(needed ? name + " *" : name, look)
         super.init(frame: .zero)
-        wantsLayer = true
-        layer?.cornerRadius = min(look.small, 9); layer?.backgroundColor = look.field.cgColor
         input.isBordered = false; input.drawsBackground = false; input.focusRingType = .none
         input.font = code ? .monospacedSystemFont(ofSize: 13, weight: .regular) : look.font(13); input.textColor = look.ink
         input.cell?.isScrollable = true; input.cell?.wraps = false; input.cell?.usesSingleLineMode = true
@@ -95,16 +95,16 @@ final class TermField: NSView {
     }
     private func edge() {
         let on = input.isActive
-        layer?.borderWidth = on ? 1.5 : 1
-        layer?.borderColor = (wrong ? look.warn : on ? look.accent : look.rim).cgColor
+        sign.line = on ? 1.5 : 1
+        sign.edge = wrong ? look.warn : on ? look.accent : look.rim
         sign.colour = wrong ? look.said(look.warn) : on ? look.said(look.accent) : look.quiet
     }
     override func layout() {
         super.layout()
         let w = max(0, bounds.width - Self.inset * 2), h = input.intrinsicContentSize.height
         // A text field keeps 2 pt at each side for itself.
-        for v in [input, ghost] { v.frame = NSRect(x: Self.inset - 2, y: Self.height - 7 - h, width: w + 4, height: h) }
-        sign.frame = NSRect(x: Self.inset, y: 0, width: w, height: Self.height)
+        for v in [input, ghost] { v.frame = NSRect(x: Self.inset - 2, y: ((Self.height + Self.head - h) / 2).rounded(), width: w + 4, height: h) }
+        sign.frame = NSRect(x: 0, y: 0, width: bounds.width, height: Self.height)
     }
     /// Anywhere in the box, the name too.
     override func hitTest(_ point: NSPoint) -> NSView? { let v = super.hitTest(point); return v === ghost ? self : v }
@@ -114,19 +114,35 @@ final class TermField: NSView {
 }
 
 extension FormLook {
-    /// The edge of a field at rest: soft, as the field has its own shade and its name in it. Stronger for who asked macOS for more contrast.
-    var rim: NSColor { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? edge : shade(dark ? 0.17 : 0.13) }
+    /// The edge of a field at rest: all there is of it, so it is plain to see. Stronger for who asked macOS for more contrast.
+    var rim: NSColor { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? edge : shade(dark ? 0.34 : 0.28) }
+    /// A field: its outline, open where the name stands on it. `rise`: how far the name is on its way there from the middle.
+    func outline(_ b: NSRect, _ name: String, _ colour: NSColor, rise: CGFloat, line: CGFloat, edge: NSColor) {
+        let box = NSRect(x: b.minX, y: b.minY + TermField.head, width: b.width, height: b.height - TermField.head), r = min(small, 9)
+        let t = words(name, 13 - 2 * rise, .regular, colour), z = t.size(), room = b.width - TermField.inset * 2, w = min(z.width, room)
+        NSGraphicsContext.saveGraphicsState()
+        let open = min(1, (rise - 0.35) / 0.35)   // only as the name comes to it
+        if open > 0 {
+            let half = (w / 2 + 4) * open, all = NSBezierPath(rect: b.insetBy(dx: -1, dy: -1))
+            all.appendRect(NSRect(x: TermField.inset + w / 2 - half, y: box.minY - 2, width: half * 2, height: 4)); all.windingRule = .evenOdd; all.addClip()
+        }
+        let p = NSBezierPath(roundedRect: box.insetBy(dx: line / 2, dy: line / 2), xRadius: r, yRadius: r)
+        edge.setStroke(); p.lineWidth = line; p.stroke()
+        NSGraphicsContext.restoreGraphicsState()
+        let rest = box.midY - z.height / 2, up = box.minY + line / 2 - z.height / 2
+        t.draw(in: NSRect(x: TermField.inset, y: rest + (up - rest) * rise, width: room, height: z.height + 1))
+    }
     /// This colour as small words in a field: mixed with the ink until it can be read.
     func said(_ c: NSColor) -> NSColor {
         var part: CGFloat = 0, now = c
-        while Self.contrast(now, field) < 4.6, part < 1 { part += 0.1; now = Self.mix(ink, into: c, part) }
+        while min(Self.contrast(now, field), Self.contrast(now, ground)) < 4.6, part < 1 { part += 0.1; now = Self.mix(ink, into: c, part) }
         return now
     }
 }
 
 /// One field or two side by side, and under them what is wrong, in words. A short line fits in the room that is there anyway.
 class TermFieldRow: NSView, TermPart {
-    static let gap: CGFloat = 20
+    static let gap: CGFloat = 14
     let look: FormLook
     private let parts: [(view: NSView, width: CGFloat?)], under = NSTextField(wrappingLabelWithString: "")
     init(_ look: FormLook, _ parts: [(view: NSView, width: CGFloat?)]) {
@@ -279,14 +295,11 @@ final class TermPicker: NSButton {
     override func becomeFirstResponder() -> Bool { needsDisplay = true; scrollToVisible(bounds); return true }
     override func resignFirstResponder() -> Bool { needsDisplay = true; return true }
     override func draw(_ dirtyRect: NSRect) {
-        let on = open || window?.firstResponder === self, line: CGFloat = on ? 1.5 : 1, r = min(look.small, 9)
-        let p = NSBezierPath(roundedRect: bounds.insetBy(dx: line / 2, dy: line / 2), xRadius: r, yRadius: r)
-        look.field.setFill(); p.fill()
-        (on ? look.accent : look.rim).setStroke(); p.lineWidth = line; p.stroke()
-        look.put(open ? "chevron.up" : "chevron.down", 10, look.quiet, in: NSRect(x: bounds.width - 28, y: 0, width: 16, height: bounds.height))
+        let on = open || window?.firstResponder === self, top = TermField.head
+        look.outline(bounds, name, on ? look.said(look.accent) : look.quiet, rise: 1, line: on ? 1.5 : 1, edge: on ? look.accent : look.rim)
+        look.put(open ? "chevron.up" : "chevron.down", 10, look.quiet, in: NSRect(x: bounds.width - 28, y: top, width: 16, height: bounds.height - top))
         let x = TermField.inset, w = bounds.width - x - 34
-        look.words(name, 11, .regular, on ? look.said(look.accent) : look.quiet).draw(in: NSRect(x: x, y: 7, width: w, height: 16))
         let t = look.words(title, 13, .regular, look.ink), h = t.size().height
-        t.draw(in: NSRect(x: x, y: bounds.height - 7 - h, width: w, height: h + 1))
+        t.draw(in: NSRect(x: x, y: ((bounds.height + top - h) / 2).rounded(), width: w, height: h + 1))
     }
 }

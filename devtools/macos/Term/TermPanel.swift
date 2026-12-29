@@ -223,14 +223,14 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     private func dress() {
         for (p, b) in tabs {
             let on = p == page, waits = form != nil && p == under && !on
-            b.isHidden = on && isTaken
+            b.isHidden = isTaken   // in a form there is only the way back
             b.title = on ? p.name : ""
             b.layer?.backgroundColor = on ? look.shade(look.dark ? 0.14 : 0.09).cgColor : nil
             b.setAccessibilityLabel(waits ? p.name + ", " + L("not saved yet", "có nội dung chưa lưu") : p.name); b.setAccessibilityValue(on ? 1 : 0); b.needsDisplay = true
             view(p).isHidden = !on || isTaken
         }
         form?.isHidden = !isForm; back.isHidden = !isTaken; head.isHidden = !isTaken; head.stringValue = guest?.title ?? form?.title ?? ""
-        mark.isHidden = form == nil || page == under
+        mark.isHidden = form == nil || page == under || isTaken
         superview?.needsLayout = true   // what is said at the foot has another place then
         defer { if isTaken { for v in [add, sort, more, scope, seek, box, away] as [NSView] { v.isHidden = true } } }
         add.isHidden = page != .commands; sort.isHidden = add.isHidden
@@ -315,12 +315,10 @@ final class TermPanel: NSView, NSTextFieldDelegate {
             b.frame = NSRect(x: p == .settings ? w - m - wide : x, y: 9, width: wide, height: 30)
             x += wide + 4
         }
-        if isTaken {   // the way back and what this is, and the other pages closer together at the end
-            x = w - m + 4
-            for (_, b) in tabs.reversed() where !b.isHidden { x -= 32; b.frame = NSRect(x: x, y: 9, width: 30, height: 30) }
+        if isTaken {   // the way back and what this is
             back.frame = NSRect(x: 8, y: 10, width: 28, height: 28)
             let h = head.intrinsicContentSize.height
-            head.frame = NSRect(x: 38, y: 9 + ((30 - h) / 2).rounded(), width: max(0, x - 38 - 6), height: h)
+            head.frame = NSRect(x: 38, y: 9 + ((30 - h) / 2).rounded(), width: max(0, w - 38 - m), height: h)
             for v in [form, guest] as [NSView?] { v?.frame = NSRect(x: 0, y: 48, width: w, height: max(0, bounds.height - 48)) }
         }
         if let t = tabs.first(where: { $0.0 == under })?.1 { mark.frame = NSRect(x: t.frame.maxX - 9, y: t.frame.minY + 4, width: 6, height: 6) }
