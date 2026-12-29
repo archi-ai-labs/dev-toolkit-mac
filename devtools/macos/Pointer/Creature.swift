@@ -50,6 +50,8 @@ struct Creature {
     /// Archi while a slider is dragged: stands where it is and orders the golem (CreatureGolem.swift) about. How far it is into that
     /// (0...1), and the side it points to: it lowers its arm before it changes sides.
     private(set) var orders: Float = 0, ordersWay: Float = 1
+    /// Archi's throne, worked out once (CreatureArchi.swift).
+    let kept = Kept()
     private var leash = Self.reach
     private var wound: Float = 0, handWay = SIMD2<Float>.zero, handWas: SIMD2<Float>?
     static let turnsToReel: Float = 3, reelTime: Float = 3.2
@@ -251,6 +253,27 @@ struct Creature {
 
     /// A cat has bones and spots, the others pieces.
     struct Shape { var bones: [Bone] = [], spots: [Spot] = [], pieces: [Piece] = [], top = SIMD2<Float>.zero, muzzle = SIMD2<Float>.zero }   // muzzle: the hand Archi's lightning leaves from
+
+    /// Whether somebody could tell this picture from `other`, drawn with `strength` (0...1) at `scale` pixels a point. An edge that moves a
+    /// tenth of a pixel changes the pixels on it by a tenth at most, and less the fainter it is: that is not worth a new picture.
+    static let seen: Float = 0.1
+    static func differs(_ a: Shape, _ b: Shape, strength: Float, scale: Float) -> Bool {
+        guard a.pieces.count == b.pieces.count, a.bones.count == b.bones.count, a.spots.count == b.spots.count else { return true }
+        let far = seen / max(strength * scale, 0.001)   // in points
+        func moved(_ p: SIMD4<Float>, _ q: SIMD4<Float>, _ by: Float) -> Bool { simd_reduce_max(abs(p - q)) > by }
+        for (p, q) in zip(a.pieces, b.pieces) {
+            if p.more.x != q.more.x || moved(p.more, q.more, far) || moved(p.colour, q.colour, seen / max(strength, 0.001) / 8) { return true }
+            if moved(p.a, q.a, far) { return true }   // two corners are enough for most
+            if p.more.x > 2, moved(p.b, q.b, far) || moved(p.c, q.c, far) || moved(p.d, q.d, far) || moved(p.e, q.e, far) || moved(p.f, q.f, far) || moved(p.g, q.g, far) || moved(p.h, q.h, far) { return true }
+        }
+        for (p, q) in zip(a.bones, b.bones) where moved(p.a, q.a, far) || moved(p.b, q.b, far) || p.skin != q.skin { return true }
+        for (p, q) in zip(a.spots, b.spots) {
+            var u = p.look, v = q.look
+            if u.z < 0.01, v.z < 0.01, p.way.w < 0.5, q.way.w < 0.5 { u.w = 0; v.w = 0 }   // the angle shows only while something in the eye turns
+            if moved(p.place, q.place, min(far, 0.05)) || moved(p.way, q.way, 0.02) || moved(u, v, 0.02) { return true }
+        }
+        return false
+    }
 
     func shape() -> Shape { switch kind { case .cat: catShape(); case .robot: robotShape(); case .archi: archiShape() } }
 

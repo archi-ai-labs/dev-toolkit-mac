@@ -1451,7 +1451,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         (r.cpu, r.ram) = (shown.cpu, shown.ram)
         let image = StatusImage.make(barLook, r, face: barPortrait())
         let quota = barLook.has(.claude) ? r.badge : nil
-        item.length = image.size.width + 6
+        if item.length != image.size.width + 6 { item.length = image.size.width + 6 }   // else the bar is laid out again for nothing
         item.button?.image = image
         item.button?.toolTip = "Dev Buddy\(openKey) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "") + StatusImage.words(barLook, r).map { "\n\($0)" }.joined()
     }

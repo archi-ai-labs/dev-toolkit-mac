@@ -229,6 +229,38 @@ do {
     }
 }
 
+// A picture that nobody could tell from the one on the screen is not drawn again: many while it sits down and sits, faint beside the pointer.
+do {
+    for kind in Creature.Kind.allCases {
+        var c = Creature(at: .zero, kind: kind); c.yields = true; run(&c, 0.6) { _ in .init(at: .zero) }
+        var last = c.shape(), n = 0, all = 0, t: Float = 0, farthest: Float = 0
+        while t < 8 {
+            let dt = 1 / max(c.pace, 1); c.step(dt, .init(at: .zero)); t += dt; all += 1
+            let s = c.shape()
+            if Creature.differs(s, last, strength: c.strength, scale: 2) { last = s; n += 1 }
+            else if !s.pieces.isEmpty { farthest = max(farthest, zip(s.pieces, last.pieces).map { simd_reduce_max(abs($0.a - $1.a)) }.max()!) }
+        }
+        check(n > 8 && n < all * 4 / 5 && farthest * 2 * 0.12 <= 0.11, "the \(kind) sits, faint: \(n) of \(all) pictures, none left out that moved (\(farthest))")
+    }
+    let c = Creature(at: .zero, kind: .archi), a = c.shape(); var b = a
+    check(!Creature.differs(a, b, strength: 1, scale: 2), "the same picture")
+    b.pieces[3].a.x += 0.04; check(!Creature.differs(a, b, strength: 1, scale: 2), "less than a tenth of a pixel")
+    b.pieces[3].a.x += 0.04; check(Creature.differs(a, b, strength: 1, scale: 2) && !Creature.differs(a, b, strength: 0.12, scale: 2), "more than that is seen, but not when it is faint")
+    b = a; b.pieces.removeLast(); check(Creature.differs(a, b, strength: 0.12, scale: 2), "a part that goes is always seen")
+}
+
+// The throne is kept while it stands: the same picture as when it is worked out anew.
+do {
+    var c = Creature(at: .zero, kind: .archi); run(&c, 9.2) { _ in .init(at: .zero) }
+    var same = true, seen = 0
+    for _ in 0..<200 {
+        c.step(1 / 30, .init(at: .zero))
+        let one = c.shape().pieces.filter { [45, 48].contains($0.place.w) }, two = c.freshShape().pieces.filter { [45, 48].contains($0.place.w) }
+        seen = max(seen, one.count); same = same && one.count == two.count && zip(one, two).allSatisfy { $0.a == $1.a && $0.more == $1.more && $0.place == $1.place }
+    }
+    check(same && seen > 30, "the kept throne is the throne (\(seen) pieces)")
+}
+
 // While the Mac is busy it holds still and only looks again when it is time for something else; it still sits, sleeps and goes.
 for kind in Creature.Kind.allCases {
     var c = Creature(at: SIMD2(200, 0), kind: kind), t: Float = 0, drawn = 0, did: [Creature.Doing] = [], frozen = 0

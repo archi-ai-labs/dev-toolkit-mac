@@ -131,7 +131,7 @@ extension Creature {
         }
         let tailInFront = hipsFrame.f.y < -0.25
         if !tailInFront { before.append((seat > 0.3 ? -130 : -60, tailPieces)) }
-        if seat > 0.02 { before.append((-120, throne(seat) { at(hipsFrame, $0) })) }
+        if seat > 0.02 { before.append((-120, throne(seat, turned: SIMD2(hips, shake)) { at(hipsFrame, $0) })) }
         for (_, p) in before.sorted(by: { $0.0 < $1.0 }) { out.pieces += p }
 
         // MARK: Body
@@ -260,43 +260,61 @@ extension Creature {
         return out
     }
 
-    /// Black rock split by fire, with great horns, thorns and skulls; it rises from the ground, `k` 0...1.
-    private func throne(_ k: Float, _ at: (SIMD3<Float>) -> SIMD2<Float>) -> [Piece] {
-        let wide = 0.5 + 0.5 * k, rock = 0x2F2932, pale = 0x483E4A, bone = 0xD9CDB4, shade = 0x9C8D78, glow = 0.8 + 0.2 * sin(time * 1.9), fire = 0xE8361A, heart = 0xFFB03A
+    /// Black rock split by fire, with great horns, thorns and skulls; it rises from the ground, `k` 0...1. The rock is most of the
+    /// picture and stands still once it is up: it is kept, and only the glow in its cracks and the fire are worked out each time.
+    private func throne(_ k: Float, turned: SIMD2<Float>, _ at: (SIMD3<Float>) -> SIMD2<Float>) -> [Piece] {
+        let key = SIMD3(k, turned.x, turned.y), fire = 0xE8361A, heart = 0xFFB03A
+        if kept.key != key { (kept.rock, kept.glowing) = rock(k, at); kept.key = key }
+        var out = kept.rock; out.reserveCapacity(out.count + 8)
+        let glow = 0.8 + 0.2 * sin(time * 1.9)
+        for (i, r) in kept.glowing { out[i].more.y = r * glow; out[i].more.z = r * glow; out[i].place.z += r * glow }   // it was made without any radius
+        let wide = 0.5 + 0.5 * k
+        for (s, tall, n) in [(-17, 7, 0), (17, 7.5, 1), (-14.5, 4.5, 2), (14.8, 5, 3)] as [(Float, Float, Float)] {   // fire licks out from under it
+            let a = at([8, s * wide, 0]), t = tall * k * (0.8 + 0.2 * sin(time * 6 + n * 2)), sway = sin(time * 4 + n) * 0.9
+            for (w, hex) in [(1.9, fire), (1, heart)] as [(Float, Int)] { out += [Piece([a, a + SIMD2(sway, -t * (w > 1.5 ? 1 : 0.65))], w * k, to: 0.25, hex, line: w > 1.5 ? 0.05 : 0, part: 48)] }
+        }
+        return out
+    }
+    /// The throne as it was last worked out, for how far it was up and which way it stood.
+    final class Kept { fileprivate var key = SIMD3<Float>(repeating: .nan), rock: [Piece] = [], glowing: [(at: Int, radius: Float)] = [] }
+
+    /// The shape with nothing kept, for the tests.
+    func freshShape() -> Shape { kept.key = SIMD3(repeating: .nan); return shape() }
+
+    /// All of it but the fire. What glows is there without a radius; `glowing` says which pieces, and how wide at full glow.
+    private func rock(_ k: Float, _ at: (SIMD3<Float>) -> SIMD2<Float>) -> ([Piece], [(at: Int, radius: Float)]) {
+        let wide = 0.5 + 0.5 * k, rock = 0x2F2932, pale = 0x483E4A, bone = 0xD9CDB4, shade = 0x9C8D78, fire = 0xE8361A, heart = 0xFFB03A
+        var out: [Piece] = [], glowing: [(at: Int, radius: Float)] = []
         func put(_ f: Float, _ s: Float, _ z: Float) -> SIMD2<Float> { at([f, s * wide, z * k]) }
         func block(_ f: (Float, Float), _ s: (Float, Float), _ z: (Float, Float), _ hex: Int) -> Piece { Piece(Self.outline([f.0, f.1].flatMap { a in [s.0, s.1].flatMap { b in [put(a, b, z.0), put(a, b, z.1)] } }), 0.4, hex, line: 0.9, part: 45) }
         func plane(_ p: [(Float, Float)], _ f: Float, _ hex: Int, line: Float = 0) -> Piece { Piece(p.map { put(f, $0.0, $0.1) }, 0.3, hex, line: line, part: line > 0 ? 45 : 0) }
         func spike(_ f: Float, _ p: [(Float, Float)], _ r: Float, _ hex: Int) -> [Piece] {   // tapers to a point along its corners, with no line at the joints
             let n = Float(p.count - 1); return [Float(0.9), 0].flatMap { line in zip(p, p.dropFirst()).enumerated().map { i, e in Piece([put(f, e.0.0, e.0.1), put(f, e.1.0, e.1.1)], r * k * (1 - Float(i) / n) + 0.25, to: r * k * (1 - Float(i + 1) / n) + 0.25, hex, line: line, part: line > 0 ? 45 : 0) } }
         }
-        func crack(_ f: Float, _ p: [(Float, Float)], _ r: Float) -> [Piece] {
-            [(r, fire), (r * 0.45, heart)].flatMap { w, hex in zip(p, p.dropFirst()).map { a, b in Piece([put(f, a.0, a.1), put(f, b.0, b.1)], w * k * glow, hex) } }
+        func crack(_ f: Float, _ p: [(Float, Float)], _ r: Float) {
+            for (w, hex) in [(r, fire), (r * 0.45, heart)] { for (a, b) in zip(p, p.dropFirst()) { glowing.append((out.count, w * k)); out.append(Piece([put(f, a.0, a.1), put(f, b.0, b.1)], 0, hex)) } }
         }
-        func skull(_ f: Float, _ s: Float, _ z: Float, _ r: Float) -> [Piece] {
+        func skull(_ f: Float, _ s: Float, _ z: Float, _ r: Float) {
             let c = put(f, s, z), r = r * k
-            var out = [Piece([c + SIMD2(0, r * 0.75), c + SIMD2(0, r * 1.1)], r * 0.62, bone, line: 0.8, part: 45), Piece([c, c], r, bone, line: 0.8, part: 45), Piece([c + SIMD2(0, r * 0.6), c + SIMD2(0, r * 1.1)], r * 0.55, bone)]
-            for e: Float in [-1, 1] { let o = c + SIMD2(e * r * 0.42, r * 0.18); out += [Piece([o, o], r * 0.32, 0x241A20), Piece([o, o], r * 0.17 * glow, 0xFF7A22)] }
+            out += [Piece([c + SIMD2(0, r * 0.75), c + SIMD2(0, r * 1.1)], r * 0.62, bone, line: 0.8, part: 45), Piece([c, c], r, bone, line: 0.8, part: 45), Piece([c + SIMD2(0, r * 0.6), c + SIMD2(0, r * 1.1)], r * 0.55, bone)]
+            for e: Float in [-1, 1] { let o = c + SIMD2(e * r * 0.42, r * 0.18); out.append(Piece([o, o], r * 0.32, 0x241A20)); glowing.append((out.count, r * 0.17)); out.append(Piece([o, o], 0, 0xFF7A22)) }
             for t: Float in [-0.3, 0, 0.3] { out.append(Piece([c + SIMD2(t * r, r * 1.05), c + SIMD2(t * r, r * 1.6)], 0.25, 0x5A4C44)) }
-            return out
         }
-        var out: [Piece] = []
         for s: Float in [-1, 1] {   // two pairs of horns behind the back
             out += spike(-7, [(s * 11, 30), (s * 18, 33), (s * 21.5, 41), (s * 19.5, 51)], 3.4, bone) + spike(-7, [(s * 11, 17), (s * 18, 18.5), (s * 21, 25)], 2.7, shade)
         }
         out.append(plane([(-13, 0), (13, 0), (14.5, 27), (17, 42), (11.5, 37), (10, 53), (5, 45), (0, 49), (-5, 44), (-9, 55), (-12, 38), (-16.5, 45), (-14.5, 28)], -6.5, rock, line: 0.9))
         out += [plane([(-12, 8), (-8, 8), (-7, 40), (-9, 49), (-10.8, 36), (-13.4, 39)], -6.4, pale), plane([(8, 8), (10.5, 8), (12.6, 28), (14.6, 37), (10.8, 34), (9.4, 47), (6.4, 41)], -6.4, pale)]
-        out += crack(-6.3, [(-9, 50), (-8, 43), (-10.6, 36), (-9.4, 30), (-12.4, 23), (-11.4, 15)], 0.95) + crack(-6.3, [(9.6, 47), (10.8, 40), (9, 34), (12, 27), (10.8, 18)], 0.95) + crack(-6.3, [(10.6, 38), (14.4, 38.5)], 0.6)
+        crack(-6.3, [(-9, 50), (-8, 43), (-10.6, 36), (-9.4, 30), (-12.4, 23), (-11.4, 15)], 0.95); crack(-6.3, [(9.6, 47), (10.8, 40), (9, 34), (12, 27), (10.8, 18)], 0.95); crack(-6.3, [(10.6, 38), (14.4, 38.5)], 0.6)
         // A horned skull keeps watch over its head.
         for s: Float in [-1, 1] { out += spike(-6, [(s * 2.5, 55.5), (s * 7, 56.5), (s * 8.5, 61)], 1.6, shade) }
-        out += skull(-6, 0, 54, 4.2)
-        out += [block((-6.5, 7), (-13.5, 13.5), (0, 8), rock), plane([(-11.5, 0.8), (-2, 1.4), (-4, 6.8), (-12, 6.4)], 7.1, pale)] + crack(7.2, [(-12.5, 5), (-7, 3), (-3, 5), (2, 2.4), (7, 5), (12, 3)], 0.9)
+        skull(-6, 0, 54, 4.2)
+        out += [block((-6.5, 7), (-13.5, 13.5), (0, 8), rock), plane([(-11.5, 0.8), (-2, 1.4), (-4, 6.8), (-12, 6.4)], 7.1, pale)]
+        crack(7.2, [(-12.5, 5), (-7, 3), (-3, 5), (2, 2.4), (7, 5), (12, 3)], 0.9)
         for s: Float in [-1, 1] {
-            out += spike(2, [(s * 14, 5), (s * 19, 8.5)], 1.8, shade) + [block((-6, 7), (s * 11.4, s * 15.4), (0, 12), rock)] + crack(7.1, [(s * 14.4, 9), (s * 12.8, 6), (s * 14, 3), (s * 13, 0.5)], 0.7) + skull(7, s * 13.4, 13, 2.9)
+            out += spike(2, [(s * 14, 5), (s * 19, 8.5)], 1.8, shade) + [block((-6, 7), (s * 11.4, s * 15.4), (0, 12), rock)]
+            crack(7.1, [(s * 14.4, 9), (s * 12.8, 6), (s * 14, 3), (s * 13, 0.5)], 0.7); skull(7, s * 13.4, 13, 2.9)
         }
-        for (s, tall, n) in [(-17, 7, 0), (17, 7.5, 1), (-14.5, 4.5, 2), (14.8, 5, 3)] as [(Float, Float, Float)] {   // fire licks out from under it
-            let a = put(8, s, 0), t = tall * k * (0.8 + 0.2 * sin(time * 6 + n * 2)), sway = sin(time * 4 + n) * 0.9
-            for (w, hex) in [(1.9, fire), (1, heart)] as [(Float, Int)] { out += [Piece([a, a + SIMD2(sway, -t * (w > 1.5 ? 1 : 0.65))], w * k, to: 0.25, hex, line: w > 1.5 ? 0.05 : 0, part: 48)] }
-        }
-        return out
+        return (out, glowing)
     }
 }
