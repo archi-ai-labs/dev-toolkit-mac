@@ -254,7 +254,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func pane(_ s: TermSession) -> TermPane {
         let p = TermPane(s, look, TermTheme.saved.terminal(look), fontSize: fontSize)
-        p.onAgain = { [weak self, weak s] in guard let self, let s else { return }; if !s.start() { NSSound.beep() }; self.refresh(); self.focus(on: s) }
+        p.onAgain = { [weak self, weak s] in guard let self, let s else { return }; self.alone { if s.start() { self.tabs.first { $0.panes.contains { $0 === s } }?.together = false } else { NSSound.beep() } }; self.refresh(); self.focus(on: s) }
         p.onClose = { [weak self, weak s] in if let s { self?.closeScreen(s) } }
         p.onBig = { [weak self, weak s] in if let s { self?.toggleBig(s) } }
         p.onApart = { [weak self, weak s] in if let s { self?.apart(s) } }
@@ -267,7 +267,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         }
         p.term.others = { [weak self, weak s] in
             guard let space = self?.space, space.together else { return [] }
-            return space.panes.filter { $0 !== s && $0.pty != nil }
+            return space.typists.filter { $0 !== s && $0.pty != nil }
         }
         return p
     }
@@ -277,15 +277,15 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func refresh() {
         let names = tabs.map(Self.name)
         strip.show(zip(tabs, names).map { t, n in
-            TermStrip.Tab(id: ObjectIdentifier(t), name: n, icon: Self.icon(t), ended: !t.panes.isEmpty && t.panes.allSatisfy { $0.ended != nil })
-        }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.together : nil, side: (space?.panes.count ?? 0) > 1)
+            TermStrip.Tab(id: ObjectIdentifier(t), name: n, icon: Self.icon(t), ended: !t.panes.isEmpty && t.panes.allSatisfy { $0.ended != nil }, alone: t.panes.count < 2)
+        }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.reach : nil, side: (space?.panes.count ?? 0) > 1)
         title = names.indices.contains(at) ? names[at] : L("Terminal", "Terminal")
         side.show(shelf: space?.body == .start ? start.shelf : nil, counts: start.counts, screens: space?.panes.map { (Self.name($0), $0.ended != nil) } ?? [], front: space?.focus ?? 0)
         guard let s = space else { return }
         root.onServer = s.current?.kind.server != nil
-        aside.show(place: current?.kind.id, local: current?.kind == .local)
+        aside.show(place: current?.kind.id, local: current?.kind == .local, screens: s.body == .screens ? s.reach : 0)
         for p in stage.panes {
-            p.show(.init(title: Self.name(p.session), server: p.session.kind != .local, many: s.panes.count > 1, front: p.session === s.current, together: s.together && p.session.pty != nil, big: s.big))
+            p.show(.init(title: Self.name(p.session), server: p.session.kind != .local, many: s.panes.count > 1, front: p.session === s.current, together: s.together && p.session.ended == nil, big: s.big))
         }
     }
     static func name(_ s: TermSession) -> String {
@@ -327,7 +327,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             said.logs = all.reduce(0) { $0 + $1.with { $0.history.footprint } }
         }
         said.tabs = all.count
-        said.typing = space?.together == true ? space!.panes.filter { $0.pty != nil }.count : 0
+        said.typing = space?.reach ?? 0
         said.plain = current == nil
         guard let s = current else {
             said.lines = 0; said.bytes = 0; said.speed = 0; counted = nil
@@ -393,7 +393,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             a.runModal()
         }
         guard !list.isEmpty else { if failed == nil { NSSound.beep() }; return false }
-        t.add(list, at: i)
+        alone { t.add(list, at: i) }
         showStation()
         return true
     }
@@ -509,6 +509,17 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         t.focus(on: s); t.big.toggle()
         arrange(moves: true); measure(); focusScreen()
     }
+    /// Runs what puts a screen in or starts one again. Typing in all goes off with it, and that is said.
+    private func alone(_ change: () -> Void) {
+        let was = tabs.count(where: \.together)
+        change()
+        if tabs.count(where: \.together) < was { note(L("There is another screen, so you type in one only. To type in all again:", "Có thêm màn nên đã tắt gõ vào mọi màn. Bật lại:"), .together) }
+    }
+    /// A short line under the tabs that goes by itself.
+    private func note(_ words: String, _ act: TermAct? = nil) {
+        let r = strip.convert(strip.bounds, to: root)
+        TermHintBoard.shared.say(words, act, under: NSRect(x: r.minX, y: r.minY, width: r.width, height: r.height + 6), in: root, look)
+    }
     private func toggleTogether() {
         guard let t = space, t.panes.count > 1 else { return }
         t.together.toggle()
@@ -530,7 +541,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let list = a.panes
         list.forEach(a.take)
         if b.name.isEmpty { b.name = a.name; b.saved = a.saved }
-        b.add(list, at: i)
+        alone { b.add(list, at: i) }
         tabs.removeAll { $0 === a }
         showing(b)
     }
@@ -777,6 +788,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     func run(_ a: TermAct) {
         guard attachedSheet == nil else { return }
+        if a == .together, !can(a) { 
+            return space?.body == .screens ? note(L("That needs two screens or more. Add one:", "Cần từ hai màn trở lên. Thêm một màn:"), .splitChoose) : note(L("That needs a tab with two screens or more", "Cần một tab có từ hai màn trở lên"))
+        }
         guard can(a) else { return NSSound.beep() }
         switch a {
         case .newTab: newPage()
@@ -893,7 +907,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let busy = up.compactMap(\.busyWith)
         guard let first = busy.first else { return nil }
         return up.count == 1 ? L("This screen is running \(first). Leave it first.", "Màn này đang chạy \(first). Thoát ra trước đã.")
-            : L("\(busy.count) of the screens are busy (\(first)). Leave that first, or turn “Type in all” off.", "\(busy.count) màn đang bận (\(first)). Thoát ra trước, hoặc tắt “Gõ mọi màn”.")
+            : L("\(busy.count) of the screens are busy (\(first)). Leave that first, or press \(TermKeys.label(.together)) to type in one only.", "\(busy.count) màn đang bận (\(first)). Thoát ra trước, hoặc nhấn \(TermKeys.label(.together)) để chỉ gõ vào một màn.")
     }
     private func type(_ words: String, into list: [TermSession]) {
         for s in list { s.anchor = nil; s.send(words) }

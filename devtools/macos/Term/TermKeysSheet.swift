@@ -13,7 +13,7 @@ final class TermKeysSheet: TermSheet {
         page.layer?.backgroundColor = look.shade(look.dark ? 0.04 : 0).cgColor
         page.layer?.cornerRadius = min(look.corner, 16); page.layer?.borderWidth = 1; page.layer?.borderColor = look.shade(0.2).cgColor
         shut = FormButton("", .link, look, icon: "xmark") { [weak self] in self?.finish() }
-        shut.setAccessibilityLabel(L("Close", "Đóng")); shut.toolTip = L("Close", "Đóng") + "  esc"
+        shut.setAccessibilityLabel(L("Close", "Đóng")); shut.hint(L("Close", "Đóng"), keys: "esc", look)
         shut.frame = NSRect(x: Self.size.width - 46, y: 18, width: 28, height: 26)
         page.addSubview(shut)
         setContentSize(Self.size)

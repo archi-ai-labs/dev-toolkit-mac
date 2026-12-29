@@ -388,10 +388,10 @@ do {
     let s = some(4), t = TermSpace(.start)
     check(t.add([s[0]]) && t.body == .screens && t.current === s[0] && t.typists.count == 1, "a page becomes a screen")
     t.together = true
-    check(!t.together, "nothing to type along with")
+    check(!t.together && t.reach == 0, "nothing to type along with")
     check(t.add([s[1], s[2]], at: 0) && t.panes.map { p in s.firstIndex { $0 === p } } == [1, 2, 0] && t.current === s[1], "put in before it")
     t.together = true
-    check(t.together && t.typists.count == 3 && t.typists[0] === s[1], "all of them get what is typed")
+    check(t.together && t.typists.count == 3 && t.typists[0] === s[1] && t.reach == 3, "all of them get what is typed")
     t.move(s[1], to: 3); check(t.panes.last === s[1] && t.current === s[1], "to the end")
     t.move(s[1], to: 0); check(t.panes.first === s[1] && t.focus == 0, "and back")
     t.move(s[3], to: 0); check(t.panes.count == 3, "one that is not here")
@@ -528,6 +528,7 @@ do {
     check(TermKeys.label(.big) == "⇧⌘↩" && TermKeys.label(.moveLeft) == "⌥⇧⌘←" && TermKeys.label(.full) == "⌃⌘F" && TermKeys.label(.nextTab) == "⌃⇥", "signs in the usual order")
     check(shown.contains { $0.keys == ["⌥⌘←→↑↓"] } && shown.contains { $0.keys == ["⌘G", "⇧⌘G"] } && shown.contains { $0.keys == ["⌘1–9"] }, "arrows on one sign, others apart")
     check(TermKeys.stroke([.command, .shift], "T", 17) == .act(.reopen) && TermKeys.stroke([.command, .shift], "|", 42) == .act(.commands) && TermKeys.stroke([.command, .shift], "+", 24) == .act(.larger) && TermKeys.stroke(.command, "=", 24) == .act(.larger) && TermKeys.stroke([.command, .shift], "}", 30) == .act(.nextTab), "letters as Shift gives them, and the second ways")
+    check(TermKeys.label(.together) == "⌘B" && TermKeys.stroke(.command, "b", 11) == .act(.together) && TermKeys.stroke([.command, .shift], "I", 34) == .act(.together) && TermKeys.stroke(.control, "b", 11) == nil, "typing in all: two ways, and Ctrl-B is the shell's")
     check(TermKeys.stroke([.command, .option, .numericPad, .function], "\u{F702}", 123) == .act(.left), "arrows as macOS sends them")
     check(TermKeys.stroke(.command, "3", 20) == .tab(3) && TermKeys.stroke([.command, .option], "9", 25) == nil && TermKeys.stroke(.command, "0", 29) == .act(.usual), "numbers")
     for (m, c, k) in [(NSEvent.ModifierFlags.control, "c", UInt16(8)), (.control, "d", 2), (.control, "r", 15), ([], "\t", 48), (.option, "f", 3), (.command, "c", 8), (.command, "v", 9), (.command, "a", 0), ([], "\u{F700}", 126)] { check(TermKeys.stroke(m, c, k) == nil, "left alone: \(c)") }

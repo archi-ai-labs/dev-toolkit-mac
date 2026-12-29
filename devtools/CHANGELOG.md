@@ -19,6 +19,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   groups stand over the servers, and one click opens all of a group in one tab. A right click edits or removes a group, or adds a server
   to one; several servers picked with ⌘ can be saved as a group. When a server of a group was removed or renamed, the others still open
   and you are told which one is missing. Typing in all screens stays off until you turn it on.
+- **Type in every screen at once, easier to find.** With two screens or more in a tab, “Type in all” stands among the tabs, and `⌘B` turns it
+  on and off (`⇧⌘I` still does). While it is on, the button says how many screens get what you type, and each of them has a coloured
+  head. The Run button of a command says it too: “Run in 3 screens”. It is never on by itself: opening a group, adding a screen or
+  starting one again leaves you typing in one screen. Pressed with a single screen, `⌘B` tells you that it needs two.
+- **The terminal's buttons say their shortcut.** Rest the pointer on one and its name comes up at once, with the key that does the same.
 - **Groups of commands in the terminal.** Type a new name in the Group field when you save a command and the group is made. A right click on a
   group adds a command to it, renames it or removes it; its commands stay when it goes, and an empty group stays until you remove it. In the form, the groups drop
   down as soon as you are in the field, typing searches them (“du an” finds “Dự án”), and a name that is not there can be made on the spot.

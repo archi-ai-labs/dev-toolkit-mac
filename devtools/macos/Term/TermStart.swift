@@ -51,9 +51,9 @@ final class TermStart: NSView, NSTextFieldDelegate {
         for v in [count, clear, keep, go] as [NSView] { foot.addSubview(v) }
         add = FormButton("", .plain, look, icon: "plus") { [weak self] in guard let self else { return }; if self.shelf == .servers { self.onServer(nil) } else { self.onAddCommand() } }
         gather = FormButton("", .plain, look, icon: "square.grid.2x2") { [weak self] in self?.onNewGroup([]) }
-        gather.setAccessibilityLabel(L("New group of servers", "Nhóm server mới")); gather.toolTip = L("Servers that open together with one click", "Các server mở cùng nhau bằng một lần bấm")
+        gather.setAccessibilityLabel(L("New group of servers", "Nhóm server mới")); gather.hint(L("Servers that open together with one click", "Các server mở cùng nhau bằng một lần bấm"), look)
         more = FormButton(TermAside.library.name, .plain, look, icon: TermAside.library.icon) { [weak self] in self?.onLibrary("") }
-        more.toolTip = L("Ready commands, on the panel at the right", "Lệnh có sẵn, ở khung bên phải")
+        more.hint(L("Ready commands, on the panel at the right", "Lệnh có sẵn, ở khung bên phải"), look)
         deck.onLibrary = { [weak self] in self?.onLibrary($0) }
         dress()
         for v in [add, gather, more, box, deck, scroll, none, hint, foot] as [NSView] { addSubview(v) }
@@ -348,11 +348,11 @@ final class TermStartRow: NSView {
         wantsLayer = true
         self.tools = tools.map { name, help, run in
             let b = FormButton("", .link, look, icon: name, run: run)
-            b.toolTip = help; b.setAccessibilityLabel(help + ", " + title); b.isHidden = true
+            b.hint(help, look); b.setAccessibilityLabel(help + ", " + title); b.isHidden = true
             addSubview(b)
             return b
         }
-        toolTip = says ?? title
+        hint(says ?? title, look)
         setAccessibilityElement(true); setAccessibilityRole(.button); setAccessibilityLabel([title, missing, detail].filter { !$0.isEmpty }.joined(separator: ", "))
         setAccessibilityCustomActions(menu.isEmpty ? tools.map { t in NSAccessibilityCustomAction(name: t.1) { t.2(); return true } } : menu.map { t in NSAccessibilityCustomAction(name: t.name) { t.run(); return true } })
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))

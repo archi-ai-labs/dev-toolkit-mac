@@ -45,7 +45,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
             b.font = look.font(13.5, .semibold)
             b.setAccessibilityRole(.radioButton); b.setAccessibilitySubrole(.init(rawValue: "AXTabButton"))
             b.layer?.cornerRadius = min(look.small, 8)
-            if p == .settings { b.toolTip = p.name + "  " + TermKeys.label(.settings) }
+            if p == .settings { b.hint(p.name, .settings, look) }
             return (p, b)
         }
         add = FormButton(L("New command", "Lệnh mới"), .plain, look, icon: "plus") { [weak self] in self?.onAdd() }
@@ -76,12 +76,13 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         weak var me: NSView?
         let b = FormButton("", .link, look, icon: icon) { if let me { TermMotion.tap(me) }; run() }
         me = b
-        b.wantsLayer = true; b.toolTip = help; b.setAccessibilityLabel(help)
+        b.wantsLayer = true; b.hint(help, look); b.setAccessibilityLabel(help)
         return b
     }
     func show(_ kept: [TermCommand], folders: [String]) { deck.show(kept, folders: folders); library.show(kept, folders: []); past.saved = Set(kept.map(\.text)) }
     /// The screen in front: where the history is of. Nil: there is none, so it is of every place, and a click keeps a command instead.
-    func show(place: String?, local: Bool) {
+    func show(place: String?, local: Bool, screens: Int = 0) {
+        deck.screens = screens; library.screens = screens; past.screens = screens
         if types != (place != nil) { types = place != nil; says(); dress() }
         past.everywhere = place == nil || TermAside.everywhere
         guard let place else { return }
@@ -243,6 +244,8 @@ final class TermPast: NSView {
     var isOn = true { didSet { if isOn != oldValue { changed() } } }
     /// There is a terminal to type into.
     var types = true { didSet { if types != oldValue { changed() } } }
+    /// So many screens get a command that is run or pasted.
+    var screens = 0 { didSet { if screens != oldValue { changed() } } }
     /// The card that shows all of its command.
     private var opened: NSUserInterfaceItemIdentifier?
     var place = "" { didSet { if place != oldValue, !everywhere { changed() } } }
@@ -323,7 +326,7 @@ final class TermPast: NSView {
     private func card(_ r: TermRan) -> TermCard {
         let kept = saved.contains(r.text), at = Self.clock.string(from: r.at), name = r.place == "local" ? L("This Mac", "Máy này") : r.name
         let under = ((everywhere ? [name] : []) + [at] + (r.times > 1 ? [L("\(r.times) times", "\(r.times) lần")] : [])).joined(separator: " · ")
-        var f = acts.face(TermCommand(text: r.text), name: r.text, mine: false, types: types)
+        var f = acts.face(TermCommand(text: r.text), name: r.text, mine: false, types: types, screens: screens)
         f.mark = kept ? "star.fill" : nil; f.under = under
         f.menu = (kept ? [] : [TermDeed(name: L("Save as a command…", "Lưu thành lệnh…"), icon: "star") { [weak self] in self?.onSave(r) }])
             + [.copy(r.text), TermDeed(name: L("Remove from the history", "Xoá khỏi lịch sử"), icon: "trash", apart: true) { [weak self] in self?.onRemove(r) }]

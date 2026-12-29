@@ -24,6 +24,10 @@ enum TermKeys {
         var sign: String { ["\t": "⇥", "\r": "↩", "\u{F700}": "↑", "\u{F701}": "↓", "\u{F702}": "←", "\u{F703}": "→", "-": "−"][char] ?? char.uppercased() }
         var label: String { signs + sign }
     }
+    /// The sign of typing in all screens, wherever it shows.
+    static let broadcast = "dot.radiowaves.left.and.right"
+    /// The sign of a tab's place: the first nine have one, and 9 is the last.
+    static func tab(_ i: Int, of n: Int) -> String { i < 8 ? "⌘\(i + 1)" : i == n - 1 ? "⌘9" : "" }
     enum Stroke: Equatable { case act(TermAct), tab(Int) }
 
     static func key(_ a: TermAct) -> Key {
@@ -45,7 +49,7 @@ enum TermKeys {
         case .moveLeft: arrow("\u{F702}", 123, .shift)
         case .moveRight: arrow("\u{F703}", 124, .shift)
         case .big: Key(mods: [.command, .shift], char: "\r", code: 36)
-        case .together: sc("i")
+        case .together: c("b")
         case .commands: c("j")
         case .log: sc("l")
         case .files: sc("s")
@@ -69,6 +73,7 @@ enum TermKeys {
     private static let second: [(TermAct, Key)] = [
         (.nextTab, Key(mods: [.command, .shift], char: "]", also: ["}"])), (.previousTab, Key(mods: [.command, .shift], char: "[", also: ["{"])),
         (.commands, Key(mods: [.command, .shift], char: "\\", also: ["|"])), (.larger, Key(mods: [.command, .shift], char: "+", also: ["="])),
+        (.together, Key(mods: [.command, .shift], char: "i")),
     ]
     static func label(_ a: TermAct) -> String { key(a).label }
 
@@ -96,7 +101,7 @@ enum TermKeys {
         case .moveLeft: L("Move the screen left", "Dời màn sang trái")
         case .moveRight: L("Move the screen right", "Dời màn sang phải")
         case .big: L("One over the whole tab", "Phóng to một màn")
-        case .together: L("Type in all", "Gõ mọi màn")
+        case .together: L("Type in all (broadcast)", "Gõ vào mọi màn (broadcast)")
         case .commands: L("Commands and history", "Lệnh và lịch sử")
         case .log: L("View log", "Xem log")
         case .files: L("Files of this server", "File của server này")

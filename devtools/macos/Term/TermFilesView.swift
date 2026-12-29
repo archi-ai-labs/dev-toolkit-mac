@@ -159,9 +159,9 @@ final class FileColumn: NSView, NSTableViewDataSource, NSTableViewDelegate, NSTe
         name.font = look.font(14, .semibold); name.textColor = look.ink; name.lineBreakMode = .byTruncatingMiddle
         spin.style = .spinning; spin.controlSize = .small; spin.isDisplayedWhenStopped = false
         back = tool("chevron.left", L("Back", "Quay lại")) { [weak self] in guard let self else { return }; self.desk?.goBack(self.side) }
-        up = tool("arrow.up", L("The folder above", "Lên một cấp") + "  ⌘↑") { [weak self] in guard let self else { return }; self.desk?.up(self.side) }
-        again = tool("arrow.clockwise", L("Look again", "Tải lại")) { [weak self] in guard let self else { return }; self.desk?.again(self.side) }
-        find = tool("magnifyingglass", L("Find in this folder", "Tìm trong thư mục này")) { [weak self] in self?.flipFilter() }
+        up = tool("arrow.up", L("The folder above", "Lên một cấp"), keys: "⌘↑") { [weak self] in guard let self else { return }; self.desk?.up(self.side) }
+        again = tool("arrow.clockwise", L("Look again", "Tải lại"), .again) { [weak self] in guard let self else { return }; self.desk?.again(self.side) }
+        find = tool("magnifyingglass", L("Find in this folder", "Tìm trong thư mục này"), .find) { [weak self] in self?.flipFilter() }
         more = tool("ellipsis", L("More", "Thêm lựa chọn")) { [weak self] in self?.openMore() }
         filter.isBordered = false; filter.drawsBackground = false; filter.focusRingType = .none
         filter.font = look.font(13); filter.textColor = look.ink; filter.delegate = self
@@ -202,11 +202,11 @@ final class FileColumn: NSView, NSTableViewDataSource, NSTableViewDelegate, NSTe
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
 
-    private func tool(_ icon: String, _ help: String, _ run: @escaping () -> Void) -> FormButton {
+    private func tool(_ icon: String, _ help: String, _ act: TermAct? = nil, keys: String = "", _ run: @escaping () -> Void) -> FormButton {
         weak var me: NSView?
         let b = FormButton("", .link, look, icon: icon) { if let me { TermMotion.tap(me) }; run() }
         me = b; b.wantsLayer = true
-        b.toolTip = help; b.setAccessibilityLabel(help)
+        b.hint(help, act, keys: keys, look); b.setAccessibilityLabel(help)
         return b
     }
 
@@ -515,7 +515,7 @@ final class FileCrumbs: NSView {
         steps = all.enumerated().map { i, p in
             let name = p.name.count > 28 ? p.name.prefix(16) + "…" + p.name.suffix(10) : p.name
             let b = FormButton(name, .link, look) { [weak self] in self?.onGo(p.path) }
-            b.toolTip = FileItem.readable(p.path)
+            b.hint(FileItem.readable(p.path), look)
             addSubview(b)
             guard i > 1 else { return (b, nil) }
             let t = NSTextField(labelWithString: "/"); t.font = look.font(12); t.textColor = look.quiet; t.setAccessibilityElement(false); addSubview(t)
@@ -612,7 +612,7 @@ final class FileJob: NSView {
     private func say() {
         guard let copy else { spin.stopAnimation(nil); return }
         let s = copy.now, help = s.finished ? L("Close", "Đóng") : L("Stop", "Dừng")
-        end.toolTip = help; end.setAccessibilityLabel(help)
+        end.hint(help, look); end.setAccessibilityLabel(help)
         icon.isHidden = !s.finished
         if s.finished {
             spin.stopAnimation(nil)

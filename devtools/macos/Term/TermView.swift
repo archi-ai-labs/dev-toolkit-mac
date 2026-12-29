@@ -576,7 +576,9 @@ final class TermView: NSView, NSTextInputClient {
         letGo()
     }
     @objc func paste(_ sender: Any?) {
-        guard let text = NSPasteboard.general.string(forType: .string) else { return }
+        if let text = NSPasteboard.general.string(forType: .string) { paste(words: text) }
+    }
+    func paste(words text: String) {
         unmark()
         scrollToEnd()
         session?.paste(text)
@@ -592,7 +594,7 @@ final class TermView: NSView, NSTextInputClient {
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { session?.pty == nil ? [] : .copy }
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         guard let files = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !files.isEmpty else { return false }
-        session?.paste(files.map { LogCommand.quote($0.path) }.joined(separator: " ") + " ")
+        paste(words: files.map { LogCommand.quote($0.path) }.joined(separator: " ") + " ")
         return true
     }
 

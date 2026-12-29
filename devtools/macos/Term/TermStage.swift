@@ -23,9 +23,9 @@ final class TermPane: NSView {
         layer?.masksToBounds = true
         name.lineBreakMode = .byTruncatingMiddle
         icon.setAccessibilityElement(false)
-        big = tool("arrow.up.left.and.arrow.down.right", L("Over the whole tab, and back", "Phóng to cả tab, bấm lại để thu nhỏ"), TermKeys.label(.big)) { [weak self] in self?.onBig() }
-        more = tool("ellipsis", L("More", "Thêm lựa chọn"), "") { [weak self] in self?.openMore() }
-        shut = tool("xmark", L("Close this screen", "Đóng màn này"), TermKeys.label(.close)) { [weak self] in self?.onClose() }
+        big = tool("arrow.up.left.and.arrow.down.right", L("Over the whole tab, and back", "Phóng to cả tab, bấm lại để thu nhỏ"), .big) { [weak self] in self?.onBig() }
+        more = tool("ellipsis", L("More", "Thêm lựa chọn"), nil) { [weak self] in self?.openMore() }
+        shut = tool("xmark", L("Close this screen", "Đóng màn này"), .close) { [weak self] in self?.onClose() }
         end = TermEndBar(look)
         end.onAgain = { [weak self] in self?.onAgain() }
         end.onClose = { [weak self] in self?.onClose() }
@@ -33,7 +33,7 @@ final class TermPane: NSView {
         down.isHidden = true
         term.onScrolled = { [weak self] back in self?.down.isHidden = !back }
         term.onFocus = { [weak self] in self?.onFocus() }
-        edge.wantsLayer = true; tile.wantsLayer = true
+        edge.wantsLayer = true; tile.wantsLayer = true; bar.wantsLayer = true
         for v in [term, end, down, bar, edge] as [NSView] { addSubview(v) }
         for v in [tile, icon, name, big, more, shut] as [NSView] { bar.addSubview(v) }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
@@ -46,11 +46,11 @@ final class TermPane: NSView {
         let v = super.hitTest(point)
         return v === bar || v === tile || v === icon || v === name ? self : v
     }
-    private func tool(_ icon: String, _ help: String, _ keys: String, _ run: @escaping () -> Void) -> FormButton {
+    private func tool(_ icon: String, _ help: String, _ act: TermAct?, _ run: @escaping () -> Void) -> FormButton {
         weak var me: NSView?
         let b = FormButton("", .link, look, icon: icon) { if let me { TermMotion.tap(me) }; run() }
         me = b
-        b.toolTip = keys.isEmpty ? help : help + "  " + keys
+        b.hint(help, act, look)
         b.setAccessibilityLabel(help)
         return b
     }
@@ -77,16 +77,18 @@ final class TermPane: NSView {
         state = s
         name.stringValue = s.title; name.toolTip = s.title
         name.font = look.font(12, s.front ? .semibold : .regular)
-        name.textColor = s.front ? look.ink : look.quiet
-        icon.image = look.icon(s.together ? "keyboard" : s.server ? "server.rack" : "laptopcomputer", 11, s.together ? look.accent : look.hue(s.server ? .server : .plain))
+        name.textColor = s.front || s.together ? look.ink : look.quiet
+        icon.image = look.icon(s.together ? TermKeys.broadcast : s.server ? "server.rack" : "laptopcomputer", 11, s.together ? look.accent : look.hue(s.server ? .server : .plain))
         tile.layer?.backgroundColor = look.tile(s.server ? .server : .plain).cgColor; tile.layer?.cornerRadius = min(look.small, 6)
         bar.isHidden = !s.many
         edge.isHidden = !s.many
-        edge.layer?.borderWidth = s.many ? (s.front ? 2 : 1) : 0
+        // All that get the typing look alike: the edge and the head in the accent.
+        edge.layer?.borderWidth = s.many ? (s.front || s.together ? 2 : 1) : 0
+        bar.layer?.backgroundColor = s.together ? look.accent.withAlphaComponent(look.dark ? 0.2 : 0.12).cgColor : nil
         edge.layer?.borderColor = (s.together || s.front ? look.accent : look.shade(0.2)).cgColor
         let r = s.many ? min(look.corner, 11) : 0
         edge.layer?.cornerRadius = r; layer?.cornerRadius = r
-        setAccessibilityLabel(s.title)
+        setAccessibilityLabel(s.title + (s.together ? ", " + L("gets what you type", "đang nhận chữ bạn gõ") : ""))
         showTools()
     }
     private func showTools() {

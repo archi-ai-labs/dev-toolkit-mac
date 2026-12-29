@@ -89,7 +89,7 @@ final class TermSection: NSView {
         head.font = look.font(13, .semibold); head.textColor = look.ink
         icon.image = look.icon(name, 12.5, look.ink)
         icon.setAccessibilityElement(false)
-        add.toolTip = help; add.setAccessibilityLabel(help)
+        add.hint(help, .splitChoose, look); add.setAccessibilityLabel(help)
         scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.scrollerStyle = .overlay; scroll.autohidesScrollers = true
         scroll.documentView = list
         for v in [icon, head, add, scroll] as [NSView] { addSubview(v) }
@@ -144,7 +144,7 @@ final class TermSide: NSView {
             names = now
             screens.rows = now.enumerated().map { i, n in
                 let b = TermRowButton(n, icon: nil, look) { [weak self] _ in self?.onScreen(i) }
-                b.isPage = true; b.toolTip = n
+                b.isPage = true; b.hint(n, look)
                 b.onDrag = { [weak self] e in self?.onDragScreen(i, e) }
                 return b
             }
@@ -164,7 +164,7 @@ final class TermList: NSView { override var isFlipped: Bool { true } }
 
 /// The tabs. They share the width there is; the names shorten before anything is cut off.
 final class TermStrip: NSView {
-    struct Tab { var id: ObjectIdentifier, name: String, icon: String, ended = false }
+    struct Tab { var id: ObjectIdentifier, name: String, icon: String, ended = false, alone = true }
     var onPick: (Int) -> Void = { _ in }, onClose: (Int) -> Void = { _ in }, onDrag: (Int, NSEvent) -> Void = { _, _ in }, onMenu: (Int, NSView) -> Void = { _, _ in }
     var onNew: () -> Void = {}, onSide: () -> Void = {}, onLog: () -> Void = {}, onFind: () -> Void = {}, onAside: () -> Void = {}
     var onSplit: (NSView) -> Void = { _ in }, onTogether: () -> Void = {}
@@ -184,15 +184,14 @@ final class TermStrip: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = look.ground.cgColor
-        side = tool("", "sidebar.left", L("Show or hide the list for this tab", "Hiện hoặc ẩn danh sách ở tab này"), TermKeys.label(.side)) { [weak self] in self?.onSide() }
-        new = tool("", "plus", L("New tab: servers, keys, commands", "Tab mới: server, key, lệnh"), TermKeys.label(.newTab)) { [weak self] in self?.onNew() }
-        split = tool("", "rectangle.split.2x1", L("Another screen beside this one", "Thêm một màn bên cạnh"), TermKeys.label(.splitChoose)) { [weak self] in guard let self else { return }; self.onSplit(self.split) }
-        log = tool("", "text.alignleft", L("View log", "Xem log"), TermKeys.label(.log)) { [weak self] in self?.onLog() }
-        find = tool("", "magnifyingglass", L("Find", "Tìm"), TermKeys.label(.find)) { [weak self] in self?.onFind() }
-        panel = tool("", "sidebar.right", L("Commands, history, library and settings", "Lệnh, lịch sử, thư viện và cài đặt"), TermKeys.label(.commands)) { [weak self] in self?.onAside() }
+        side = tool("", "sidebar.left", L("Show or hide the list for this tab", "Hiện hoặc ẩn danh sách ở tab này"), .side) { [weak self] in self?.onSide() }
+        new = tool("", "plus", L("New tab: servers, keys, commands", "Tab mới: server, key, lệnh"), .newTab) { [weak self] in self?.onNew() }
+        split = tool("", "rectangle.split.2x1", L("Another screen beside this one", "Thêm một màn bên cạnh"), .splitChoose) { [weak self] in guard let self else { return }; self.onSplit(self.split) }
+        log = tool("", "text.alignleft", L("View log", "Xem log"), .log) { [weak self] in self?.onLog() }
+        find = tool("", "magnifyingglass", L("Find", "Tìm"), .find) { [weak self] in self?.onFind() }
+        panel = tool("", "sidebar.right", L("Commands, history, library and settings", "Lệnh, lịch sử, thư viện và cài đặt"), .commands) { [weak self] in self?.onAside() }
         panel.layer?.cornerRadius = min(look.small, 7)
-        together = TermChoice(L("Type in all", "Gõ mọi màn"), icon: nil, look, radio: false) { [weak self] in self?.onTogether() }
-        together.toolTip = L("What you type goes to every screen of this tab", "Gõ một màn, mọi màn trong tab này cùng nhận") + "  " + TermKeys.label(.together)
+        together = TermChoice(L("Type in all", "Gõ vào mọi màn"), icon: TermKeys.broadcast, look, radio: false) { [weak self] in self?.onTogether() }
         for v in [side, new, split, log, find, panel, together] as [NSView] { addSubview(v) }
         setAccessibilityElement(true); setAccessibilityRole(.tabGroup); setAccessibilityLabel(L("Tabs", "Các tab"))
     }
@@ -200,18 +199,18 @@ final class TermStrip: NSView {
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { true }
 
-    private func tool(_ title: String, _ icon: String, _ help: String, _ keys: String, _ run: @escaping () -> Void) -> FormButton {
+    private func tool(_ title: String, _ icon: String, _ help: String, _ act: TermAct, _ run: @escaping () -> Void) -> FormButton {
         weak var me: NSView?
         let b = FormButton(title, .link, look, icon: icon) { if let me { TermMotion.tap(me) }; run() }
         me = b
         b.wantsLayer = true
-        b.toolTip = help + "  " + keys
+        b.hint(help, act, look)
         b.setAccessibilityLabel(help)
         return b
     }
 
-    /// `screens`: a tab with a terminal is in front. `all`: typing in all is on; nil where there is only one.
-    func show(_ list: [Tab], at: Int, screens: Bool, all: Bool?, side showsSide: Bool = true) {
+    /// `screens`: a tab with a terminal is in front. `all`: so many screens get what is typed, 0 while each has its own; nil where there is only one.
+    func show(_ list: [Tab], at: Int, screens: Bool, all: Int?, side showsSide: Bool = true) {
         let was = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, TermMotion.seen($0.view)) }), first = tabs.isEmpty
         for t in tabs where !list.contains(where: { $0.id == t.id }) { t.view.removeFromSuperview() }
         let old = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0.view) })
@@ -227,10 +226,14 @@ final class TermStrip: NSView {
             addSubview(v)
             return (l.id, v)
         }
-        for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, ended: list[k].ended, on: k == at) }
+        for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, ended: list[k].ended, on: k == at, keys: TermKeys.tab(k, of: list.count), alone: list[k].alone) }
         for b in [split, log, find] as [FormButton] { b.isHidden = !screens }
         side.isHidden = !showsSide
-        together.isHidden = all == nil; together.on = all == true
+        together.isHidden = all == nil
+        let n = all ?? 0
+        together.say(n > 0 ? L("Typing in \(n) screens", "Đang gõ vào \(n) màn") : L("Type in all", "Gõ vào mọi màn"), short: n > 0 ? "\(n)" : "", on: n > 0)
+        together.hint(n > 0 ? L("Broadcast is on: \(n) screens get what you type. Press to stop", "Broadcast đang bật: \(n) màn cùng nhận chữ bạn gõ. Bấm để tắt")
+            : L("Broadcast: type once, every screen of this tab gets it", "Broadcast: gõ một lần, mọi màn trong tab này cùng nhận"), .together, look)
         needsLayout = true
         guard !same, !first else { return }
         layoutSubtreeIfNeeded()
@@ -298,7 +301,6 @@ final class TermTab: NSButton {
         target = self; action = #selector(pressed)
         x = FormButton("", .link, look, icon: "xmark") { [weak self] in self?.onClose() }
         x.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
-        x.toolTip = L("Close tab", "Đóng tab")
         addSubview(x)
         setAccessibilityRole(.radioButton)
         setAccessibilitySubrole(.tabButtonSubrole)
@@ -318,9 +320,11 @@ final class TermTab: NSButton {
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
 
-    func show(_ name: String, icon: String, ended: Bool, on: Bool) {
+    /// `keys`: the ones that lead here. `alone`: there is no other screen in it, so the key that closes the screen in front closes the tab.
+    func show(_ name: String, icon: String, ended: Bool, on: Bool, keys: String, alone: Bool) {
         title = name; self.icon = ended ? "stop.circle" : icon; self.on = on
-        toolTip = name
+        hint(name, keys: keys, look)
+        x.hint(L("Close tab", "Đóng tab"), on && alone ? .close : nil, look)
         x.setAccessibilityLabel(L("Close \(name)", "Đóng \(name)"))
         setAccessibilityLabel(name + (ended ? ", " + L("ended", "đã dừng") : ""))
         setAccessibilityValue(on ? 1 : 0)
@@ -400,7 +404,7 @@ final class TermRound: NSButton {
     init(_ look: FormLook, _ help: String, run: @escaping () -> Void) {
         self.look = look; self.run = run
         super.init(frame: .zero)
-        isBordered = false; title = ""; toolTip = help; focusRingType = .none
+        isBordered = false; title = ""; focusRingType = .none; hint(help, look)
         setAccessibilityLabel(help)
         target = self; action = #selector(pressed)
     }
@@ -436,9 +440,9 @@ final class TermStatus: NSView {
         log = item("tray.full", L("Log 256 / 256 MB", "Log 256 / 256 MB"))
         speed = item("arrow.down.to.line", L("000,000 lines/s", "000.000 dòng/s"))
         cpu = item("cpu", "CPU 000%"); ram = item("memorychip", "RAM 0,00 GB")
-        all = Item("keyboard", widest: L("Typing in 16 screens", "Đang gõ vào 16 màn"), look, colour: look.accent)
+        all = Item(TermKeys.broadcast, widest: L("Typing in 16 screens", "Đang gõ vào 16 màn"), look, colour: look.accent)
         keys = FormButton(TermKeys.name(.keys) + "  " + TermKeys.label(.keys), .link, look, icon: "command", run: onKeys)
-        keys.toolTip = L("Every shortcut of the terminal, on one page", "Mọi phím tắt của terminal, trên một trang")
+        keys.hint(L("Every shortcut of the terminal, on one page", "Mọi phím tắt của terminal, trên một trang"), .keys, look)
         keys.setAccessibilityLabel(TermKeys.name(.keys))
         super.init(frame: .zero)
         wantsLayer = true
@@ -541,16 +545,16 @@ final class TermFindBar: NSView {
         field.placeholderAttributedString = NSAttributedString(string: L("e.g. timeout", "VD: timeout"), attributes: [.font: look.font(13), .foregroundColor: look.quiet])
         field.setAccessibilityLabel(L("Find in this tab", "Tìm trong tab này"))
         words.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular); words.textColor = look.quiet; words.alignment = .right
-        up = button("chevron.up", L("Previous", "Kết quả trước"), TermKeys.label(.previous)) { [weak self] in self?.onStep(-1) }
-        down = button("chevron.down", L("Next", "Kết quả sau"), TermKeys.label(.next)) { [weak self] in self?.onStep(1) }
-        shut = button("xmark", L("Close find", "Đóng tìm"), "esc") { [weak self] in self?.onClose() }
+        up = button("chevron.up", L("Previous", "Kết quả trước"), .previous) { [weak self] in self?.onStep(-1) }
+        down = button("chevron.down", L("Next", "Kết quả sau"), .next) { [weak self] in self?.onStep(1) }
+        shut = button("xmark", L("Close find", "Đóng tìm"), nil) { [weak self] in self?.onClose() }
         for v in [icon, field, words, up, down, shut] as [NSView] { addSubview(v) }
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
-    private func button(_ icon: String, _ help: String, _ keys: String, _ run: @escaping () -> Void) -> FormButton {
+    private func button(_ icon: String, _ help: String, _ act: TermAct?, _ run: @escaping () -> Void) -> FormButton {
         let b = FormButton("", .link, look, icon: icon, run: run)
-        b.toolTip = help + "  " + keys; b.setAccessibilityLabel(help)
+        b.hint(help, act, keys: act == nil ? "esc" : "", look); b.setAccessibilityLabel(help)
         return b
     }
     /// Which one of how many. nil: nothing is being looked for.

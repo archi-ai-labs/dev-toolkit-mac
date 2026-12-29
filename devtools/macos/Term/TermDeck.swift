@@ -83,7 +83,7 @@ final class TermCard: NSButton {
         super.init(frame: .zero)
         title = face.name; isBordered = false; focusRingType = .none; wantsLayer = true
         target = self; action = #selector(pressed)
-        toolTip = L("Click to see all of it", "Bấm để xem đầy đủ")
+        hint(L("Click to see all of it", "Bấm để xem đầy đủ"), look)
         setAccessibilityLabel([face.name, face.under ?? face.code + face.asks, face.note ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
         setAccessibilityExpanded(false)
         setAccessibilityCustomActions((face.acts + face.menu).map { t in NSAccessibilityCustomAction(name: t.name) { t.run(); return true } })
@@ -116,17 +116,17 @@ final class TermCard: NSButton {
     override func accessibilityChildren() -> [Any]? { isOpen ? buttons : [] }
 
     private func turned() {
-        toolTip = isOpen ? nil : L("Click to see all of it", "Bấm để xem đầy đủ")
+        hint(isOpen ? "" : L("Click to see all of it", "Bấm để xem đầy đủ"), look)
         setAccessibilityExpanded(isOpen)
         if isOpen, buttons.isEmpty {
             buttons = face.acts.enumerated().map { i, a in
                 let b = FormButton(a.name, i == 0 ? .primary : .plain, look, run: a.run)
-                b.toolTip = a.says; b.setAccessibilityHelp(a.says)
+                b.hint(a.says, look)
                 return b
             }
             if !face.menu.isEmpty {
                 let more = FormButton("", .link, look, icon: "ellipsis") { [weak self] in self?.openMenu() }
-                more.toolTip = L("More", "Thêm lựa chọn"); more.setAccessibilityLabel(L("More", "Thêm lựa chọn"))
+                more.hint(L("More", "Thêm lựa chọn"), look); more.setAccessibilityLabel(L("More", "Thêm lựa chọn"))
                 buttons.append(more)
             }
             buttons.forEach(addSubview)
@@ -168,8 +168,10 @@ final class TermCard: NSButton {
         guard isOpen else { return }
         let y = parts(bounds.width).foot
         var x = Self.inset
+        // A long name on the first one takes its room from the next, never from the menu's place.
+        let end = bounds.width - Self.inset - (buttons.last?.title.isEmpty == true ? 40 : 0)
         for b in buttons {
-            let menu = b.title.isEmpty, w = menu ? 32 : b.intrinsicContentSize.width
+            let menu = b.title.isEmpty, w = menu ? 32 : min(b.intrinsicContentSize.width, max(48, end - x))
             b.frame = NSRect(x: menu ? bounds.width - Self.inset - w : x, y: y, width: w, height: Self.foot)
             x += w + 8
         }
@@ -227,8 +229,8 @@ struct TermCardActs {
     var run: (TermCommand) -> Void = { _ in }, paste: (TermCommand) -> Void = { _ in }
     /// Where there is no terminal: opens it to edit, or keeps it.
     var keep: (TermCommand) -> Void = { _ in }
-    /// `mine`: one of the person's own. `types`: there is a terminal to type into.
-    func face(_ c: TermCommand, name: String, asks: String = "", mine: Bool, types: Bool) -> TermCardFace {
+    /// `mine`: one of the person's own. `types`: there is a terminal to type into. `screens`: so many get it at once, said before the click.
+    func face(_ c: TermCommand, name: String, asks: String = "", mine: Bool, types: Bool, screens: Int = 0) -> TermCardFace {
         var f = TermCardFace(name: name, code: c.text, asks: asks)
         let changes = TermRecipe.all.contains { $0.changes && $0.text == c.text } ? L("Changes something on that machine.", "Lệnh này có thay đổi trên máy đó.") : nil
         guard types else {
@@ -236,9 +238,10 @@ struct TermCardActs {
             f.note = changes
             return f
         }
-        let put = TermDeed(name: L("Paste", "Dán"), icon: "text.insert", says: L("Typed at the prompt; you press Return", "Gõ sẵn vào dòng lệnh, bạn nhấn Return")) { paste(c) }
+        let many = screens > 1
+        let put = TermDeed(name: L("Paste", "Dán"), icon: "text.insert", says: many ? L("Typed at the prompt of \(screens) screens; you press Return", "Gõ sẵn vào dòng lệnh của \(screens) màn, bạn nhấn Return") : L("Typed at the prompt; you press Return", "Gõ sẵn vào dòng lệnh, bạn nhấn Return")) { paste(c) }
         if c.isWhole {
-            f.acts = [TermDeed(name: L("Run", "Chạy"), icon: "play", says: L("Runs it in the terminal now", "Chạy ngay trong terminal")) { run(c) }, put]
+            f.acts = [TermDeed(name: many ? L("Run in \(screens) screens", "Chạy trên \(screens) màn") : L("Run", "Chạy"), icon: "play", says: many ? L("Runs it in all \(screens) screens now", "Chạy ngay trên cả \(screens) màn") : L("Runs it in the terminal now", "Chạy ngay trong terminal")) { run(c) }, put]
             f.note = changes
         } else {
             f.acts = [put]
@@ -281,7 +284,7 @@ final class TermFoldHead: NSButton {
         super.init(frame: .zero)
         title = name; isBordered = false; focusRingType = .none; wantsLayer = true
         target = self; action = #selector(pressed)
-        toolTip = open ? L("Fold", "Gập lại") : L("Unfold", "Mở ra")
+        hint(open ? L("Fold", "Gập lại") : L("Unfold", "Mở ra"), look)
         setAccessibilityRole(.disclosureTriangle)
         setAccessibilityLabel(name + ", " + says)
         setAccessibilityExpanded(open); setAccessibilityValue(open ? 1 : 0)
@@ -318,7 +321,7 @@ final class TermFoldHead: NSButton {
             let more = TermDeed(name: L("More", "Thêm lựa chọn"), icon: "ellipsis") { [weak self] in self?.openMenu() }
             tools = [add, more].compactMap { $0 }.map { t in
                 let b = FormButton("", .link, look, icon: t.icon, run: t.run)
-                b.toolTip = t.name; b.setAccessibilityLabel(t.name + ", " + title)
+                b.hint(t.name, look); b.setAccessibilityLabel(t.name + ", " + title)
                 addSubview(b)
                 return b
             }
@@ -364,6 +367,8 @@ final class TermDeck: NSView {
     var onAdd: (String) -> Void = { _ in }, onRename: (String) -> Void = { _ in }, onUngroup: (String) -> Void = { _ in }
     /// There is a terminal to type into.
     var types: Bool { didSet { if types != oldValue { fill() } } }
+    /// So many screens get a command that is run or pasted; under 2: only the one in front.
+    var screens = 0 { didSet { if screens != oldValue { fill() } } }
     private enum Block { case empty(NSView), head(NSView), tiles([NSView]), cards([NSView], CGFloat, CGFloat) }
     private let look: FormLook, library: Bool, aside: Bool, scroll = NSScrollView(), list = TermList(), none = NSTextField(wrappingLabelWithString: "")
     private var blocks: [Block] = [], cards: [TermCard] = []
@@ -504,7 +509,7 @@ final class TermDeck: NSView {
     }
     private func put(_ some: [TermCard], _ height: CGFloat = TermCard.height, inset: CGFloat = 0) { guard !some.isEmpty else { return }; blocks.append(.cards(some, height, inset)); cards += some; some.forEach(list.addSubview) }
     private func card(_ c: TermCommand) -> TermCard {
-        var f = acts.face(c, name: c.title, asks: c.text.hasSuffix(" ") ? "…" : "", mine: true, types: types)
+        var f = acts.face(c, name: c.title, asks: c.text.hasSuffix(" ") ? "…" : "", mine: true, types: types, screens: screens)
         f.menu = [TermDeed(name: L("Edit…", "Sửa…"), icon: "pencil") { [weak self] in self?.onEdit(c) },
                   TermDeed(name: L("Remove…", "Xoá…"), icon: "trash", apart: true) { [weak self] in self?.onRemove(c) }]
         let card = TermCard(f, look)
@@ -513,7 +518,7 @@ final class TermDeck: NSView {
     }
     private func card(_ r: TermRecipe) -> TermCard {
         let kept = saved.contains { $0.text == r.text }
-        var f = acts.face(r.command, name: r.name, asks: r.asks, mine: false, types: types)
+        var f = acts.face(r.command, name: r.name, asks: r.asks, mine: false, types: types, screens: screens)
         f.mark = r.changes ? "exclamationmark.triangle" : kept ? "star.fill" : nil
         f.menu = (kept ? [] : [TermDeed(name: L("Save to my commands…", "Lưu vào lệnh của tôi…"), icon: "star") { [weak self] in self?.onKeep(r) }]) + [.copy(r.text)]
         let card = TermCard(f, look)
