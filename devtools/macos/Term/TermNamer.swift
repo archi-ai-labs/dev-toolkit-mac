@@ -7,7 +7,7 @@ import AppKit
     static var ask: ((TermNamingMode, String, String) async -> String?)?
     /// Whether that one can be used now, and which model it is.
     static var look: (TermNamingMode) async -> TermNamingModel = { _ in TermNamingModel() }
-    /// How long the typing must have rested.
+    /// How long after the command was left. The group may still be typed then, which starts it again.
     static var rest = Duration.milliseconds(700)
     /// Each question that was answered is asked once. In memory only.
     private static var known: [String: String] = [:]
@@ -20,7 +20,8 @@ import AppKit
     init(_ mode: TermNamingMode = .saved()) { self.mode = mode }
 
     /// `open`: nothing was typed as the name, so a better one may still come. Someone who types their own is not asked for.
-    func command(_ text: String, group: String, among all: [TermCommand], closed: [String], open: Bool) {
+    /// `writing`: the keyboard is in the command. Half a command goes nowhere; a question that is under way for the same one stays.
+    func command(_ text: String, group: String, among all: [TermCommand], closed: [String], open: Bool, writing: Bool = false) {
         guard mode != .off else { return }
         let same = last.map { $0 == (text, group) } ?? false
         if !same || !open { stop() }
@@ -30,7 +31,7 @@ import AppKit
             asked = own.sure   // then there is nothing to ask
             set(own.list)
         }
-        guard mode.asks, open, !asked, wait == nil, let ask = Self.ask else { return }
+        guard mode.asks, open, !writing, !asked, wait == nil, let ask = Self.ask else { return }
         let own = names, mode = mode
         wait = Task { [weak self] in
             try? await Task.sleep(for: Self.rest)

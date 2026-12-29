@@ -209,6 +209,7 @@ final class TermCommandForm: TermForm {
     // MARK: The groups, under their field
 
     override func focused(_ f: TermField, _ on: Bool) {
+        if f === text, !on { draw() }   // the command is written: a model may be asked now
         guard f === group else { return }
         if on { typed = false; suggest() } else { list.shut() }
     }
@@ -252,7 +253,7 @@ final class TermCommandForm: TermForm {
     }
     override func draw() {
         let now = text.input.stringValue
-        called.namer.command(now, group: TermFolder.settled(group.input.stringValue, groups), among: all, closed: closed, open: called.isOpen)
+        called.namer.command(now, group: TermFolder.settled(group.input.stringValue, groups), among: all, closed: closed, open: called.isOpen, writing: text.input.isActive)
         let p = read().problem
         save.dimmed = p != nil
         if looked.text != now { looked = (now, TermSecret.isIn(now)) }

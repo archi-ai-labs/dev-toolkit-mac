@@ -191,6 +191,13 @@ import AppKit
     check(stands(f) == "Convert video" && chips(f).map(\.name) == ["Video to MP4", "MOV into MP4"], "its names come in: \(stands(f))")
     chips(f)[0].performClick(nil); check(chips(f).map(\.name) == ["Convert video", "MOV into MP4"], "taking one keeps the others"); f.go(); check(kept?.name == "Video to MP4", "and it is kept")
     f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); wait { stands(f) == "Convert video" }; check(asked.count == 1 && stands(f) == "Convert video", "the same is not asked twice")
+    // Not while the command is being typed: only once its field is left.
+    f = form(TermCommand()); let line = field(f, "Command"), n = asked.count; f.window!.makeFirstResponder(line)
+    line.currentEditor()!.string = "ffmpeg -i e.mov"; put(f, "Command", "ffmpeg -i e.mov"); f.window!.makeFirstResponder(line); rest(); rest()
+    check((line as! TermInput).isActive && asked.count == n && stands(f) == "ffmpeg e.mov", "while it is typed nobody is asked, the rules' name stands: \(stands(f))")
+    f.window!.makeFirstResponder(field(f, "Name")); wait { !answers.isEmpty }; check(asked.count == n + 1 && asked.last!.hasSuffix("ffmpeg -i e.mov =>"), "it is asked once the field is left")
+    f.window!.makeFirstResponder(line); rest(); f.window!.makeFirstResponder(field(f, "Name")); rest(); check(asked.count == n + 1, "back and away again, the same command: not asked twice")
+    answers.removeFirst().resume(returning: "Convert e"); wait { stands(f) == "Convert e" }; check(stands(f) == "Convert e", "and its answer still comes in")
     // A late answer.
     f = form(TermCommand(text: "ffmpeg -i b.mov b.mp4")); wait { !answers.isEmpty }; put(f, "Name", "Mine")
     answers.removeFirst().resume(returning: "Late"); rest(); check(field(f, "Name").stringValue == "Mine" && chips(f).isEmpty, "late: what was typed stands"); f.go(); check(kept?.name == "Mine", "and is kept")
