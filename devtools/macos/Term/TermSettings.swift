@@ -37,7 +37,7 @@ final class TermSettings: NSView {
         sizes = TermSwitch(TermKeep.megabyteSteps.map { "\($0) MB" }, look) { [weak self] i in self?.pick { $0.megabytes = TermKeep.megabyteSteps[i] } }
         list.addSubview(sizes)
         head(L("Suggested names", "Gợi ý tên"), "character.cursor.ibeam")
-        names = TermSwitch([L("Offline", "Offline"), "Haiku", L("On this Mac", "Model trên máy"), L("Off", "Tắt")], look) { [weak self] i in TermNamingMode.allCases[i].save(); self?.showNaming(); self?.lookUp() }
+        names = TermSwitch([L("Offline", "Offline"), "Haiku", L("On this Mac", "AI trên máy"), L("Off", "Tắt")], look) { [weak self] i in TermNamingMode.allCases[i].save(); self?.showNaming(); self?.lookUp() }
         list.addSubview(names)
         told.font = look.font(12); told.textColor = look.quiet; told.isSelectable = false; list.addSubview(told)
         note.font = look.font(12); note.textColor = look.quiet; note.isSelectable = false

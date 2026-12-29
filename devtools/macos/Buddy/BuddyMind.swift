@@ -240,7 +240,7 @@ enum BuddyChange: Equatable {
     /// What the button says.
     var title: String {
         switch self {
-        case .size(let s): L("Make the buddy \(s.name.lowercased())", "Đổi kích thước nhân vật thành \(s.name)")
+        case .size(let s): L("Make the buddy \(s.name.lowercased())", "Đổi kích thước thành \(s.name)")
         case .character(let c): L("Change the character to \(c.name)", "Đổi nhân vật thành \(c.name)")
         case .theme(let t): L("Change the look to \(t.name)", "Đổi giao diện thành \(t.name)")
         case .strip(let on): on ? L("Show the strip of numbers", "Bật dải số liệu") : L("Hide the strip of numbers", "Tắt dải số liệu")

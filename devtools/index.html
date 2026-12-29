@@ -1856,6 +1856,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .lab-more{color:var(--mute);font-size:13px}
 .lab-go .kt{flex:none}
 .lab-go .kfx{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:760px){.lab-go .kfx{white-space:normal}}
 .lab-ch{color:var(--mute);font-size:18px;line-height:1}
 .lab-go:hover .kt,.lab-more:hover{text-decoration:underline}
 .lab-go:focus-visible,.lab-more:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
@@ -10748,7 +10749,7 @@ function usagePaint(u) {
     ${insight ? `<p class="us-insight">${esc(insight)}</p>` : ''}
     <div class="us-kpis">
       ${kpi(L('Selections', 'Lần bôi đen'), nInt(sel.total), L(`${nInt(sel.decodable)} decodable · ${nInt(sel.translatable)} translatable`, `${nInt(sel.decodable)} giải mã được · ${nInt(sel.translatable)} dịch được`))}
-      ${kpi(L('Pill clicked', 'Nút giải mã được bấm'), b.shown ? US_PCT(b.clickRate) : '–', L(`of ${nInt(b.shown)} shown`, `trên ${nInt(b.shown)} lần hiện`))}
+      ${kpi(L('Pill clicked', 'Bấm nút giải mã'), b.shown ? US_PCT(b.clickRate) : '–', L(`of ${nInt(b.shown)} shown`, `trên ${nInt(b.shown)} lần hiện`))}
       ${kpi(L('Dev Buddy open, median', 'Mở Dev Buddy, trung vị'), p.opens ? usDur(p.dwellP50) : '–', L(`p90 ${usDur(p.dwellP90)} · ${nInt(p.opens)} opens`, `p90 ${usDur(p.dwellP90)} · ${nInt(p.opens)} lần`))}
       ${kpi(L('Shortcuts', 'Phím tắt'), nInt(h.translateDouble + h.clip), L(`⌃⇧T T ${nInt(h.translateDouble)} · ⌘⇧V ${nInt(h.clip)}`, `⌃⇧T T ${nInt(h.translateDouble)} · ⌘⇧V ${nInt(h.clip)}`))}
       ${kpi(L('Vault uses', 'Lần dùng Két'), nInt(v.uses), v.uses ? L(`median ${usDur(v.p50)}`, `trung vị ${usDur(v.p50)}`) : '')}
