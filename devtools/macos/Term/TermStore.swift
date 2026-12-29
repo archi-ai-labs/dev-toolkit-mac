@@ -173,7 +173,6 @@ final class TermStore {
     func visited(_ place: String) { if file.recent.first != place { try? change { f in f.recent = Array(([place] + f.recent.filter { $0 != place }).prefix(8)) } } }
     func remove(server id: String) throws { try change { $0.servers.removeAll { $0.id == id } } }
     func remove(command id: String) throws { try change { $0.commands.removeAll { $0.id == id } } }
-    func add(folder name: String) throws { try change { $0.folders = ($0.folders ?? []) + [name] } }
     /// Its commands go with it.
     func rename(folder old: String, to new: String) throws {
         try change { f in

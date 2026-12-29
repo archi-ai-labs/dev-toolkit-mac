@@ -8,7 +8,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     var onRun: (TermCommand) -> Void = { _ in }, onPaste: (TermCommand) -> Void = { _ in }
     /// Where there is no terminal. `ready`: it is not one of the person's own.
     var onKeep: (_ c: TermCommand, _ ready: Bool) -> Void = { _, _ in }
-    var onAdd: () -> Void = {}, onFolder: () -> Void = {}, onShut: () -> Void = {}
+    var onAdd: () -> Void = {}, onShut: () -> Void = {}
     let deck: TermDeck, past: TermPast, library: TermDeck, settings: TermSettings
     /// It lies over the terminal and has a shadow; otherwise it stands beside it.
     var floats = false { didSet { layer?.shadowOpacity = floats ? (look.dark ? 0.5 : 0.22) : 0 } }
@@ -16,7 +16,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
     private var way = TermAsideWay(home: TermAside.home())
     let look: FormLook
     private let filter = NSTextField(), box: FormBox, line = NSView()
-    private var tabs: [(TermAside, FormButton)] = [], add: FormButton!, folder: FormButton!, seek: FormButton!, sort: FormButton!, more: FormButton!, away: FormButton!, scope: TermSwitch!
+    private var tabs: [(TermAside, FormButton)] = [], add: FormButton!, seek: FormButton!, sort: FormButton!, more: FormButton!, away: FormButton!, scope: TermSwitch!
     private var seeking = false
     /// There is a terminal for a command to be typed into.
     private var types = true
@@ -48,10 +48,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
             if p == .settings { b.toolTip = p.name + "  " + TermKeys.label(.settings) }
             return (p, b)
         }
-        add = FormButton(L("Command", "Lệnh mới"), .plain, look, icon: "plus") { [weak self] in self?.onAdd() }
-        add.setAccessibilityLabel(L("New command", "Lệnh mới")); add.toolTip = L("New command", "Lệnh mới")
-        folder = FormButton(L("Group", "Nhóm mới"), .plain, look, icon: "folder.badge.plus") { [weak self] in self?.onFolder() }
-        folder.setAccessibilityLabel(L("New group", "Nhóm mới")); folder.toolTip = L("New group of commands", "Nhóm lệnh mới")
+        add = FormButton(L("New command", "Lệnh mới"), .plain, look, icon: "plus") { [weak self] in self?.onAdd() }
         seek = tool("magnifyingglass", L("Search", "Tìm")) { [weak self] in self?.search(true) }
         away = tool("xmark", L("Stop searching", "Thôi tìm")) { [weak self] in self?.search(false) }
         sort = tool("arrow.up.arrow.down", L("Sort", "Sắp xếp")) { [weak self] in self?.openSort() }
@@ -66,7 +63,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         deck.acts = acts(ready: false); library.acts = acts(ready: true); past.acts = acts(ready: true)
         deck.onLibrary = { [weak self] in self?.showLibrary($0); self?.focus() }
         setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel(L("Commands, history, library and settings", "Lệnh, lịch sử, thư viện và cài đặt"))
-        for v in tabs.map(\.1) + [line, add, folder, scope, seek, sort, more, box, away, deck, past, library, settings] as [NSView] { addSubview(v) }
+        for v in tabs.map(\.1) + [line, add, scope, seek, sort, more, box, away, deck, past, library, settings] as [NSView] { addSubview(v) }
         says()
         dress()
     }
@@ -145,7 +142,7 @@ final class TermPanel: NSView, NSTextFieldDelegate {
             b.setAccessibilityLabel(p.name); b.setAccessibilityValue(on ? 1 : 0); b.needsDisplay = true
             view(p).isHidden = !on
         }
-        add.isHidden = page != .commands; sort.isHidden = add.isHidden; folder.isHidden = add.isHidden
+        add.isHidden = page != .commands; sort.isHidden = add.isHidden
         more.isHidden = page != .history || seeking; scope.isHidden = more.isHidden || !types
         seek.isHidden = asks || page == .settings; box.isHidden = !asks; away.isHidden = !seeking
         live()
@@ -221,12 +218,9 @@ final class TermPanel: NSView, NSTextFieldDelegate {
             x += wide + 4
         }
         line.frame = NSRect(x: 0, y: 47, width: w, height: 1)
-        // At the commands the field comes under the buttons: how to add one or make a group is always there to see.
+        // At the commands the field comes under the button: how to add one is always there to see.
         let y: CGFloat = 58, under: CGFloat = seeking && page == .commands ? 40 : 0
-        // The two of them side by side; in a narrow panel they give up some of the room round their names.
-        let two = [add.intrinsicContentSize.width, folder.intrinsicContentSize.width + 10], less = max(0, two[0] + two[1] + 6 - (w - m - 58 - 6 - m)) / 2
-        add.frame = NSRect(x: m, y: y, width: (two[0] - less).rounded(.down), height: 30)
-        folder.frame = NSRect(x: add.frame.maxX + 6, y: y, width: (two[1] - less).rounded(.down), height: 30)
+        add.frame = NSRect(x: m, y: y, width: add.intrinsicContentSize.width + 10, height: 30)
         for b in [sort, more] as [FormButton] { b.frame = NSRect(x: w - m - 28, y: y + 1, width: 28, height: 28) }
         seek.frame = NSRect(x: w - m - 58, y: y + 1, width: 28, height: 28)
         scope.frame = NSRect(x: m, y: y, width: max(0, w - m * 2 - 66), height: 30)

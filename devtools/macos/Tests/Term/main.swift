@@ -274,7 +274,7 @@ do {
     try Data(#"{"version":1,"servers":[],"groups":[],"recent":[],"commands":[{"id":"a","name":"","text":"ls","group":"Tệp","runs":true},{"id":"b","name":"","text":"df","group":" Đĩa","runs":false},{"id":"c","name":"","text":"w","group":"","runs":false}]}"#.utf8).write(to: file)
     let st = TermStore(folder: home)
     check(Set(st.folders) == ["Tệp", " Đĩa"] && !st.isLocked, "groups of an earlier file: \(st.folders)")
-    try st.add(folder: "Trống"); try st.remove(command: "a")
+    try st.put(TermCommand(id: "e", text: "id", group: "Trống")); try st.remove(command: "e"); try st.remove(command: "a")
     var again = TermStore(folder: home)
     check(Set(again.folders) == ["Tệp", " Đĩa", "Trống"] && !again.isLocked, "an empty group stays, also when its last command went")
     try again.put(TermCommand(id: "d", text: "du", group: "Mới"))

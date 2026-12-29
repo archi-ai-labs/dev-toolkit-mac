@@ -496,17 +496,17 @@ final class TermChoice: NSButton {
     }
 }
 
-/// The name of a group of commands: a new one, or another one for it.
+/// Another name for a group of commands.
 final class TermFolderSheet: TermSheet {
-    private let name = NSTextField(), old: String?, groups: [String], keep: (String) -> String?
+    private let name = NSTextField(), old: String, groups: [String], keep: (String) -> String?
     private var pressed = false
 
-    init(_ look: FormLook, _ old: String?, groups: [String], keep: @escaping (String) -> String?) {
+    init(_ look: FormLook, _ old: String, groups: [String], keep: @escaping (String) -> String?) {
         self.old = old; self.groups = groups; self.keep = keep
-        super.init(look, old == nil ? L("New group", "Nhóm mới") : L("Rename group", "Đổi tên nhóm"))
-        let box = dress(name, old ?? "", example: L("e.g. Docker", "VD: Docker"), code: false, says: L("Group name", "Tên nhóm"))
-        lay(lead: old == nil ? L("Keeps commands together. Commands can be added to it later.", "Để gom các lệnh cùng loại. Có thể thêm lệnh vào sau.") : L("Its commands stay in it.", "Các lệnh trong nhóm vẫn giữ nguyên."),
-            [(field(L("Name *", "Tên nhóm *"), box), 8, true)], action: old == nil ? L("Create", "Tạo nhóm") : L("Save", "Lưu"))
+        super.init(look, L("Rename group", "Đổi tên nhóm"))
+        let box = dress(name, old, example: L("e.g. Docker", "VD: Docker"), code: false, says: L("Group name", "Tên nhóm"))
+        lay(lead: L("Its commands stay in it.", "Các lệnh trong nhóm vẫn giữ nguyên."),
+            [(field(L("Name *", "Tên nhóm *"), box), 8, true)], action: L("Save", "Lưu"))
         draw()
     }
     override func focusFirst() { _ = makeFirstResponder(name) }

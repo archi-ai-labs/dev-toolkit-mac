@@ -162,7 +162,6 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         start.onRemoveServer = { [weak self] in self?.remove(server: $0) }
         start.onServerWith = { [weak self] in self?.edit(server: TermServer(key: $0), new: true) }
         start.onAddCommand = { [weak self] in self?.edit(command: nil) }
-        start.onFolder = { [weak self] in self?.edit(folder: nil) }
         start.deck.acts.keep = { [weak self] in self?.edit(command: $0) }
         start.onLibrary = { [weak self] in self?.showLibrary($0) }
         for d in [start.deck, aside.deck, aside.library] {
@@ -170,7 +169,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             d.onEdit = { [weak self] in self?.edit(command: $0) }
             d.onRemove = { [weak self] in self?.remove(command: $0) }
             d.onAdd = { [weak self] in self?.edit(command: TermCommand(group: $0), new: true) }
-            d.onRename = { [weak self] in self?.edit(folder: $0) }
+            d.onRename = { [weak self] in self?.rename(folder: $0) }
             d.onUngroup = { [weak self] in self?.remove(folder: $0) }
         }
         start.onRemoveGroup = { [weak self] in self?.remove(group: $0) }
@@ -188,7 +187,6 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         aside.onRun = { [weak self] in self?.use($0, runs: true) }
         aside.onPaste = { [weak self] in self?.use($0) }
         aside.onKeep = { [weak self] c, ready in self?.edit(command: c, new: ready) }
-        aside.onFolder = { [weak self] in self?.edit(folder: nil) }
         aside.settings.onTheme = { [weak self] in if $0 != TermTheme.saved { TermTheme.saved = $0; self?.build() } }
         aside.settings.onKeep = { [weak self] in self?.keep($0) }
         aside.settings.onKeys = { [weak self] in self?.showKeys() }
@@ -921,14 +919,14 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     private func remove(server s: TermServer) {
         removing(s.name, L("The server itself and the key file are not touched.", "Server và file key vẫn còn nguyên.")) { try self.store.remove(server: s.id) }
     }
-    /// Nil: a new one.
-    private func edit(folder old: String?) {
+    /// A new one is made by naming it in the form of a command.
+    private func rename(folder old: String) {
         guard attachedSheet == nil else { return }
         present(TermFolderSheet(look, old, groups: store.folders) { [weak self] name in
             guard let self else { return nil }
             var folds = TermFolds.saved()
-            if let old { folds.rename("commands/" + old, to: "commands/" + name) } else { folds.forget("commands/" + name) }
-            let wrong = self.saving { if let old { try self.store.rename(folder: old, to: name) } else { try self.store.add(folder: name) }; folds.save() }
+            folds.rename("commands/" + old, to: "commands/" + name)
+            let wrong = self.saving { try self.store.rename(folder: old, to: name); folds.save() }
             if wrong == nil { for d in [self.start.deck, self.aside.deck] { d.reveal(folder: name) } }
             return wrong
         })
