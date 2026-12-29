@@ -5373,7 +5373,7 @@ function healthPaint(x) {
 
   // Footer: readings, the agent, missing tools, limits.
   const hints = [];
-  $('#hlFoot').innerHTML = `<span>${L(`${x.readings24h} readings/24 h`, `${x.readings24h} bản đo/24 giờ`)} · ${x.agent
+  $('#hlFoot').innerHTML = `<span>${L(`${x.readings24h} readings/24 h`, `${x.readings24h} lần đo/24 giờ`)} · ${x.agent
     ? L(`every ${t.intervalMinutes} min`, `mỗi ${t.intervalMinutes} phút`) : `<b>${L('auto off', 'chưa tự đo')}</b>`}</span>${hints.map(h => `<span>· ${h}</span>`).join('')}<span class="sp"></span>`
     + (x.agent ? '' : `<button type="button" class="btn sm" id="hlInstall">${L('Turn on', 'Bật tự đo')}</button>`);
 }
@@ -5744,7 +5744,7 @@ function healthCharts(x) {
       const row = byDay[slots[i]], v = row?.[c.key];
       off(); svg.querySelector(`.hov[data-i="${i}"]`)?.classList.add('on');
       tip = document.createElement('div'); tip.className = 'hl-tip';
-      tip.textContent = `${label(slots[i])}: ${v != null ? c.fmt(v) : L('no reading', 'chưa đo')}${row ? ` · ${row.n} ${L(plural(row.n, 'reading'), 'bản đo')}` : ''}`;
+      tip.textContent = `${label(slots[i])}: ${v != null ? c.fmt(v) : L('no reading', 'chưa đo')}${row ? ` · ${row.n} ${L(plural(row.n, 'reading'), 'lần đo')}` : ''}`;
       const fr = fig.getBoundingClientRect();
       tip.style.left = `${Math.min(Math.max(e.clientX - fr.left, 60), fr.width - 60)}px`; tip.style.top = `${r.top - fr.top - 4}px`;
       fig.appendChild(tip);
@@ -12159,7 +12159,7 @@ function homeBuild() {
       + ((w.go || w.open) && !homeEdit ? `<button type="button" class="hm-h" ${w.open ? `data-cn-open="${id}" aria-haspopup="dialog"` : `data-hm-go="${w.go}"${w.card ? ` data-hm-card="${w.card}"` : ''}`}>${head}</button>` : `<div class="hm-h">${head}</div>`)
       + `<div class="hm-b"${homeEdit ? ' inert' : ''}></div>`
       + (homeEdit ? `<div class="hm-act">${act('prev', '←', L('Move earlier', 'Dời lên trước'), !i)}${act('next', '→', L('Move later', 'Dời ra sau'), i === shown.length - 1)}`
-        + (w.sizes.length > 1 ? `<button type="button" data-hm-act="size" class="sz" aria-label="${esc(L(`Size of ${name}: ${HOME_SIZE[size]()}. Change to ${HOME_SIZE[next]()}`, `Cỡ ô ${name}: ${HOME_SIZE[size]()}. Đổi sang ${HOME_SIZE[next]()}`))}">${esc(HOME_SIZE[size]())}</button>` : '')
+        + (w.sizes.length > 1 ? `<button type="button" data-hm-act="size" class="sz" aria-label="${esc(L(`Size of ${name}: ${HOME_SIZE[size]()}. Change to ${HOME_SIZE[next]()}`, `Kích thước ô ${name}: ${HOME_SIZE[size]()}. Đổi sang ${HOME_SIZE[next]()}`))}">${esc(HOME_SIZE[size]())}</button>` : '')
         + act('off', hmIcon('i-x'), L('Remove', 'Bỏ ô')) + '</div>' : '') + '</section>' }).join('')
     || `<p class="hm-empty">${esc(L('No tiles yet. Press Customize to add some.', 'Chưa có ô nào. Bấm Tuỳ chỉnh để thêm.'))}</p>`;
   const rest = Object.keys(HOME).filter(id => HOME[id].here() && !homeTiles.some(t => t[0] === id));

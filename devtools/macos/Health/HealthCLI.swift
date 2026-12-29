@@ -156,7 +156,7 @@ enum HealthCLI {
         }
         let d = HealthRules.derive(store.samples(since: now - 31 * HealthRules.day))
         print(L("Mac Health · \(days)-day report · \(h.count) readings since \(time(h[0].ts))\n", "Mac Health · báo cáo \(days) ngày · \(h.count) lần đo từ \(time(h[0].ts))\n"))
-        print(L("Day         Swap max  Swap-out   SSD write SSD wear Batt  Readings", "Ngày        Swap max  Swap-out   SSD ghi   Mòn SSD  Pin   Bản đo"))
+        print(L("Day         Swap max  Swap-out   SSD write SSD wear Batt  Readings", "Ngày        Swap max  Swap-out   SSD ghi   Mòn SSD  Pin   Lần đo"))
         for x in HealthRules.daily(h) {
             print("\(x.day)  \(pad(HealthRules.gbText(x.swapUsedMaxGB), 9)) \(pad(HealthRules.gbText(x.swapOutGB), 10)) "
                   + "\(pad(x.ssdWrittenGB.map(HealthRules.gbText) ?? "–", 9)) \(pad(x.percentUsed.map { "\($0)%" } ?? "–", 8)) "
