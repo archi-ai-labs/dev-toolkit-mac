@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 // Files over SFTP, against macOS's own sftp-server on this Mac (no network), and against made-up answers.
 
 var failures = 0, checks = 0
@@ -102,6 +103,11 @@ do {
     func say(_ s: String) -> TermLaunch { TermLaunch(path: "/bin/sh", arguments: ["sh", "-c", s], environment: [:]) }
     if case .gone(let w)? = trouble({ _ = try connect(say("echo 'Host key verification failed.' >&2; exit 255")) }) { check(w == "Host key verification failed.", "why: \(w)") } else { check(false, "a refusal") }
     check(trouble { _ = try connect(TermLaunch(path: "/nowhere", arguments: ["x"], environment: [:])) } == .gone(""), "no ssh")
+    // The steps are told apart from the last words, which are ssh's own.
+    let lines = Mutex<[TermConnect]>([]), refused = SftpLink(SftpLink.launch(.server("quick-fail-refused.example"), ssh: CommandLine.arguments[1])!)
+    refused.onStep = { c in lines.withLock { $0.append(c) } }
+    check(trouble { try refused.open() } == .gone("ssh: connect to host quick-fail-refused.example port 22: Connection refused"), "only its last words")
+    check(lines.withLock { $0.map(\.step) }.last == .reach && lines.withLock { $0.first?.step } == .unknown, "the steps: \(lines.withLock { $0.map(\.step) })")
     let noisy = try connect(say("echo 'Welcome back'; exec /usr/libexec/sftp-server")); check(try !noisy.list(there).isEmpty, "a login file that prints"); noisy.stop()
 }
 

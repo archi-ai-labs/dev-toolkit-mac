@@ -6,6 +6,13 @@ struct TermLaunch: Equatable {
     var path: String, arguments: [String]
     var environment: [String: String]
     var folder = NSHomeDirectory()
+    /// `ssh` and what follows it, when that is what is started.
+    private var ssh: [String]?
+    var isServer: Bool { ssh != nil }
+
+    init(path: String, arguments: [String], environment: [String: String], folder: String = NSHomeDirectory()) {
+        self.path = path; self.arguments = arguments; self.environment = environment; self.folder = folder
+    }
 
     /// The person's own login shell, started as Terminal starts it.
     static func shell() -> TermLaunch {
@@ -23,10 +30,19 @@ struct TermLaunch: Equatable {
 
     static func server(words: [String], ssh: String) -> TermLaunch {
         let path = loginShell, name = (path as NSString).lastPathComponent
-        guard ["zsh", "bash", "fish", "sh"].contains(name) else {
-            return TermLaunch(path: ssh, arguments: ["ssh"] + words, environment: environment())
-        }
-        return TermLaunch(path: path, arguments: [name, "-l", "-c", "exec " + ([ssh] + words).map(LogCommand.quote).joined(separator: " ")], environment: environment())
+        var l: TermLaunch
+        if ["zsh", "bash", "fish", "sh"].contains(name) {
+            l = TermLaunch(path: path, arguments: [name, "-l", "-c", "exec " + ([ssh] + words).map(LogCommand.quote).joined(separator: " ")], environment: environment())
+        } else { l = TermLaunch(path: ssh, arguments: ["ssh"] + words, environment: environment()) }
+        l.ssh = [ssh] + words
+        return l
+    }
+    /// The same connection, with ssh telling how it comes along: into that file with all else it logs, or where it always writes.
+    func traced(to log: String?) -> TermLaunch {
+        guard let ssh else { return self }
+        var l = Self.server(words: (log.map { ["-E", $0] } ?? []) + ["-o", TermTraceReader.asks] + ssh.dropFirst(), ssh: ssh[0])
+        l.environment = environment; l.folder = folder
+        return l
     }
 
     static var loginShell: String {

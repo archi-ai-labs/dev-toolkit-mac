@@ -74,10 +74,10 @@ check(!TermSession(.local, TermLaunch(path: "/nowhere/x", arguments: ["x"], envi
 let fake = NSTemporaryDirectory() + "fake-ssh-\(getpid())"
 try! "#!/bin/sh\necho \"args: $*\"; tty\n".write(toFile: fake, atomically: true, encoding: .utf8); chmod(fake, 0o755)
 s = TermSession(.server("demo-web"), TermLaunch.server("demo-web", ssh: fake)!); s.start()
-check(until(10) { s.ended != nil } && s.all.contains("args: -- demo-web") && s.all.contains("/dev/ttys"), "ssh: \(s.all)")
+check(until(10) { s.ended != nil } && s.all.contains("args: -E ") && s.all.contains(" -o LogVerbose=ssh.c") && s.all.contains(" -- demo-web") && s.all.contains("/dev/ttys"), "ssh: \(s.all)")
 let own = TermServer(name: "Demo", address: "demo.example", user: "me", port: "2222", key: "/tmp/a key")
 s = TermSession(.saved(own), TermLaunch.server(own, ssh: fake)!); s.start()
-check(until(10) { s.ended != nil } && s.all.contains("args: -p 2222 -i /tmp/a key -o IdentitiesOnly=yes -- me@demo.example"), "a saved server: \(s.all)")
+check(until(10) { s.ended != nil } && s.all.contains(" -p 2222 -i /tmp/a key -o IdentitiesOnly=yes -- me@demo.example"), "a saved server: \(s.all)")
 try? FileManager.default.removeItem(atPath: fake)
 
 // What the tabs cost: a program that keeps one core busy, found by the device it sits on.
@@ -133,6 +133,73 @@ for (name, launch) in [("bash", "exec bash --norc --noprofile -i"), ("zsh", "exe
     check(!ran.contains { $0.contains("hunter2") || $0.contains("quiet") || $0.contains("sleep") } && !ran.isEmpty, "\(name), nothing it should not have: \(ran)")
     type("exit\r"); check(until(5) { s.ended != nil }, "\(name) ends"); s.close()
     check(ran.last == "exit" && ran.dropLast().last != "exit", "\(name), once each: \(ran)")
+}
+
+// Connections on their way, with a program that says what ssh says (fake-ssh.sh) and goes nowhere.
+do {
+    let ssh = CommandLine.arguments[1]
+    var changes: [ObjectIdentifier: [TermConnect?]] = [:]
+    func dial(_ host: String) -> TermSession {
+        let s = TermSession(.server(host), TermLaunch.server(host, ssh: ssh)!)
+        s.onChange = { [weak s] in if let s { changes[ObjectIdentifier(s), default: []].append(s.connect) } }
+        check(s.start() && s.isConnecting && s.connect?.step == .unknown, "\(host) begins at once")
+        return s
+    }
+    func pipes() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? []).filter { $0.hasPrefix("devbuddy-ssh-") } }
+    let before = Set(pipes())
+
+    // Each stops where it stops, and not one waits for another.
+    let slow: [(String, TermStep)] = [("slow-address", .address), ("slow-reach", .reach), ("slow-answer", .answer), ("slow-sign", .sign), ("slow-shell", .shell), ("slow-strange", .unknown)]
+    let on = slow.map { (dial("quick-\($0.0).example"), $0.1) }, renamed = dial("quick-slow-renamed.example")
+    check(until { on.allSatisfy { $0.0.connect?.step == $0.1 && $0.0.connect?.log.isEmpty == false } }, "steps: \(on.map { $0.0.connect?.step.rawValue ?? -1 })")
+    check(until { renamed.connect?.log.last == "Words that nobody knows" } && renamed.connect?.step == .unknown, "new words: no step rather than a wrong one")
+    check((on.map(\.0) + [renamed]).allSatisfy { !$0.hasSpoken && $0.connect?.spoke == false && $0.all.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }, "nothing on the screens")
+    check(until { Set(pipes()).subtracting(before).isEmpty }, "the pipes have no name once ssh has them: \(pipes())")
+
+    // What is typed meanwhile comes back from the terminal, and is not taken for the server's words.
+    let typed = on[1].0; typed.send("uptime\r"); _ = until(0.3) { false }
+    check(typed.isConnecting && typed.connect?.spoke == false && typed.all.contains("uptime"), "typing ahead: \(typed.all)")
+    // Cancelled, and tried again; tried again while on its way; closed.
+    typed.stop(); check(until { typed.ended != nil } && typed.connect?.end == .stopped && !typed.isConnecting, "cancelled: \(String(describing: typed.connect))")
+    check(typed.again() && typed.isConnecting && until { typed.connect?.step == .reach }, "again")
+    let one = typed.pty!.pid, began = typed.connect!.began
+    check(typed.again() && typed.pty!.pid != one && typed.connect!.began > began && until { kill(one, 0) != 0 && typed.connect?.step == .reach } && typed.ended == nil, "again while on its way: the first one is gone")
+    let last = typed.pty!.pid; typed.close(); check(until { kill(last, 0) != 0 }, "closed on its way")
+    let ctrl = on[0].0; ctrl.send([3]); check(until { ctrl.ended != nil } && ctrl.connect?.end == .stopped, "Ctrl-C is a cancel: \(String(describing: ctrl.connect))")
+    (on.map(\.0) + [renamed]).forEach { $0.close() }
+
+    // It works: nothing is left of the way, on the screen or in memory.
+    let fine = dial("quick-fine.example")
+    check(until { fine.connect == nil } && until { fine.all.contains("demo$") }, "a shell: \(fine.all)")
+    check(!fine.all.contains("debug") && !fine.all.contains("Authenticated") && fine.all.hasPrefix("Welcome to"), "a clean screen: \(fine.all)")
+    fine.send("exit 3\r"); check(until { fine.ended == 3 } && fine.connect == nil && fine.again() && fine.isConnecting && fine.hasSpoken, "ended as ever, and begins again the same way"); fine.close()
+
+    // It does not.
+    let fails: [(String, TermFault, Bool)] = [("address", .address, false), ("silent", .silent, false), ("refused", .refused, false), ("closed", .closed, false), ("denied", .denied, false), ("changed", .keyChanged, true), ("between", .between, true)]
+    for (s, f, spoke) in fails.map({ (dial("quick-fail-\($0.0).example"), $0.1, $0.2) }) {
+        check(until { s.ended != nil } && s.ended == 255 && s.connect?.end == .failed(f) && s.hasSpoken == spoke, "\(s.kind.id): \(String(describing: s.connect)) \(s.hasSpoken)")
+        check(s.connect!.line.isEmpty == false && s.all.contains(s.connect!.line) && !s.all.contains("(bin="), "ssh's own line, on the screen too: \(s.all)")
+    }
+
+    // It asks. The question is there to be read at once, and answered.
+    let key = dial("quick-ask-key.example")
+    check(until { key.connect?.spoke == true && key.all.contains("(yes/no/[fingerprint])?") } && key.connect?.step == .key && key.isConnecting, "a new key: \(key.all)")
+    key.send("yes\r"); check(until { key.connect == nil } && until { key.all.contains("demo$") } && key.all.contains("Warning: Permanently added"), "accepted: \(key.all)"); key.close()
+    let no = dial("quick-ask-key.example"); _ = until { no.connect?.spoke == true }; no.send("no\r"); check(until { no.ended != nil } && no.connect?.end == .failed(.keyRefused), "not accepted"); no.close()
+    let word = dial("quick-ask-password.example")
+    check(until { word.connect?.spoke == true && word.all.contains("password:") }, "a password")
+    word.send("wrong\r"); check(until { word.all.contains("Permission denied, please try again.\ndemo@quick-ask-password.example's password:") }, "the refusal stands above the next question: \(word.all)")
+    word.send("demo\r"); check(until { word.connect == nil && word.all.contains("demo$") } && !word.all.contains("wrong"), "in: \(word.all)"); word.close()
+    let banner = dial("banner.example"); check(until { banner.connect?.spoke == true } && banner.isConnecting && banner.all.contains("Only for people"), "a banner is read, and it goes on"); check(until { banner.connect == nil }, "to the shell"); banner.close()
+
+    // A program that knows nothing of all this, and a file that prints before it.
+    func strange(_ body: String) -> TermSession { let p = NSTemporaryDirectory() + "strange-\(UUID().uuidString)"; try! ("#!/bin/sh\n" + body).write(toFile: p, atomically: true, encoding: .utf8); chmod(p, 0o755); let s = TermSession(.server("x"), TermLaunch.server("x", ssh: p)!); s.start(); return s }
+    let other = strange("printf 'password: '; read a; echo \"[$a]\"; exit 4"); check(until(4) { other.connect == nil } && other.hasSpoken, "seen soon all the same"); other.send("a\r"); check(until { other.ended == 4 } && other.all.contains("[a]"), "and answered")
+    check(until { Set(pipes()).subtracting(before).isEmpty }, "no pipe is left: \(pipes())")
+    for f in (try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? [] where f.hasPrefix("strange-") { try? FileManager.default.removeItem(atPath: NSTemporaryDirectory() + f) }
+
+    // How the times of it look: nothing is told twice.
+    check(changes.values.allSatisfy { l in zip(l, l.dropFirst()).allSatisfy { $0 != $1 || $0 == nil } }, "told once each")
 }
 
 print(failures == 0 ? "OK — \(checks) terminal process checks passed" : "\(failures)/\(checks) terminal process checks FAILED")

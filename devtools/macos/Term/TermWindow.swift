@@ -258,8 +258,10 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func pane(_ s: TermSession) -> TermPane {
         let p = TermPane(s, look, TermTheme.saved.terminal(look), fontSize: fontSize)
-        p.onAgain = { [weak self, weak s] in guard let self, let s else { return }; self.alone { if s.start() { self.tabs.first { $0.panes.contains { $0 === s } }?.together = false } else { NSSound.beep() } }; self.refresh(); self.focus(on: s) }
+        p.onAgain = { [weak self, weak s] in guard let self, let s else { return }; self.alone { if s.again() { self.tabs.first { $0.panes.contains { $0 === s } }?.together = false } else { NSSound.beep() } }; self.refresh(); self.focus(on: s) }
         p.onClose = { [weak self, weak s] in if let s { self?.closeScreen(s) } }
+        p.onStop = { [weak self, weak s] in if let s { s.stop(); self?.focus(on: s) } }
+        p.onEdit = { [weak self, weak s] in if case .saved(let old)? = s?.kind { self?.edit(server: old) } }
         p.onBig = { [weak self, weak s] in if let s { self?.toggleBig(s) } }
         p.onApart = { [weak self, weak s] in if let s { self?.apart(s) } }
         p.onDrag = { [weak self, weak s] e in if let s { self?.drag(.screen(s), e) } }
@@ -281,10 +283,11 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func refresh() {
         let names = tabs.map(Self.name)
         strip.show(zip(tabs, names).map { t, n in
-            TermStrip.Tab(id: ObjectIdentifier(t), name: n, icon: Self.icon(t), ended: !t.panes.isEmpty && t.panes.allSatisfy { $0.ended != nil }, alone: t.panes.count < 2)
+            TermStrip.Tab(id: ObjectIdentifier(t), name: n, icon: Self.icon(t), ended: !t.panes.isEmpty && t.panes.allSatisfy { $0.ended != nil }, busy: t.panes.contains(where: \.isConnecting), alone: t.panes.count < 2)
         }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.reach : nil, side: (space?.panes.count ?? 0) > 1)
         title = names.indices.contains(at) ? names[at] : L("Terminal", "Terminal")
-        side.show(shelf: space?.body == .start ? start.shelf : nil, counts: start.counts, screens: space?.panes.map { (Self.name($0), $0.ended != nil) } ?? [], front: space?.focus ?? 0)
+        side.show(shelf: space?.body == .start ? start.shelf : nil, counts: start.counts, screens: space?.panes.map { (Self.name($0), $0.ended != nil, $0.isConnecting) } ?? [], front: space?.focus ?? 0)
+        start.connecting = Set(sessions.filter(\.isConnecting).map(\.kind.id))
         aside.checkGuest()
         guard let s = space else { return }
         root.onServer = s.current?.kind.server != nil

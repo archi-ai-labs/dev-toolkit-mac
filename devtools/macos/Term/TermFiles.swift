@@ -199,6 +199,7 @@ final class FileCopy {
 /// One connection and the queue it is used from. It is made when it is first needed, and again after it was lost.
 final class SftpLine {
     let queue: DispatchQueue
+    var onStep: ((TermConnect) -> Void)?
     private let launch: TermLaunch, held = Mutex<SftpLink?>(nil), closed = Atomic<Bool>(false)
     init(_ launch: TermLaunch, _ name: String) { self.launch = launch; queue = DispatchQueue(label: name, qos: .userInitiated) }
 
@@ -207,7 +208,7 @@ final class SftpLine {
         if closed.load(ordering: .acquiring) { throw FileTrouble.stopped }
         let l: SftpLink
         if let old = held.withLock({ $0 }), !old.isDead { l = old } else {
-            l = SftpLink(launch)
+            l = SftpLink(launch); l.onStep = onStep
             held.withLock { $0 = l }   // first, so that it can be stopped while it still connects
             do { try l.open() } catch { drop(); throw error }
         }

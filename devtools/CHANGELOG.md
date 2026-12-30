@@ -9,6 +9,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **The terminal says how a connection comes along.** No more black screen while a server has not answered: its name, the step in plain
+  words (finding the address, reaching the server, checking its key, signing in, opening the shell) and the seconds. After 8 seconds it
+  says what is probably wrong, with Try again and Cancel. When it fails: why, in one sentence, ssh's own line, Try again and Edit server.
+  All that ssh said is one click away. It goes the moment there is something to read or answer, such as a new key or a password. The tab,
+  the server's card and each screen of a group turn a small wheel meanwhile, and the page of files tells the same steps. How ssh connects
+  and signs in is unchanged, no time limit was added, and what it tells is kept in memory only.
+
 ## [1.37.0] — 2026-12-30
 
 ### Added

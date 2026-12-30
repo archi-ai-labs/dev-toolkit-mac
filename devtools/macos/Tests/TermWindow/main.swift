@@ -471,6 +471,41 @@ import AppKit
     last.close(); wait { last.busyWith == nil }; w.start.onAddCommand(); settle(); quitKey(); check(ear.heard == 0 && w.tabs.isEmpty, "nothing to lose, an empty form: the window shuts, the app does not hear of it")
     app.mainMenu = had0
 
+    // While a server has not answered, its screen says so; the question it asks is never covered.
+    TermWindow.ssh = CommandLine.arguments[1]
+    let far = ["quick-fine", "quick-slow-reach", "quick-fail-refused"].map { TermSession.Kind.saved(TermServer(id: $0, name: $0, address: $0 + ".example")) }
+    let c = TermWindow(); c.newPage(); c.open(far); c.contentView!.layoutSubtreeIfNeeded()
+    let ps = c.stage.panes
+    func labels(_ v: NSView) -> [String] { all(v, NSTextField.self).filter { !$0.isHidden && !$0.stringValue.isEmpty }.map(\.stringValue) }
+    func buttons(_ v: NSView) -> [FormButton] { all(v, FormButton.self).filter { !$0.isHidden && !$0.frame.isEmpty } }
+    check(ps.count == 3 && ps.allSatisfy { !$0.wait.isHidden } && c.strip.busyTabs == [true], "all three say so from the first moment")
+    wait { ps[0].wait.isHidden && ps[1].session.connect?.step == .reach && ps[2].session.ended != nil }; c.contentView!.layoutSubtreeIfNeeded()
+    check(ps[0].wait.isHidden && ps[0].session.connect == nil && !ps[1].wait.isHidden && !ps[2].wait.isHidden, "a slow one holds up nobody")
+    check(labels(ps[1].wait).contains("Reaching the server") && buttons(ps[1].wait).allSatisfy { $0.title == "Show details" }, "the step: \(labels(ps[1].wait))")
+    ps[1].wait.clock = { ProcessInfo.processInfo.systemUptime + 9 }; c.refresh(); ps[1].layoutSubtreeIfNeeded(); ps[1].wait.layoutSubtreeIfNeeded()
+    check(labels(ps[1].wait).contains { $0.contains("VPN") } && Set(buttons(ps[1].wait).map(\.title)).isSuperset(of: ["Cancel", "Try again"]), "slow: \(labels(ps[1].wait)) \(buttons(ps[1].wait).map(\.title))")
+    check(labels(ps[2].wait).contains("The server refused this port.") && labels(ps[2].wait).contains { $0.hasPrefix("ssh: connect to host") } && Set(buttons(ps[2].wait).map(\.title)).isSuperset(of: ["Try again", "Edit server"]), "why not: \(labels(ps[2].wait))")
+    check(c.strip.busyTabs == [true] && c.start.connecting == ["saved:quick-slow-reach"], "the tab and the card: \(c.start.connecting)")
+    buttons(ps[1].wait).first { $0.title == "Cancel" }!.performClick(nil); wait { ps[1].session.ended != nil }; ps[1].wait.layoutSubtreeIfNeeded()
+    check(labels(ps[1].wait).contains("Connecting was cancelled.") && c.strip.busyTabs == [false] && c.start.connecting.isEmpty, "cancelled")
+    buttons(ps[1].wait).first { $0.title == "Try again" }!.performClick(nil); wait { ps[1].session.connect?.step == .reach }; check(ps[1].session.isConnecting && c.strip.busyTabs == [true], "and again")
+    for n in [NSSize(width: 60, height: 40), NSSize(width: 150, height: 90), NSSize(width: 300, height: 250), NSSize(width: 2000, height: 1200)] {
+        let v = TermWaitView(c.look); v.frame = NSRect(origin: .zero, size: n)
+        for end in [nil, .stopped, .failed(.keyChanged)] as [TermConnect.End?] {
+            v.clock = { 1000 }; v.show(far[0], TermConnect(began: 900, step: .sign, end: end, line: String(repeating: "word ", count: 80), log: ["a"]), many: false); v.needsLayout = true; v.layoutSubtreeIfNeeded()
+            let seen = v.subviews.filter { !$0.isHidden && !$0.frame.isEmpty && !($0 is NSProgressIndicator) && !($0 is NSImageView) }
+            check(seen.contains { $0 is NSTextField }, "something is said at \(n)")
+            if n.width >= 150 { check(seen.allSatisfy { v.bounds.insetBy(dx: -4, dy: 0).contains($0.frame) }, "within \(n): \(seen.map(\.frame))") }
+            for (i, a) in seen.enumerated() { for b in seen[(i + 1)...] where a.frame.insetBy(dx: 1, dy: 1).intersects(b.frame.insetBy(dx: 1, dy: 1)) { check(false, "nothing over another at \(n): \(a.frame) \(b.frame)") } }
+        }
+    }
+    let quiz = TermSession.Kind.saved(TermServer(id: "q", name: "q", address: "quick-ask-password.example")); c.newTab(quiz)
+    let q = c.stage.panes[0]; wait { q.session.connect?.spoke == true }
+    check(q.wait.isHidden && q.session.isConnecting && c.strip.busyTabs == [true, true] && text(q.session).contains("password:"), "a question is not covered, and the tab still turns")
+    q.session.send("x\r"); q.session.send("x\r"); q.session.send("x\r"); wait { q.session.ended != nil }
+    check(q.wait.isHidden && labels(q).contains("The server did not take the key or the password.") , "why, below what was said: \(labels(q))")
+    c.tabs.flatMap(\.panes).forEach { $0.close() }
+
     w.tabs.flatMap(\.panes).forEach { $0.close() }
     TermWindow.hangUp()
     print(failed == 0 ? "\(ran) terminal window checks passed" : "\(failed) of \(ran) FAILED")

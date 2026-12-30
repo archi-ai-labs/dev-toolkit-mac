@@ -40,7 +40,9 @@ final class SftpLink {
     private var early: [UInt32: Packet] = [:]
     private var extensions: Set<String> = []
     private let dead = Atomic<Bool>(false)
-    private let said = Mutex<[UInt8]>([])
+    private let said = Mutex<[UInt8]>([]), trace = Mutex(TermTraceReader())
+    /// How the connection comes along, until it is there. From any thread.
+    var onStep: ((TermConnect) -> Void)?
     static let mostPacket = 1 << 20, mostItems = 100_000
     static let patience = 45.0
 
@@ -59,7 +61,9 @@ final class SftpLink {
     }
 
     func open() throws {
-        let a = Pipe(), b = Pipe()
+        let a = Pipe(), b = Pipe(), traced = launch.isServer, launch = launch.traced(to: nil), told = onStep
+        var way = TermConnect()
+        if traced { told?(way) }
         pipes = [a, b]
         process.executableURL = URL(fileURLWithPath: launch.path)
         process.arguments = Array(launch.arguments.dropFirst())
@@ -68,7 +72,18 @@ final class SftpLink {
         stderr.fileHandleForReading.readabilityHandler = { [weak self] h in
             let d = h.availableData
             guard !d.isEmpty else { h.readabilityHandler = nil; return }
-            self?.said.withLock { $0 = Array(($0 + d).suffix(4096)) }
+            guard let self else { return }
+            // Of what ssh was asked to tell about its steps only the warnings and errors are its last words.
+            var words = d
+            if traced {
+                let old = way
+                self.trace.withLock { t in
+                    words = Data(t.read(d).map { $0 + "\n" }.joined().utf8)
+                    way.step = t.step; way.through = t.through
+                }
+                if way != old, way.step != .shell { told?(way) }
+            }
+            self.said.withLock { $0 = Array(($0 + words).suffix(4096)) }
         }
         do { try process.run() } catch { throw FileTrouble.gone("") }
         input = a.fileHandleForWriting.fileDescriptor; output = b.fileHandleForReading.fileDescriptor

@@ -216,7 +216,7 @@ final class FileColumn: NSView, NSTableViewDataSource, NSTableViewDelegate, NSTe
         if let t = c.trouble {
             note.stringValue = FileDesk.words(t)
             if case .gone(let w) = t { detail.stringValue = w }
-        } else { note.stringValue = c.busy && c.path.isEmpty ? L("Connecting…", "Đang kết nối…") : !c.busy && rows.isEmpty ? (c.filter.isEmpty ? L("Nothing in here.", "Thư mục trống.") : L("Nothing by that name.", "Không có gì tên như vậy.")) : "" }
+        } else { note.stringValue = c.busy && c.path.isEmpty ? connecting : !c.busy && rows.isEmpty ? (c.filter.isEmpty ? L("Nothing in here.", "Thư mục trống.") : L("Nothing by that name.", "Không có gì tên như vậy.")) : "" }
         note.textColor = lost ? look.ink : look.quiet
         retry.isHidden = !lost
         if case .gone? = c.trouble, side == .server { terminal.isHidden = false } else { terminal.isHidden = true }
@@ -227,6 +227,20 @@ final class FileColumn: NSView, NSTableViewDataSource, NSTableViewDelegate, NSTe
         placeName()
         needsLayout = true
     }
+    /// The step, the seconds, and after a while what may be holding it up.
+    private var connecting: String {
+        guard side == .server, let way = desk?.way else { pulse?.invalidate(); pulse = nil; return L("Connecting…", "Đang kết nối…") }
+        if pulse == nil {
+            let t = Timer(timeInterval: 1, repeats: true) { [weak self] t in
+                guard let self, self.window != nil, self.desk?.way != nil else { t.invalidate(); self?.pulse = nil; return }
+                self.note.stringValue = self.connecting; self.needsLayout = true
+            }
+            RunLoop.main.add(t, forMode: .common); pulse = t
+        }
+        let s = ProcessInfo.processInfo.systemUptime - way.began
+        return way.step.words(through: way.through) + (s < 1 ? "…" : " · " + TermWaitView.time(Int(s))) + (s < TermConnect.patience ? "" : "\n" + way.step.slow(through: way.through))
+    }
+    private var pulse: Timer?
     private var pickedNames: [String] { table.selectedRowIndexes.compactMap { rows.indices.contains($0) && rows[$0].usable ? rows[$0].name : nil } }
     private func showFoot() {
         let list = table.selectedRowIndexes.compactMap { rows.indices.contains($0) && rows[$0].usable ? rows[$0] : nil }, was = foot.isHidden

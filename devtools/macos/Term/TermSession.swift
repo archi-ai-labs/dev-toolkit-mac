@@ -18,6 +18,12 @@ final class TermSession {
     private(set) var pty: TermPty?
     /// Exit code once the program is gone. Main thread.
     private(set) var ended: Int32?
+    /// How the connection to a server comes along; nil once its shell is there, and for this Mac. Main thread.
+    private(set) var connect: TermConnect?
+    /// There was something to read from this server, now or before. Main thread.
+    private(set) var hasSpoken = false
+    private var dial: TermDial?
+    var isConnecting: Bool { connect.map { $0.end == nil } ?? false }
 
     /// Main thread: there is something new to draw. Called once, then not again until `take` was called.
     var onOutput: () -> Void = {}
@@ -54,24 +60,44 @@ final class TermSession {
     func start() -> Bool {
         guard pty == nil else { return true }
         let (c, r) = with { ($0.cols, $0.rows) }
-        guard let p = TermPty(launch, cols: c, rows: r, queue: queue) else { return false }
-        ended = nil
+        let d = launch.isServer ? TermDial(queue: queue) : nil
+        guard let p = TermPty(d?.launch(launch) ?? launch, cols: c, rows: r, queue: queue) else { return false }
+        ended = nil; dial = d; connect = d?.first
         with { core in
             core.tidyAfterExit()
             core.reply = { [weak p] in p?.answer($0) }
         }
-        p.onData = { [weak self] bytes, n in self?.take(bytes, n) }
+        d?.onText = { [weak self] b in b.withUnsafeBufferPointer { self?.take($0.baseAddress!, $0.count) } }
+        d?.onChange = { [weak self, weak d] n in
+            guard let self, let d, self.dial === d, self.pty === p else { return }
+            self.connect = n
+            if n?.spoke != false { self.hasSpoken = true }
+            self.onChange()
+        }
+        if let d { p.onData = { [weak self] bytes, n in d.drain(); self?.take(bytes, n); d.heard(bytes, n) } } else { p.onData = { [weak self] bytes, n in self?.take(bytes, n) } }
         p.onEnd = { [weak self] code in
+            let left = d?.finish(code)
             DispatchQueue.main.async {
                 guard let self, self.pty === p else { return }
-                self.pty = nil; self.ended = code
+                self.pty = nil; self.ended = code; self.dial = nil
+                self.connect = left
+                if left?.spoke == true { self.hasSpoken = true }
                 self.with { $0.tidyAfterExit() }
                 self.onChange(); self.onOutput()
             }
         }
         pty = p
+        d?.start()
         p.start()
         return true
+    }
+    /// Gives a connection up that is still on its way. The screen stays, to try again.
+    func stop() { guard isConnecting else { return }; dial?.stop(); pty?.close() }
+    /// From the beginning, whether it is still on its way or over.
+    @discardableResult
+    func again() -> Bool {
+        if isConnecting { pty?.close(); pty = nil; dial = nil }
+        return start()
     }
 
     private func take(_ bytes: UnsafePointer<UInt8>, _ n: Int) {
@@ -106,6 +132,7 @@ final class TermSession {
     func send(_ bytes: [UInt8]) {
         guard !bytes.isEmpty else { return }
         with { $0.watch.pressed(bytes, $0) }
+        if connect != nil { dial?.typed(bytes) }
         pty?.write(bytes, urgent: bytes.count == 1 && [3, 26, 28].contains(bytes[0]))   // Ctrl-C, Ctrl-Z, Ctrl-\
     }
     func send(_ s: String) { send(Array(s.utf8)) }
@@ -127,6 +154,7 @@ final class TermSession {
     func paste(_ s: String) {
         let bytes = Self.pasted(s, bracketed: with { $0.bracketedPaste })
         with { $0.watch.pressed(bytes, $0) }
+        if connect != nil { dial?.typed(bytes) }
         pty?.write(bytes)
     }
 
@@ -154,7 +182,7 @@ final class TermSession {
         return pty.foreground
     }
 
-    func close() { pty?.close(); pty = nil; onOutput = {}; onChange = {}; onRan = { _ in } }
+    func close() { pty?.close(); pty = nil; dial = nil; onOutput = {}; onChange = {}; onRan = { _ in } }
 
     // MARK: Text
 

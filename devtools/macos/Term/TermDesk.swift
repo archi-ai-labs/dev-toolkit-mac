@@ -21,6 +21,8 @@ final class FileDesk {
     var onChange: (Side) -> Void = { _ in }
     private let look: SftpLine, carry: SftpLine
     private(set) var copies: [FileCopy] = []
+    /// The connection to the server while it is being made.
+    private(set) var way: TermConnect?
     /// Hidden files too, in both columns.
     var showsHidden = UserDefaults.standard.bool(forKey: "terminalHiddenFiles") {
         didSet { UserDefaults.standard.set(showsHidden, forKey: "terminalHiddenFiles"); for s in [Side.mac, .server] { sift(s); onChange(s) } }
@@ -30,6 +32,7 @@ final class FileDesk {
         guard let l = SftpLink.launch(kind, ssh: ssh) else { return nil }
         self.kind = kind
         look = SftpLine(l, "term.files"); carry = SftpLine(l, "term.copy")
+        look.onStep = { [weak self] c in DispatchQueue.main.async { MainActor.assumeIsolated { if let self, self[.server].busy { self.way = c; self.onChange(.server) } } } }
         go(.mac, home); go(.server, "")
     }
     func close() { copies.forEach { $0.stop() }; look.close(); carry.close(); onChange = { _ in } }
@@ -47,7 +50,7 @@ final class FileDesk {
             return (p, try l.map { try $0.list(p) } ?? LocalFiles.list(p))
         } then: { [weak self] (r: Result<(String, [FileItem]), Error>) in
             guard let self, self[s].ticket == mine else { return }
-            self[s].busy = false
+            self[s].busy = false; if s == .server { self.way = nil }
             switch r {
             case .success(let (p, all)):
                 if p != old {
@@ -174,6 +177,8 @@ final class FileDesk {
         case .gone(let w):
             if w.localizedCaseInsensitiveContains("host key") || w.localizedCaseInsensitiveContains("authenticity") { return L("This server is not known to this Mac yet. Open it in a terminal once to check and accept it.", "Máy này chưa biết server đó. Hãy mở bằng terminal một lần để kiểm tra và xác nhận.") }
             if w.localizedCaseInsensitiveContains("permission denied") { return L("The server asks for a password or another key. Files work with a key file or ssh-agent only.", "Server đòi mật khẩu hoặc key khác. Trang file chỉ dùng được với file key hoặc ssh-agent.") }
+            let why = TermFault(w.components(separatedBy: " · "), through: true, changed: false)
+            if why != .other, why != .closed { return [why.words, why.advice].filter { !$0.isEmpty }.joined(separator: " ") }
             return w.isEmpty ? L("The connection was lost.", "Mất kết nối.") : L("Could not connect.", "Không kết nối được.")
         case .silent: return L("The server does not answer.", "Server không trả lời.")
         case .stopped: return L("Stopped.", "Đã dừng.")
