@@ -458,7 +458,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onNotice = { [weak self] in self?.setNotice($0, $1) }
         appBridge.onNoticeOpen = { [weak self] e in self?.openNotice(id: e.id, category: e.category, session: e.session, via: "history") }
         appBridge.onServer = { [weak self] on, done in self?.setServer(on, done) ?? done(false) }
-        appBridge.onUpdate = { [weak self] in self?.installUpdate() }
         appBridge.onBuddy = { [weak self] on in self?.buddy.set(on: on) }
         appBridge.onBuddyAgent = { [weak self] on in self?.buddy.set(agent: on) }
         appBridge.onBuddyInfo = { [weak self] in self?.buddy.set(info: $0) }
@@ -626,10 +625,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
         Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
+        Release.onStep = { [weak self] in
+            guard let self, let state = jsLiteral(Release.page) else { return }
+            self.web.evaluateJavaScript("window.updSet && updSet(\(state))")
+        }
+        Release.holds = { MainActor.assumeIsolated {
+            TermWindow.holds() + (Tunnel.shared.isOpen ? [["kind": "port", "name": Tunnel.shared.port.map(String.init) ?? "?"]] : [])
+        } }
+        let news = Release.opened()   // before the first check of the day, which marks that a copy was here
         Release.startChecking()
         // Someone opened the app: show the panel, or a launch looks like nothing happened. Silent at login.
         if AppControl.openedByPerson() {
             showWhenLoaded = true
+            if news { pendingJS = "setSec = 'about'; goTab('set')" }   // says so once, there
         }
     }
 
@@ -660,7 +668,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         return .terminateNow
     }
 
-    func applicationWillTerminate(_ n: Notification) { PointerPet.shared.stop(); TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush(); AgentApp.stop() }
+    func applicationWillTerminate(_ n: Notification) { Release.cancel(); PointerPet.shared.stop(); TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush(); AgentApp.stop() }
 
     // MARK: Language
 
@@ -711,6 +719,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         if let json = jsLiteral(["name": look.character.name, "moods": art]) {
             nowUcc.addUserScript(WKUserScript(source: "window.BUDDY_ART = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        if let json = jsLiteral(Self.makerIcons()) {
+            nowUcc.addUserScript(WKUserScript(source: "window.APP_ICONS = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+    }
+
+    /// The icons of the AI makers' own apps on this Mac, for the quota card (now/public/lib/provider-pic.js). Read here, so
+    /// that no logo is in the repository; an app that is not installed gets a picture the page draws itself.
+    static func makerIcons() -> [String: String] {
+        let ids = ["Claude": "com.anthropic.claudefordesktop", "Antigravity": "com.google.antigravity",
+                   "Cursor": "com.todesktop.230313mzl4w4u92", "Codex": "com.openai.codex"]
+        return ids.compactMapValues { id in
+            guard let at = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id),
+                  let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 48, pixelsHigh: 48, bitsPerSample: 8, samplesPerPixel: 4,
+                                             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+            else { return nil }
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            NSWorkspace.shared.icon(forFile: at.path).draw(in: NSRect(x: 0, y: 0, width: 48, height: 48))
+            return rep.representation(using: .png, properties: [:]).map { "data:image/png;base64," + $0.base64EncodedString() }
         }
     }
 
@@ -925,6 +954,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         closeNowView()
         habitTab.close()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
+        Release.panelClosed()
         sleepPanelSoon()
     }
 
@@ -1733,10 +1763,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let general = m.addItem(withTitle: L("Permissions…", "Quyền…"), action: #selector(openPermissionsFromMenu), keyEquivalent: "")
         if AppControl.missing > 0 { general.badge = NSMenuItemBadge(count: AppControl.missing) }
         AppControl.snapshot { _ in }   // fresh count for the next time the menu opens
-        if let v = Release.update {
-            let title = Release.installing ? L("Updating to \(v)…", "Đang cập nhật lên \(v)…") : L("Update to \(v)", "Cập nhật lên \(v)")
-            m.addItem(withTitle: title, action: Release.installing ? #selector(openAboutFromMenu) : #selector(updateFromMenu), keyEquivalent: "")
-        }
+        m.addItem(withTitle: Release.menu.title, action: #selector(updateFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("About Dev Buddy", "Giới thiệu Dev Buddy"), action: #selector(openAboutFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("Turn Off Completely…", "Tắt hẳn…"), action: #selector(turnOffCompletely), keyEquivalent: "")
         m.addItem(withTitle: L("Quit Dev Buddy", "Thoát Dev Buddy"), action: #selector(quitFromMenu), keyEquivalent: "")
@@ -1815,11 +1842,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// Settings › About: what Dev Buddy is and everything it put on this Mac.
     @objc func openAboutFromMenu() { openAbout(via: "menu") }
     func openAbout(via: String) { runInPage("setSec = 'about'; goTab('set')"); show(via: via) }
-    /// Settings › About shows the progress, and the reason when it fails.
-    @objc func updateFromMenu() { installUpdate(); openAbout(via: "update") }
-    func installUpdate() {
-        guard Release.update != nil else { return }
-        Release.install { [weak self] in Release.onChange(); self?.openAbout(via: "update") }
+    /// The line of the menu and the notification's button: checks, or downloads what is out. Settings › About shows how it goes.
+    @objc func updateFromMenu() {
+        openAbout(via: "update")
+        if Release.step == .idle { Release.act(Release.menu.checks ? "check" : "get") }
     }
     /// Personal › Notifications.
     func openNotices(via: String) { runInPage("noticeSide = 'set'; goTab('notice')"); show(via: via) }
@@ -2044,17 +2070,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     @objc func closePopoverFromMenu() { closePopover(reason: "cmdW") }
 
     private var terminalKey: HotKey?
-    /// ⌥⌘ touched alone, then a flick: Terminal, History or this panel. Off until switched on.
+    /// ⌥⌘ touched alone, then a flick: Terminal, History or this panel, and down to leave it again. Off until switched on.
     private let flick = FlickSign()
     private func startFlick() {
         flick.elsewhere = { CopyRules.viewers.contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() ?? "") }
+        flick.hasBack = { [weak self] in self.map { $0.popover.isShown || $0.clipController.historyShown || TermWindow.isFront } ?? false }
         flick.onPick = { [weak self] way in
             guard let self else { return }
             UsageLog.shared.log("hotkey.flick", ["to": way.rawValue])
             switch way {
-            case .up: self.closePopover(reason: "terminal"); TermWindow.open()
+            case .up: self.closePopover(reason: "terminal"); TermWindow.comeFrom(); TermWindow.open()
             case .left: self.clipController.openHistory()
             case .right: if !self.popover.isShown { self.show(via: "hotkey", home: true) }
+            case .down:   // the thing on top first
+                if self.popover.isShown { self.closePopover(reason: "flick") }
+                else if self.clipController.historyShown { self.clipController.closeHistory() }
+                else { TermWindow.goBack() }
             }
         }
         flick.apply()

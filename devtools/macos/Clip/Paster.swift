@@ -20,12 +20,13 @@ enum Paster {
         sendCommand(CGKeyCode(kVK_ANSI_V))
     }
 
-    /// Sends ⌘ + key (⌘V to paste, ⌘C to copy the selection) to the frontmost app.
-    static func sendCommand(_ key: CGKeyCode) {
+    /// Sends ⌘ + key (⌘V to paste, ⌘C to copy the selection) to the frontmost app. macOS then drops what is typed on the keyboard
+    /// for a quarter of a second, so that it does not mix with it; `overTyping`: it does not, for a press that nobody asked for.
+    static func sendCommand(_ key: CGKeyCode, overTyping: Bool = false) {
         guard hasPermission else { return }
         let source = CGEventSource(stateID: .combinedSessionState)
         source?.setLocalEventsFilterDuringSuppressionState(
-            [.permitLocalMouseEvents, .permitSystemDefinedEvents],
+            overTyping ? [.permitLocalMouseEvents, .permitLocalKeyboardEvents, .permitSystemDefinedEvents] : [.permitLocalMouseEvents, .permitSystemDefinedEvents],
             state: .eventSuppressionStateSuppressionInterval)
 
         let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)

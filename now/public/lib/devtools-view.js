@@ -15,10 +15,11 @@ import { t } from './i18n.js';
 import { phaseOf } from './petmath.js';
 import { lifeClock } from './pet.js';
 import { briefing, toolWindows } from './butler.js';
-import { windowsOf, verdictOf, stripRows, spentText, cardText, quotaBar, usedText, stamp, wasteOf, pctText, forecastTip, barColor } from './quota.js';
+import { windowsOf, verdictOf, toneOf, stripRows, spentText, cardText, quotaBar, usedText, stamp, wasteOf, pctText, forecastTip, barColor } from './quota.js';
 import { parseTip } from './tip.js';
 import { scene, saying, quotaNote, WORK_TONE } from './menubar-view.js';
 import { surfaceIcon } from './surface.js';
+import { providerPic } from './provider-pic.js';
 
 /** Bề rộng cột trái: đúng khổ mà khung cảnh quản gia và thanh hạn mức được vẽ cho (360pt trừ lề thẻ). */
 const SIDE_W = 330;
@@ -246,6 +247,7 @@ function aboutOf(r) {
   if (r.key === 'seven') return t('dt.qAboutSeven');
   if (r.key.startsWith('scoped-')) return t('dt.qAboutScoped', { model: r.short });
   if (r.key === 'cursor') return t('dt.qAboutCursor');
+  if (r.key.startsWith('ai-')) return t('dt.qAboutAi', { name: r.of, win: r.win });
   return t('dt.qAboutAg', { name: r.win ?? r.short });
 }
 
@@ -366,11 +368,28 @@ function quotaGroup(name, rows, o, src, note = '') {
     ? html`<button type="button" class="mb-agent-n dt-appname" data-app="${app}" title="${t('dt.appOpen', { name })}">${name}<span class="dt-appname-go">${GO_ICON}</span></button>`
     : html`<span class="mb-agent-n">${name}</span>`;
   return html`<div class="mb-agent">
-    <div class="mb-agent-h">${head}${planTag(name, o.plans)}<span class="rule"></span></div>
+    <div class="mb-agent-h">${providerPic(name)}${head}${planTag(name, o.plans)}<span class="rule"></span></div>
     ${staleNote(src, name)}
     ${rows.length ? rows.map((r) => quotaWin(r, o)) : html`<div class="mb-none mb-none-sm">${t('mb.noSource', { name })}</div>`}
     ${note}
   </div>`;
+}
+
+/** Gemini and Codex (`/api/quotas`): the same rows as every other tool. */
+function aiWindows(p) {
+  return p.windows.map((w) => {
+    const min = Math.round(w.windowMs / 60000);
+    const win = min === 300 ? t('quota.fiveHourShort') : min === 10080 ? t('quota.sevenDayShort') : span(w.windowMs);
+    return { key: `ai-${p.id}-${min}`, of: p.name, label: `${p.name} · ${win}`, short: `${p.name} · ${win}`, win, w, verdict: verdictOf(w), tone: toneOf(w) };
+  });
+}
+
+/** One quiet line for the ones without a number: which, and why. */
+function aiMissing(list) {
+  const wait = list.filter((p) => p.reading);
+  const none = list.filter((p) => !p.reading && p.reason);
+  if (!wait.length && !none.length) return '';
+  return html`<p class="dt-ai-none">${wait.length ? html`<span><i class="dt-spin" aria-hidden="true"></i>${t('dt.aiReading', { names: wait.map((p) => p.name).join(', ') })}</span>` : ''}${none.map((p) => html`<span>${p.name}: ${t(`dt.aiWhy.${p.reason}`)}</span>`)}</p>`;
 }
 
 /* ── Trang Phiên (mục "Phiên" trong nhóm AI của Dev Tools) ───────────────────────────────
@@ -490,13 +509,19 @@ export function devtoolsView(s, opts = {}) {
   const cursor = ext.filter((r) => r.key === 'cursor');
   const ag = ext.filter((r) => r.key.startsWith('ag-'));
 
+  const more = ui.quotas ?? [];
+  const ai = more.filter((p) => p.windows.length);
+  const many = 1 + !!cursor.length + !!ag.length + ai.length >= 3;
+
   const mainKey = ui.main === 'task' ? 'task' : 'quota';
   const quotaCard = (swap) => card(
     t('dt.quota'),
-    html`<div class="mb-wrap dt-flat dt-quota">
+    html`<div class="mb-wrap dt-flat dt-quota${many ? ' many' : ''}">
       ${quotaGroup('Claude', claude, o, null, claudeNote(s?.quota))}
       ${cursor.length ? quotaGroup('Cursor', cursor, o, s?.cursor) : ''}
       ${ag.length ? quotaGroup('Antigravity', ag, o, s?.agQuota) : ''}
+      ${ai.map((p) => quotaGroup(p.name, aiWindows(p), o, p))}
+      ${aiMissing(more)}
     </div>`,
     { cls: 'dt-fill', tools: swap ? html`<span class="dt-tools">${swapBtn('quota')}</span>` : '' },
   );

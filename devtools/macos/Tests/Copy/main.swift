@@ -261,6 +261,7 @@ let keys = sum["hotkey"] as? [String: Any] ?? [:]
 check(keys["send"] as? Int == 1 && keys["palette"] as? Int == 2 && keys["speak"] as? Int == 1 && keys["open"] as? Int == 1, "every shortcut is counted")
 
 netTests()   // net.swift
+await grabTests()   // grab.swift
 
 print(failed == 0 ? "Copy tests passed" : "\(failed) copy test(s) failed")
 exit(failed == 0 ? 0 : 1)

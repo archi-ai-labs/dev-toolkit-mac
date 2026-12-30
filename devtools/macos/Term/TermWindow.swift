@@ -36,16 +36,26 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     /// The global shortcut: the terminal comes up ready to type, a new one with a shell on this Mac. Pressed again while it has the
     /// keyboard, it goes away and the app before it is back; its programs run on.
     static func toggle() {
-        if let w = open_, w.isKeyWindow, w.isVisible {
-            if !w.styleMask.contains(.fullScreen) { w.orderOut(nil) }
-            if let app = cameFrom, !app.isTerminated { NSApp.yieldActivation(to: app); app.activate(from: .current) }
-            cameFrom = nil
-            return
-        }
-        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() { cameFrom = front }
+        if goBack() { return }
+        comeFrom()
         let new = open_ == nil
         open()
         if new { open_?.open([.local]) }
+    }
+    /// Away with the terminal in front, back to the app before it. False when it does not have the keyboard.
+    @discardableResult
+    static func goBack() -> Bool {
+        guard let w = open_, w.isKeyWindow, w.isVisible else { return false }
+        let full = w.styleMask.contains(.fullScreen)
+        if !full { w.orderOut(nil) }
+        if let app = cameFrom, !app.isTerminated { NSApp.yieldActivation(to: app); app.activate(from: .current) }
+        else if !full { NSApp.hide(nil) }   // opened by a click: macOS knows which app was before
+        cameFrom = nil
+        return true
+    }
+    /// Remembers the app in front, to go back to.
+    static func comeFrom() {
+        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() { cameFrom = front }
     }
     private static var cameFrom: NSRunningApplication?
 
@@ -95,6 +105,15 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     /// Another theme or language: the same tabs, drawn anew.
     static func restyle() { open_?.build(); if let w = open_, w.isKeyWindow { TermBar.show(for: w) } }
     /// The app is quitting: every program is told to end.
+    /// What an update of the app would stop, for Settings › About: programs in front, connections that are up or being made, files being copied.
+    static func holds() -> [[String: String]] {
+        guard let w = open_ else { return [] }
+        let screens = w.sessions.filter { $0.pty != nil && $0.ended == nil }.compactMap { s in
+            s.kind.server.map { ["kind": "server", "name": $0] } ?? s.busyWith.map { ["kind": "program", "name": $0] }
+        }
+        let copies = w.tabs.contains { ($0.page as? FileDesk)?.isCopying == true } ? [["kind": "copy", "name": ""]] : []
+        return (screens + copies).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
     static func hangUp() { open_?.recall.saveNow(); open_?.sessions.forEach { $0.pty?.hangUpNow() }; open_?.tabs.forEach { ($0.page as? FileDesk)?.close() } }
 
     let store = TermStore(folder: TermWindow.folder())

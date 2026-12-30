@@ -1,13 +1,18 @@
 import AppKit
 import UserNotifications
 
-/// New versions of the downloaded app. A copy built from source is updated with git and never asks GitHub.
+/// New versions. Settings › About shows how it stands in one line with one button; the page draws it from `page`.
 ///
-/// Once a day the list of releases is fetched from GitHub; nothing about this Mac is sent. A new version is announced once
-/// and stays offered in the right-click menu and in Settings › About. Nothing is installed until the user presses Update.
+/// GitHub is asked for the list of releases when the user presses Check for updates, and once a day by a downloaded copy (one
+/// built from source is updated with git and asks only when told to); nothing about this Mac is sent. A new version is
+/// announced once and stays offered in the right-click menu and in Settings › About. Nothing is downloaded or installed until
+/// the user says so. Main thread only.
 enum Release {
     static let repo = "archi-ai-labs/dev-toolkit-mac"
     private static let checkedKey = "updateCheckedAt", latestKey = "updateLatest", summaryKey = "updateSummary", toldKey = "updateTold"
+    private static let sizeKey = "updateSize", openedKey = "versionOpened", landedKey = "updateLanded", backKey = "updateTakenBack"
+    /// The harness of Tests/UpdateTrial asks its own list.
+    static var list = "https://api.github.com/repos/\(repo)/releases?per_page=30"
 
     static var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 
@@ -24,6 +29,86 @@ enum Release {
     /// GitHub answered within the last three days, so "newest" is known and not only assumed.
     static var checked: Bool { Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: checkedKey) < 3 * 86_400 }
 
+    // MARK: How it stands
+
+    enum Step: String { case idle, checking, downloading, verifying, ready, restarting }
+    private(set) static var step = Step.idle
+    /// From the press on Download and install until it is in, stopped or failed.
+    static var installing: Bool { step != .idle && step != .checking }
+    /// Why GitHub could not be asked (ReleaseFeed.Answer), and why the last try to install failed (updWhy in index.html).
+    private static var fail: String?, until: Date?
+    private(set) static var problem: String?
+    private static var got = 0, waits = false, held: [[String: String]] = []
+    /// What this launch has to say once about the update before it: it came in, or it was taken back. Kept until the panel it was read on is shut.
+    private static var landed = false, back: (version: String, why: String)?, seen = false
+
+    /// What would stop with the app: `kind` program, server, copy or port, and `name`.
+    static var holds: () -> [[String: String]] = { [] }
+    /// The whole state changed / only this part of it.
+    static var onChange: () -> Void = {}, onStep: () -> Void = {}
+
+    private static var defaults: UserDefaults { .standard }
+    private static func summary() -> String? { (defaults.dictionary(forKey: summaryKey)?[Lang.current.rawValue] as? String) }
+
+    static var page: [String: Any] {
+        var p: [String: Any] = ["step": step.rawValue, "got": got, "size": defaults.integer(forKey: sizeKey), "later": waits, "holds": held, "source": !NowClient.bundled, "seen": seen]
+        if let v = defaults.string(forKey: latestKey) {
+            p["latest"] = v; p["newer"] = ReleaseFeed.isNewer(v, than: current)
+            if let s = summary() { p["summary"] = s }
+        }
+        let at = defaults.double(forKey: checkedKey)
+        if at > 0 { p["at"] = at * 1000; p["stale"] = !checked }
+        if let fail { p["fail"] = fail }
+        if let until { p["until"] = until.timeIntervalSince1970 * 1000 }
+        if let problem { p["problem"] = problem }
+        if landed { p["landed"] = ["summary": defaults.string(forKey: latestKey) == current ? summary() ?? "" : ""] }
+        if let b = back { p["back"] = ["version": b.version, "why": b.why] }
+        return p
+    }
+
+    /// One line of the right-click menu, and whether a press starts the check (else it opens About, or downloads what is offered).
+    static var menu: (title: String, checks: Bool) {
+        let v = defaults.string(forKey: latestKey) ?? ""
+        return switch step {
+        case .checking: (L("Checking for Updates…", "Đang kiểm tra cập nhật…"), false)
+        case .downloading, .verifying: (L("Downloading \(v)…", "Đang tải \(v)…"), false)
+        case .ready: (L("\(v) Is Ready to Install…", "\(v) đã tải xong, chờ cài…"), false)
+        case .restarting: (L("Installing \(v)…", "Đang cài \(v)…"), false)
+        case .idle: update.map { (L("Download and Install \($0)", "Tải và cài \($0)"), false) } ?? (L("Check for Updates", "Kiểm tra cập nhật"), true)
+        }
+    }
+
+    /// A press on the button of Settings › About.
+    static func act(_ what: String) {
+        switch what {
+        case "check": check()
+        case "get": get()
+        case "install": waits = false; look(); if held.isEmpty { go() } else { onStep() }
+        case "force": let known = held; look(); if held.allSatisfy(known.contains) { go() } else { onStep() }   // something started since
+        case "later": waits = true; onStep()
+        case "cancel": cancel()
+        case "seen": seen = true; defaults.removeObject(forKey: landedKey); defaults.removeObject(forKey: backKey)
+        default: break
+        }
+    }
+
+    // MARK: Launch
+
+    /// True when there is something to say about an update that just happened: the panel that opens then opens on About.
+    static func opened() -> Bool {
+        guard NowClient.bundled, !AppControl.isTestCopy else { return false }
+        if ReleaseFeed.landed(on: current, last: defaults.string(forKey: openedKey), checkedBefore: defaults.double(forKey: checkedKey) > 0) { defaults.set(current, forKey: landedKey) }
+        defaults.set(current, forKey: openedKey)
+        let note = SupportFolder.url.appendingPathComponent("update-failed")
+        if let text = try? String(contentsOf: note, encoding: .utf8), let b = ReleaseFeed.takenBack(text) {
+            defaults.set("\(b.version) \(b.why)", forKey: backKey)
+            try? FileManager.default.removeItem(at: note)
+        }
+        landed = defaults.string(forKey: landedKey) == current
+        back = defaults.string(forKey: backKey).flatMap(ReleaseFeed.takenBack)
+        return landed || back != nil
+    }
+
     // MARK: Checking
 
     private static var timer: Timer?
@@ -36,29 +121,58 @@ enum Release {
         t.tolerance = 600
         RunLoop.main.add(t, forMode: .common)
         timer = t
+        // Just updated by a copy that did not keep the line that says what is new: asked for now.
+        if landed, defaults.string(forKey: latestKey) != current { ask { if case .list(let l) = $0 { found(l) } } }
         checkDaily()
         announce()   // found earlier, while notifications were still off
     }
 
     static func checkDaily() {
-        let defaults = UserDefaults.standard
-        guard NowClient.bundled, !AppControl.isTestCopy,
+        guard NowClient.bundled, !AppControl.isTestCopy, step == .idle,
               Date().timeIntervalSince1970 - defaults.double(forKey: checkedKey) > 86_400,
-              Date().timeIntervalSince(lastTry) > 3_000,   // offline: again in an hour, not at every look at Settings
-              let url = URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=30") else { return }
-        lastTry = Date()
-        URLSession.shared.dataTask(with: url) { data, response, _ in
-            guard let data, (response as? HTTPURLResponse)?.statusCode == 200 else { return }
-            let found = ReleaseFeed.latest(in: data)
-            DispatchQueue.main.async {
-                defaults.set(Date().timeIntervalSince1970, forKey: checkedKey)
-                guard let found else { return }
-                defaults.set(found.version, forKey: latestKey)
-                defaults.set(found.summary, forKey: summaryKey)
-                announce()
-                onChange()
+              Date().timeIntervalSince(lastTry) > 3_000 else { return }   // offline: again in an hour, not at every look at Settings
+        ask { if case .list(let l) = $0 { found(l); announce() } }
+    }
+
+    /// The button. Always asks now, and always ends in an answer.
+    static func check() {
+        guard step == .idle, !AppControl.isTestCopy else { return }
+        step = .checking; fail = nil; until = nil; problem = nil
+        said()
+        onStep()
+        ask { answer in
+            step = .idle
+            switch answer {
+            case .list(let l):
+                found(l)
+                if let v = update { defaults.set(v, forKey: toldKey) }   // it was just read: no notification on top
+            case .failed(let why, let end): fail = why; until = end; onChange()
             }
+        }
+    }
+
+    private static func ask(_ done: @escaping (ReleaseFeed.Answer) -> Void) {
+        guard let url = URL(string: list) else { return done(.failed("network")) }
+        lastTry = Date()
+        // GitHub's answer may be kept for a minute, which would be an old answer to a new press.
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 20)
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            let r = response as? HTTPURLResponse
+            let a = ReleaseFeed.answer(data, status: r?.statusCode ?? 0, remaining: r?.value(forHTTPHeaderField: "x-ratelimit-remaining"), reset: r?.value(forHTTPHeaderField: "x-ratelimit-reset"))
+            DispatchQueue.main.async { done(a) }
         }.resume()
+    }
+
+    private static func found(_ items: [ReleaseFeed.Item]) {
+        guard let new = ReleaseFeed.newest(items) else { return }
+        fail = nil; until = nil
+        defaults.set(Date().timeIntervalSince1970, forKey: checkedKey)
+        if !installing {   // what is being downloaded keeps its name
+            defaults.set(new.version, forKey: latestKey)
+            defaults.set(new.summary, forKey: summaryKey)
+            defaults.set(new.size, forKey: sizeKey)
+        }
+        onChange()
     }
 
     // MARK: Telling
@@ -86,33 +200,79 @@ enum Release {
 
     // MARK: Installing
 
-    /// Runs on the main thread when there is something new to draw: a version was found, or an update failed.
-    static var onChange: () -> Void = {}
-    private(set) static var installing = false
-    /// Why the last try failed: "network", "check" (checksum or signature), "folder" (no right to write there) or "other".
-    private(set) static var problem: String?
+    private static var pid: pid_t = 0, talk: URL?, watch: Timer?, cancelled = false
 
-    /// Runs the same installer as the first install, from inside this app. It downloads and checks before it touches
-    /// anything, then closes this app, replaces it and opens the new one: on success this process never hears back.
-    static func install(failed: @escaping () -> Void) {
-        guard !installing else { return }
-        problem = nil
+    /// Runs the same installer as the first install, from inside this app. It downloads and checks, then waits for `go`: only
+    /// then it closes this app, replaces it and opens the new one, and this process never hears back.
+    private static func get() {
+        guard step == .idle, let v = update, !AppControl.isTestCopy else { return }
+        problem = nil; got = 0; waits = false; held = []; cancelled = false
+        said()
         var env = ProcessInfo.processInfo.environment
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dev-buddy-update-\(UUID().uuidString)")
         if !NowClient.inTemporaryPlace { env["DEVTOOLS_APP"] = Bundle.main.bundlePath }
+        env.merge(["DEVTOOLS_RELEASES": list, "DEVTOOLS_VERSION": v, "DEVTOOLS_TALK": dir.path, "DEVTOOLS_PID": String(getpid()),
+                   "DEVTOOLS_SUPPORT": SupportFolder.url.path]) { $1 }
         guard let script = Bundle.main.path(forResource: "get", ofType: "sh"),
-              let pid = spawnDetached(["/bin/zsh", script], env: env) else { problem = "other"; return failed() }
-        installing = true
+              (try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)) != nil,
+              let p = spawnDetached(["/bin/zsh", script], env: env) else { problem = "other"; return onChange() }
+        pid = p; talk = dir; step = .downloading
+        let t = Timer(timeInterval: 0.25, repeats: true) { _ in listen() }
+        RunLoop.main.add(t, forMode: .common)
+        watch = t
+        onChange()
         DispatchQueue.global(qos: .utility).async {
             var status: Int32 = 0
-            while waitpid(pid, &status, 0) == -1, errno == EINTR {}
+            while waitpid(p, &status, 0) == -1, errno == EINTR {}
             let code = status & 0x7f == 0 ? (status >> 8) & 0xff : -1
-            DispatchQueue.main.async {
-                installing = false
-                problem = switch code { case 3: "network"; case 4: "check"; case 5: "folder"; default: "other" }
-                failed()
-            }
+            DispatchQueue.main.async { ended(code) }
         }
     }
+
+    private static func ended(_ code: Int32) {
+        watch?.invalidate(); watch = nil; pid = 0
+        if let talk { try? FileManager.default.removeItem(at: talk) }
+        talk = nil; step = .idle; held = []; waits = false
+        if !cancelled, code != 0 {
+            problem = switch code { case 3: "network"; case 4: "check"; case 5: "folder"; case 6: "gone"; case 7: "refused"; case 8: "space"; default: "other" }
+        }
+        onChange()
+    }
+
+    /// Reads how far the installer is.
+    private static func listen() {
+        guard let talk, !cancelled, step != .restarting, let said = try? String(contentsOf: talk.appendingPathComponent("step"), encoding: .utf8) else { return }
+        let words = said.trimmingCharacters(in: .newlines).split(separator: " ", maxSplits: 1).map(String.init)
+        switch words.first {
+        case "download":
+            let now = (try? FileManager.default.attributesOfItem(atPath: words.last ?? "")[.size] as? Int) ?? 0
+            if now != got { got = now; onStep() }
+        case "verify": if step != .verifying { step = .verifying; onStep() }
+        case "ready":
+            let before = held, first = step != .ready
+            look()
+            if first, held.isEmpty { return go() }
+            step = .ready
+            if first || held != before { onStep() }
+        default: break
+        }
+    }
+    private static func look() { held = holds() }
+
+    private static func go() {
+        guard let talk, FileManager.default.createFile(atPath: talk.appendingPathComponent("go").path, contents: nil) else { return }
+        step = .restarting; onStep()
+    }
+
+    /// Stops the installer and what it started; until `go` it has changed nothing. Also when the app quits.
+    static func cancel() {
+        guard pid > 0, step != .restarting else { return }
+        cancelled = true
+        kill(-pid, SIGTERM)
+    }
+    /// The panel was shut: what was said once is not said again.
+    static func panelClosed() { if seen { said() } }
+    private static func said() { act("seen"); landed = false; back = nil; seen = false }
 
     /// In a session of its own and with no pipe back, so it outlives this app.
     private static func spawnDetached(_ args: [String], env: [String: String]) -> pid_t? {

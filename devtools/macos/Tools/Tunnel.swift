@@ -187,6 +187,8 @@ final class Tunnel {
     private(set) var stage: Stage = .off
     private(set) var kind: Kind?
     private(set) var port: Int?
+    /// Something would stop with the app: a port that is shared, or about to be.
+    var isOpen: Bool { port != nil && [.starting, .opening, .up, .lost].contains(stage) }
     private var address: String?
     /// The address, once it opens. Nothing else hands it out.
     var link: String? { stage == .up ? address : nil }

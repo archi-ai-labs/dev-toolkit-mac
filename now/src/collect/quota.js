@@ -256,7 +256,7 @@ export function forecastWith(used, resetsAt, windowMs, now, trail) {
 }
 
 /** Một cửa sổ hạn mức, đã quy đổi sang thứ giao diện dùng được. */
-function windowOf(used, resetsRaw, now, windowMs, extra) {
+export function windowOf(used, resetsRaw, now, windowMs, extra) {
   if (typeof used !== 'number' || !Number.isFinite(used)) return null;
   const resetsAt = toMs(resetsRaw);
   const u = Math.max(0, Math.min(100, used));

@@ -10,8 +10,8 @@
 # Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.38.0
-build=73
+version=1.39.0
+build=74
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -124,6 +124,17 @@ suite "$tmp/run-notice-tests" -- -target $app_target "$here"/Tools/SupportFolder
 
 # New versions: which release is offered, and the line its notes carry for the notification.
 suite "$tmp/run-release-tests" -- -target $app_target "$here"/Tools/ReleaseFeed.swift "$here/Tests/Release/main.swift"
+# Updating itself: get.sh with made-up releases and apps, then the button of Settings › About up to the new version that opens.
+# Nothing is shown and the installed app is left alone. They take half a minute, so they are remembered like the suites.
+script_suite() {   # NAME SCRIPT FILE...
+  local mark="$passed/run-$1-$({ print -r -- "$around"; cat "${@:2}" } | shasum -a 256 | cut -c1-40)"
+  if [[ -z "$all_tests" && -e "$mark" ]]; then echo "$1: unchanged, passed earlier today"; return 0; fi
+  touch "$tmp/run-$1.unproven"
+  { if "$2" > "$tmp/run-$1.log" 2>&1; then rm "$tmp/run-$1.unproven"; touch "$mark"; else touch "$tmp/failed"; fi; cat "$tmp/run-$1.log" } &
+}
+get_sh="$here/../../get.sh"
+script_suite update-tests "$here/Tests/update-test.sh" "$get_sh"
+script_suite update-trial-tests "$here/Tests/UpdateTrial/test.sh" "$here"/Tests/UpdateTrial/{make.sh,main.swift,releases.py} "$get_sh" "$here"/Tools/Release{,Feed}.swift "$here/../index.html"
 # What Dev Buddy uses itself (Buddy/AISpend.swift, Tools/UseMeter.swift): tokens, prices, adding up, processor time; no network.
 suite "$tmp/run-spend-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Tools/UseMeter.swift "$here"/Buddy/AISpend.swift "$here/Tests/Spend/main.swift"
 # Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.
@@ -132,7 +143,7 @@ suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.
 # Typing (Typing/): secrets in a text and where they are masked, the keyboard language per app, the counts; made-up secrets, no live system.
 suite "$tmp/run-typing-tests" -- -target $app_target "$here"/Lang.swift "$here"/Typing/SecretScan.swift "$here"/Typing/PasteMask.swift "$here"/Typing/AppLanguage.swift "$here"/Typing/TypingNumbers.swift "$here"/Typing/VietEngine.swift "$here"/Tests/Typing/*.swift
 # The button after a plain ⌘C (Clip/CopyOffer.swift): when it shows, how it gets rarer, where it stands, which shortcuts are on; made-up text.
-suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here"/Clip/CopyKeys.swift "$here"/Clip/NetInfo.swift "$here"/Clip/NetLookup.swift "$here"/Clip/NetLists.swift "$here"/Clip/NetTrust.swift "$here"/Clip/NetPage.swift "$here"/Buddy/ReadFetch.swift "$here"/Tests/Copy/net.swift "$here"/Tests/Copy/trust.swift "$here"/Tests/Copy/page.swift "$here/Tests/Copy/main.swift"
+suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here"/Clip/CopyKeys.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/SelectionGrabber.swift "$here"/Clip/NetInfo.swift "$here"/Clip/NetLookup.swift "$here"/Clip/NetLists.swift "$here"/Clip/NetTrust.swift "$here"/Clip/NetPage.swift "$here"/Buddy/ReadFetch.swift "$here"/Tests/Copy/net.swift "$here"/Tests/Copy/trust.swift "$here"/Tests/Copy/page.swift "$here"/Tests/Copy/grab.swift "$here/Tests/Copy/main.swift"
 
 # ⌥⌘ touched alone and a flick of the pointer (Clip/FlickCode.swift, FlickSign.swift): what counts and where the names stand; shows nothing.
 suite "$tmp/run-flick-tests" -- -target $app_target "$here"/Lang.swift "$here"/Clip/HotKey.swift "$here"/Clip/FlickCode.swift "$here"/Clip/FlickSign.swift "$here/Tests/Flick/main.swift"

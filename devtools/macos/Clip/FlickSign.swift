@@ -13,11 +13,14 @@ import Carbon.HIToolbox
     var onPick: (FlickCode.Way) -> Void = { _ in }
     /// The code belongs to somebody else now: another Mac's screen is in front, and that Mac shows its own names.
     var elsewhere: () -> Bool = { false }
+    /// Something of ours is in front that down can leave.
+    var hasBack: () -> Bool = { false }
     nonisolated static func name(_ way: FlickCode.Way) -> String {
         switch way {
         case .up: "Terminal"
-        case .left: L("History", "Lịch sử chép")
+        case .left: L("History", "Lịch sử")
         case .right: "Dev Buddy"
+        case .down: L("Back", "Quay lại")
         }
     }
 
@@ -54,7 +57,7 @@ import Carbon.HIToolbox
             mods = flags
             // Password fields are left alone, and so is a window onto another Mac.
             if flags.isEmpty || IsSecureEventInputEnabled() || elsewhere() { return }
-            presses = Self.pressed()
+            presses = Self.pressed(); code.hasBack = hasBack()
             feed(Self.event(flags), now)
         } else {
             let count = Self.pressed()
@@ -75,7 +78,7 @@ import Carbon.HIToolbox
     private func feed(_ event: FlickCode.Event, _ now: Double) {
         let result = code.feed(event, at: now)
         switch result {
-        case .show: rose.show(at: NSEvent.mouseLocation)
+        case .show: rose.show(at: NSEvent.mouseLocation, back: code.hasBack)
         case .hide: rose.hide()
         case .pick(let way):
             rose.show(at: NSEvent.mouseLocation, only: way)
@@ -88,7 +91,7 @@ import Carbon.HIToolbox
     private func takeKeys(_ take: Bool) {
         guard take else { keys = []; return }
         let all: [(Int, FlickCode.Event)] = [(kVK_UpArrow, .arrow(.up)), (kVK_LeftArrow, .arrow(.left)), (kVK_RightArrow, .arrow(.right)),
-                                             (kVK_DownArrow, .close), (kVK_Escape, .close)]
+                                             (kVK_DownArrow, .arrow(.down)), (kVK_Escape, .close)]
         keys = all.enumerated().compactMap { i, k in
             HotKey(id: UInt32(60 + i), keyCode: UInt32(k.0), modifiers: 0) { [weak self] in
                 // Not inside the handler: the pick lets go of this very key.
@@ -98,38 +101,49 @@ import Carbon.HIToolbox
     }
 }
 
-/// The names around the pointer. Clicks and the pointer go through; it never takes the keyboard.
+/// A disc of dark glass around the pointer with the names in it. Clicks and the pointer go through; it never takes the keyboard.
 @MainActor final class FlickRose {
     private final class Panel: NSPanel { override var canBecomeKey: Bool { false } }
     private let panel = Panel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     private var place: NSPoint = .zero, leaving: Timer?
-    nonisolated static let size = NSSize(width: 460, height: 190)
+    /// What is behind shows through, blurred. Always dark, so that the names read the same over any app.
+    private let glass: NSVisualEffectView = {
+        let v = NSVisualEffectView(frame: NSRect(origin: .zero, size: FlickRose.size))
+        v.material = .hudWindow; v.blendingMode = .behindWindow; v.state = .active
+        v.appearance = NSAppearance(named: .darkAqua)
+        v.maskImage = NSImage(size: FlickRose.size, flipped: false) { NSBezierPath(ovalIn: $0).fill(); return true }
+        return v
+    }()
+    nonisolated static let size = NSSize(width: 248, height: 248)
     /// Where the pointer is inside the view.
-    nonisolated static let middle = NSPoint(x: 230, y: 60)
+    nonisolated static let middle = NSPoint(x: 124, y: 124)
 
     init() {
         panel.level = .popUpMenu
-        panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false
+        panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = true
         panel.hidesOnDeactivate = false; panel.isReleasedWhenClosed = false; panel.ignoresMouseEvents = true
         panel.animationBehavior = .none
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        panel.contentView = glass
     }
 
-    /// The bottom left corner, so that every name is on the screen the pointer is on.
+    /// The bottom left corner, so that the whole disc is on the screen the pointer is on.
     nonisolated static func origin(_ pointer: NSPoint, in area: NSRect) -> NSPoint {
         NSPoint(x: max(area.minX, min(pointer.x - middle.x, area.maxX - size.width)), y: max(area.minY, min(pointer.y - middle.y, area.maxY - size.height)))
     }
 
-    func show(at pointer: NSPoint, only way: FlickCode.Way? = nil) {
+    func show(at pointer: NSPoint, only way: FlickCode.Way? = nil, back: Bool = false) {
         leaving?.invalidate(); leaving = nil
         let view = FlickRoseView(frame: NSRect(origin: .zero, size: Self.size))
-        view.only = way
+        view.only = way; view.back = back
         if !panel.isVisible || way == nil {   // a pick stays where the names were
             let area = (NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
             place = Self.origin(pointer, in: area)
         }
-        panel.contentView = view
+        glass.subviews.forEach { $0.removeFromSuperview() }
+        glass.addSubview(view)
         panel.setFrame(NSRect(origin: place, size: Self.size), display: true)
+        panel.invalidateShadow()
         if way == nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             panel.alphaValue = 0; panel.orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { $0.duration = 0.1; panel.animator().alphaValue = 1 }
@@ -140,7 +154,7 @@ import Carbon.HIToolbox
             leaving = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.hide() } }
             say(FlickSign.name(way))
         } else {
-            say(L("Arrow up Terminal, left History, right Dev Buddy", "Mũi tên lên Terminal, trái Lịch sử chép, phải Dev Buddy"))
+            say(L("Arrow up Terminal, left History, right Dev Buddy", "Mũi tên lên Terminal, trái Lịch sử, phải Dev Buddy") + (back ? L(", down Back", ", xuống Quay lại") : ""))
         }
     }
     func hide() { leaving?.invalidate(); leaving = nil; panel.orderOut(nil) }
@@ -151,38 +165,66 @@ import Carbon.HIToolbox
 }
 
 final class FlickRoseView: NSView {
-    var only: FlickCode.Way?
-    static let gap: CGFloat = 34, high: CGFloat = 44
+    var only: FlickCode.Way?, back = false
+    /// From the middle to a name, and how near the pointer a lit part begins.
+    static let out: CGFloat = 78, inner: CGFloat = 34
 
-    /// The pill of one name, for its text size.
-    static func pill(_ way: FlickCode.Way, text: NSSize) -> NSRect {
-        let w = ceil(text.width) + 36, m = FlickRose.middle
-        return switch way {
-        case .up: NSRect(x: (m.x - w / 2).rounded(), y: m.y + gap, width: w, height: high)
-        case .left: NSRect(x: m.x - gap - w, y: m.y - high / 2, width: w, height: high)
-        case .right: NSRect(x: m.x + gap, y: m.y - high / 2, width: w, height: high)
+    static func icon(_ way: FlickCode.Way) -> String {
+        switch way {
+        case .up: "terminal"
+        case .left: "clock.arrow.circlepath"
+        case .right: "macwindow"
+        case .down: "arrow.uturn.backward"
         }
     }
-    static let font = NSFont.systemFont(ofSize: 17, weight: .medium)
+    static func words(_ way: FlickCode.Way, _ ink: NSColor = .white) -> NSAttributedString {
+        NSAttributedString(string: FlickSign.name(way), attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: ink])
+    }
+    /// Room for the icon with its name under it.
+    static func box(_ way: FlickCode.Way) -> NSRect {
+        let m = FlickRose.middle, w = ceil(words(way).size().width), h: CGFloat = 46
+        let c = switch way {
+        case .up: NSPoint(x: m.x, y: m.y + out)
+        case .down: NSPoint(x: m.x, y: m.y - out)
+        case .left: NSPoint(x: m.x - out, y: m.y)
+        case .right: NSPoint(x: m.x + out, y: m.y)
+        }
+        return NSRect(x: (c.x - w / 2).rounded(), y: c.y - h / 2, width: w, height: h)
+    }
+    /// A quarter of the disc, with straight gaps to its neighbours.
+    static func part(_ way: FlickCode.Way) -> NSBezierPath {
+        let middle: CGFloat = switch way { case .right: 0; case .up: 90; case .left: 180; case .down: 270 }
+        let far = FlickRose.size.width / 2 - 6, gap: CGFloat = 2.5, p = NSBezierPath()
+        let a = 45 - asin(gap / far) * 180 / .pi, b = 45 - asin(gap / inner) * 180 / .pi
+        p.appendArc(withCenter: FlickRose.middle, radius: far, startAngle: middle - a, endAngle: middle + a)
+        p.appendArc(withCenter: FlickRose.middle, radius: inner, startAngle: middle + b, endAngle: middle - b, clockwise: true)
+        p.close()
+        return p
+    }
 
     override func draw(_ dirtyRect: NSRect) {
-        let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let paper = dark ? NSColor(srgbRed: 0.13, green: 0.14, blue: 0.16, alpha: 1) : .white
-        let ink = dark ? NSColor(srgbRed: 0.89, green: 0.91, blue: 0.92, alpha: 1) : NSColor(srgbRed: 0.10, green: 0.11, blue: 0.13, alpha: 1)
-        let m = FlickRose.middle
-        for way in FlickCode.Way.allCases where only == nil || only == way {
-            let hit = only == way
-            let text = NSAttributedString(string: FlickSign.name(way), attributes: [.font: Self.font, .foregroundColor: hit ? paper : ink])
-            let size = text.size(), box = Self.pill(way, text: size), shape = NSBezierPath(roundedRect: box, xRadius: box.height / 2, yRadius: box.height / 2)
-            NSGraphicsContext.saveGraphicsState()
-            let shadow = NSShadow(); shadow.shadowColor = .black.withAlphaComponent(dark ? 0.5 : 0.2); shadow.shadowBlurRadius = 12; shadow.shadowOffset = NSSize(width: 0, height: -3); shadow.set()
-            (hit ? ink : paper).setFill(); shape.fill()
-            NSGraphicsContext.restoreGraphicsState()
-            ink.withAlphaComponent(0.16).setStroke(); shape.lineWidth = 1; shape.stroke()
-            text.draw(at: NSPoint(x: box.midX - size.width / 2, y: box.midY - size.height / 2))
+        func grey(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat) -> NSColor { NSColor(srgbRed: r, green: g, blue: b, alpha: a) }
+        let disc = NSBezierPath(ovalIn: bounds)
+        NSGradient(starting: grey(0.20, 0.23, 0.27, 0.66), ending: grey(0.08, 0.09, 0.115, 0.80))?.draw(in: disc, angle: -45)
+        // Light from above along the edge.
+        NSGraphicsContext.saveGraphicsState()
+        let rim = NSBezierPath(ovalIn: bounds); rim.append(NSBezierPath(ovalIn: bounds.insetBy(dx: 1, dy: 1))); rim.windingRule = .evenOdd; rim.addClip()
+        NSGradient(starting: .white.withAlphaComponent(0.30), ending: .white.withAlphaComponent(0.06))?.draw(in: bounds, angle: -90)
+        NSGraphicsContext.restoreGraphicsState()
+        if let only { NSGradient(starting: grey(0.62, 0.70, 0.76, 0.50), ending: grey(0.50, 0.57, 0.64, 0.30))?.draw(in: Self.part(only), angle: -90) }
+
+        for way in FlickCode.Way.allCases {
+            // Back stays in its place while there is nothing to go back from, only faint.
+            let ink = NSColor.white.withAlphaComponent(only == way ? 1 : only != nil ? 0.45 : way == .down && !back ? 0.32 : 0.95)
+            let box = Self.box(way), text = Self.words(way, ink), size = text.size()
+            text.draw(at: NSPoint(x: box.midX - size.width / 2, y: box.minY))
+            guard let image = NSImage(systemSymbolName: Self.icon(way), accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 20, weight: .regular).applying(.init(paletteColors: [ink]))) else { continue }
+            let room = NSRect(x: box.midX - 14, y: box.maxY - 24, width: 28, height: 24)
+            image.draw(in: NSRect(x: (room.midX - image.size.width / 2).rounded(), y: (room.midY - image.size.height / 2).rounded(), width: image.size.width, height: image.size.height))
         }
-        // The dot is where a flick starts: seen on white and on black.
-        let dot = NSBezierPath(ovalIn: NSRect(x: m.x - 5, y: m.y - 5, width: 10, height: 10))
-        ink.setFill(); dot.fill(); paper.setStroke(); dot.lineWidth = 1.5; dot.stroke()
+        // Where a flick starts.
+        let m = FlickRose.middle
+        NSColor.white.setFill(); NSBezierPath(ovalIn: NSRect(x: m.x - 3.5, y: m.y - 3.5, width: 7, height: 7)).fill()
     }
 }

@@ -681,6 +681,15 @@ async function handle(req, res) {
     }
   }
 
+  // The quota of Gemini and Codex. Asked only by a page on screen, so asking counts as somebody looking.
+  // Never waits: a tool still being read says `reading`, and the page asks again.
+  if (url.pathname === '/api/quotas') {
+    const { aiQuotas } = await import('./src/collect/aiquota.js');
+    const snap = peekState({ watched: true });
+    if (!snap) getState({ watched: true }).catch(() => {});
+    return json(res, 200, await aiQuotas({ state: snap }));
+  }
+
   if (url.pathname === '/api/now-md') {
     return serveNowMd(res, url.searchParams.get('project'));
   }
