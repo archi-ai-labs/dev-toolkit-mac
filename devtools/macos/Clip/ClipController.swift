@@ -753,6 +753,9 @@ final class ClipController: NSObject {
 
     /// Made-up answers in Tests/Copy/try.
     var netLookup = NetLookup()
+    var netPage: @Sendable (String) async -> NetPage = { await NetPageCheck.open($0) }
+    /// The card as it is now: the page and the lookup can be on their way together, and each adds to what the other brought.
+    private var netNow: NetShown?
     /// Look up as soon as the card shows: the second ⌘C asked for it. Off: only on a press, since every lookup tells the DNS and a
     /// registry what somebody works with.
     private var lookUp: Bool {
@@ -764,36 +767,52 @@ final class ClipController: NSObject {
         /// The link in readable letters, when it was percent-encoded.
         var decoded: String?
         var facts: NetFacts?, waiting = false, all = false
+        /// The page, once somebody pressed for it (NetPage.swift).
+        var page: NetPage?, opening = false
         var side: BadgeNote.Side?, value: String?
     }
 
     private func look(up ask: NetAsk, _ shown: NetShown) {
         cardTurn += 1
+        netChange(shown) { $0.waiting = true }
         let mine = copySeen, turn = cardTurn
-        var shown = shown
-        shown.waiting = true
-        netUpdate(shown)
         Task { [weak self] in
             guard let facts = await self?.netLookup.look(ask), let self else { return }
-            guard mine == self.copySeen, turn == self.cardTurn, self.badge.note != nil, self.badge.shownText == shown.text else { return }
-            shown.waiting = false; shown.facts = facts
-            // A value may have been copied while it was on its way.
-            shown.side = self.badge.note?.copies?.taken; shown.value = self.badge.note?.copies?.takenValue
-            self.netUpdate(shown)
+            self.netCame(shown, mine, turn) { $0.waiting = false; $0.facts = facts }
         }
+    }
+    private func open(_ site: NetSite, _ shown: NetShown) {
+        netChange(shown) { $0.opening = true; $0.page = nil }
+        let mine = copySeen, turn = cardTurn, page = netPage
+        Task { [weak self] in
+            let found = await page(site.host)
+            self?.netCame(shown, mine, turn) { $0.opening = false; $0.page = found }
+        }
+    }
+    /// An answer, if its card is still there.
+    private func netCame(_ shown: NetShown, _ mine: Int, _ turn: Int, _ change: (inout NetShown) -> Void) {
+        guard mine == copySeen, turn == cardTurn, badge.note != nil, badge.shownText == shown.text else { return }
+        netChange(shown, change)
+    }
+    private func netChange(_ shown: NetShown, _ change: (inout NetShown) -> Void) {
+        var now = netNow?.text == shown.text ? netNow! : shown
+        // A value may have been copied meanwhile.
+        now.side = badge.note?.copies?.taken; now.value = badge.note?.copies?.takenValue
+        change(&now)
+        netUpdate(now)
     }
     private func netUpdate(_ shown: NetShown) {
         let (parts, note) = netCard(shown)
         badge.update(parts, note: note)
     }
     private func netCard(_ shown: NetShown) -> ([BadgePart], BadgeNote) {
+        netNow = shown
         var (parts, note) = Self.netCard(shown) { [weak self] press in
             guard let self else { return }
-            var shown = shown
-            shown.side = self.badge.note?.copies?.taken; shown.value = self.badge.note?.copies?.takenValue
             switch press {
             case .ask(let ask): self.look(up: ask, shown)
-            case .more: shown.all = true; self.netUpdate(shown)
+            case .page(let site): self.open(site, shown)
+            case .more: self.netChange(shown) { $0.all = true }
             case .open: self.badge.hide(); self.openDecoded(shown.text)
             }
         }
@@ -811,28 +830,37 @@ final class ClipController: NSObject {
         return (parts, note)
     }
     private func netTaken(_ shown: NetShown, _ change: (inout NetShown) -> Void) {
-        var shown = shown
-        change(&shown)
-        netUpdate(shown)
+        netChange(shown, change)
     }
 
-    enum NetPress { case ask(NetAsk), more, open }
+    enum NetPress { case ask(NetAsk), page(NetSite), more, open }
     /// The card for it, without anything that needs the clipboard (also for the pictures).
     static func netCard(_ s: NetShown, now: Date = Date(), press: @escaping (NetPress) -> Void) -> ([BadgePart], BadgeNote) {
-        let card = NetCard.make(s.copy, s.facts, now: now)
+        let card = NetCard.make(s.copy, s.facts, waiting: s.waiting, now: now)
         var note = s.note, parts: [BadgePart] = []
         note.facts = true
+        note.steady = s.copy.ask != nil
         note.result = .rows(card.rows + (s.all ? card.more : []) + (s.decoded.map { [.init(label: L("Decoded", "Đã giải mã"), value: $0)] } ?? []))
-        note.warn = card.warn
         note.busy = s.waiting
-        note.aside = s.waiting ? L("Looking up…", "Đang tra cứu…") : card.aside
+        note.verdict = NetVerdict.of(s.copy, s.facts, page: s.page, now: now)
+        if case .site(let site) = s.copy, site.place == .open || site.place == .rented, site.open == nil {
+            if s.opening { note.below = .loading(L("Opening the home page…", "Đang mở trang chủ…")) }
+            else if let page = s.page { note.below = .rows(page.rows(site, now: now)) }
+            // Not for a site that is reported: it would learn who is looking.
+            else if note.verdict?.level != .danger {
+                parts.append(BadgePart(icon: BadgePart.symbol("globe"), title: L("Check the page", "Kiểm tra trang"),
+                                       about: L("Open the home page of \(site.shown) once: its title, whether it runs, its certificate. The site sees your IP address", "Mở trang chủ của \(site.shown) một lần để xem tiêu đề, tình trạng và chứng chỉ. Trang đó sẽ thấy địa chỉ IP của bạn"),
+                                       outcome: "used", stays: true) { press(.page(site)) })
+                note.aside = L("Checking opens its home page, which then sees your IP", "Kiểm tra sẽ mở trang chủ, trang đó thấy IP của bạn")
+            }
+        }
+        if !s.all, !card.more.isEmpty || s.waiting {
+            parts.append(BadgePart(icon: BadgePart.symbol("chevron.down"), title: L("More", "Xem thêm"), about: L("Show the rest", "Hiện phần còn lại"), outcome: "used", stays: true) { press(.more) })
+        }
         if let ask = s.copy.ask, !s.waiting, s.facts == nil || card.again {
             let of = switch ask { case .address(let a): a; case .domain(let d): NetNames.shown(d) }
             parts.append(BadgePart(icon: BadgePart.symbol(s.facts == nil ? CopyKind.net.symbol : "arrow.clockwise"), title: s.facts == nil ? CopyKind.net.title : L("Try again", "Thử lại"),
-                                   about: L("Ask the DNS and the registry about \(of), and nothing else", "Hỏi DNS và sổ đăng ký về \(of), không gửi gì khác"), outcome: "used", stays: true) { press(.ask(ask)) })
-        }
-        if !s.all, !card.more.isEmpty {
-            parts.append(BadgePart(icon: BadgePart.symbol("chevron.down"), title: L("More", "Xem thêm"), about: L("Show the rest", "Hiện phần còn lại"), outcome: "used", stays: true) { press(.more) })
+                                   about: L("Ask the DNS, the registry and Quad9 about \(of), and nothing else", "Hỏi DNS, sổ đăng ký và Quad9 về \(of), không gửi gì khác"), outcome: "used", stays: true) { press(.ask(ask)) })
         }
         if s.decoded != nil {
             parts.append(BadgePart(icon: BadgePart.symbol(CopyKind.decode.symbol), title: CopyKind.decode.title, about: CopyKind.decode.about, outcome: "used", stays: true) { press(.open) })

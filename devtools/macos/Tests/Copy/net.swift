@@ -70,28 +70,33 @@ private let network = #"{"startAddress":"8.8.8.0","endAddress":"8.8.8.255","name
     let now = ISO8601DateFormatter().date(from: "2026-12-30T00:00:00Z")!
     func card(_ s: String, _ f: NetFacts? = nil) -> NetCard { NetCard.make(NetCopy.read(s)!, f, now: now) }
     check(card("https://kb.example.co.uk/x").rows == [.init(label: "Main domain", value: "example.co.uk"), .init(label: "Full name", value: "kb.example.co.uk")], "a link, before anybody asked")
-    check(card("https://www.example.com/x").rows.count == 1 && card("https://example.com").warn == nil && card("http://example.com").warn == "Not encrypted (http)", "www says nothing; http does")
-    check(card("http://localhost:3000").warn == nil && card("http://192.168.1.1/").warn == nil && card("http://nas.local/").warn == nil, "http at home is no warning")
+    check(card("https://www.example.com/x").rows.count == 1, "www says nothing")
     check(card("https://exаmple.com/").rows.first?.value.hasPrefix("xn--") == true && card("https://exаmple.com/").rows.count == 1, "a double is shown as the network writes it")
     var f = NetFacts(registry: .said, registrar: "Made Up", since: now.addingTimeInterval(-5 * 86_400), until: now.addingTimeInterval(400 * 86_400), address: "203.0.113.7", dns: true)
+    f.runBy = "Made Up Hosting"
     var c = card("https://a.example.com/", f)
-    check(labels(c) == ["Main domain", "Registered", "Registered with"] && c.more.map(\.label) == ["Expires", "Its IP address", "Full name"] && c.warn == "A very new domain" && !c.again, "a link, answered: \(c)")
+    check(labels(c) == ["Main domain", "Registered", "Served by"] && c.more.map(\.label) == ["Registered with", "Expires", "Its IP address", "Full name"] && !c.again == false, "a link, answered, but the list of bad sites silent: ask again \(c)")
+    f.filter = .clean; f.dnsBy = "Cloudflare"; f.noMail = true; f.locked = true; f.popular = 10_000
+    c = card("https://a.example.com/", f)
+    check(!c.again && value(c, "DNS by") == "Cloudflare" && value(c, "E-mail by") == "It takes no e-mail" && value(c, "Transfer lock") == "On" && value(c, "How well known") == "Among the 10,000 best known", "the rest: \(c.more)")
     check(value(c, "Registered") == "25 Dec 2026, 5 days ago", "a day: \(value(c, "Registered") ?? "")")
     f.since = now.addingTimeInterval(-9000 * 86_400); f.until = now.addingTimeInterval(3 * 86_400)
     c = card("https://a.example.com/", f)
-    check(labels(c)[1] == "Expires" && c.warn == nil, "about to expire comes first")
-    c = card("https://example.vn/", NetFacts(registry: .closed, address: "203.0.113.7", dns: true))
-    check(labels(c) == ["Main domain", "IP address"] && c.aside == ".vn does not publish who registered" && !c.again, "an ending without a public registry: \(c)")
-    c = card("https://example.com/", NetFacts())
-    check(labels(c) == ["Main domain"] && c.aside == "No answer just now" && c.again, "nothing answered: what is known stays")
-    c = card("8.8.8.8", NetFacts())
-    check(labels(c) == ["Kind"] && c.aside == "No answer just now" && c.again, "the same for an address")
+    check(labels(c) == ["Main domain", "Expires", "Served by"] && c.more.first?.label == "Registered", "about to expire comes first")
+    c = card("https://example.vn/", NetFacts(registry: .closed, address: "203.0.113.7", dns: true, runBy: "Made Up", filter: .clean))
+    check(labels(c) == ["Main domain", "Registered", "Served by"] && value(c, "Registered") == ".vn does not publish it" && c.rows[1].words && !c.again, "an ending without a public registry: \(c)")
+    // As many lines, by the same names, before, during and after: nothing moves.
+    for s in ["https://example.com/", "8.8.8.8"] {
+        let waiting = NetCard.make(NetCopy.read(s)!, nil, waiting: true, now: now)
+        check(labels(waiting) == labels(card(s, NetFacts())) && waiting.rows.count == 3, "nothing moves: \(s)")
+        check(card(s, NetFacts()).again && card(s, NetFacts()).rows.dropFirst(s.hasPrefix("h") ? 1 : 0).allSatisfy(\.words), "nothing answered: said in its place, and nothing to copy")
+    }
 }
 
 @MainActor private func asking() async {
     let wires = Wires()
     var time = 0.0
-    func made(_ patience: Double = 1, get: (@Sendable (URL) async -> NetReply)? = nil, dns: (@Sendable (NetQuestion) async -> [String]?)? = nil) -> NetLookup {
+    func made(_ patience: Double = 1, get: (@Sendable (URL) async -> NetReply)? = nil, dns: (@Sendable (NetQuestion) async -> [String]?)? = nil, quad: (@Sendable (NetQuestion, Bool) async -> NetReplyDNS?)? = nil) -> NetLookup {
         NetLookup(wires: NetWires(get: { url in
             wires.note(url.absoluteString)
             if let get { return await get(url) }
@@ -103,41 +108,68 @@ private let network = #"{"startAddress":"8.8.8.0","endAddress":"8.8.8.255","name
             case "https://near.example/rdap/ip/8.8.8.8": return .ok(Data(network.utf8))
             default: return .missing
             }
-        }, dns: { q in wires.note("dns \(q.kind) \(q.name)"); return if let dns { await dns(q) } else { q.kind == .name ? ["one.example.net."] : q.kind == .a ? ["203.0.113.9", "203.0.113.8"] : [] } }),
-        patience: patience, clock: { time })
+        }, dns: { q in wires.note("dns \(q.kind) \(q.name)"); return if let dns { await dns(q) } else { q.kind == .name ? ["one.example.net."] : q.kind == .a ? ["203.0.113.9", "203.0.113.8"] : q.kind == .ns ? ["b.ns.cloudflare.com", "a.ns.cloudflare.com"] : q.kind == .mx ? ["00000 "] : [] } },
+        quad: { q, filtered in
+            wires.note("quad \(filtered ? "filtered" : "open") \(q.kind) \(q.name)")
+            if let quad { return await quad(q, filtered) }
+            func said(_ r: [String]) -> NetReplyDNS { .init(code: 0, recursion: true, authority: 0, records: r) }
+            switch q.name {
+            case "example.com", "example.vn", "example.mg": return said(["8.8.4.4"])
+            case "4.4.8.8.origin.asn.cymru.com", "8.8.8.8.origin.asn.cymru.com": return said(["64500 | 8.8.0.0/16 | US | arin | 2023-12-28"])
+            case "AS64500.asn.cymru.com": return said(["64500 | US | arin | 2000-03-30 | MADE-UP - Made Up Hosting, US"])
+            default: return .init(code: 3, recursion: true, authority: 1)
+            }
+        }),
+        patience: patience, clock: { time }, popular: { $0 == "example.com" ? 1_000 : nil })
     }
     // The whole link has a path, a query, a user name and a host of its own: only the main domain is in any question.
     var look = made()
     let ask = NetCopy.read("https://someone@private-host.example.com:8443/hidden/path?token=abc#part")!.ask!
     var f = await look.look(ask)
-    check(Set(wires.said) == ["https://data.iana.org/rdap/dns.json", "https://registry.example/com/v1/domain/example.com", "dns a example.com"], "asked: \(wires.said)")
-    check(f.registry == .said && f.registrar == "Made Up Registrar Inc." && f.address == "203.0.113.8" && f.since != nil && f.until != nil, "read: \(f)")
+    check(Set(wires.said) == ["https://data.iana.org/rdap/dns.json", "https://registry.example/com/v1/domain/example.com", "dns a example.com", "dns ns example.com", "dns mx example.com",
+                               "quad filtered a example.com", "quad open txt 4.4.8.8.origin.asn.cymru.com", "quad open txt AS64500.asn.cymru.com"], "asked: \(wires.said)")
+    check(f.registry == .said && f.registrar == "Made Up Registrar Inc." && f.address == "8.8.4.4" && f.filter == .clean && f.runBy == "Made Up Hosting" && f.dnsBy == "Cloudflare" && f.noMail && f.popular == 1_000 && f.since != nil && f.until != nil, "read: \(f)")
     let before = wires.said.count
     _ = await look.look(ask)
     check(wires.said.count == before && look.remembered(ask) == f, "asked once")
     time = hour + 1
     check(look.remembered(ask) == nil, "forgotten after an hour")
     _ = await look.look(ask)
-    check(wires.said.count == before + 2, "the list of registries is kept for a day")
+    check(wires.said.count == before * 2 - 1, "the list of registries is kept for a day")
     let both = made(), n = wires.said.count
     async let a = both.look(ask), b = both.look(ask)
     _ = await (a, b)
-    check(wires.said.count == n + 3, "two at once are one")
+    check(wires.said.count == n + before, "two at once are one")
 
     f = await look.look(.address("8.8.8.8"))
     check(f.owner == "Made Up LLC" && f.country == "United States" && f.network == "MADE-UP" && f.range == "8.8.8.0 – 8.8.8.255" && f.name == "one.example.net", "an address, and no person's name: \(f)")
+    check(f.runBy == "Made Up Hosting" && f.listed == .clean && f.tor == false && wires.said.contains("quad open a 8.8.8.8.dnsbl.dronebl.org") && wires.said.contains("quad open a 8.8.8.8.dnsel.torproject.org"), "its network and the lists")
     check(wires.said.contains("dns name 8.8.8.8.in-addr.arpa") && wires.said.contains("https://near.example/rdap/ip/8.8.8.8"), "the nearest range is in charge")
     f = await look.look(.domain("missing.com")); check(f.registry == .unknown, "not registered")
     f = await look.look(.domain("example.vn")); check(f.registry == .closed && f.address != nil && !wires.said.contains { $0.contains("example.vn") && $0.hasPrefix("http") }, "nobody to ask about .vn")
     f = await look.look(.domain("example.mg")); check(f.registry == .closed && !wires.said.contains { $0.hasPrefix("http:") }, "never over plain http")
 
+    // MARK: Bad sites
+    func bad(_ filtered: NetReplyDNS?, _ open: NetReplyDNS?) async -> NetFacts { await made(quad: { q, f in q.name == "example.com" ? f ? filtered : open : nil }).look(ask) }
+    let blocked = NetReplyDNS(code: 3, recursion: false, authority: 0), absent = NetReplyDNS(code: 3, recursion: true, authority: 1), there = NetReplyDNS(code: 0, recursion: true, authority: 0, records: ["8.8.4.4"])
+    f = await bad(blocked, there); check(f.filter == .blocked && f.address == "8.8.4.4", "on the list")
+    f = await bad(blocked, absent); check(f.filter == .absent, "the filter alone is not enough: nobody knows the name")
+    f = await bad(blocked, nil); check(f.filter == .quiet, "not confirmed: nothing is said")
+    f = await bad(absent, there); check(f.filter == .absent, "no such name")
+    f = await bad(.init(code: 2, recursion: true, authority: 0), there); check(f.filter == .quiet && f.address == "203.0.113.8", "trouble there: not known")
+    // A public name that points into a private network: that address stays here.
+    let sofar = wires.said.count
+    f = await bad(.init(code: 0, recursion: true, authority: 0, records: ["192.168.1.7"]), nil)
+    check(f.address == "192.168.1.7" && f.runBy == nil && !wires.said.dropFirst(sofar).contains { $0.contains("7.1.168.192") }, "a private address is never asked about")
+
     // MARK: Late and broken
     let start = Date()
-    look = made(0.2, get: { _ in await withCheckedContinuation { c in DispatchQueue.global().asyncAfter(deadline: .now() + 3) { c.resume(returning: .silent) } } }, dns: { _ in try? await Task.sleep(for: .seconds(3)); return ["203.0.113.1"] })
+    look = made(0.2, get: { _ in await withCheckedContinuation { c in DispatchQueue.global().asyncAfter(deadline: .now() + 3) { c.resume(returning: .silent) } } }, dns: { _ in try? await Task.sleep(for: .seconds(3)); return ["203.0.113.1"] },
+                quad: { _, _ in try? await Task.sleep(for: .seconds(3)); return nil })
     f = await look.look(ask)
-    check(f == NetFacts() && Date().timeIntervalSince(start) < 1.5 && look.remembered(ask) == nil, "too late: not waited for, not kept")
+    check(f == NetFacts(popular: 1_000) && Date().timeIntervalSince(start) < 1.5 && look.remembered(ask) == nil, "too late: not waited for, not kept")
     for (what, body) in [("a page", "<html>sign in to the wifi</html>"), ("nothing", ""), ("a list", "[1,2]"), ("an empty object", "{}"), ("odd shapes", #"{"services":[[[]],[["com"]],[["com"],[]]]}"#)] {
-        look = made(get: { _ in .ok(Data(body.utf8)) }, dns: { _ in nil })
+        look = made(get: { _ in .ok(Data(body.utf8)) }, dns: { _ in nil }, quad: { _, _ in nil })
         f = await look.look(ask); check(f.registry != .said && f.address == nil, "broken: \(what)")
     }
     for (what, body) in [("another domain", #"{"ldhName":"other.com","events":[{"eventAction":"registration","eventDate":"1995-08-14"}]}"#), ("wrong types", #"{"ldhName":7,"events":"x","entities":[1]}"#)] {
@@ -158,6 +190,6 @@ private let network = #"{"startAddress":"8.8.8.0","endAddress":"8.8.8.255","name
 
 func netTests() {
     var done = false
-    Task { @MainActor in pure(); await asking(); done = true }
+    Task { @MainActor in pure(); trustTests(); await asking(); await pageTests(); done = true }
     while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
 }

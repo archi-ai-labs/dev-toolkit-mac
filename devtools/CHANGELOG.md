@@ -9,6 +9,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **The card of a copied link or IP address says how far it can be trusted, and why.** One line: Danger (reported for phishing or malware, or
+  suspended by the registry), Be careful (a few weeks old, a name that looks like a known one, no encryption, a source of attacks, a Tor exit), or
+  No bad signs found, with what speaks for it. It never says safe, and it says what could not be asked. There are more facts too: who runs the
+  server, whose DNS and e-mail, the transfer lock, the network, when an address was given out and where to report abuse.
+  **Check the page** opens the site's home page, only on a press: title, speed, where it sends on to, certificate. New places that are asked, under the same switch:
+  Quad9 and, through it, Team Cymru, DroneBL and the Tor Project. The list of well-known sites is in the app (Majestic Million, CC BY 3.0).
+
 ## [1.37.0] — 2026-12-30
 
 ### Added

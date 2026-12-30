@@ -1,33 +1,37 @@
 import Foundation
 import dnssd
 
-// Asks about a `NetAsk`, and only about that: the DNS this Mac uses, and the registry that is in charge of it (RDAP: free, public,
-// no key). Which registry that is comes from IANA's list, fetched without saying what it is for. The link itself is never opened.
+// Asks about a `NetAsk`, and only about that: the DNS this Mac uses, the registry that is in charge of it (RDAP: free, public,
+// no key), and the lists of bad sites and attackers behind Quad9 (NetLists.swift). Which registry that is comes from IANA's list,
+// fetched without saying what it is for. The link itself is never opened here; that is NetPage.swift, on a press.
 // Answers stay in memory only.
 
 enum NetReply: Sendable { case ok(Data), missing, silent }
 struct NetQuestion: Hashable, Sendable {
-    enum Kind: UInt16, Sendable { case a = 1, name = 12, aaaa = 28 }
+    enum Kind: UInt16, Sendable { case a = 1, ns = 2, name = 12, mx = 15, txt = 16, aaaa = 28 }
     var name: String, kind: Kind
 }
-/// The two ways out; tests put made-up answers here.
+/// The three ways out; tests put made-up answers here.
 struct NetWires: Sendable {
     var get: @Sendable (URL) async -> NetReply
     /// nil: no answer. Empty: there is none.
     var dns: @Sendable (NetQuestion) async -> [String]?
+    /// Quad9; `true`: the one that leaves bad sites out, `false`: the one that does not. nil: no answer.
+    var quad: @Sendable (NetQuestion, Bool) async -> NetReplyDNS? = { _, _ in nil }
 }
 
 @MainActor
 final class NetLookup {
     static let keep: TimeInterval = 3600, keepList: TimeInterval = 86_400, most = 60, perMinute = 10
-    let wires: NetWires, patience: Double, clock: () -> TimeInterval
+    let wires: NetWires, patience: Double, clock: () -> TimeInterval, popular: @Sendable (String) -> Int?
     private var known: [NetAsk: (facts: NetFacts, at: TimeInterval)] = [:]
     private var lists: [String: (data: Data, at: TimeInterval)] = [:]
     private var running: [NetAsk: Task<NetFacts, Never>] = [:]
     private var byItself: [TimeInterval] = []
 
-    init(wires: NetWires = .real, patience: Double = 5, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
-        self.wires = wires; self.patience = patience; self.clock = clock
+    init(wires: NetWires = .real, patience: Double = 5, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+         popular: @escaping @Sendable (String) -> Int? = { PopularSites.shared.among($0) }) {
+        self.wires = wires; self.patience = patience; self.clock = clock; self.popular = popular
     }
 
     /// Answered within the hour: nothing is asked again.
@@ -49,7 +53,7 @@ final class NetLookup {
         running[ask] = task
         let f = await task.value
         running[ask] = nil
-        if f.registry != .quiet, f.dns {   // half an answer is asked for again next time
+        if f.registry != .quiet, f.dns, f.filter != .quiet || f.listed != .quiet {   // half an answer is asked for again next time
             if known.count >= Self.most, let oldest = known.min(by: { $0.value.at < $1.value.at })?.key { known[oldest] = nil }
             known[ask] = (f, clock())
         }
@@ -57,26 +61,71 @@ final class NetLookup {
     }
 
     private func fetch(_ ask: NetAsk) async -> NetFacts {
-        let wires = wires
-        async let names: [String]? = Self.within(patience) {
-            switch ask {
-            case .address(let a):
-                guard let one = IPAddress.parse(a) else { return nil }
-                return await wires.dns(.init(name: one.reverse, kind: .name))
-            case .domain(let d):
-                let four = await wires.dns(.init(name: d, kind: .a))
-                return four?.isEmpty == false ? four : await wires.dns(.init(name: d, kind: .aaaa)) ?? four
-            }
+        switch ask {
+        case .address(let a): await fetch(address: a, ask)
+        case .domain(let d): await fetch(domain: d, ask)
+        }
+    }
+
+    private func fetch(address a: String, _ ask: NetAsk) async -> NetFacts {
+        guard let one = IPAddress.parse(a) else { return NetFacts() }
+        let wires = wires, time = patience
+        async let name = Self.within(time) { await wires.dns(.init(name: one.reverse, kind: .name)) } ?? nil
+        async let by = Self.within(time) { await Self.runBy(one, wires) } ?? nil
+        async let bad = Self.within(time) { await wires.quad(NetList.attackers(one), false) } ?? nil
+        async let exit = Self.within(time) { () async -> NetReplyDNS? in
+            guard let q = NetList.tor(one) else { return nil }
+            return await wires.quad(q, false)
         } ?? nil
         var f = await registry(ask)
-        let said = await names
-        f.dns = said != nil
-        switch ask {
-        case .address: f.name = said?.first.flatMap(Self.host)
-        case .domain: f.address = said?.sorted().first
-        }
+        let said = await name
+        f.dns = said != nil; f.name = said?.first.flatMap(Self.host)
+        (f.runBy, f.kindOf) = await by ?? (nil, nil)
+        f.listed = NetList.listed(await bad); f.tor = NetList.exit(await exit)
         return f
     }
+
+    private func fetch(domain d: String, _ ask: NetAsk) async -> NetFacts {
+        let wires = wires, time = patience, popular = popular, end = clock() + patience
+        async let system = Self.within(time) { () async -> [String]? in
+            let four = await wires.dns(.init(name: d, kind: .a))
+            return four?.isEmpty == false ? four : await wires.dns(.init(name: d, kind: .aaaa)) ?? four
+        } ?? nil
+        async let servers = Self.within(time) { await wires.dns(.init(name: d, kind: .ns)) } ?? nil
+        async let mail = Self.within(time) { await wires.dns(.init(name: d, kind: .mx)) } ?? nil
+        async let filter = Self.within(time * 0.7) { await Self.filter(d, wires) } ?? (.quiet, [])
+        async let known = Self.within(time) { popular(d) } ?? nil
+        async let paper = registry(ask)
+        let said = await system, (verdict, listed) = await filter
+        // Quad9's word on where it is comes first: the DNS of some providers sends names they block to a page of their own.
+        // A public name can point into a private network; such an address is not sent anywhere.
+        let one = (listed.sorted() + (said ?? []).sorted()).lazy.compactMap(IPAddress.parse).first
+        let by: (String?, NetKind?)? = if let one, one.ask != nil { await Self.within(max(0.1, end - clock())) { await Self.runBy(one, wires) } ?? nil } else { nil }
+        var f = await paper
+        f.dns = said != nil; f.address = one?.text; f.filter = verdict
+        (f.runBy, f.kindOf) = by ?? (nil, nil)
+        let names = await servers ?? []
+        f.dnsBy = NetList.company(names.sorted().first, itself: d); f.own = NetLikes.own(names, NetLikes.of(host: d, domain: d))
+        if let first = await mail?.sorted().first?.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false).last {
+            if first.isEmpty || first == "." { f.noMail = true } else { f.mailBy = NetList.company(String(first), itself: d) }
+        }
+        f.popular = await known
+        return f
+    }
+    /// Whether the site is on Quad9's list, and its addresses. A block counts only when its unfiltered service knows the name.
+    private nonisolated static func filter(_ d: String, _ w: NetWires) async -> (NetFacts.Filter, [String]) {
+        guard let r = await w.quad(.init(name: d, kind: .a), true) else { return (.quiet, []) }
+        if r.blocked {
+            guard let open = await w.quad(.init(name: d, kind: .a), false) else { return (.quiet, []) }
+            return open.code == 0 ? (.blocked, open.records) : open.code == 3 ? (.absent, []) : (.quiet, [])
+        }
+        return r.absent ? (.absent, []) : r.code == 0 ? (.clean, r.records) : (.quiet, [])
+    }
+    private nonisolated static func runBy(_ a: IPAddress, _ w: NetWires) async -> (String?, NetKind?)? {
+        guard let r = await w.quad(NetList.origin(a), false), let n = NetList.number(r.records) else { return nil }
+        return (await w.quad(NetList.network(n), false).flatMap { NetList.owner($0.records) } ?? "AS\(n)", NetKind.of(n))
+    }
+
     /// A name out of the DNS: anybody can write anything there.
     private static func host(_ s: String) -> String? {
         let h = s.hasSuffix(".") ? String(s.dropLast()) : s
@@ -119,7 +168,10 @@ final class NetLookup {
 }
 
 extension NetWires {
-    static let real = NetWires(get: { await NetFetch.shared.get($0) }, dns: { await NetDNS.ask($0) })
+    static let real = NetWires(get: { await NetFetch.shared.get($0) }, dns: { await NetDNS.ask($0) }, quad: { q, filtered in
+        guard let body = NetReplyDNS.question(q) else { return nil }
+        return await NetFetch.shared.post(body, to: URL(string: filtered ? "https://dns.quad9.net/dns-query" : "https://dns10.quad9.net/dns-query")!).flatMap { NetReplyDNS.read($0, q.kind) }
+    })
 }
 
 /// A plain GET over https: no cookies, no cache on disk, no sign-in, nothing that names the person or the app.
@@ -135,6 +187,14 @@ private final class NetFetch: NSObject, URLSessionTaskDelegate, Sendable {
     func get(_ url: URL) async -> NetReply {
         guard let (data, r) = try? await session.data(for: URLRequest(url: url), delegate: self), let h = r as? HTTPURLResponse, data.count < 2_000_000 else { return .silent }
         return h.statusCode == 200 ? .ok(data) : h.statusCode == 404 ? .missing : .silent
+    }
+    /// A DNS question, in the body: an address in a URL would end up in logs.
+    func post(_ body: Data, to url: URL) async -> Data? {
+        var q = URLRequest(url: url)
+        q.httpMethod = "POST"; q.httpBody = body
+        for (k, v) in ["Content-Type": "application/dns-message", "Accept": "application/dns-message", "User-Agent": "DNS client"] { q.setValue(v, forHTTPHeaderField: k) }
+        guard let (data, r) = try? await session.data(for: q, delegate: self), (r as? HTTPURLResponse)?.statusCode == 200, data.count < 65_536 else { return nil }
+        return data
     }
     /// One registry sends on to another (ARIN to RIPE); never to plain http or into this network.
     func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest q: URLRequest) async -> URLRequest? {
@@ -157,7 +217,7 @@ private enum NetDNS {
             let box = Unmanaged<Box>.fromOpaque(context!).takeUnretainedValue()
             guard error == kDNSServiceErr_NoError else { box.done = error == kDNSServiceErr_NoSuchRecord || error == kDNSServiceErr_NoSuchName; return }
             guard let bytes, let kind = NetQuestion.Kind(rawValue: type) else { return }   // a CNAME on the way
-            if let s = NetDNS.text(Data(bytes: bytes, count: Int(size)), kind) { box.found.append(s) }
+            if let s = NetQuestion.text(Data(bytes: bytes, count: Int(size)), kind) { box.found.append(s) }
             if flags & DNSServiceFlags(kDNSServiceFlagsMoreComing) == 0 { box.done = true }
         }, Unmanaged.passUnretained(box).toOpaque())
         guard error == kDNSServiceErr_NoError, let ref else { return nil }
@@ -169,18 +229,5 @@ private enum NetDNS {
             guard left > 0, poll(&p, 1, Int32(left * 1000)) > 0, DNSServiceProcessResult(ref) == kDNSServiceErr_NoError else { return box.found.isEmpty ? nil : box.found }
         }
         return box.found
-    }
-    static func text(_ d: Data, _ kind: NetQuestion.Kind) -> String? {
-        switch kind {
-        case .a: return d.count == 4 ? IPAddress.text(d.reduce(0) { $0 << 8 | UInt128($1) }, false) : nil
-        case .aaaa: return d.count == 16 ? IPAddress.text(d.reduce(0) { $0 << 8 | UInt128($1) }, true) : nil
-        case .name:
-            var out: [String] = [], b = [UInt8](d)[...]
-            while let n = b.popFirst(), n > 0 {
-                guard n < 64, b.count >= Int(n), let s = String(bytes: b.prefix(Int(n)), encoding: .utf8) else { return nil }
-                out.append(s); b = b.dropFirst(Int(n))
-            }
-            return out.joined(separator: ".")
-        }
     }
 }

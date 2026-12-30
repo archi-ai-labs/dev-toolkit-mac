@@ -459,6 +459,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         static let quiet = dyn(0x565F6B, 0xA2A9B2)   // ≥ 5:1 on the card
         static let ok = dyn(0x237040, 0x5CC487)
         static let warn = dyn(0x96590A, 0xE8A94A)
+        static let danger = dyn(0xB3261E, 0xFF8A80)
         /// The only accent, for translating and decoding alike.
         static let teal = dyn(0x0B7A83, 0x3FB8C1)
         static let wordClass = quiet
