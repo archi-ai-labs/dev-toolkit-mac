@@ -302,6 +302,7 @@ final class ClipController: NSObject {
             if decodeRulesOff.contains(id) { decodeRulesOff.remove(id) } else { decodeRulesOff.insert(id) }
         }
         else if let on = body["copyButton"] as? Bool { copyMemory.on = on; if !on { badge.hide() } }
+        else if let on = body["copyLookup"] as? Bool { lookUp = on }
         else if let app = body["copyApp"] as? String, app.count < 200, let on = body["on"] as? Bool { copyMemory.set(app, on: on) }
         else if let id = body["copyLang"] as? String, let lang = TranslateLang(rawValue: id), Self.copyLangOrder.contains(lang), let on = body["on"] as? Bool {
             copyLangs = copyLangs.filter { $0 != lang } + (on ? [lang] : [])
@@ -511,6 +512,8 @@ final class ClipController: NSObject {
 
     private let copyMemory = CopyMemory(defaults: .standard)
     private var copyTwice = CopyTwice(), copySeen = 0
+    /// Tests copy without a key press; on a Mac driven from another one that would look like a copy made there.
+    var alwaysHere = false
     /// Set by the app: whether copied files have somewhere to go, and what sends them.
     var canSend: () -> Bool = { false }
     var onSend: (([URL]) -> Void)?
@@ -522,7 +525,7 @@ final class ClipController: NSObject {
         func since(_ state: CGEventSourceStateID) -> Double {
             [CGEventType.keyDown, .leftMouseUp, .rightMouseUp].map { CGEventSource.secondsSinceLastEventType(state, eventType: $0) }.min() ?? 0
         }
-        let elsewhere = CopyRules.shownElsewhere(app: app?.bundleIdentifier ?? "", session: since(.combinedSessionState), hands: since(.hidSystemState))
+        let elsewhere = !alwaysHere && CopyRules.shownElsewhere(app: app?.bundleIdentifier ?? "", session: since(.combinedSessionState), hands: since(.hidSystemState))
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self, mine == self.copySeen, self.watcher.isStill(count) else { return }
             self.look(types, text, count, app: app?.bundleIdentifier ?? "", ours: ours, elsewhere: elsewhere)
@@ -585,6 +588,8 @@ final class ClipController: NSObject {
             var fact = fact
             fact.long = (text?.utf8.count ?? 0) > CopyRules.maxBytes
             fact.secret = !found.isEmpty
+            // Also in the reader's language or percent-encoded: a link is a link. Beside a secret nothing changes.
+            if found.isEmpty, files.isEmpty, let text, NetCopy.read(text) != nil { kind = .net }
             fact.blanks = text.flatMap { CopySecret.blanks($0, found) }
             DispatchQueue.main.async { [fact, kind] in MainActor.assumeIsolated {
                 guard let self, mine == self.copySeen, !note.head.isEmpty else { return }   // something newer was copied meanwhile
@@ -632,7 +637,7 @@ final class ClipController: NSObject {
 
         cardCount = fact.count; cardOriginal = nil
         let bare = note
-        var note = note, parts: [BadgePart] = []
+        var note = note, parts: [BadgePart] = [], net: NetShown?, netAsk: NetAsk?
         if fact.edited { note.done = L("Changed: ⌘V pastes this", "Đã sửa: ⌘V dán bản này") + (fact.lostStyle ? L(", without formatting", ", không còn định dạng") : "") }
         if !text.isEmpty, files.isEmpty, !fact.long { note.edit = { [weak self] in
             guard let self else { return }
@@ -646,7 +651,7 @@ final class ClipController: NSObject {
             case .decode: self?.openDecoded(text)
             case .send: self?.onSend?(files)
             case .mask: self?.maskCopied(text, bare, fact.count)
-            case .reverse: break   // a button for each language, below
+            case .reverse, .net: break   // buttons of their own, below
             case .plain: break
             }
         }
@@ -665,6 +670,12 @@ final class ClipController: NSObject {
                 parts = [Self.expand { [weak self] in self?.openDecoded(text) }]
                 note = withCopies(note, decoded.copy, of: text, parts)
             } else { parts = [press] }
+        case .net:
+            guard let copy = NetCopy.read(text) else { break }
+            net = NetShown(text: text, note: note, copy: copy, decoded: decoded?.copy)
+            net?.facts = copy.ask.flatMap(netLookup.remembered)
+            if let ask = copy.ask, net?.facts == nil, lookUp, netLookup.mayByItself(saving: ProcessInfo.processInfo.isLowPowerModeEnabled) { net?.waiting = true; netAsk = ask }
+            if let net { (parts, note) = netCard(net) }
         }
         if let blanks = fact.blanks {
             note.warn = blanks
@@ -675,7 +686,7 @@ final class ClipController: NSObject {
                 self.replace(text, with: text.trimmingCharacters(in: .whitespacesAndNewlines), fact, app: app)
             })
         }
-        badge.show(parts, note: note, about: text, stay: parts.isEmpty && !fact.secret || kind == .decode ? note.stay : max(SelectionBadge.pressLifetime, note.result == .none ? 0 : note.stay),
+        badge.show(parts, note: note, about: text, stay: parts.isEmpty && !fact.secret || kind == .decode || (kind == .net && parts.isEmpty) ? note.stay : max(SelectionBadge.pressLifetime, note.result == .none ? 0 : note.stay),
                    menu: { [weak self] in app.isEmpty ? nil : self?.copyMenu(app) }) { [weak self] outcome, ms in
             guard let self else { return }
             UsageLog.shared.log("copy.outcome", ["kind": kind.rawValue, "app": app, "outcome": outcome, "ms": ms])
@@ -686,6 +697,110 @@ final class ClipController: NSObject {
         }
         UsageLog.shared.log("copy.shown", ["kind": kind.rawValue, "app": app])
         if here { translateInCard(text, note, from: from, to: to) }
+        if let net, let netAsk { look(up: netAsk, net) }
+    }
+
+    // MARK: What an address or a link is (Clip/NetInfo.swift, NetLookup.swift)
+
+    /// Made-up answers in Tests/Copy/try.
+    var netLookup = NetLookup()
+    /// Look up without a press. Off: every lookup tells the DNS and a registry what somebody works with.
+    private var lookUp: Bool {
+        get { defaults.bool(forKey: "copy.lookup") }
+        set { defaults.set(newValue, forKey: "copy.lookup") }
+    }
+    struct NetShown {
+        var text: String, note: BadgeNote, copy: NetCopy
+        /// The link in readable letters, when it was percent-encoded.
+        var decoded: String?
+        var facts: NetFacts?, waiting = false, all = false
+        var side: BadgeNote.Side?, value: String?
+    }
+
+    private func look(up ask: NetAsk, _ shown: NetShown) {
+        cardTurn += 1
+        let mine = copySeen, turn = cardTurn
+        var shown = shown
+        shown.waiting = true
+        netUpdate(shown)
+        Task { [weak self] in
+            guard let facts = await self?.netLookup.look(ask), let self else { return }
+            guard mine == self.copySeen, turn == self.cardTurn, self.badge.note != nil, self.badge.shownText == shown.text else { return }
+            shown.waiting = false; shown.facts = facts
+            // A value may have been copied while it was on its way.
+            shown.side = self.badge.note?.copies?.taken; shown.value = self.badge.note?.copies?.takenValue
+            self.netUpdate(shown)
+        }
+    }
+    private func netUpdate(_ shown: NetShown) {
+        let (parts, note) = netCard(shown)
+        badge.update(parts, note: note)
+    }
+    private func netCard(_ shown: NetShown) -> ([BadgePart], BadgeNote) {
+        var (parts, note) = Self.netCard(shown) { [weak self] press in
+            guard let self else { return }
+            var shown = shown
+            shown.side = self.badge.note?.copies?.taken; shown.value = self.badge.note?.copies?.takenValue
+            switch press {
+            case .ask(let ask): self.look(up: ask, shown)
+            case .more: shown.all = true; self.netUpdate(shown)
+            case .open: self.badge.hide(); self.openDecoded(shown.text)
+            }
+        }
+        let away = !watcher.isStill(cardCount)
+        if away { note.done = nil }
+        note.copies = .init(taken: shown.side, resultIsOn: away, takenValue: shown.value, takeValue: { [weak self] value in
+            guard let self else { return }
+            self.takeResult(value)
+            self.netTaken(shown) { $0.side = nil; $0.value = value }
+        }) { [weak self] _ in
+            guard let self else { return }
+            self.takeOriginal(shown.text)
+            self.netTaken(shown) { $0.side = .original; $0.value = nil }
+        }
+        return (parts, note)
+    }
+    private func netTaken(_ shown: NetShown, _ change: (inout NetShown) -> Void) {
+        var shown = shown
+        change(&shown)
+        netUpdate(shown)
+    }
+
+    enum NetPress { case ask(NetAsk), more, open }
+    /// The card for it, without anything that needs the clipboard (also for the pictures).
+    static func netCard(_ s: NetShown, now: Date = Date(), press: @escaping (NetPress) -> Void) -> ([BadgePart], BadgeNote) {
+        let card = NetCard.make(s.copy, s.facts, now: now)
+        var note = s.note, parts: [BadgePart] = []
+        note.facts = true
+        note.result = .rows(card.rows + (s.all ? card.more : []) + (s.decoded.map { [.init(label: L("Decoded", "Đã giải mã"), value: $0)] } ?? []))
+        note.warn = card.warn
+        note.busy = s.waiting
+        note.aside = s.waiting ? L("Looking up…", "Đang tra cứu…") : card.aside
+        if let ask = s.copy.ask, !s.waiting, s.facts == nil || card.again {
+            let of = switch ask { case .address(let a): a; case .domain(let d): NetNames.shown(d) }
+            parts.append(BadgePart(icon: BadgePart.symbol(s.facts == nil ? CopyKind.net.symbol : "arrow.clockwise"), title: s.facts == nil ? CopyKind.net.title : L("Try again", "Thử lại"),
+                                   about: L("Ask the DNS and the registry about \(of), and nothing else", "Hỏi DNS và sổ đăng ký về \(of), không gửi gì khác"), outcome: "used", stays: true) { press(.ask(ask)) })
+        }
+        if !s.all, !card.more.isEmpty {
+            parts.append(BadgePart(icon: BadgePart.symbol("chevron.down"), title: L("More", "Xem thêm"), about: L("Show the rest", "Hiện phần còn lại"), outcome: "used", stays: true) { press(.more) })
+        }
+        if s.decoded != nil {
+            parts.append(BadgePart(icon: BadgePart.symbol(CopyKind.decode.symbol), title: CopyKind.decode.title, about: CopyKind.decode.about, outcome: "used", stays: true) { press(.open) })
+        }
+        return (parts, note)
+    }
+
+    /// A result takes the clipboard; the original is kept to come back with its fonts and links.
+    private func takeResult(_ value: String) {
+        if watcher.isStill(cardCount) { cardOriginal = watcher.snapshot() }
+        store.push(value); watcher.write(value)
+    }
+    private func takeOriginal(_ text: String) {
+        if !watcher.isStill(cardCount) {
+            if let kept = cardOriginal { watcher.restore(kept) } else { watcher.write(text) }
+            cardCount = watcher.count
+        }
+        store.push(text)
     }
 
     /// Puts a corrected text on the clipboard and shows it. The original stays right under it in the history, to go back to.
@@ -841,16 +956,8 @@ final class ClipController: NSObject {
         shown.copies = .init(taken: taken, value: result, resultIsOn: away) { [weak self] side in
             guard let self else { return }
             switch side {
-            case .result:
-                if self.watcher.isStill(self.cardCount) { self.cardOriginal = self.watcher.snapshot() }
-                self.store.push(result); self.watcher.write(result)
-            case .original:
-                if !self.watcher.isStill(self.cardCount) {
-                    // With its fonts and links when they were kept; else its words.
-                    if let kept = self.cardOriginal { self.watcher.restore(kept) } else { self.watcher.write(text) }
-                    self.cardCount = self.watcher.count
-                }
-                self.store.push(text)
+            case .result: self.takeResult(result)
+            case .original: self.takeOriginal(text)
             }
             self.badge.update(parts, note: self.withCopies(note, result, of: text, parts, taken: side))
         }
@@ -906,7 +1013,7 @@ final class ClipController: NSObject {
 
     /// For Clip › Settings.
     private func copyState() -> [String: Any] {
-        ["on": copyMemory.on,
+        ["on": copyMemory.on, "lookup": lookUp,
          "langs": targetLang == .en ? [] : Self.copyLangOrder.filter { $0 != targetLang }.map { ["id": $0.rawValue, "name": $0.shortName, "on": copyLangs.contains($0)] as [String: Any] },
          "apps": copyMemory.apps.prefix(12).map { a -> [String: Any] in
             ["id": a.id, "name": Self.appName(a.id), "on": !a.off, "rarer": a.off ? [String]() : a.rarer.map(\.title)]

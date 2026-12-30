@@ -2,11 +2,11 @@ import Foundation
 
 // One plain ⌘C, then a small card beside the pointer: what was copied, and under it its translation or what it decodes to.
 // The rules, all pure and tested (Tests/Copy/main.swift). ClipController watches and acts, SelectionBadge draws.
-// Nothing here needs a permission, touches a key press, or stores or sends what was copied.
+// Nothing here needs a permission, touches a key press, or stores or sends what was copied. What an address or a link is: NetInfo.swift.
 
 /// What the card has to say about a copy. `plain`: only what was copied.
 enum CopyKind: String, CaseIterable {
-    case translate, mask, send, decode, reverse, plain   // reverse: the reader's own language, into another
+    case translate, mask, send, decode, reverse, plain, net   // reverse: the reader's own language, into another; net: an address or a link
 
     var title: String {
         switch self {
@@ -16,6 +16,7 @@ enum CopyKind: String, CaseIterable {
         case .decode: L("Decode", "Giải mã")
         case .reverse: L("Translate to other languages", "Dịch sang tiếng khác")
         case .plain: L("What was copied", "Thứ vừa chép")
+        case .net: L("Look up", "Tra cứu")
         }
     }
     /// What VoiceOver reads and the tooltip says.
@@ -27,6 +28,7 @@ enum CopyKind: String, CaseIterable {
         case .decode: L("Decode what you copied", "Giải mã đoạn vừa chép")
         case .reverse: L("Translate to other languages", "Dịch sang tiếng khác")
         case .plain: L("What was copied", "Thứ vừa chép")
+        case .net: L("Look up the address or the domain", "Tra cứu địa chỉ hoặc tên miền")
         }
     }
     var symbol: String {
@@ -37,6 +39,7 @@ enum CopyKind: String, CaseIterable {
         case .decode: "curlybraces"
         case .reverse: "translate"
         case .plain: "doc.on.clipboard"
+        case .net: "magnifyingglass"
         }
     }
 }
@@ -86,6 +89,7 @@ enum CopySecret {
         if !found.isEmpty { return found }
         // What the detector leaves alone: with nothing around it to say so, it is a guess.
         let one = text.trimmingCharacters(in: .whitespacesAndNewlines), range = ns.range(of: one)
+        if IPAddress.parse(one) != nil { return [] }   // fe80::1%en0 has all that a password has
         if isBarePassword(one) { return [Suspect(title: L("Could be a password", "Có thể là mật khẩu"), ends: ends(one), size: length(one), range: range)] }
         let digits = one.hasPrefix("0x") ? one.dropFirst(2) : one[...]
         if digits.count == 64, digits.allSatisfy(\.isHexDigit) { return [Suspect(title: L("Transaction id or private key", "Mã giao dịch hoặc khoá riêng"), ends: ends(one), size: length(one), range: range)] }
@@ -321,8 +325,10 @@ struct CopyMemory {
 /// click meant for the app does not land on it.
 enum BadgePlace {
     static let gap: CGFloat = 12
+    /// A trial beside the installed app: its card goes under the pointer, where it does not cover the other one.
+    nonisolated(unsafe) static var below = false
     static func origin(_ size: CGSize, pointer: CGPoint, in area: CGRect) -> CGPoint {
-        var x = pointer.x + gap, y = pointer.y + gap
+        var x = pointer.x + gap, y = below ? pointer.y - gap - size.height : pointer.y + gap
         if x + size.width > area.maxX - 4 { x = pointer.x - gap - size.width }
         if y + size.height > area.maxY - 4 { y = pointer.y - gap - size.height }
         x = min(max(x, area.minX + 4), area.maxX - size.width - 4)

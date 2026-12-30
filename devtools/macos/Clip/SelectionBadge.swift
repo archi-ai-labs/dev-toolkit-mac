@@ -152,6 +152,12 @@ struct BadgeNote {
     /// Only these parts of it stand out; empty: all of it.
     var strong: [NSRange] = []
     var result: Result = .none
+    /// Facts, not decoded text: larger, all of them, and a click on a value copies it.
+    var facts = false
+    /// A quiet line under the result.
+    var aside: String?
+    /// More is on its way: something turns before that line.
+    var busy = false
     /// Said under it: it was corrected.
     var done: String?
     /// Said under it: something about it is wrong.
@@ -169,6 +175,9 @@ struct BadgeNote {
         var value = ""
         /// The result is on the clipboard, not the original.
         var resultIsOn = false
+        /// Of several values, the one pressed last, and what a press on one does.
+        var takenValue: String?
+        var takeValue: ((String) -> Void)?
         var take: (Side) -> Void
     }
 
@@ -414,6 +423,42 @@ final class SelectionBadge {
         override func menu(for event: NSEvent) -> NSMenu? { menuFor?() }
         override func resetCursorRects() { if part.act != nil { addCursorRect(bounds, cursor: .pointingHand) } }
         override func accessibilityPerformPress() -> Bool { onClick?(); return part.act != nil }
+    }
+
+    /// A fact that is copied by a click on it. The sign for it shows under the pointer; ✓ stays once it is copied.
+    private final class ValueView: NSView {
+        private let sign = NSImageView(), done: Bool, value: NSTextField, act: () -> Void
+        init(_ value: NSTextField, done: Bool, act: @escaping () -> Void) {
+            self.value = value; self.done = done; self.act = act
+            super.init(frame: .zero)
+            translatesAutoresizingMaskIntoConstraints = false
+            sign.image = BadgePart.symbol(done ? "checkmark" : "doc.on.doc")
+            sign.contentTintColor = done ? TranslatePanel.Palette.ok : TranslatePanel.Palette.teal
+            sign.symbolConfiguration = .init(pointSize: 12, weight: .semibold)
+            sign.isHidden = !done
+            for v in [value, sign] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
+            NSLayoutConstraint.activate([value.leadingAnchor.constraint(equalTo: leadingAnchor), value.topAnchor.constraint(equalTo: topAnchor), value.bottomAnchor.constraint(equalTo: bottomAnchor),
+                                         sign.leadingAnchor.constraint(equalTo: value.trailingAnchor, constant: 6), sign.centerYAnchor.constraint(equalTo: value.centerYAnchor),
+                                         sign.widthAnchor.constraint(equalToConstant: 18), sign.trailingAnchor.constraint(equalTo: trailingAnchor)])
+            toolTip = L("Click to copy", "Bấm để chép")
+            setAccessibilityElement(true); setAccessibilityRole(.button)
+            setAccessibilityLabel(value.stringValue); setAccessibilityHelp(done ? L("Copied", "Đã chép") : toolTip)
+        }
+        required init?(coder: NSCoder) { fatalError() }
+        override var firstBaselineOffsetFromTop: CGFloat { value.firstBaselineOffsetFromTop }
+        override func updateTrackingAreas() {
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
+            super.updateTrackingAreas()
+        }
+        override func mouseEntered(with event: NSEvent) { sign.isHidden = false }
+        override func mouseExited(with event: NSEvent) { sign.isHidden = !done }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+        override func mouseDown(with event: NSEvent) {}
+        override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { act() } }
+        override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+        override func accessibilityPerformPress() -> Bool { act(); return true }
     }
 
     private let panel = BadgePanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -677,6 +722,17 @@ final class SelectionBadge {
         return v
     }
 
+    /// Words for something that is waited for, with the system's spinner before them: words alone do not say that anything goes on.
+    private static func turning(_ s: String) -> NSView {
+        let wheel = NSProgressIndicator()
+        wheel.style = .spinning; wheel.controlSize = .small; wheel.isIndeterminate = true
+        wheel.setAccessibilityLabel(s)
+        wheel.startAnimation(nil)
+        let line = NSStackView(views: [wheel, words(s, .systemFont(ofSize: 15), TranslatePanel.Palette.soft, lines: 1, width: width - 60)])
+        line.orientation = .horizontal; line.spacing = 9; line.alignment = .centerY
+        return line
+    }
+
     /// The copied thing with its icon and the way to close it; under it the result.
     private func lay(_ note: BadgeNote) {
         let icon = NSImageView(image: BadgePart.symbol(note.what.symbol) ?? NSImage())
@@ -719,9 +775,22 @@ final class SelectionBadge {
         var under: [NSView] = []
         switch note.result {
         case .none: break
-        case .loading(let s): under = [Self.words(s, .systemFont(ofSize: 15), TranslatePanel.Palette.quiet, lines: 1, width: Self.width - 32)]
+        case .loading(let s): under = [Self.turning(s)]
         case .text(let s): under = [FlowText(NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: TranslatePanel.Palette.soft]), lines: 12, width: Self.width - 32,
                                        buttons: note.copies.map { [copyButton(.result, $0)] } ?? [])]
+        case .rows(let rows) where note.facts:
+            let small = NSFont.systemFont(ofSize: 13)
+            let side = min(170, rows.map { ceil(($0.label as NSString).size(withAttributes: [.font: small]).width) + 5 }.max() ?? 0)
+            under = rows.map { r in
+                let label = Self.words(r.label, small, TranslatePanel.Palette.quiet, lines: 1, width: side)
+                label.widthAnchor.constraint(equalToConstant: side).isActive = true
+                let value = Self.words(r.value, .systemFont(ofSize: 15), TranslatePanel.Palette.soft, lines: 3, width: Self.width - 72 - side)
+                let line = NSStackView(views: [label, ValueView(value, done: note.copies?.takenValue == r.value) { [weak self] in
+                    self?.pressed = true; note.copies?.takeValue?(r.value)
+                }])
+                line.orientation = .horizontal; line.spacing = 12; line.alignment = .firstBaseline
+                return line
+            }
         case .rows(let rows):
             // "Your time, Asia/Ho_Chi_Minh": the panel has the whole label.
             let small = NSFont.systemFont(ofSize: 13), rows = rows.prefix(4).map { Decoded.Row(label: String($0.label.prefix { $0 != "," }), value: $0.value) }
@@ -739,10 +808,11 @@ final class SelectionBadge {
                 return line
             }
         }
+        if let aside = note.aside { under.append(note.busy ? Self.turning(aside) : Self.words(aside, .systemFont(ofSize: 13), TranslatePanel.Palette.quiet, lines: 2, width: Self.width - 32)) }
         guard !under.isEmpty else { return }
         addEdge(to: column)
         let box = NSStackView(views: under)
-        box.orientation = .vertical; box.alignment = .leading; box.spacing = 6
+        box.orientation = .vertical; box.alignment = .leading; box.spacing = note.facts ? 8 : 6
         box.edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 11, right: 16)
         column.addArrangedSubview(box)
         under.forEach { $0.trailingAnchor.constraint(lessThanOrEqualTo: box.trailingAnchor, constant: -16).isActive = true }

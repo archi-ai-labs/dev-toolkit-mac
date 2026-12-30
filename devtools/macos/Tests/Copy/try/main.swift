@@ -32,7 +32,7 @@ extension NSWorkspace { @objc func steadyFront() -> NSRunningApplication? { NSRu
 extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPasteboard(name: .init("local.devtools.copy-trial.\(getpid())")) } }
 
 /// Every card on one sheet, large enough to look at.
-@MainActor func badges(_ dir: URL) {
+@MainActor func badges(_ dir: URL, only: String = "") {
     for lang in Lang.allCases { for dark in [false, true] {
         Lang.override = lang
         let sheet = NSStackView()
@@ -89,13 +89,29 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
             ([press(.mask)], note((1...6).map { "KEY_\($0)_TOKEN=Fake\($0)value\($0)23456789" }.joined(separator: "\n"))),
             ([press(.mask)], note(block)), ([press(.mask)], note("apple river stone cloud window garden silver tiger ocean paper candle bridge")),
         ]
+        /// Addresses and links, with made-up answers.
+        let day = 86_400.0, now = Date()
+        func net(_ t: String, _ f: NetFacts? = nil, wait: Bool = false, all: Bool = false, value: String? = nil) -> ([BadgePart], BadgeNote) {
+            var (parts, n) = ClipController.netCard(.init(text: t, note: note(t, .none), copy: NetCopy.read(t)!, decoded: SelectionDecode.decode(t, disabled: [])?.copy, facts: f, waiting: wait, all: all), now: now) { _ in }
+            n.copies = .init(resultIsOn: value != nil, takenValue: value) { _ in }
+            return (parts, n)
+        }
+        let owned = NetFacts(registry: .said, owner: "Example Networks Ltd", country: NetAnswer.country("NL"), network: "EXAMPLE-NET", range: "203.0.113.0 – 203.0.113.255", name: "web1.example.net", dns: true)
+        let site = NetFacts(registry: .said, registrar: "Example Registrar, Inc.", since: now.addingTimeInterval(-11_400 * day), until: now.addingTimeInterval(226 * day), address: "203.0.113.7", dns: true)
+        var young = site
+        young.since = now.addingTimeInterval(-5 * day)
+        let nets = [net("8.8.4.4"), net("203.0.113.7:8080", owned), net("203.0.113.7", owned, all: true, value: "EXAMPLE-NET"), net("192.168.1.20"), net("10.0.0.0/8"), net("fe80::1%en0"),
+                    net("https://docs.example.com/guides/install?from=mail"), net("https://docs.example.com/guides/install?from=mail", wait: true), net("https://docs.example.com/guides/install?from=mail", site),
+                    net("https://docs.example.com/guides/install?from=mail", site, all: true), net("https://docs.example.com/guides/install", NetFacts()), net("https://docs.example.vn/", NetFacts(registry: .closed, address: "203.0.113.7", dns: true)),
+                    net("https://exаmple.com/login", young), net("http://example.com/tin%20t%E1%BB%A9c"), net("https://my-page.github.io/"), net("http://localhost:3000/admin")]
         let two = [BadgePart(icon: BadgePart.symbol("return"), title: L("Save", "Lưu"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Cancel", "Huỷ"), about: "", outcome: "", act: nothing)]
         let ask = [BadgePart(title: L("Use my text", "Dùng bản sửa"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Keep the new copy", "Giữ thứ mới"), about: "", outcome: "", act: nothing)]
         let cards: [(SelectionBadge) -> NSView] = all.map { parts, note in { $0.picture(parts, note: note) } }
                + [{ $0.picture(editing: text, hint: L("Saving drops the formatting", "Lưu sẽ bỏ định dạng"), two) },
                { $0.picture(editing: text, hint: L("Hidden: press Show to edit it", "Đang che: bấm Hiện để sửa"), two + [BadgePart(icon: BadgePart.symbol("eye"), title: L("Show", "Hiện"), about: "", outcome: "", act: nothing)], hidden: true) },
                { $0.picture(editing: text, hint: nil, ask, asks: L("Something else was copied meanwhile", "Vừa có thứ khác được chép")) }]
-        for draw in cards {
+        let translating = ([BadgePart](), note(text, .loading(L("Translating…", "Đang dịch…"))))
+        for draw in only == "net" ? (nets + [translating]).map { parts, note in { $0.picture(parts, note: note) } } : cards {
             let b = SelectionBadge(), v = draw(b), size = v.frame.size
             keep.append(b)
             v.removeFromSuperview(); v.translatesAutoresizingMaskIntoConstraints = false
@@ -114,7 +130,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
                                  colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         r.size = s
         sheet.cacheDisplay(in: sheet.bounds, to: r)
-        try! r.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent("button-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
+        try! r.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent("\(only.isEmpty ? "button" : only)-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
     } }
 }
 
@@ -250,6 +266,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         term?.close(); await wait(0.3)
     }
 
+    clip.alwaysHere = true
     if let d { await seen(d); return end() }
     let english = "The meeting has moved to Thursday afternoon, please tell the others."
     copy(english)
@@ -325,6 +342,45 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         copy("The quick brown fox jumps over the lazy dog today.", also: type)
         check(await comes() == nil, "marked \(type.split(separator: ".").last!): nothing")
     }
+
+    // Addresses and links; the network is a made-up one that says who asked for what.
+    @MainActor func press(value: String) -> Bool {
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        return badge()?.contentView.map(all)?.first { String(describing: type(of: $0)).contains("ValueView") && $0.accessibilityLabel() == value }?.accessibilityPerformPress() ?? false
+    }
+    final class Asked: @unchecked Sendable { let lock = NSLock(); var all: [String] = []; func add(_ s: String) { lock.withLock { all.append(s) } } }
+    let asked = Asked()
+    let wires = NetWires(get: { u in
+        asked.add(u.absoluteString)
+        if u.host == "data.iana.org" { return .ok(Data(#"{"services":[[["com"],["https://registry.example/"]]]}"#.utf8)) }
+        try? await Task.sleep(for: .seconds(0.4))
+        return .ok(Data(#"{"ldhName":"example.com","events":[{"eventAction":"registration","eventDate":"1995-08-14T00:00:00Z"},{"eventAction":"expiration","eventDate":"2099-08-14T00:00:00Z"}]}"#.utf8))
+    }, dns: { q in asked.add("dns " + q.name); return ["203.0.113.7"] })
+    clip.netLookup = NetLookup(wires: wires)
+    copy("192.168.1.20:3190"); check(await comes() == [] && says() == ["192.168.1.20:3190", "Kind", "Private, at home or at work"] && what() == "Copied · IP address · IPv4", "a private address: what it is, nothing to press \(says())")
+    let link = "https://docs.example.com/hidden/path?token=1"
+    copy(link); check(await comes() == ["Look up"] && says().dropFirst() == ["Main domain", "example.com", "Full name", "docs.example.com"], "a link: its main domain \(says())")
+    await wait(0.5); check(asked.all.isEmpty, "nobody was asked yet")
+    check(press("Look up"), "pressed"); await wait(0.1)
+    @MainActor func turning() -> Bool {
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        return badge()?.contentView.map(all)?.contains { $0 is NSProgressIndicator } ?? false
+    }
+    check(says().last == "Looking up…" && words() == [] && turning(), "it says that it is looking, and something turns")
+    check(press(value: "example.com") && board.string(forType: .string) == "example.com", "a click on a value copies it, also meanwhile")
+    for _ in 0..<30 where words().isEmpty { await wait(0.1) }
+    check(says().contains("14 Aug 1995, 31 years ago") || says().contains { $0.hasPrefix("14 Aug 1995") }, "the answer is on the card \(says())")
+    check(what() == "Original · Link" && Set(asked.all) == ["https://data.iana.org/rdap/dns.json", "https://registry.example/domain/example.com", "dns example.com"], "asked about the main domain only: \(asked.all)")
+    check(words() == ["More"] && press("More") && says().contains("203.0.113.7") && words() == [], "the rest, in the same card")
+    check(!turning(), "nothing turns any more")
+    check(icon("Copy the original") && board.string(forType: .string) == link && what() == "Copied · Link", "the link is back on the clipboard")
+    let sofar = asked.all.count
+    copy("https://www.example.com/other"); check(await comes() == ["More"] && asked.all.count == sofar, "known already: at once, and nobody is asked again")
+    clip.handle(["copyLookup": true]); clip.netLookup = NetLookup(wires: wires)
+    copy("https://example.com/by-itself"); check(await comes() != nil, "switched on"); await wait(0.9)
+    check(asked.all.count == sofar + 3 && says().contains { $0.hasPrefix("14 Aug 1995") }, "it looks up without a press")
+    copy("https://admin:Fak3Passw0rd@example.com/x"); check(await comes() == ["Mask"] && !says().contains("Main domain") && asked.all.count == sofar + 3, "a password in a link: as before, and nobody is asked")
+    clip.handle(["copyLookup": false])
 
     copy("Fake!Pass2026"); check(await comes() == [] && says() == ["Fa\(CopySecret.dots)26"] && what() == "Copied · Could be a password · 13 characters", "a password alone: a guess, with its ends")
     let picture = NSImage(size: NSSize(width: 40, height: 30), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
@@ -473,13 +529,14 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
 }
 if let i = args.firstIndex(of: "--panels") { MainActor.assumeIsolated { Beyond.start(); panels(URL(fileURLWithPath: args[i + 1])) }; exit(0) }
 if let i = args.firstIndex(of: "--badges") {
-    MainActor.assumeIsolated { badges(URL(fileURLWithPath: args[i + 1])) }; exit(0)
+    MainActor.assumeIsolated { badges(URL(fileURLWithPath: args[i + 1])); badges(URL(fileURLWithPath: args[i + 1]), only: "net") }; exit(0)
 }
 if args.contains("--made-up-habits") {
     let m = CopyMemory(defaults: .standard)
     m.keep(CopyHabit(ignored: 8), .translate, "com.apple.TextEdit"); m.keep(CopyHabit(), .translate, "com.apple.Safari"); m.set("com.apple.Notes", on: false)
     UserDefaults.standard.synchronize(); exit(0)
 }
+BadgePlace.below = !args.contains { $0.hasPrefix("--") }   // tried by hand: the installed app shows its card above the pointer
 if args.contains("--live") || args.contains("--offscreen") {   // before the app looks at the clipboard for the first time
     method_exchangeImplementations(class_getClassMethod(NSPasteboard.self, #selector(getter: NSPasteboard.general))!, class_getClassMethod(NSPasteboard.self, #selector(NSPasteboard.ownBoard))!)
 }

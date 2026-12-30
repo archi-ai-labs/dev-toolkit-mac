@@ -11,6 +11,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Copy an IP address or a link and see what it is.** The card after `⌘C` says whether an address is public, private, this Mac's own or one of the
+  other special kinds, and names the main domain of a link (`kb.example.co.uk` is `example.co.uk`). Press Look up for the rest: who runs the
+  address, the country it is registered in and its name; for a domain, when it was registered and expires, with whom, and its IP address. A
+  click on a value copies it, and a spinner turns while an answer or a translation is on its way. It warns about a link without encryption, a name that only looks like another, and a domain a few days old.
+  The first part is worked out on this Mac. Look up asks the DNS this Mac uses and the public registry (RDAP), free and without an account, and
+  sends only the address or the main domain, never the link. Nothing is asked about private addresses, local names or a copy with a
+  secret in it. Some endings, `.vn` among them, do not publish who registered. Settings has a switch to look up without a press; it is off.
 - **⌥⌘ and a flick of the pointer.** Touch ⌥ and ⌘ together once and three names stand around the pointer: flick up for the terminal,
   left for History, right for Dev Buddy, down for nothing. Arrow keys work too, and holding ⌥⌘ while you flick opens it at once. Off
   until you switch it on in Settings › Shortcuts. It needs no permission and never knows which key you press; password fields are

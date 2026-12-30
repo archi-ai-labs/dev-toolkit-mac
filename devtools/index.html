@@ -4686,6 +4686,7 @@ function copyPaint(c) {
   const row = (id, name, note, on, more) => `<div class="krow2"><label class="kt" for="${id}">${esc(name)}</label>${note ? `<span class="kfx">${esc(note)}</span>` : ''}<button class="tgl" type="button" role="switch" aria-checked="${on}" id="${id}" ${more}></button></div>`;
   box.innerHTML = `<h2 class="card-h" id="ksCopy">${esc(L('After you copy', 'Sau khi chép'))}<kbd>⌘C</kbd></h2>`
     + row('copyOn', L('Show what was copied', 'Hiện thứ vừa chép'), L('with its translation or decoding below; secrets are hidden', 'kèm bản dịch hoặc giải mã ngay bên dưới; bí mật thì che'), c.on, 'data-copy-on')
+    + (c.on ? row('copyLookup', L('Look up addresses and links by itself', 'Tự tra cứu địa chỉ IP và link'), L("off: only when you press Look up. This Mac's DNS and the public registry (RDAP) are asked. They get the IP address or the main domain, never the whole link", 'tắt thì chỉ tra khi bạn bấm Tra cứu. Nơi được hỏi: DNS của máy và sổ đăng ký công khai (RDAP). Chỉ gửi địa chỉ IP hoặc tên miền chính, không gửi cả link'), c.lookup, 'data-copy-lookup') : '')
     + (c.on && c.langs?.length ? `<div class="krow2 lang-row"><span class="kt" id="copyLangW">${esc(L('Buttons to translate into', 'Nút dịch sang'))}</span><div class="lang-pick" role="group" aria-labelledby="copyLangW">${c.langs.map(l => `<button type="button" id="copyLang-${l.id}" data-copy-lang="${l.id}" aria-pressed="${l.on}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${esc(l.name)}</button>`).join('')}</div></div>` : '')
     + (c.on ? c.apps.map((a, i) => row('copyApp' + i, a.name, !a.on ? L('off here', 'đang tắt ở app này') : a.rarer.length ? L(`shows less often, because you close it: ${a.rarer.join(', ')}`, `tự hiện thưa hơn vì bạn hay đóng: ${a.rarer.join(', ')}`) : '', a.on, `data-copy-app="${esc(a.id)}"`)).join('') : '');
   if (at) document.getElementById(at)?.focus({ preventScroll: true });
@@ -4695,6 +4696,7 @@ $('#copyCard').onclick = e => {
   if (lang) return clipSend({ copyLang: lang.dataset.copyLang, on: lang.getAttribute('aria-pressed') !== 'true' });
   const t = e.target.closest('[role=switch]'); if (!t) return;
   const on = t.getAttribute('aria-checked') !== 'true';
+  if ('copyLookup' in t.dataset) return clipSend({ copyLookup: on });
   clipSend(t.dataset.copyApp ? { copyApp: t.dataset.copyApp, on } : { copyButton: on });
 };
 function clipMove(d) {
@@ -10741,7 +10743,7 @@ function usagePaint(u) {
   heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), big: nInt(u.events), unit: L('events', 'sự kiện'),
     subs: [[L('Selections', 'Bôi đen'), nInt(sel.total)], [L('Opened Dev Buddy', 'Mở Dev Buddy'), nInt(p.opens)]], ctx: since && L('Since ' + since, 'Từ ' + since) });
   const c = u.copy, copyRows = (rows, name) => usTable([['', 0], [L('Shown', 'Hiện'), 1], [L('Used', 'Dùng'), 1], [L('Closed', 'Đóng tay'), 1]], rows.map(r => [name(r.key), nInt(r.shown), nInt(r.used), nInt(r.closed)]));
-  const copyKind = k => ({ translate: L('Translate', 'Dịch'), mask: L('Mask', 'Che'), send: L('Send', 'Gửi'), decode: L('Decode', 'Giải mã'), reverse: L('Other languages', 'Dịch sang tiếng khác'), plain: L('Only shown', 'Chỉ hiện') })[k] || k, hot = id => HOT[id]?.label || HOT_DEFAULT[id].label;
+  const copyKind = k => ({ translate: L('Translate', 'Dịch'), mask: L('Mask', 'Che'), send: L('Send', 'Gửi'), decode: L('Decode', 'Giải mã'), reverse: L('Other languages', 'Dịch sang tiếng khác'), net: L('Address or link', 'Địa chỉ IP hoặc link'), plain: L('Only shown', 'Chỉ hiện') })[k] || k, hot = id => HOT[id]?.label || HOT_DEFAULT[id].label;
   const insight = usInsight(u);
   const kpi = (label, value, note) => `<div class="us-kpi"><small>${esc(label)}</small><b>${esc(value)}</b><em>${esc(note || '')}</em></div>`;
   const outcomes = ['decode', 'translate', 'timeout', 'dismissed'].map(k => ({ key: k, n: b[k] || 0 })).filter(r => r.n);

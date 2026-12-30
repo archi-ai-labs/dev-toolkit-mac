@@ -30,6 +30,7 @@ struct CopyWhat: Equatable {
             return CopyWhat(name: found.count == 1 ? L("Text with a secret", "Chữ có 1 bí mật") : L("Text with \(found.count) secrets", "Chữ có \(found.count) bí mật"), symbol: "lock", size: size(s))
         }
         if isLink(s) { return CopyWhat(name: "Link", symbol: "link") }
+        if let a = IPAddress.parse(s) { return CopyWhat(name: a.prefix.map { $0 < a.bits } ?? false ? L("IP range", "Dải IP") : L("IP address", "Địa chỉ IP"), symbol: "network", size: a.v6 ? "IPv6" : "IPv4") }
         func whole(_ pattern: String) -> Bool { s.range(of: "^(?:\(pattern))$", options: .regularExpression) != nil }
         if whole(#"[^\s@]+@[^\s@]+\.[A-Za-z]{2,}"#) { return CopyWhat(name: "Email", symbol: "envelope") }
         if whole(#"[+-]?(?:\d+(?:[.,]\d+)?|\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?)%?"#) { return CopyWhat(name: L("Number", "Số"), symbol: "number") }

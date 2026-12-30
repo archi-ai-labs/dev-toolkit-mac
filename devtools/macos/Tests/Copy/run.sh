@@ -3,7 +3,7 @@
 # build, then its own name and bundle id. Nothing of the installed app is read or changed; nothing is installed.
 #   run.sh build DIR      compile "Dev Buddy Copy Trial.app" into DIR
 #   run.sh try DIR        open it, past the first-launch start; it watches the real clipboard, its ⌘⇧V is ⌃⌘V. An installed
-#                         Dev Buddy with the card shows its own too: compare with `pictures` instead
+#                         Dev Buddy with the card shows its own too, above the pointer; the trial's stands under it
 #   run.sh cards DIR      made-up copies on a clipboard of its own, the cards checked, pressed and typed in, all beyond the edge of
 #                         the screen: nothing shows and the keyboard stays where it is
 #   run.sh live DIR       the little that needs the real screen and keyboard (some 20 seconds). Tests/onscreen.sh lets it run only at

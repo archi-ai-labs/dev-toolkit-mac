@@ -140,7 +140,7 @@ for (t, line) in [
     ("func start() {\n    print(1)\n}", "Code · 3 lines"), ("const a = b.map((x) => x + 1);", "Code · 30 characters"),
 ] { check(what(t).line == "Copied · " + line, "\(t.prefix(24)): \(what(t).line)") }
 // Not certain: only "Text".
-for t in ["Dev Buddy", "192.168.1.1", "v1.33.2-beta", "make sure it is open", "go home now", "let me know", "a/b", "yes; no", "@someone", "Total = 5", "SelectionBadge.swift"] { check(what(t).name == "Text", "only text: \(t) (\(what(t).name))") }
+for t in ["Dev Buddy", "v1.33.2-beta", "make sure it is open", "go home now", "let me know", "a/b", "yes; no", "@someone", "Total = 5", "SelectionBadge.swift"] { check(what(t).name == "Text", "only text: \(t) (\(what(t).name))") }
 check(what("The meeting has moved to Thursday afternoon.", "en").name == "English", "English for somebody who reads English")
 check(what(key).line == "Copied · API key · \(key.count) characters" && what(env).line == "Copied · Text with 3 secrets · 3 lines", "secrets by name and number: \(what(env).line)")
 check(what(jwt).line == "Copied · JWT · \(jwt.count) characters" && what("Fake!Pass2026").name == "Could be a password" && what(seed).size == "12 words", "and what is only a guess says so")
@@ -220,6 +220,8 @@ check(kinds.first?["key"] as? String == "translate" && kinds.first?["shown"] as?
 check(apps.map { $0["key"] as? String } == ["a", "b"] && apps[1]["used"] as? Int == 1, "per app")
 let keys = sum["hotkey"] as? [String: Any] ?? [:]
 check(keys["send"] as? Int == 1 && keys["palette"] as? Int == 2 && keys["speak"] as? Int == 1 && keys["open"] as? Int == 1, "every shortcut is counted")
+
+netTests()   // net.swift
 
 print(failed == 0 ? "Copy tests passed" : "\(failed) copy test(s) failed")
 exit(failed == 0 ? 0 : 1)
