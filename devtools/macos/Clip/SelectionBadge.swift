@@ -221,8 +221,8 @@ final class SelectionBadge {
             layer?.cornerRadius = min(bounds.height / 2, 14)
             layer?.masksToBounds = true
             layer?.backgroundColor = TranslatePanel.Palette.card.cgColor
-            layer?.borderColor = TranslatePanel.Palette.cardLine.cgColor
-            layer?.borderWidth = 1
+            layer?.borderColor = (BadgePlace.below ? .systemPurple : TranslatePanel.Palette.cardLine).cgColor
+            layer?.borderWidth = BadgePlace.below ? 3 : 1   // told apart from the installed app's card at a glance
         }
         override func updateTrackingAreas() {
             trackingAreas.forEach(removeTrackingArea)
@@ -746,7 +746,8 @@ final class SelectionBadge {
         icon.contentTintColor = TranslatePanel.Palette.quiet
         icon.symbolConfiguration = .init(pointSize: 13, weight: .medium)
         icon.widthAnchor.constraint(equalToConstant: 20).isActive = true
-        let about = Self.words((BadgePlace.below ? L("Trial · ", "Bản thử · ") : "") + (note.copies?.resultIsOn == true ? note.what.original : note.what.line), .systemFont(ofSize: 13), TranslatePanel.Palette.quiet, lines: 1, width: Self.width - 86)
+        let about = Self.words((BadgePlace.below ? L("NEW, TRIAL · ", "THẺ MỚI, BẢN THỬ · ") : "") + (note.copies?.resultIsOn == true ? note.what.original : note.what.line), .systemFont(ofSize: 13, weight: BadgePlace.below ? .bold : .regular),
+                               BadgePlace.below ? .systemPurple : TranslatePanel.Palette.quiet, lines: 1, width: Self.width - 86)
         about.identifier = .init("what")
         let close = PartView(BadgePart(icon: BadgePart.symbol("xmark"), title: "", look: .quiet, about: L("Close", "Đóng"), outcome: "closed", act: {}), big: true)
         close.onClick = { [weak self] in self?.finish("closed") }
