@@ -62,7 +62,14 @@ final class ClipController: NSObject {
     private let openRouterClient = PortClient(provider: AiProxyAPI.openRouterProvider, model: OpenRouterAPI.model)
     /// One result per model for this sentence and this language pair. Switching back does not translate again.
     private var tabCache: [TranslateEngine: (source: String, pair: String, text: String, terms: [HaikuAPI.Term])] = [:]
-    private let translatePanel = TranslatePanel()
+    /// The panel with a translation or a decoded value, made when it is first shown: most days nobody asks for it, and it held 2 MB.
+    private var translatePanel: TranslatePanel {
+        if let madePanel { return madePanel }
+        let p = TranslatePanel()
+        prepare(p); madePanel = p
+        return p
+    }
+    private var madePanel: TranslatePanel?
     private let defaults = UserDefaults.standard
 
     private var autoPaste: Bool {
@@ -134,28 +141,9 @@ final class ClipController: NSObject {
 
         watchCopies()
         bindClipHotkeys()
-        translatePanel.onCopy = { [weak self] translation in
-            self?.store.push(translation)
-            self?.watcher.write(translation)
-        }
-        // The panel's model row is the same set as Settings. Turning one on translates it; a cached one is shown again.
-        translatePanel.onEngines = { [weak self] chosen, source in
-            guard let self else { return }
-            let turningOnHaiku = chosen.contains(.haiku) && !self.engines.contains(.haiku)
-            self.engines = chosen
-            if turningOnHaiku, VaultKeyChoice.name(for: .haiku) == nil, KeyStore.sessionRead() == nil {
-                self.enterAPIKey()
-            }
-            Task { await self.translate(source) }
-        }
-        translatePanel.canOpen = { Self.tool(for: $0.kind) != nil }
-        translatePanel.onOpen = { [weak self] decoded, source in
-            guard let tool = Self.tool(for: decoded.kind) else { return }
-            self?.onOpenTool?(tool, source)
-        }
         observeLockAndSleep()
         selectionWatcher.onActivity = { [weak self] in self?.badge.activity() }
-        selectionWatcher.onMouseDown = { [weak self] in self?.translatePanel.closeIfPassive() }
+        selectionWatcher.onMouseDown = { [weak self] in self?.madePanel?.closeIfPassive() }
         selectionWatcher.onSelection = { [weak self] text in self?.selectionChanged(text) }
         selectionWatcher.readByCopy = { [weak self] in
             guard let self, !self.isTranslating else { return nil }
@@ -167,6 +155,28 @@ final class ClipController: NSObject {
         // No Vault preload here: the AI port usually still holds the key, and a read after a rebuild
         // can bring up the Keychain dialog. The key is read only when the port answers 401.
 
+    }
+
+    private func prepare(_ p: TranslatePanel) {
+        p.onCopy = { [weak self] translation in
+            self?.store.push(translation)
+            self?.watcher.write(translation)
+        }
+        // The panel's model row is the same set as Settings. Turning one on translates it; a cached one is shown again.
+        p.onEngines = { [weak self] chosen, source in
+            guard let self else { return }
+            let turningOnHaiku = chosen.contains(.haiku) && !self.engines.contains(.haiku)
+            self.engines = chosen
+            if turningOnHaiku, VaultKeyChoice.name(for: .haiku) == nil, KeyStore.sessionRead() == nil {
+                self.enterAPIKey()
+            }
+            Task { await self.translate(source) }
+        }
+        p.canOpen = { Self.tool(for: $0.kind) != nil }
+        p.onOpen = { [weak self] decoded, source in
+            guard let tool = Self.tool(for: decoded.kind) else { return }
+            self?.onOpenTool?(tool, source)
+        }
     }
 
     /// The history and the card on ⌘C C; no shortcut and no window yet.
@@ -686,7 +696,7 @@ final class ClipController: NSObject {
     private func showCopy(_ wanted: CopyKind, _ text: String, _ files: [URL], _ note: BadgeNote, _ decoded: Decoded?, _ fact: CopyFact, app: String) {
         guard !badge.isEditing else { return }
         // Said already by the panel that opened on it.
-        if !text.isEmpty, translatePanel.isShowing, translatePanel.currentSource == text { return }
+        if !text.isEmpty, let madePanel, madePanel.isShowing, madePanel.currentSource == text { return }
         let kind = wanted == .reverse && copyLangs.isEmpty ? .plain : wanted
 
         cardCount = fact.count; cardOriginal = nil
@@ -1160,8 +1170,8 @@ final class ClipController: NSObject {
 
     /// Settings changed while the panel is open: refill it for the same sentence. Cached models are not requested again.
     private func refreshOpenTranslation() {
-        guard translatePanel.isShowing, !translatePanel.currentSource.isEmpty else { return }
-        let source = translatePanel.currentSource
+        guard let madePanel, madePanel.isShowing, !madePanel.currentSource.isEmpty else { return }
+        let source = madePanel.currentSource
         Task { await translate(source) }
     }
 
