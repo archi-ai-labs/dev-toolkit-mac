@@ -19,6 +19,11 @@ if let i = CommandLine.arguments.firstIndex(of: "--health") {
     exit(HealthCLI.main(Array(CommandLine.arguments.dropFirst(i + 1))))
 }
 
+// `DevTools --pointer-pictures FOLDER SCALE`: makes the pictures of the Archi beside the pointer and ends (Pointer/ArchiStudio.swift).
+if let i = CommandLine.arguments.firstIndex(of: "--pointer-pictures") {
+    exit(ArchiStudio.main(Array(CommandLine.arguments.dropFirst(i + 1))))
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

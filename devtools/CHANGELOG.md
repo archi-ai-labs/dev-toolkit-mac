@@ -11,6 +11,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **The Archi beside the pointer is the real one.** It is now drawn from the same solid figure as the big Archi: it runs, stands guard,
+  strikes with a new bolt where you click, hauls a chain, sleeps on its throne and calls a golem of burning green rock to your sliders.
 - **⌥⌘ and a flick of the pointer.** Touch ⌥ and ⌘ together once and three names stand around the pointer: flick up for the terminal,
   left for History, right for Dev Buddy, down for nothing. Arrow keys work too, and holding ⌥⌘ while you flick opens it at once. Off
   until you switch it on in Settings › Shortcuts. It needs no permission and never knows which key you press; password fields are

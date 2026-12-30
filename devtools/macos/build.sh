@@ -176,7 +176,10 @@ suite "$tmp/run-agent-tests" "$here/Habits/habit-core.js" -- -target $app_target
 
 # The cat, robot or Archi beside the pointer (Pointer/): what is kept, changed and given back, with a pretend system, and how it moves.
 pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArchi,CreatureGolem,CreatureArt}.swift)
-suite "$tmp/run-pointer-tests" -- -target $app_target "${pointer_core[@]}" "$here/Tests/Pointer/main.swift"
+suite "$tmp/run-pointer-tests" -- -target $app_target "${pointer_core[@]}" "$here"/Pointer/Archi{Sheet,Actor,Zap}.swift "$here/Tests/Pointer/main.swift"
+# The pictures of Archi themselves, made from the solid Archi: feet on the ground, no jump from one act to the next, their fire.
+suite "$tmp/run-pointerpictures-tests" "$here/Pointer/Creature.metal" -- -target $app_target "${pointer_core[@]}" "$here"/Pointer/Archi*.swift "$here/Pointer/CreaturePainter.swift" "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Stats/{EaseOff,Trend,Stats}.swift \
+  "$here"/Buddy/Buddy{Face,Antics,Emote,Cast,Art,Knacks,3D,Cat3D,Archi,Bolt}.swift "$here"/Tests/PointerPictures/*.swift
 
 # The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved, the log commands, whole and cut
 #    at random places; the keys and what is folded.
