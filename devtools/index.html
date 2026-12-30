@@ -1758,7 +1758,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .told-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .told-bar[hidden]{display:none}
 .told-bar .seg{flex-wrap:wrap}
-/* Languages with a button on the card after ⌘C: any number of them, on or off. */
+/* Languages with a button on the card on ⌘C C: any number of them, on or off. */
 #copyCard .krow2.lang-row{display:block}
 .lang-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .lang-pick button{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 10px;border:1px solid var(--line);border-radius:var(--r-ctrl);background:none;color:var(--mute);font-size:12.5px;font-weight:500;cursor:pointer}
@@ -4399,7 +4399,7 @@ window.startDid = id => {
 };
 const startNext = () => START_STEPS.find(s => !START.done.has(s)) || null;
 const startKeys = id => window.APP_HOTKEYS?.[id]?.label || ({ clip: '⌘⇧V', translate: '⌃⇧T T', open: '⌃⌥T' })[id];
-/* A shortcut that is switched off is not taught: ⌘C and the button beside the pointer, or the menu bar icon, do the same. */
+/* A shortcut that is switched off is not taught: ⌘C C and the card beside the pointer, or the menu bar icon, do the same. */
 const startKeyOn = id => window.APP_HOTKEYS?.[id]?.on !== false;
 function startSteps() {
   const clip = startKeys('clip'), hold = window.APP_HOTKEYS?.clip?.symbol || '⌘⇧', last = clip.replace(hold, '');
@@ -4409,8 +4409,8 @@ function startSteps() {
       body: `<p>${L(`Copy both lines. Then hold ${kbdKeys(hold)} and press ${kbdKeys(last)}: once for the newest, again for the one before. Let go to choose.`, `Chép cả hai câu. Rồi giữ ${kbdKeys(hold)} và nhấn ${kbdKeys(last)}: một lần là câu mới nhất, thêm lần nữa là câu trước đó. Thả tay để chọn.`)}</p>
         <div class="st-r">${say.map((t, i) => { const ok = START.copied.has(i); return `<button type="button" class="btn" data-copy-line="${i}"${ok ? ' data-ok' : ''}><svg class="i" aria-hidden="true"><use href="#${ok ? 'i-check' : 'i-copy'}"/></svg>${esc(t)}</button>` }).join('')}
         <input class="inp" id="startBox" aria-label="${esc(L('Paste here', 'Dán vào đây'))}" placeholder="${esc(L('Paste here', 'Dán vào đây'))}" autocomplete="off" spellcheck="false"></div>`, lines: say },
-    translate: { name: L('Translate text in any app', 'Dịch chữ ở bất kỳ app nào'), keys: startKeyOn('translate') ? startKeys('translate') : '⌘C',
-      body: `<p>${!startKeyOn('translate') ? L(`Click the sentence to select it, then press ${kbdKeys('⌘C')}. The translation shows beside the pointer.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys('⌘C')}. Bản dịch hiện ngay cạnh con trỏ.`) : L(`Click the sentence to select it, then press ${kbdKeys(startKeys('translate'))}.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys(startKeys('translate'))}.`)}</p><p class="st-q" lang="${LANG === 'vi' ? 'en' : 'fr'}">${LANG === 'vi' ? 'The meeting has moved to Thursday afternoon.' : 'La réunion est reportée à jeudi après-midi.'}</p>` },
+    translate: { name: L('Translate text in any app', 'Dịch chữ ở bất kỳ app nào'), keys: startKeyOn('translate') ? startKeys('translate') : '⌘C C',
+      body: `<p>${!startKeyOn('translate') ? L(`Click the sentence to select it, then hold ${kbdKeys('⌘')} and press ${kbdKeys('C')} twice. The translation shows beside the pointer.`, `Bấm vào câu dưới để chọn, rồi giữ ${kbdKeys('⌘')} và nhấn ${kbdKeys('C')} hai lần. Bản dịch hiện ngay cạnh con trỏ.`) : L(`Click the sentence to select it, then press ${kbdKeys(startKeys('translate'))}.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys(startKeys('translate'))}.`)}</p><p class="st-q" lang="${LANG === 'vi' ? 'en' : 'fr'}">${LANG === 'vi' ? 'The meeting has moved to Thursday afternoon.' : 'La réunion est reportée à jeudi après-midi.'}</p>` },
     mac: { name: L('See how your Mac is doing', 'Xem máy đang thế nào'),
       body: `<dl class="st-m" id="startMac"></dl><button type="button" class="btn" data-start-go="mac">${esc(L('See more', 'Xem kỹ hơn'))}</button>` },
     open: { name: L('Open Dev Buddy from anywhere', 'Mở Dev Buddy từ bất kỳ đâu'), keys: startKeyOn('open') ? startKeys('open') : '',
@@ -4455,7 +4455,7 @@ $('#start').addEventListener('click', async e => {
   if (b.dataset.startGo === 'all') startAll();
   if (b.dataset.startGo === 'home') goTab('home');
 });
-// Dev Buddy's own copies get no button; the start's sentence is the exception, so that it can be tried here.
+// Dev Buddy's own copies show no card; the start's sentence is the exception, so that it can be tried here. The app waits for the second ⌘C.
 $('#start').addEventListener('copy', e => { const q = e.target.closest?.('.st-q') || getSelection().anchorNode?.parentElement?.closest('.st-q'); if (q) clipSend({ tryCopy: q.textContent }) });
 $('#startSimple').onclick = () => { startSimple(!START.simple); setTab('set') };
 $('#startAgain').onclick = () => { START.open = null; goTab('start') };
@@ -4603,7 +4603,7 @@ function clipPaint() {
   swap.setAttribute('aria-disabled', String(from === 'auto'));
   swap.dataset.tip = from === 'auto' ? L('Pick a source language to swap.\nDetect only works as the source.', 'Chọn ngôn ngữ nguồn để đảo.\nTự nhận chỉ dùng được ở bên nguồn.') : L('Swap languages', 'Đảo chiều');
   $('#clipLangLabel').innerHTML = st.translateShortcut ? `${esc(L('Select text, then press', 'Bôi đen chữ rồi bấm'))} <kbd>${esc(st.translateShortcut)}</kbd>`
-    : esc(st.copyButton?.on ? L('Copy text and the translation shows beside the pointer', 'Chép chữ là bản dịch hiện cạnh con trỏ') : L('The shortcut is off: Settings › Shortcuts', 'Phím tắt đang tắt: Cài đặt › Phím tắt'));
+    : esc(st.copyButton?.on ? L('Select text and press ⌘C twice: the translation shows beside the pointer', 'Bôi đen chữ rồi bấm ⌘C hai lần: bản dịch hiện cạnh con trỏ') : L('The shortcut is off: Settings › Shortcuts', 'Phím tắt đang tắt: Cài đặt › Phím tắt'));
   const engines = st.engines && st.engines.length ? st.engines : [st.engine];
   const short = { apple: 'Apple', haiku: 'Haiku', openrouter: 'OpenRouter' };
   const names = engines.map(e => short[e] || e).join(' + ');
@@ -4679,16 +4679,16 @@ $('#kbCard').addEventListener('change', e => { const app = e.target.closest('[da
 $('#maskOn').onclick = () => tySend({ mask: !tyState.mask }).then(clipLoad);
 $('#tyNums').addEventListener('click', e => { if (e.target.closest('#tyCount')) tySend({ count: !tyState.count }) });
 
-/* The small card after a plain ⌘C (Clip/CopyOffer.swift). An app is listed once the button has shown there. */
+/* The small card on ⌘C pressed twice (Clip/CopyOffer.swift). An app is listed while the card is off there. */
 function copyPaint(c) {
   const box = $('#copyCard'); box.hidden = !c; if (!c) return;
   const at = box.contains(document.activeElement) ? document.activeElement.id : '';
   const row = (id, name, note, on, more) => `<div class="krow2"><label class="kt" for="${id}">${esc(name)}</label>${note ? `<span class="kfx">${esc(note)}</span>` : ''}<button class="tgl" type="button" role="switch" aria-checked="${on}" id="${id}" ${more}></button></div>`;
-  box.innerHTML = `<h2 class="card-h" id="ksCopy">${esc(L('After you copy', 'Sau khi chép'))}<kbd>⌘C</kbd></h2>`
-    + row('copyOn', L('Show what was copied', 'Hiện thứ vừa chép'), L('with its translation or decoding below; secrets are hidden', 'kèm bản dịch hoặc giải mã ngay bên dưới; bí mật thì che'), c.on, 'data-copy-on')
-    + (c.on ? row('copyLookup', L('Look up addresses and links by itself', 'Tự tra cứu địa chỉ IP và link'), L("off: only when you press Look up. This Mac's DNS and the public registry (RDAP) are asked. They get the IP address or the main domain, never the whole link", 'tắt thì chỉ tra khi bạn bấm Tra cứu. Nơi được hỏi: DNS của máy và sổ đăng ký công khai (RDAP). Chỉ gửi địa chỉ IP hoặc tên miền chính, không gửi cả link'), c.lookup, 'data-copy-lookup') : '')
+  box.innerHTML = `<h2 class="card-h" id="ksCopy">${esc(L('Copy twice', 'Bấm chép hai lần'))}<kbd>⌘C C</kbd></h2>`
+    + row('copyOn', L('Show what was copied', 'Hiện thứ vừa chép'), L('hold ⌘ and press C twice: the card has its translation or decoding too, and hides secrets. ⌘C once only copies', 'giữ ⌘ rồi bấm C hai lần: thẻ có cả bản dịch hoặc giải mã, bí mật thì che. Bấm ⌘C một lần thì chỉ chép'), c.on, 'data-copy-on')
+    + (c.on ? row('copyLookup', L('Look up addresses and links by itself', 'Tự tra cứu địa chỉ IP và link'), L("on the second ⌘C, this Mac's DNS and the public registry (RDAP) are asked. They get the IP address or the main domain, never the whole link. Off: only when you press Look up", 'khi bạn bấm ⌘C lần thứ hai, máy hỏi DNS đang dùng và sổ đăng ký công khai (RDAP). Chỉ gửi địa chỉ IP hoặc tên miền chính, không gửi cả link. Tắt thì chỉ tra khi bạn bấm Tra cứu'), c.lookup, 'data-copy-lookup') : '')
     + (c.on && c.langs?.length ? `<div class="krow2 lang-row"><span class="kt" id="copyLangW">${esc(L('Buttons to translate into', 'Nút dịch sang'))}</span><div class="lang-pick" role="group" aria-labelledby="copyLangW">${c.langs.map(l => `<button type="button" id="copyLang-${l.id}" data-copy-lang="${l.id}" aria-pressed="${l.on}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${esc(l.name)}</button>`).join('')}</div></div>` : '')
-    + (c.on ? c.apps.map((a, i) => row('copyApp' + i, a.name, !a.on ? L('off here', 'đang tắt ở app này') : a.rarer.length ? L(`shows less often, because you close it: ${a.rarer.join(', ')}`, `tự hiện thưa hơn vì bạn hay đóng: ${a.rarer.join(', ')}`) : '', a.on, `data-copy-app="${esc(a.id)}"`)).join('') : '');
+    + (c.on ? c.apps.map((a, i) => row('copyApp' + i, a.name, L('off here', 'đang tắt ở app này'), false, `data-copy-app="${esc(a.id)}"`)).join('') : '');
   if (at) document.getElementById(at)?.focus({ preventScroll: true });
 }
 $('#copyCard').onclick = e => {
@@ -10768,9 +10768,8 @@ function usagePaint(u) {
       <div class="us-sec"><h3>${esc(L('⌃⇧T presses', 'Lần bấm ⌃⇧T'))}</h3>
         <p class="help">${esc(L('A single press that never became a double may mean the double tap is hard to hit.', 'Bấm một lần mà không thành bấm đúp có thể là do bấm đúp khó.'))}</p>
         ${usBars([{ key: 'double', n: h.translateDouble }, { key: 'single', n: h.translateSingle }].filter(r => r.n), k => k === 'double' ? L('Double (opened)', 'Bấm đúp (mở panel)') : L('Single only', 'Chỉ một lần'))}</div>
-      <div class="us-sec"><h3>${esc(L('Card after ⌘C', 'Thẻ sau ⌘C'))}</h3>
-        <p class="help">${esc(L(`Kept quiet ${nInt(c.quiet)} times where it is usually closed.`, `Đã không hiện ${nInt(c.quiet)} lần ở nơi hay bị đóng.`))}</p>${copyRows(c.kinds, copyKind)}</div>
-      <div class="us-sec"><h3>${esc(L('Card after ⌘C, per app', 'Thẻ sau ⌘C, theo app'))}</h3>${copyRows(c.apps, k => k)}</div>
+      <div class="us-sec"><h3>${esc(L('Card on ⌘C C', 'Thẻ khi bấm ⌘C C'))}</h3>${copyRows(c.kinds, copyKind)}</div>
+      <div class="us-sec"><h3>${esc(L('Card on ⌘C C, per app', 'Thẻ khi bấm ⌘C C, theo app'))}</h3>${copyRows(c.apps, k => k)}</div>
       <div class="us-sec"><h3>${esc(L('Shortcut presses', 'Lần bấm phím tắt'))}</h3>${usBars([['clip', h.clip], ['translate', h.translateDouble], ['open', h.open], ['speak', h.speak], ['send', h.send], ['palette', h.palette], ['terminal', h.terminal || 0]].map(([key, n]) => ({ key, n })), hot, 0, true)}</div>
       <div class="us-sec"><h3>${esc(L('⌘⇧V panel', 'Bảng ⌘⇧V'))}</h3>${usBars(h.clipOutcomes, usLabel)}</div>
       <div class="us-sec"><h3>${esc(L('Decoded kinds', 'Loại giải mã'))}</h3>${usBars(sel.kinds.slice(0, 8), k => k, 0, true)}</div>
@@ -11724,7 +11723,7 @@ function paintKeys() {
   // Offered to somebody who had them all; their shortcuts change only on their press.
   const less = $('#keyLess');
   less.hidden = !HOT_OPTIONAL.every(id => (HOT[id] || {}).on !== false) || LS.get('dt.hotkeys.keep') === '1';
-  less.innerHTML = less.hidden ? '' : `<p>${esc(L('The card after ⌘C now does most of this. Switch off the four extra shortcuts? ⌘⇧V stays.', 'Thẻ sau ⌘C giờ làm được phần lớn việc này. Tắt bốn phím tắt phụ? ⌘⇧V vẫn giữ.'))}</p><button type="button" class="btn sm pri" data-less="off">${esc(L('Switch off four', 'Tắt bốn phím'))}</button><button type="button" class="btn sm" data-less="keep">${esc(L('Keep them', 'Giữ lại'))}</button>`;
+  less.innerHTML = less.hidden ? '' : `<p>${esc(L('The card on ⌘C C now does most of this. Switch off the four extra shortcuts? ⌘⇧V stays.', 'Thẻ khi bấm ⌘C C giờ làm được phần lớn việc này. Tắt bốn phím tắt phụ? ⌘⇧V vẫn giữ.'))}</p><button type="button" class="btn sm pri" data-less="off">${esc(L('Switch off four', 'Tắt bốn phím'))}</button><button type="button" class="btn sm" data-less="keep">${esc(L('Keep them', 'Giữ lại'))}</button>`;
   const pal = HOT.palette || HOT_DEFAULT.palette;
   $('#palHot').textContent = pal.label;
   $('#palBtn').setAttribute('aria-label', L('Command bar', 'Thanh lệnh') + ' (' + pal.label + ')');

@@ -1,8 +1,8 @@
-// The whole app under another name (run.sh beside this folder), to try the card after ⌘C.
+// The whole app under another name (run.sh beside this folder), to try the card on ⌘C C.
 //   (nothing)            the app itself, on the real clipboard
 //   --live               made-up copies on a clipboard of its own; the card is checked and pressed from inside
 //   --badges DIR         every card, light and dark, Vietnamese and English, drawn into files
-//   --made-up-habits     settings as after a few weeks, for the pictures
+//   --made-up-habits     settings with an app switched off, for the pictures
 //   --probe-tab …        a page into a file (DevTools.swift)
 import AppKit
 import ObjectiveC
@@ -168,11 +168,17 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     @MainActor func copies() -> [String] { parts().compactMap { $0.accessibilityLabel() }.filter { ["Copy the original", "Copy the result", "Copied"].contains($0) } }
     @MainActor func close() -> Bool { parts().first { $0.accessibilityLabel() == "Close" }?.accessibilityPerformPress() ?? false }
     var was: String?   // what the card before said: it may still be up
-    @MainActor func copy(_ s: String, also: String? = nil) {
+    /// As ⌘C C does it: the keys are CopyKeys' matter, what follows is not. `times`: how often C was pressed.
+    @MainActor func copy(_ s: String, also: String? = nil, times: Int = 2) {
         was = says().first
-        board.clearContents(); board.setString(s, forType: .string)
-        if let also { board.setString("", forType: .init(also)) }
+        let at = now()
+        for _ in 0..<times {
+            board.clearContents(); board.setString(s, forType: .string)
+            if let also { board.setString("", forType: .init(also)) }
+        }
+        if times > 1 { clip.copiedTwice(since: at) }
     }
+    @MainActor func now() -> Double { ProcessInfo.processInfo.systemUptime }
     @MainActor func gone() async { for _ in 0..<200 where badge() != nil { await wait(0.1) } }
     /// Waits for the button; nil when none came in the time it would have taken.
     @MainActor func comes() async -> [String]? {
@@ -189,7 +195,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
                                                         context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) else { return }
         if mods.contains(.command) { _ = w.performKeyEquivalent(with: e) } else { w.sendEvent(e) }
     }
-    @MainActor func rich(_ s: String) { was = says().first; board.clearContents(); board.setString("<b>\(s)</b>", forType: .html); board.setString(s, forType: .string) }
+    @MainActor func rich(_ s: String) { was = says().first; board.clearContents(); board.setString("<b>\(s)</b>", forType: .html); board.setString(s, forType: .string); clip.copiedTwice(since: now()) }
     @MainActor func history() -> [String] { (clip.snapshot()["items"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String } }
 
     func end() {
@@ -235,14 +241,14 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         copy("Con trỏ đang nằm trên buddy"); check(await comes() == langs, "the pointer resting on a window of Dev Buddy: it still shows")
         under.orderOut(nil)
 
-        CopyMemory(defaults: .standard).keep(CopyHabit(ignored: 8), .translate, NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "")
+        CopyMemory(defaults: .standard).set(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "", on: false)
         await settings()
         await page("(document.querySelector('[data-copy-lang=de]').click(), document.querySelector('[data-copy-lang=fr]').click(), 1)"); await wait(0.4)
         let chosen = await page("[...document.querySelectorAll('[data-copy-lang][aria-pressed=true]')].map(b => b.dataset.copyLang)")
         check(chosen == "en,zh,ja,ko,de", "languages are chosen on the page (\(chosen))")
         let row = await page("$('#copyCard').textContent")
-        check(row.contains("shows less often"), "on the page too")
-        await page("(document.querySelector('[data-copy-app]').click(), 1)"); await wait(0.5); await away()
+        check(row.contains("off here"), "the page says where it is off")
+        await away()
         copy("{\"other\": \"made up\", \"list\": [4, 5]}")
         check(await comes() == nil, "switched off for the app: nothing")
         await settings(); await page("(document.querySelector('[data-copy-app]').click(), 1)"); await wait(0.5); await away()
@@ -266,7 +272,6 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         term?.close(); await wait(0.3)
     }
 
-    clip.alwaysHere = true
     if let d { await seen(d); return end() }
     let english = "The meeting has moved to Thursday afternoon, please tell the others."
     copy(english)
@@ -277,11 +282,26 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     let from = Date(); await gone(); let stayed = Date().timeIntervalSince(from)
     check(stayed > 7 && stayed < 14, "left alone it goes by itself (\(String(format: "%.1f", stayed)) s)")
 
+    // ⌘C once.
+    copy("Pressed once, this sentence shows no card at all.", times: 1); check(await comes() == nil && history().first?.hasPrefix("Pressed once") == true, "⌘C once: nothing shows, ⌘⇧V has it")
+    copy("Pressed once, but the app writes it twice.", times: 1); await wait(0.6); copy("Pressed once, but the app writes it twice.", times: 1)
+    check(await comes() == nil, "one copy that the app writes twice: nothing")
+    copy("rm -rf /", times: 1); check(await comes() == nil, "a dangerous command copied once: nothing")
+    copy("rm -rf /"); _ = await comes(); check(badge() != nil, "copied with ⌘C C: the warning \(words()) \(says())")
+    let kept = "This one was copied a while ago."
+    copy(kept, times: 1); await wait(0.6); was = nil; clip.copiedTwice(since: now()); check(await comes() == nil || badge() == nil, "⌘C C with nothing selected: nothing new, nothing shown")
+    copy(kept, times: 1); await wait(0.3); was = nil; clip.copiedTwice(since: now() - 0.35); check(await comes() != nil && says().first == kept, "the same text again with ⌘C C: it shows")
+    copy("Something else, copied once while a card is up.", times: 1); await wait(0.8); check(badge() == nil, "a newer copy takes the older card away")
+    was = nil; clip.copiedTwice(since: now()); await wait(0.15); copy("The app in front is slow to copy this one.", times: 1); check(await comes() != nil && says().first?.hasPrefix("The app in front") == true, "written only after the second press: it still shows")
+    _ = close(); await wait(0.3)
+
     copy("A second sentence that some other app writes twice for one copy.")
     check(await comes() != nil, "English again: it shows")
-    await wait(1); let one = badge()?.frame
-    copy("A second sentence that some other app writes twice for one copy."); await wait(0.8)
-    check(badge()?.frame == one, "the same copy written twice: one card, where it was")
+    for _ in 0..<60 where words().isEmpty { await wait(0.1) }   // translated
+    let one = badge()?.frame
+    copy("A second sentence that some other app writes twice for one copy.", times: 1); await wait(0.8)
+    check(badge()?.frame == one, "written once more: one card, where it was (\(one ?? .zero), \(badge()?.frame ?? .zero))")
+    check(icon("Copy the original") && !says().contains("Something else was copied meanwhile"), "and its buttons still know their copy")
 
     let secret = "sk-ant-api03-" + String(repeating: "FAKEfake0123", count: 7) + "AA"
     copy(secret)
@@ -310,11 +330,11 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     clip.canSend = { true }; clip.onSend = { sent = $0 }   // nothing leaves this Mac
     let file = FileManager.default.temporaryDirectory.appendingPathComponent("made up.txt")
     try? Data("x".utf8).write(to: file)
-    was = says().first; board.clearContents(); board.writeObjects([file as NSURL])
+    was = says().first; board.clearContents(); board.writeObjects([file as NSURL]); clip.copiedTwice(since: now())
     check(await comes() == ["Send"] && says() == ["made up.txt"] && what() == "Copied · 1 file", "a file: its name, and Send")
     check(press("Send") && sent.map(\.lastPathComponent) == ["made up.txt"], "it hands over that file")
     clip.canSend = { false }; await wait(0.3)
-    was = says().first; board.clearContents(); board.writeObjects([FileManager.default.temporaryDirectory as NSURL])
+    was = says().first; board.clearContents(); board.writeObjects([FileManager.default.temporaryDirectory as NSURL]); clip.copiedTwice(since: now())
     check(await comes() == [] && says().count == 1, "a file with nobody to send to: only its name")
 
     let own = "Cuộc họp đã dời sang chiều thứ Năm, nhớ báo mọi người nhé."
@@ -356,7 +376,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         try? await Task.sleep(for: .seconds(0.4))
         return .ok(Data(#"{"ldhName":"example.com","events":[{"eventAction":"registration","eventDate":"1995-08-14T00:00:00Z"},{"eventAction":"expiration","eventDate":"2099-08-14T00:00:00Z"}]}"#.utf8))
     }, dns: { q in asked.add("dns " + q.name); return ["203.0.113.7"] })
-    clip.netLookup = NetLookup(wires: wires)
+    clip.netLookup = NetLookup(wires: wires); clip.handle(["copyLookup": false])
     copy("192.168.1.20:3190"); check(await comes() == [] && says() == ["192.168.1.20:3190", "Kind", "Private, at home or at work"] && what() == "Copied · IP address · IPv4", "a private address: what it is, nothing to press \(says())")
     let link = "https://docs.example.com/hidden/path?token=1"
     copy(link); check(await comes() == ["Look up"] && says().dropFirst() == ["Main domain", "example.com", "Full name", "docs.example.com"], "a link: its main domain \(says())")
@@ -378,13 +398,13 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     copy("https://www.example.com/other"); check(await comes() == ["More"] && asked.all.count == sofar, "known already: at once, and nobody is asked again")
     clip.handle(["copyLookup": true]); clip.netLookup = NetLookup(wires: wires)
     copy("https://example.com/by-itself"); check(await comes() != nil, "switched on"); await wait(0.9)
-    check(asked.all.count == sofar + 3 && says().contains { $0.hasPrefix("14 Aug 1995") }, "it looks up without a press")
+    check(asked.all.count == sofar + 3 && says().contains { $0.hasPrefix("14 Aug 1995") }, "it looks up by itself, on the second ⌘C")
     copy("https://admin:Fak3Passw0rd@example.com/x"); check(await comes() == ["Mask"] && !says().contains("Main domain") && asked.all.count == sofar + 3, "a password in a link: as before, and nobody is asked")
     clip.handle(["copyLookup": false])
 
     copy("Fake!Pass2026"); check(await comes() == [] && says() == ["Fa\(CopySecret.dots)26"] && what() == "Copied · Could be a password · 13 characters", "a password alone: a guess, with its ends")
     let picture = NSImage(size: NSSize(width: 40, height: 30), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
-    was = says().first; board.clearContents(); board.writeObjects([picture]); check(await comes() == [] && what() == "Copied · Picture" && says().first?.contains(" × ") == true, "a picture: its size (\(says()))")
+    was = says().first; board.clearContents(); board.writeObjects([picture]); clip.copiedTwice(since: now()); check(await comes() == [] && what() == "Copied · Picture" && says().first?.contains(" × ") == true, "a picture: its size (\(says()))")
 
     // Correcting the text on the card.
     // The result is taken, then the original comes back as it was.
@@ -401,7 +421,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     check(icon("Copy the result"), "pressed"); await wait(0.3)
     check(board.string(forType: .string) == result && Set(history().prefix(2)) == [result, again], "back and forth, none of it a new copy")
     let styled = "The invoice was paid on Tuesday, so there is nothing left to do."
-    was = says().first; board.clearContents(); board.setString("<b>\(styled)</b>", forType: .html); board.setString(styled, forType: .string); _ = await comes()
+    was = says().first; board.clearContents(); board.setString("<b>\(styled)</b>", forType: .html); board.setString(styled, forType: .string); clip.copiedTwice(since: now()); _ = await comes()
     for _ in 0..<60 where words().count != 2 { await wait(0.1) }
     check(icon("Copy the result") && board.string(forType: .html) == nil && icon("Copy the original") && board.string(forType: .html) == "<b>\(styled)</b>", "the original comes back with its formatting")
     _ = parts().first { $0.accessibilityLabel() == "Edit before pasting" }?.accessibilityPerformPress(); await wait(0.2); key(36, "\r"); await wait(0.3)
@@ -500,11 +520,15 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     check(says().contains("+3 more") && says().filter { $0 == "Token" }.count == 3 && !everything().contains("value"), "six: three and how many more")
 
 
-    for i in 0..<5 { copy("This is made up sentence number \(i) that nobody wants to translate."); check(await comes() != nil, "shown (\(i + 1))"); check(close(), "closed by hand"); await wait(0.2) }
-    copy("This is one more made up sentence that nobody wants to translate.")
-    check(await comes() == [] && says().count == 1, "closed five times: no translation by itself, only what was copied")
+    for i in 0..<6 { copy("This is made up sentence number \(i) that nobody wants to translate."); check(await comes() != nil, "asked for, it shows (\(i + 1))"); check(close(), "closed by hand"); await wait(0.2) }
+    CopyMemory(defaults: .standard).set(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "", on: false)
     let state = clip.snapshot()["copyButton"] as? [String: Any], apps = state?["apps"] as? [[String: Any]] ?? []
-    check(apps.contains { ($0["rarer"] as? [String]) == ["Translate"] }, "and the settings say so")
+    check(apps.count == 1, "the settings list the app where it is off")
+    copy("This made up sentence is copied where the card is off."); check(await comes() == nil, "off for the app in front: nothing, also on ⌘C C")
+    if let id = apps.first?["id"] as? String { clip.handle(["copyApp": id, "on": true]) }
+    copy("This made up sentence is copied where the card is on again."); check(await comes() != nil, "on again: it shows")
+    clip.handle(["copyButton": false]); copy("This made up sentence is copied while the card is off."); check(await comes() == nil, "off everywhere: nothing")
+    clip.handle(["copyButton": true])
     end()
 }
 
@@ -533,7 +557,7 @@ if let i = args.firstIndex(of: "--badges") {
 }
 if args.contains("--made-up-habits") {
     let m = CopyMemory(defaults: .standard)
-    m.keep(CopyHabit(ignored: 8), .translate, "com.apple.TextEdit"); m.keep(CopyHabit(), .translate, "com.apple.Safari"); m.set("com.apple.Notes", on: false)
+    m.set("com.apple.Notes", on: false)
     UserDefaults.standard.synchronize(); exit(0)
 }
 BadgePlace.below = !args.contains { $0.hasPrefix("--") }   // tried by hand: the installed app shows its card above the pointer

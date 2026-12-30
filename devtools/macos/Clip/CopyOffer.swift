@@ -1,8 +1,8 @@
 import Foundation
 
-// One plain ⌘C, then a small card beside the pointer: what was copied, and under it its translation or what it decodes to.
+// ⌘C pressed twice (CopyKeys.swift), then a small card beside the pointer: what was copied, and under it its translation or what it decodes to.
 // The rules, all pure and tested (Tests/Copy/main.swift). ClipController watches and acts, SelectionBadge draws.
-// Nothing here needs a permission, touches a key press, or stores or sends what was copied. What an address or a link is: NetInfo.swift.
+// Nothing here needs a permission, holds a key press back, or stores or sends what was copied. What an address or a link is: NetInfo.swift.
 
 /// What the card has to say about a copy. `plain`: only what was copied.
 enum CopyKind: String, CaseIterable {
@@ -145,6 +145,8 @@ enum CopySecret {
 enum CopyRules {
     /// Longer texts get no button: nobody decodes or translates a whole log by surprise.
     static let maxBytes = 100_000
+    /// The same content written again within this many seconds is one copy.
+    static let sameAgain = 1.5
 
     /// Password managers whose copies never get a button, also when they forget to mark them.
     static let passwordApps: Set<String> = [
@@ -244,44 +246,9 @@ enum CopyRules {
     }
 }
 
-/// Some apps write the clipboard twice for one ⌘C, and people press it twice to be sure: the same content again at once is one copy.
-struct CopyTwice {
-    static let window: TimeInterval = 1.5
-    private var last: (key: Int, at: TimeInterval)?
-
-    /// `key` is a hash of what was copied, kept in memory only.
-    mutating func isNew(_ key: Int, at now: TimeInterval) -> Bool {
-        defer { last = (key, now) }
-        guard let last, last.key == key else { return true }
-        return now - last.at > Self.window
-    }
-}
-
-/// How often one kind of card shows in one app. Closed by hand again and again it comes less often; one use brings it back.
-/// Going away by itself says nothing: it was read.
-struct CopyHabit: Equatable {
-    /// Times in a row it was closed by hand.
-    var ignored = 0
-    /// Copies passed over since it last showed.
-    var passed = 0
-
-    /// It shows at one copy out of this many.
-    var every: Int { ignored < 5 ? 1 : ignored < 10 ? 3 : 10 }
-
-    /// Asked once for each copy that has something to offer.
-    mutating func shows() -> Bool {
-        guard passed + 1 >= every else { passed += 1; return false }
-        passed = 0
-        return true
-    }
-    mutating func ended(_ outcome: String) {
-        if outcome == "used" { self = CopyHabit() } else if outcome == "closed" { ignored += 1 }
-    }
-}
-
-/// What the person chose and what was learned, on this Mac: bundle ids and counts, never content.
+/// What the person chose, on this Mac: bundle ids, never content.
 struct CopyMemory {
-    static let onKey = "copy.on", offKey = "copy.offApps", habitKey = "copy.habits"
+    static let onKey = "copy.on", offKey = "copy.offApps"
     let defaults: UserDefaults
 
     var on: Bool {
@@ -293,31 +260,6 @@ struct CopyMemory {
         var all = offApps
         if on { all.remove(app) } else { all.insert(app) }
         defaults.set(all.sorted(), forKey: Self.offKey)
-        if on { forget(app) }   // switched on by hand: from the start
-    }
-
-    private var raw: [String: [Int]] { defaults.dictionary(forKey: Self.habitKey) as? [String: [Int]] ?? [:] }
-    func habit(_ kind: CopyKind, _ app: String) -> CopyHabit {
-        guard let v = raw[kind.rawValue + "|" + app], v.count == 2 else { return CopyHabit() }
-        return CopyHabit(ignored: v[0], passed: v[1])
-    }
-    func keep(_ h: CopyHabit, _ kind: CopyKind, _ app: String) {
-        var all = raw
-        all[kind.rawValue + "|" + app] = [h.ignored, h.passed]
-        defaults.set(all, forKey: Self.habitKey)
-    }
-    func forget(_ app: String) { defaults.set(raw.filter { !$0.key.hasSuffix("|" + app) }, forKey: Self.habitKey) }
-
-    struct App: Equatable { var id: String; var off: Bool; var rarer: [CopyKind] }
-    /// The apps where it showed or was switched off, for the settings: those that need a word first.
-    var apps: [App] {
-        let off = offApps, all = raw
-        let ids = Set(all.keys.compactMap { $0.split(separator: "|", maxSplits: 1).last.map(String.init) }).union(off).filter { !$0.isEmpty }
-        return ids.map { id in App(id: id, off: off.contains(id), rarer: CopyKind.allCases.filter { habit($0, id).every > 1 }) }
-            .sorted { a, b in
-                let x = a.off ? 0 : a.rarer.isEmpty ? 2 : 1, y = b.off ? 0 : b.rarer.isEmpty ? 2 : 1
-                return x != y ? x < y : a.id < b.id
-            }
     }
 }
 

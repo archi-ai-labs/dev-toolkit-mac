@@ -159,7 +159,7 @@ final class ClipController: NSObject {
         selectionWatcher.onSelection = { [weak self] text in self?.selectionChanged(text) }
         selectionWatcher.readByCopy = { [weak self] in
             guard let self, !self.isTranslating else { return nil }
-            return try? await self.grabber.grab()
+            return try? await self.grab()
         }
         applyAutoDecode()
         VaultStore.preloadCatalog()
@@ -169,12 +169,13 @@ final class ClipController: NSObject {
 
     }
 
-    /// The history and the card after a copy; no shortcut and no window yet.
+    /// The history and the card on ⌘C C; no shortcut and no window yet.
     func watchCopies() {
         watcher.onText = { [weak self] text in self?.store.push(text); self?.secrets.prepare(text); self?.forgetOldMasks(); self?.onChange?() }
         watcher.onCopy = { [weak self] types, text, count in self?.copied(types, text, count) }
         watcher.isPaused = defaults.bool(forKey: Pref.paused)
         watcher.start()
+        listenForDouble()
     }
 
     /// Register both clipboard shortcuts from the saved bindings. A failure leaves that one nil
@@ -228,7 +229,7 @@ final class ClipController: NSObject {
 
     /// Called whenever the history or a switch changes, so an open Clip tab can repaint.
     var onChange: (() -> Void)?
-    /// A text was copied that got no button (not while paused): the buddy may point at what it is. Called on the main thread.
+    /// A text was copied while the card is off (not while paused): the buddy may point at what it is. Called on the main thread.
     var onCopied: ((String) -> Void)?
     /// What the decoder calls this text, with the decoders switched off in Settings left out. nil: not a machine value.
     func decodedKind(_ text: String) -> String? { SelectionDecode.decode(text, disabled: decodeRulesOff)?.kind }
@@ -301,14 +302,15 @@ final class ClipController: NSObject {
         else if let id = body["decodeRule"] as? String, SelectionDecode.optionalRules.contains(where: { $0.id == id }) {
             if decodeRulesOff.contains(id) { decodeRulesOff.remove(id) } else { decodeRulesOff.insert(id) }
         }
-        else if let on = body["copyButton"] as? Bool { copyMemory.on = on; if !on { badge.hide() } }
+        else if let on = body["copyButton"] as? Bool { copyMemory.on = on; listenForDouble(); if !on { badge.hide() } }
         else if let on = body["copyLookup"] as? Bool { lookUp = on }
         else if let app = body["copyApp"] as? String, app.count < 200, let on = body["on"] as? Bool { copyMemory.set(app, on: on) }
         else if let id = body["copyLang"] as? String, let lang = TranslateLang(rawValue: id), Self.copyLangOrder.contains(lang), let on = body["on"] as? Bool {
             copyLangs = copyLangs.filter { $0 != lang } + (on ? [lang] : [])
         }
         else if let text = body["tryCopy"] as? String, text.count < 500 {
-            copySeen += 1; showCopy(.translate, text, [], Self.copyNote(text, decoded: nil, [], target: targetLang.rawValue), nil, CopyFact(count: watcher.count), app: "")
+            tried = (text, ProcessInfo.processInfo.systemUptime)
+            if !copyMemory.on || tried!.at - twiceAt < 1 { showTried() }
         }   // the start page's sentence, copied on that page
         else if body["grant"] != nil { grantAccessibility() }
         else if let e = body["engine"] as? String, let picked = TranslateEngine(rawValue: e) {
@@ -406,7 +408,7 @@ final class ClipController: NSObject {
         }
         Task {
             let source: String
-            do { source = try await grabber.grab() } catch {
+            do { source = try await grab() } catch {
                 translatePanel.showError((error as? TranslateError)?.message ?? "\(error)")
                 return
             }
@@ -450,7 +452,7 @@ final class ClipController: NSObject {
                                                      "app": NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""])
         }
         let source: String
-        do { source = try await grabber.grab() } catch {
+        do { source = try await grab() } catch {
             logPress("error")
             translatePanel.showError((error as? TranslateError)?.message ?? "\(error)")
             return
@@ -508,28 +510,95 @@ final class ClipController: NSObject {
         return true
     }
 
-    // MARK: After a plain ⌘C (Clip/CopyOffer.swift)
+    // MARK: After ⌘C pressed twice (Clip/CopyOffer.swift, CopyKeys.swift)
 
     private let copyMemory = CopyMemory(defaults: .standard)
-    private var copyTwice = CopyTwice(), copySeen = 0
-    /// Tests copy without a key press; on a Mac driven from another one that would look like a copy made there.
-    var alwaysHere = false
+    private let copyKeys = CopyKeys()
+    private var copySeen = 0, copyWait = 0
     /// Set by the app: whether copied files have somewhere to go, and what sends them.
     var canSend: () -> Bool = { false }
     var onSend: (([URL]) -> Void)?
 
-    /// Something was copied. Looked at a moment later, in case the app writes the clipboard a second time.
+    /// What was copied last, kept in memory only.
+    private struct LastCopy {
+        var types: [String], text: String?, app: String, ours: Bool
+        /// A hash of all of it.
+        var key: Int
+        /// Its places in the pasteboard's count: the second press writes the same again, and some apps write twice for one.
+        var counts: Set<Int>
+        /// When it was last seen, on the clock of CopyKeys.
+        var at: Double
+    }
+    private var lastCopy: LastCopy?
+    /// Whether nothing else was copied since `count`. The same thing written again is not something else.
+    private func still(_ count: Int) -> Bool {
+        watcher.isStill(count) || lastCopy.map { $0.counts.contains(count) && $0.counts.contains(watcher.count) } ?? false
+    }
+
+    private func listenForDouble() {
+        copyKeys.onDouble = { [weak self] first in self?.copiedTwice(since: first) }
+        copyMemory.on ? copyKeys.start() : copyKeys.stop()
+    }
+
+    /// Something was copied. By itself that shows nothing; the card waits for the second press.
     private func copied(_ types: [String], _ text: String?, _ count: Int) {
-        copySeen += 1
-        let mine = copySeen, app = NSWorkspace.shared.frontmostApplication, ours = isOurs(app)
+        let front = NSWorkspace.shared.frontmostApplication, app = front?.bundleIdentifier ?? "", now = ProcessInfo.processInfo.systemUptime
+        var key = Hasher(); key.combine(text)
+        if types.contains("public.file-url") { key.combine(watcher.files()) }
+        let hash = key.finalize()
+        if let last = lastCopy, last.key == hash, last.counts.contains(watcher.before) {
+            lastCopy?.counts.insert(count); lastCopy?.at = now
+            if now - last.at < CopyRules.sameAgain { return }
+        } else {
+            copySeen += 1
+            lastCopy = LastCopy(types: types, text: text, app: app, ours: isOurs(front), key: hash, counts: [count], at: now)
+            if badge.note != nil, !badge.isEditing { badge.hide() }   // it is about something that ⌘V no longer pastes
+        }
+        guard !copyMemory.on || copyMemory.offApps.contains(app) else { return }
+        // Without the card: the warning before a dangerous command, and the buddy, a moment later in case the app writes once more.
         func since(_ state: CGEventSourceStateID) -> Double {
             [CGEventType.keyDown, .leftMouseUp, .rightMouseUp].map { CGEventSource.secondsSinceLastEventType(state, eventType: $0) }.min() ?? 0
         }
-        let elsewhere = !alwaysHere && CopyRules.shownElsewhere(app: app?.bundleIdentifier ?? "", session: since(.combinedSessionState), hands: since(.hidSystemState))
+        let mine = copySeen, elsewhere = CopyRules.shownElsewhere(app: app, session: since(.combinedSessionState), hands: since(.hidSystemState))
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            guard let self, mine == self.copySeen, self.watcher.isStill(count) else { return }
-            self.look(types, text, count, app: app?.bundleIdentifier ?? "", ours: ours, elsewhere: elsewhere)
+            guard let self, mine == self.copySeen, self.still(count), !self.badge.isEditing, let text else { return }
+            if !types.contains("public.file-url"), self.warnCommand(text, selected: false) { return }
+            if !elsewhere { self.onCopied?(text) }
         }
+    }
+
+    /// ⌘C was pressed twice, the first time at `first`. The app in front may still be writing: waits until something copied since
+    /// then has lain there for a moment. Nothing copied (nothing was selected), nothing shown.
+    func copiedTwice(since first: Double) {
+        guard copyMemory.on else { return }
+        twiceAt = ProcessInfo.processInfo.systemUptime
+        if let tried, tried.at >= first { return showTried() }
+        copyWait += 1
+        settle(first, copyWait)
+    }
+    /// The start page's sentence, copied there. Dev Buddy's own copies show no card, so the page says it; before the second press or after it.
+    private var tried: (text: String, at: Double)?, twiceAt = -10.0
+    private func showTried() {
+        guard let text = tried?.text else { return }
+        tried = nil; copyWait += 1
+        guard badge.note == nil || badge.shownText != text else { return }
+        copySeen += 1
+        showCopy(.translate, text, [], Self.copyNote(text, decoded: nil, [], target: targetLang.rawValue), nil, CopyFact(count: watcher.count), app: "")
+    }
+    private func settle(_ first: Double, _ turn: Int) {
+        guard turn == copyWait else { return }
+        watcher.poll()
+        let now = ProcessInfo.processInfo.systemUptime
+        if let c = lastCopy, c.at >= first - 0.05, now - c.at >= 0.1, c.counts.contains(watcher.count) { return look(c) }
+        guard now - first < CopyDouble.window + 1 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in self?.settle(first, turn) }
+    }
+
+    /// Our own ⌘C (⌃⇧T T, and the button on a selection in some apps) is not a press.
+    private func grab() async throws -> String {
+        copyKeys.isDeaf = true
+        defer { copyKeys.isDeaf = false }
+        return try await grabber.grab()
     }
 
     /// Copied by Dev Buddy itself: it is in front, has the keyboard, or one of its windows was just clicked (a Copy button there).
@@ -541,22 +610,16 @@ final class ClipController: NSObject {
         return NSApp.windows.contains { !badge.isIts($0) && $0.isVisible && !$0.ignoresMouseEvents && $0.alphaValue > 0 && NSMouseInRect(mouse, $0.frame, false) }
     }
 
-    /// Whatever has something to say about a copy speaks here, one at a time: the warning, the button, else the buddy.
-    private func look(_ types: [String], _ text: String?, _ count: Int, app: String, ours: Bool, elsewhere: Bool) {
-        guard !badge.isEditing else { return }   // it asks when it is saved
-        let files = types.contains("public.file-url") ? watcher.files() : []
-        var key = Hasher(); key.combine(text); key.combine(files)
-        guard copyTwice.isNew(key.finalize(), at: ProcessInfo.processInfo.systemUptime) else { return }
+    /// What the card says: the warning, or what was copied.
+    private func look(_ c: LastCopy) {
+        guard !copyMemory.offApps.contains(c.app), !badge.isEditing else { return }   // it asks when it is saved
+        let files = c.types.contains("public.file-url") ? watcher.files() : [], text = c.text
         if let text, badge.note != nil, text == badge.shownText { return }   // said already
         if let text, files.isEmpty, warnCommand(text, selected: false) { return }
-        guard !elsewhere else { return }
+        guard !CopyRules.viewers.contains(c.app.lowercased()), CopyRules.mayOffer(types: c.types, app: c.app, ours: c.ours) else { return }
         let decoded = files.isEmpty ? text.flatMap { $0.utf8.count <= CopyRules.maxBytes ? SelectionDecode.decode($0, disabled: decodeRulesOff) : nil } : nil
-        guard copyMemory.on, !copyMemory.offApps.contains(app), CopyRules.mayOffer(types: types, app: app, ours: ours) else {
-            if let text { onCopied?(text) }
-            return
-        }
-        let picture = text == nil && files.isEmpty && types.contains { ["public.tiff", "public.png"].contains($0) } ? watcher.pictureSize() : nil
-        present(text, files, picture, decoded, CopyFact(count: count, rich: PasteboardWatcher.isRich(types)), app: app)
+        let picture = text == nil && files.isEmpty && c.types.contains { ["public.tiff", "public.png"].contains($0) } ? watcher.pictureSize() : nil
+        present(text, files, picture, decoded, CopyFact(count: watcher.count, rich: PasteboardWatcher.isRich(c.types)), app: c.app)
     }
 
     /// What the card has to know about the copy besides the text.
@@ -570,8 +633,8 @@ final class ClipController: NSObject {
         var secret = false
         /// Blanks around a secret, in words.
         var blanks: String?
-        /// It was corrected on the card, or the card is back from there: it shows whatever the habit is.
-        var edited = false, again = false
+        /// It was corrected on the card.
+        var edited = false
         var lostStyle = false
     }
 
@@ -624,16 +687,7 @@ final class ClipController: NSObject {
         guard !badge.isEditing else { return }
         // Said already by the panel that opened on it.
         if !text.isEmpty, translatePanel.isShowing, translatePanel.currentSource == text { return }
-        let wanted = wanted == .reverse && copyLangs.isEmpty ? .plain : wanted
-        // Closed by hand too often here: first without the result, then not at all.
-        guard let kind = [wanted, .plain].first(where: { kind in
-            var habit = copyMemory.habit(kind, app)
-            if fact.edited || fact.again { return true }
-            let shows = app.isEmpty || habit.shows()
-            if !app.isEmpty { copyMemory.keep(habit, kind, app) }
-            if !shows { UsageLog.shared.log("copy.quiet", ["kind": kind.rawValue, "app": app]) }
-            return shows
-        }) else { return }
+        let kind = wanted == .reverse && copyLangs.isEmpty ? .plain : wanted
 
         cardCount = fact.count; cardOriginal = nil
         let bare = note
@@ -681,19 +735,14 @@ final class ClipController: NSObject {
             note.warn = blanks
             parts.append(BadgePart(icon: BadgePart.symbol("scissors"), title: L("Remove it", "Bỏ đi"), about: L("Put it on the clipboard without the blanks around it", "Đưa vào clipboard mà không có khoảng trắng thừa"), outcome: "used", stays: true) { [weak self] in
                 guard let self else { return }
-                guard self.watcher.isStill(fact.count) else { return self.tooLate(note) }
+                guard self.still(fact.count) else { return self.tooLate(note) }
                 UsageLog.shared.log("copy.edit", ["app": app, "outcome": "trimmed"])
                 self.replace(text, with: text.trimmingCharacters(in: .whitespacesAndNewlines), fact, app: app)
             })
         }
         badge.show(parts, note: note, about: text, stay: parts.isEmpty && !fact.secret || kind == .decode || (kind == .net && parts.isEmpty) ? note.stay : max(SelectionBadge.pressLifetime, note.result == .none ? 0 : note.stay),
-                   menu: { [weak self] in app.isEmpty ? nil : self?.copyMenu(app) }) { [weak self] outcome, ms in
-            guard let self else { return }
+                   menu: { [weak self] in app.isEmpty ? nil : self?.copyMenu(app) }) { outcome, ms in
             UsageLog.shared.log("copy.outcome", ["kind": kind.rawValue, "app": app, "outcome": outcome, "ms": ms])
-            guard !app.isEmpty else { return }
-            var habit = self.copyMemory.habit(kind, app)
-            habit.ended(outcome)
-            self.copyMemory.keep(habit, kind, app)
         }
         UsageLog.shared.log("copy.shown", ["kind": kind.rawValue, "app": app])
         if here { translateInCard(text, note, from: from, to: to) }
@@ -704,9 +753,10 @@ final class ClipController: NSObject {
 
     /// Made-up answers in Tests/Copy/try.
     var netLookup = NetLookup()
-    /// Look up without a press. Off: every lookup tells the DNS and a registry what somebody works with.
+    /// Look up as soon as the card shows: the second ⌘C asked for it. Off: only on a press, since every lookup tells the DNS and a
+    /// registry what somebody works with.
     private var lookUp: Bool {
-        get { defaults.bool(forKey: "copy.lookup") }
+        get { defaults.object(forKey: "copy.lookup") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "copy.lookup") }
     }
     struct NetShown {
@@ -747,7 +797,7 @@ final class ClipController: NSObject {
             case .open: self.badge.hide(); self.openDecoded(shown.text)
             }
         }
-        let away = !watcher.isStill(cardCount)
+        let away = !still(cardCount)
         if away { note.done = nil }
         note.copies = .init(taken: shown.side, resultIsOn: away, takenValue: shown.value, takeValue: { [weak self] value in
             guard let self else { return }
@@ -792,11 +842,11 @@ final class ClipController: NSObject {
 
     /// A result takes the clipboard; the original is kept to come back with its fonts and links.
     private func takeResult(_ value: String) {
-        if watcher.isStill(cardCount) { cardOriginal = watcher.snapshot() }
+        if still(cardCount) { cardOriginal = watcher.snapshot() }
         store.push(value); watcher.write(value)
     }
     private func takeOriginal(_ text: String) {
-        if !watcher.isStill(cardCount) {
+        if !still(cardCount) {
             if let kept = cardOriginal { watcher.restore(kept) } else { watcher.write(text) }
             cardCount = watcher.count
         }
@@ -830,17 +880,17 @@ final class ClipController: NSObject {
         func cancel(_ how: String) {
             log(how)
             // ⌘X and ⌘C in the field used the clipboard: what was on it comes back.
-            if let before, watcher.isStill(count) { watcher.restore(before); count = watcher.count }
+            if let before, still(count) { watcher.restore(before); count = watcher.count }
             badge.endEdit("dismissed")
-            guard watcher.isStill(count) else { return }
+            guard still(count) else { return }
             var fact = fact
-            fact.count = count; fact.again = true
+            fact.count = count
             showCopy(kind, text, [], note, decoded, fact, app: app)
         }
         func save(_ new: String, over: Bool = false) {
             if new.utf16.elementsEqual(text.utf16) { return cancel("same") }   // nothing is written: its formatting stays
             guard new.contains(where: { !$0.isWhitespace }) else { return badge.tell(L("Nothing to paste yet", "Chưa có chữ để dán"), buttons()) }
-            guard over || watcher.isStill(count) else {
+            guard over || still(count) else {
                 return badge.tell(L("Something else was copied meanwhile", "Vừa có thứ khác được chép"), [
                     BadgePart(title: L("Use my text", "Dùng bản sửa"), look: .accent, about: L("Put the corrected text on the clipboard instead", "Đưa bản sửa vào clipboard thay cho thứ mới"), outcome: "used", stays: true) { [weak self] in
                         if let new = self?.badge.edited { save(new, over: true) }
@@ -873,7 +923,7 @@ final class ClipController: NSObject {
         }
         badge.edit(text, hidden: fact.secret, hint: hint(), buttons(), usesClipboard: { [weak self] act in
             guard let self else { return act() }
-            let mine = self.watcher.isStill(count)
+            let mine = self.still(count)
             if mine, before == nil { before = self.watcher.snapshot() }
             act()
             if mine { count = self.watcher.count; self.watcher.resync() }
@@ -951,7 +1001,7 @@ final class ClipController: NSObject {
     /// The card with its result, and a button to copy each of the two. Pressed, it stays: the other can be taken after it.
     private func withCopies(_ note: BadgeNote, _ result: String, of text: String, _ parts: [BadgePart], taken: BadgeNote.Side? = nil) -> BadgeNote {
         var shown = note
-        let away = !watcher.isStill(cardCount)
+        let away = !still(cardCount)
         if away { shown.done = nil }   // ⌘V no longer pastes this one
         shown.copies = .init(taken: taken, value: result, resultIsOn: away) { [weak self] side in
             guard let self else { return }
@@ -981,13 +1031,13 @@ final class ClipController: NSObject {
     private func maskCopied(_ text: String, _ note: BadgeNote, _ count: Int) {
         var note = note
         note.result = .none; note.warn = nil
-        guard watcher.isStill(count) else { return tooLate(note) }
+        guard still(count) else { return tooLate(note) }
         guard let masked = CopySecret.masked(text) else { return }
         watcher.write(masked)
         let after = watcher.count
         badge.show(Self.maskedParts { [weak self, note] in
             guard let self else { return }
-            guard self.watcher.isStill(after) else { return self.tooLate(note) }
+            guard self.still(after) else { return self.tooLate(note) }
             self.watcher.write(text); UsageLog.shared.log("copy.real")
         }, note: note, about: text, stay: SelectionBadge.pressLifetime, keepPlace: true) { _, _ in }
     }
@@ -996,7 +1046,7 @@ final class ClipController: NSObject {
     private func copyMenu(_ app: String) -> NSMenu {
         let m = NSMenu(), name = Self.appName(app)
         m.addItem(withTitle: L("Not in \(name)", "Không hiện trong \(name)"), action: #selector(copyOffHere(_:)), keyEquivalent: "").representedObject = app
-        m.addItem(withTitle: L("Never after a copy", "Không bao giờ hiện sau khi chép"), action: #selector(copyOff), keyEquivalent: "")
+        m.addItem(withTitle: L("Never on ⌘C C", "Không bao giờ hiện khi bấm ⌘C C"), action: #selector(copyOff), keyEquivalent: "")
         m.items.forEach { $0.target = self }
         return m
     }
@@ -1004,7 +1054,7 @@ final class ClipController: NSObject {
         guard let app = item.representedObject as? String else { return }
         copyMemory.set(app, on: false); badge.hide(); onChange?()
     }
-    @objc private func copyOff() { copyMemory.on = false; badge.hide(); onChange?() }
+    @objc private func copyOff() { copyMemory.on = false; listenForDouble(); badge.hide(); onChange?() }
 
     static func appName(_ id: String) -> String {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
@@ -1015,9 +1065,7 @@ final class ClipController: NSObject {
     private func copyState() -> [String: Any] {
         ["on": copyMemory.on, "lookup": lookUp,
          "langs": targetLang == .en ? [] : Self.copyLangOrder.filter { $0 != targetLang }.map { ["id": $0.rawValue, "name": $0.shortName, "on": copyLangs.contains($0)] as [String: Any] },
-         "apps": copyMemory.apps.prefix(12).map { a -> [String: Any] in
-            ["id": a.id, "name": Self.appName(a.id), "on": !a.off, "rarer": a.off ? [String]() : a.rarer.map(\.title)]
-        }]
+         "apps": copyMemory.offApps.sorted().prefix(12).map { ["id": $0, "name": Self.appName($0)] }]
     }
 
     /// The page tool for a decoded kind. Kinds are labels (some bilingual): their stable prefixes decide.

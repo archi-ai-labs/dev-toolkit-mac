@@ -193,7 +193,7 @@ struct BadgeNote {
 }
 
 /// The app's one small pill next to the pointer. After a selection it shows the Dev Buddy logo and what the text decodes to; after
-/// a plain ⌘C, one thing worth doing (Clip/CopyOffer.swift). Neutral card colours, like a system popover, so it does not shout
+/// ⌘C pressed twice, one thing worth doing (Clip/CopyOffer.swift). Neutral card colours, like a system popover, so it does not shout
 /// over the user's text. It never takes the keyboard: the next key still goes to their app. A click anywhere else lets the pill go, not a card.
 /// It waits while the pointer is on it, then fades.
 @MainActor

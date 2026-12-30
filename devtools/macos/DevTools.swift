@@ -413,7 +413,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         AppSettings.seedDefaults()
         let unknown = UserDefaults.standard.object(forKey: "start.simple") == nil
         FirstRun.look()
-        if unknown, FirstRun.simple { HotkeyPrefs.startQuiet() }   // somebody new: ⌘C and ⌘⇧V are enough to remember
+        if unknown, FirstRun.simple { HotkeyPrefs.startQuiet() }   // somebody new: ⌘C C and ⌘⇧V are enough to remember
         if !AppControl.isTestCopy { AISpend.shared.begin() }   // counting starts today, not with the first question
         buildMainMenu()
         if !AppControl.isTestCopy {
