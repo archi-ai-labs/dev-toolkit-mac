@@ -32,6 +32,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - After an update Dev Buddy could stay closed: macOS sometimes said that it opened the app and did not. It is now asked until the app runs.
   Versions up to 1.38.0 update with their own installer, so for the update from one of them this can still happen: open Dev Buddy by hand.
 - An update that ran out of disk space could leave a broken app. The new copy is checked where it stands.
+- **⌘C C right after selecting text shows its card again in Telegram.** There Dev Buddy reads a selection by pressing ⌘C itself, and while it
+  did, or waited for ⌘ to be let go, it ignored your presses. Now it gives way when you hold ⌘ or have just copied, and only its own press is
+  left out. What you copy at that moment stays on the clipboard and in the history; before, the old clipboard could come back over it.
 
 ## [1.38.0] — 2026-12-30
 

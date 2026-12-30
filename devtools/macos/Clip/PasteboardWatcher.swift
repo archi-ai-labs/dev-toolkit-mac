@@ -53,6 +53,9 @@ final class PasteboardWatcher {
         return text
     }
 
+    /// Looks again at what changed since `count`, also when that went by during a pause.
+    func poll(since count: Int) { lastChangeCount = count; poll() }
+
     /// Whether nothing was copied since `count`.
     func isStill(_ count: Int) -> Bool { pasteboard.changeCount == count }
     /// The files on the pasteboard.
