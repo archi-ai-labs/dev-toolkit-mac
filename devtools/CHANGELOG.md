@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.39.0] — 2026-12-30
+
 ### Added
 
 - **AI › Overview: the quota card also holds Gemini and Codex**, with the same bars as Claude, and a small picture beside each name: the icon of
