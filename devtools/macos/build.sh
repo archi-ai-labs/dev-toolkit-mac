@@ -245,6 +245,12 @@ rm -rf "$app"
 # Same bundle id and signature, so permissions and keys carry over; the app re-points Mac Health at itself on launch.
 if [[ -z "$package$into" ]]; then rm -rf "$out/Dev Tools.app"; fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS" "$appex/Contents/Resources"
+# The names of the functions are half of the program and are read only when a crash report is: they go in packed, 1 MB
+# instead of 13 (crash-names.sh puts them back into a report). Looked at before packing, for package.sh cannot see inside.
+dsymutil "$tmp/DevTools" -o "$tmp/DevTools.dSYM" 2>/dev/null
+if [[ -n "$package" ]] && grep -rqF "$HOME" "$tmp/DevTools.dSYM"; then echo "The function names contain a path from this Mac" >&2; exit 1; fi
+aa archive -a lzma -d "$tmp/DevTools.dSYM" -o "$app/Contents/Resources/DevTools.dSYM.aar"
+strip -x "$tmp/DevTools"
 mv "$tmp/DevTools" "$app/Contents/MacOS/DevTools"
 mv "$tmp/PointerGuard" "$app/Contents/MacOS/PointerGuard"
 cp "$here/Pointer/Creature.metal" "$app/Contents/Resources/Creature.metal"   # compiled when it runs (Pointer/CreaturePainter.swift)

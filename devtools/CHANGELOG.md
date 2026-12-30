@@ -19,7 +19,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   one Touch ID, or the Mac's password, opens all of them.
 - **When a server asks for a password although a key was chosen, the terminal says why**: the server did not take that key for that user,
   the file can be read by others, it is no key, its own password was wrong, or the server takes no keys.
-
 - **The terminal says how a connection comes along.** No more black screen while a server has not answered: its name and address, a line
   that fills as each step is done, the step in plain words (finding the address, reaching the server, checking its key, signing in,
   opening the shell), the seconds, and Cancel. After 8 seconds it says what is probably wrong, with Try again. When it fails: why, in one
@@ -27,6 +26,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   All that ssh said is one click away. It goes the moment there is something to read or answer, such as a new key or a password. The tab,
   the server's card and each screen of a group turn a small wheel meanwhile, and the page of files tells the same steps. How ssh connects
   and signs in is unchanged, no time limit was added, and what it tells is kept in memory only.
+
+### Changed
+
+- **A lighter app.** The app is 18 MB on disk instead of 28: the names of its functions, needed only to read a crash report, are kept packed
+  (`devtools/macos/crash-names.sh REPORT.ips` puts them back). The translation panel and the pictures of the buddy for the NOW page are made when
+  they are first needed, not at every start: about 2 MB less memory at rest. With no page open, the NOW server counts tokens again at most every
+  five minutes instead of at each look, less than half the processor time; an open page is as fresh as before.
 
 ### Fixed
 

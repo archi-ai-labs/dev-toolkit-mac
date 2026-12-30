@@ -682,7 +682,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
           window.APP_HOTKEYS = \(Self.hotkeyJSON());
           window.APP_FLICK = \(FlickSign.isOn);
           """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        installNowScripts(force: now)
+        // The NOW page's own are put in when it opens (openNowView): drawing the buddy for them takes memory and time.
+        if nowWeb != nil { installNowScripts(force: now) } else if now { nowArtLook = nil }
     }
 
     /// The buddy the NOW overview shows, as drawn for its last install (nil: not drawn yet).
@@ -1136,7 +1137,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func restylePanel() {
         guard AppSettings.load().theme != dressedFor else { return }
         installPageScripts()   // a page loaded later starts in the new theme
-        installNowScripts(force: true)
         TermWindow.restyle()
         guard let vc = popover.contentViewController else { return }
         if wantsGlass != (popover is GlassPopover) {
