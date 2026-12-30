@@ -36,16 +36,26 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     /// The global shortcut: the terminal comes up ready to type, a new one with a shell on this Mac. Pressed again while it has the
     /// keyboard, it goes away and the app before it is back; its programs run on.
     static func toggle() {
-        if let w = open_, w.isKeyWindow, w.isVisible {
-            if !w.styleMask.contains(.fullScreen) { w.orderOut(nil) }
-            if let app = cameFrom, !app.isTerminated { NSApp.yieldActivation(to: app); app.activate(from: .current) }
-            cameFrom = nil
-            return
-        }
-        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() { cameFrom = front }
+        if goBack() { return }
+        comeFrom()
         let new = open_ == nil
         open()
         if new { open_?.open([.local]) }
+    }
+    /// Away with the terminal in front, back to the app before it. False when it does not have the keyboard.
+    @discardableResult
+    static func goBack() -> Bool {
+        guard let w = open_, w.isKeyWindow, w.isVisible else { return false }
+        let full = w.styleMask.contains(.fullScreen)
+        if !full { w.orderOut(nil) }
+        if let app = cameFrom, !app.isTerminated { NSApp.yieldActivation(to: app); app.activate(from: .current) }
+        else if !full { NSApp.hide(nil) }   // opened by a click: macOS knows which app was before
+        cameFrom = nil
+        return true
+    }
+    /// Remembers the app in front, to go back to.
+    static func comeFrom() {
+        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() { cameFrom = front }
     }
     private static var cameFrom: NSRunningApplication?
 

@@ -50,11 +50,6 @@ final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
                 }
                 return
             }
-            // What is left with each AI, for the Overview. One fixed address; the language is one of two words.
-            if (d["quotas"] as? Bool) == true {
-                guard let url = URL(string: "\(NowClient.base)/api/quotas?lang=\(d["lang"] as? String == "en" ? "en" : "vi")") else { return replyHandler(["down": true], nil) }
-                return Self.relay(url, "GET", body: nil, timeout: 5, replyHandler)
-            }
             // Voice: the same relay, for /api/tts and its few routes only.
             if (d["tts"] as? Bool) == true {
                 let method = (d["method"] as? String) ?? "GET"
@@ -716,6 +711,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         if let json = jsLiteral(["name": look.character.name, "moods": art]) {
             nowUcc.addUserScript(WKUserScript(source: "window.BUDDY_ART = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        if let json = jsLiteral(Self.makerIcons()) {
+            nowUcc.addUserScript(WKUserScript(source: "window.APP_ICONS = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+    }
+
+    /// The icons of the AI makers' own apps on this Mac, for the quota card (now/public/lib/provider-pic.js). Read here, so
+    /// that no logo is in the repository; an app that is not installed gets a picture the page draws itself.
+    static func makerIcons() -> [String: String] {
+        let ids = ["Claude": "com.anthropic.claudefordesktop", "Antigravity": "com.google.antigravity",
+                   "Cursor": "com.todesktop.230313mzl4w4u92", "Codex": "com.openai.codex"]
+        return ids.compactMapValues { id in
+            guard let at = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id),
+                  let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 48, pixelsHigh: 48, bitsPerSample: 8, samplesPerPixel: 4,
+                                             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+            else { return nil }
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            NSWorkspace.shared.icon(forFile: at.path).draw(in: NSRect(x: 0, y: 0, width: 48, height: 48))
+            return rep.representation(using: .png, properties: [:]).map { "data:image/png;base64," + $0.base64EncodedString() }
         }
     }
 
@@ -2049,17 +2065,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     @objc func closePopoverFromMenu() { closePopover(reason: "cmdW") }
 
     private var terminalKey: HotKey?
-    /// ⌥⌘ touched alone, then a flick: Terminal, History or this panel. Off until switched on.
+    /// ⌥⌘ touched alone, then a flick: Terminal, History or this panel, and down to leave it again. Off until switched on.
     private let flick = FlickSign()
     private func startFlick() {
         flick.elsewhere = { CopyRules.viewers.contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() ?? "") }
+        flick.hasBack = { [weak self] in self.map { $0.popover.isShown || $0.clipController.historyShown || TermWindow.isFront } ?? false }
         flick.onPick = { [weak self] way in
             guard let self else { return }
             UsageLog.shared.log("hotkey.flick", ["to": way.rawValue])
             switch way {
-            case .up: self.closePopover(reason: "terminal"); TermWindow.open()
+            case .up: self.closePopover(reason: "terminal"); TermWindow.comeFrom(); TermWindow.open()
             case .left: self.clipController.openHistory()
             case .right: if !self.popover.isShown { self.show(via: "hotkey", home: true) }
+            case .down:   // the thing on top first
+                if self.popover.isShown { self.closePopover(reason: "flick") }
+                else if self.clipController.historyShown { self.clipController.closeHistory() }
+                else { TermWindow.goBack() }
             }
         }
         flick.apply()

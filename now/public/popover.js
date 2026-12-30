@@ -2,7 +2,7 @@
 // bấm nút nghỉ), chỉ khác hàm vẽ: devtoolsView bày cho khung 824×600.
 import { mount, setVars } from './lib/dom.js';
 import { devtoolsView, claudeNew } from './lib/devtools-view.js';
-import { getLang, t } from './lib/i18n.js';
+import { t } from './lib/i18n.js';
 import { errorView } from './lib/menubar-view.js';
 import { loadPet as cachedPet } from './lib/petcache.js';
 import { coinGain, fetchPet, startBreak } from './lib/petledger.js';
@@ -56,17 +56,7 @@ function loadMain() {
   }
 }
 
-/** The quota card shows a row per AI; "Details" brings back pace, waste and the per-model windows. Remembered. */
-const DETAIL_KEY = 'now.dt.quotaDetail';
-function loadDetail() {
-  try {
-    return localStorage.getItem(DETAIL_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-const ui = { idx: 0, draft: '', done: loadDone(), flash: null, main: loadMain(), detail: loadDetail(), quotas: null };
+const ui = { idx: 0, draft: '', done: loadDone(), flash: null, main: loadMain(), quotas: null };
 
 /** Thẻ còn nội dung bên dưới chỗ đang thấy thì mép dưới mờ dần (.more trong popover.css). */
 function markMore(card) {
@@ -82,7 +72,7 @@ root.addEventListener('scroll', (e) => {
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const EASE = 'cubic-bezier(.2,0,0,1)';
 const ENTER = 'cubic-bezier(.05,.7,.1,1)';
-const cardKey = (c) => (c.classList.contains('dt-limits') ? 'quota' : 'task');
+const cardKey = (c) => (c.classList.contains('dt-task') || c.querySelector('.dt-none') ? 'task' : 'quota');
 
 /**
  * Bấm ⤢: hai thẻ bay chéo đổi chỗ. Chụp khung của từng thẻ trước khi vẽ lại, vẽ lại, rồi cho
@@ -196,17 +186,6 @@ root.addEventListener('click', (e) => {
     return swapCards(sw.dataset.main);
   }
 
-  if (e.target.closest('[data-detail]')) {
-    ui.detail = !ui.detail;
-    try {
-      localStorage.setItem(DETAIL_KEY, ui.detail ? '1' : '0');
-    } catch {
-      /* không lưu được thì chỉ giữ trong lần mở này */
-    }
-    render();
-    return root.querySelector('[data-detail]')?.focus();
-  }
-
   const step = e.target.closest('[data-step]');
   if (step) {
     ui.idx += Number(step.dataset.step);
@@ -289,16 +268,16 @@ async function load() {
   }
 }
 
-/** A row per AI, from its own question: a tool takes seconds to answer and must not hold up the rest of the page. */
+/** Gemini and Codex, from their own question: their tools take seconds and must not hold up the rest of the page. */
 let quotaTimer = 0;
 async function loadQuotas() {
   clearTimeout(quotaTimer);
   try {
-    const res = await fetch(`/api/quotas?lang=${getLang()}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    ui.quotas = (await res.json()).rows;
+    const res = await fetch('/api/quotas');
+    if (!res.ok) return;
+    ui.quotas = (await res.json()).providers;
     if (state) render();
-    if (ui.quotas.some((r) => r.reading)) quotaTimer = setTimeout(loadQuotas, 1500);
+    if (ui.quotas.some((p) => p.reading)) quotaTimer = setTimeout(loadQuotas, 1500);
   } catch {
     /* the server is away: `load` says so, and the next round asks again */
   }

@@ -653,17 +653,6 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 .hm-side[data-lv=warn]{color:var(--warn)}.hm-side[data-lv=bad]{color:var(--bad)}
 .hm-io{flex:1;display:flex;flex-direction:column;min-width:0;font-variant-numeric:tabular-nums}
 .hm-io b{margin-top:2px;font:600 22px/26px var(--sans);letter-spacing:-.02em;white-space:nowrap}
-.hm-b .aq{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;min-height:0;margin:2px 0 -4px;padding:0;list-style:none}
-.aq li{display:flex;align-items:center;gap:8px;min-width:0;font:13px/20px var(--sans);white-space:nowrap}.aq b{font-weight:600}
-.aq-mark{flex:none;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;background:var(--chip);color:var(--mute);font:600 11px/1 var(--sans)}
-.aq-bar{--tone:var(--c1);position:relative;flex:1;display:flex;gap:2px;height:12px;min-width:0}.aq-bar[data-lv=warn]{--tone:var(--warn)}.aq-bar[data-lv=bad]{--tone:var(--bad)}
-.aq-bar i{flex:1;overflow:hidden;border-radius:3px;background:var(--chip)}.aq-bar i i{display:block;height:100%;border-radius:0;background:var(--tone)}
-.aq-bar u{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);box-shadow:0 0 0 1.5px var(--surface)}
-.aq-in{flex:none;display:flex;align-items:center;gap:4px;width:64px;color:var(--mute);font-size:12px}.aq.old .aq-in{width:114px}.aq-in svg{width:12px;height:12px}[data-size=w] .aq b{min-width:50px}
-.aq-s{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right;color:var(--mute)}
-.aq strong{margin-left:auto;min-width:58px;text-align:right;font:600 18px/20px var(--sans);letter-spacing:-.01em;font-variant-numeric:tabular-nums}.aq strong[data-lv=warn]{color:var(--warn)}.aq strong[data-lv=bad]{color:var(--bad)}
-.aq-spin{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--mute) 35%,transparent);border-top-color:var(--mute);animation:aq-spin .8s linear infinite}
-@keyframes aq-spin{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.aq-spin{animation-duration:3s}}
 .hm-bar{display:block;height:5px;margin-top:3px;border-radius:3px;background:var(--chip);overflow:hidden}
 .hm-bar i{display:block;height:100%;border-radius:3px;background:var(--c1)}
 .hm-bar [data-lv=warn]{background:var(--warn)}.hm-bar [data-lv=bad]{background:var(--bad)}
@@ -3090,7 +3079,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <div class="key-row" data-id="speak"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">read the selected text aloud; press again to stop</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
     <div class="key-row" data-id="send"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">send the files selected in Finder to another buddy</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
     <div class="flick-row"><span class="kcaps" aria-hidden="true"><span class="kcap">⌥</span><span class="kcap">⌘</span></span><span class="kact" id="flickName">touch both once, then flick the pointer</span><button type="button" class="tgl" id="flickTgl" role="switch" aria-checked="false" aria-labelledby="flickName"></button>
-      <p class="us-note" id="flickHow">Up opens the terminal, left History, right Dev Buddy; down does nothing. ⌥⌘ with another key works as before.</p></div>
+      <p class="us-note" id="flickHow">Up opens the terminal, left History, right Dev Buddy. Down takes you back to the app before. ⌥⌘ with another key works as before.</p></div>
     <p class="us-note key-note" data-keep>Click the keys to change them. A shortcut needs Command, Option, Control or Shift.</p>
     <p class="set-err" id="setKeyErr" role="alert" hidden></p>
   </section>
@@ -3583,7 +3572,7 @@ const VI_STATIC = {
   "The panel, the menu and NOW use this language.": "Bảng, menu và NOW dùng ngôn ngữ này.",
   "Each theme changes the type, the corners and how controls are drawn.": "Mỗi giao diện đổi kiểu chữ, độ bo góc và cách vẽ nút.",
   "touch both once, then flick the pointer": "chạm cả hai một cái, rồi hất con trỏ",
-  "Up opens the terminal, left History, right Dev Buddy; down does nothing. ⌥⌘ with another key works as before.": "Lên mở terminal, trái mở Lịch sử, phải mở Dev Buddy; xuống là bỏ. ⌥⌘ kèm phím khác vẫn chạy như cũ.",
+  "Up opens the terminal, left History, right Dev Buddy. Down takes you back to the app before. ⌥⌘ with another key works as before.": "Lên mở terminal, trái mở Lịch sử, phải mở Dev Buddy. Xuống là quay lại app trước. ⌥⌘ kèm phím khác vẫn chạy như cũ.",
   "Click the keys to change them. A shortcut needs Command, Option, Control or Shift.": "Bấm vào phím để đổi. Tổ hợp cần có Command, Option, Control hoặc Shift.",
   "Pick a chord with at least one of Command, Option, Control or Shift.": "Tổ hợp cần ít nhất một phím Command, Option, Control hoặc Shift.",
   "The AI port and MCP share this number.\nMCP is at /mcp on the same process.\nA new port is used after the server starts again.": "Cổng AI và MCP dùng chung số cổng này.\nMCP ở /mcp trên cùng tiến trình.\nCổng mới có hiệu lực sau khi server chạy lại.",
@@ -4348,13 +4337,13 @@ function heroAi() {
   const a = AI_LAST, sess = document.body.dataset.tab === 'nowsess';
   const h = document.getElementById('h-now'); if (!h) return;
   if (serverOff()) return heroSet('now', { title: sess ? L('Sessions', 'Phiên') : L('Overview', 'Tổng quan'), label: 'NOW', empty: L('NOW is off', 'NOW đang tắt'), subs: [] });
-  if (!a || !a.live) return heroSet('now', { title: sess ? L('Sessions', 'Phiên') : L('Overview', 'Tổng quan'), label: sess ? L('Awake', 'Đang thức') : L('Claude quota, 7 days', 'Quota Claude 7 ngày'), empty: L("NOW isn't responding", 'NOW chưa trả lời'), ctx: L('the NOW server runs separately and usually comes back within a few seconds', 'server NOW chạy riêng, thường lên lại sau vài giây') });
+  if (!a || !a.live) return heroSet('now', { title: sess ? L('Sessions', 'Phiên') : L('Overview', 'Tổng quan'), label: sess ? L('Awake', 'Đang thức') : L('Quota, 7 days', 'Quota 7 ngày'), empty: L("NOW isn't responding", 'NOW chưa trả lời'), ctx: L('the NOW server runs separately and usually comes back within a few seconds', 'server NOW chạy riêng, thường lên lại sau vài giây') });
   if (sess) return heroSet('now', { title: L('Sessions', 'Phiên'), label: L('Awake', 'Đang thức'), big: a.awake | 0, unit: L(plural(a.awake | 0, 'session'), 'phiên'), subs: [], ctx: 'Claude Code' });
   const w = a.week;
-  if (!w) return heroSet('now', { title: L('Overview', 'Tổng quan'), label: L('Claude quota, 7 days', 'Quota Claude 7 ngày'), empty: L("Can't read quota yet", 'Chưa đọc được quota'), subs: [[L('Awake sessions', 'Phiên thức'), a.awake | 0]], ctx: a.note || '' });
+  if (!w) return heroSet('now', { title: L('Overview', 'Tổng quan'), label: L('Quota, 7 days', 'Quota 7 ngày'), empty: L("Can't read quota yet", 'Chưa đọc được quota'), subs: [[L('Awake sessions', 'Phiên thức'), a.awake | 0]], ctx: a.note || '' });
   const ms = w.exhaustInMs, hrs = ms / 3.6e6;
   const left = ms == null ? null : hrs < 1 ? L(`${Math.max(1, Math.round(ms / 6e4))} min`, `${Math.max(1, Math.round(ms / 6e4))} phút`) : hrs < 48 ? L(`~${Math.round(hrs)} h`, `~${Math.round(hrs)} giờ`) : L(`~${Math.round(hrs / 24)} days`, `~${Math.round(hrs / 24)} ngày`);
-  heroSet('now', { title: L('Overview', 'Tổng quan'), label: L('Claude quota, 7 days', 'Quota Claude 7 ngày'), big: Math.round(w.used), unit: L('% used', '% đã dùng'),
+  heroSet('now', { title: L('Overview', 'Tổng quan'), label: L('Quota, 7 days', 'Quota 7 ngày'), big: Math.round(w.used), unit: L('% used', '% đã dùng'),
     tone: quotaLv(w).replace('ok', ''),
     subs: [w.known && [L('Runs out in', 'Cạn sau'), left || L('lasts until reset', 'không cạn trước reset'), '', left && hrs < 24 ? 'warn' : ''], [L('Awake sessions', 'Phiên thức'), a.awake | 0]],
     ctx: a.note || '' });
@@ -11993,6 +11982,10 @@ const hmSvg = (w, inner) => `<svg viewBox="0 0 ${w} 36" preserveAspectRatio="xMi
 const hmBox = (x, y, w, h, r, fill) => `<rect x="${+x.toFixed(1)}" y="${+y.toFixed(1)}" width="${+Math.max(0, w).toFixed(1)}" height="${+Math.max(0, h).toFixed(1)}" rx="${r}" fill="${fill}"/>`;
 const hmPart = (v, n, i) => Math.max(0, Math.min(1, v / 100 * n - i));   // how full the i-th of n equal parts is
 const HM_PIC = {
+  /* Seven days of quota; the line is today. Colour past the line: spent faster than the week goes by. */
+  quota: (w, v, at, lv) => { const d = (w + 3) / 7, x = at == null ? 0 : Math.max(1, Math.min(w - 1, at * w)), say = L('today', 'hôm nay');
+    return hmSvg(w, Array.from({ length: 7 }, (_, i) => { const f = hmPart(v, 7, i); return hmBox(i * d, 5, d - 3, 14, 3, 'var(--chip)') + (f ? hmBox(i * d, 5, (d - 3) * f, 14, 3, hmTone(lv)) : '') }).join('')
+      + (at == null ? '' : `<path d="M${x.toFixed(1)} 1v22" stroke="var(--ink)" stroke-width="1.8"/><text x="${Math.max(20, Math.min(w - 21, x)).toFixed(1)}" y="34" text-anchor="middle">${esc(say)}</text>`)) },
   /* One small window a session; "!" waits for you. More than fit: the last place says how many. */
   sess: (w, n, wait) => { const per = Math.floor((w + 4) / 32), rows = n > per ? 2 : 1, room = per * rows, show = n > room ? room - 1 : n;
     return hmSvg(w, Array.from({ length: show }, (_, i) => { const x = i % per * 32, y = rows > 1 ? (i / per | 0) * 19 : 10, c = i < wait ? 'var(--warn)' : 'var(--c1)';
@@ -12084,25 +12077,15 @@ function hmScene(size) {
       + (rest ? `<li class="hm-rest"><button type="button" data-hm-go="habittoday" aria-label="${esc(L(`${rest} more habits today`, `Còn ${rest} thói quen nữa hôm nay`))}">+${rest}</button></li>` : '') + '</ul>' : '') + '</div>';
 }
 const HOME_AI_OFF = () => serverOff() ? L('NOW is off', 'NOW đang tắt') : L('NOW isn’t responding', 'NOW chưa trả lời');
-/* One row per AI: what is left, from NOW (now/src/collect/aiquota.js), which also writes the words. Asked only while this page
-   is on screen, because a tool has to be started for some of them; NOW keeps an answer for five minutes. */
-let aqRows = null, aqDown = false, aqTimer = 0;
-async function aqLoad() {
-  clearTimeout(aqTimer); if (!nowBridge() || !cnShown() || !cnHas('quota')) return;
-  let r; try { r = await nowBridge().postMessage({ quotas: true, lang: LANG }) } catch {}
-  aqDown = !r?.rows; if (r?.rows) aqRows = r.rows; homePaint();
-  clearTimeout(aqTimer); aqTimer = setTimeout(aqLoad, aqRows?.some(x => x.reading) && !aqDown ? 1500 : 3e4);
-}
-/* What is left, cut into the window's days or hours; the line is how much of its time is left. */
-const aqBar = w => { const n = w.parts || 1; return `<span class="aq-bar" data-lv="${w.level}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i><i style="width:${Math.max(0, Math.min(1, w.left / 100 * n - i)) * 100}%"></i></i>`).join('')}${w.time == null ? '' : `<u style="left:${w.time}%"></u>`}</span>` };
 const HOME = {
   today: { name: () => L('Today', 'Hôm nay'), icon: 'i-check', sizes: 'bfw', go: 'habittoday', here: () => !!habitsBridge(), html: hmScene },
-  quota: { name: () => L('Quota left', 'Quota còn lại'), icon: 'i-ai', sizes: 'sw', go: 'now', here: () => !!nowBridge(), html: size => {
-    if (serverOff() || aqDown) return hmNum('–', '', HOME_AI_OFF());
-    if (!aqRows) return `<p class="hm-none"><i class="aq-spin" aria-hidden="true"></i>${esc(L('Reading…', 'Đang đọc…'))}</p>`;
-    return `<ul class="aq${aqRows.some(r => r.old) ? ' old' : ''}">${aqRows.map(r => { const w = r.windows[0], mark = `${size === 's' ? '' : `<i class="aq-mark" aria-hidden="true">${esc(r.name[0])}</i>`}<b>${esc(r.name)}</b>`;
-      if (!w) return `<li>${mark}<span class="aq-s" title="${esc(r.why || '')}">${r.state === 'loading' ? `<i class="aq-spin" aria-hidden="true"></i>${esc(L('Reading…', 'Đang đọc…'))}` : esc(size === 's' ? '–' : r.why)}</span></li>`;
-      return `<li title="${esc([`${w.name}: ${L('left', 'còn')} ${w.left}%, ${L('used', 'đã dùng')} ${w.used}%`, w.again, w.out, w.time == null ? '' : L(`The line: ${w.time}% of the time is left`, `Vạch: thời gian còn ${w.time}%`), r.old, r.why].filter(Boolean).join('\n'))}">${mark}${aqBar(w)}${size === 's' ? '' : `<span class="aq-in" aria-label="${esc(w.soon || '')}">${r.reading ? '<i class="aq-spin" aria-hidden="true"></i>' : w.in && !r.old ? hmIcon('i-refresh') : ''}${esc(r.old || w.in || '')}</span>`}<strong data-lv="${w.level}">${w.level === 'ok' ? '' : '! '}${w.left}%</strong></li>` }).join('')}</ul>` } },
+  quota: { name: () => L('Quota, 7 days', 'Quota tuần'), icon: 'i-ai', sizes: 'sw', go: 'now', here: () => !!nowBridge(), html: size => {
+    const a = AI_LAST, w = a?.week; if (!a && !serverOff()) return hmWait();
+    if (!a?.live || !w) return hmNum('–', '', a?.live ? L('Can’t read quota yet', 'Chưa đọc được quota') : HOME_AI_OFF());
+    const h = w.exhaustInMs == null ? null : w.exhaustInMs / 3.6e6, lv = quotaLv(w);
+    const n = h == null ? '' : h < 48 ? L(`~${Math.max(1, Math.round(h))} h`, `~${Math.max(1, Math.round(h))} giờ`) : L(`~${Math.round(h / 24)} days`, `~${Math.round(h / 24)} ngày`);
+    const line = (!w.known ? L('used', 'đã dùng') : h == null ? L('lasts until reset', 'đủ tới lúc reset') : L(`runs out in ${n}`, `cạn sau ${n}`)) + (w.elapsed == null ? '' : L(`, ${Math.round(w.elapsed * 100)}% of the week has passed`, `, tuần đã qua ${Math.round(w.elapsed * 100)}%`));
+    return hmNum(Math.round(w.used), '%', line, { lv, side: !w.known ? '' : h == null ? L('lasts', 'đủ dùng') : n, sl: h == null ? 'ok' : lv === 'ok' ? 'warn' : lv, pic: HM_PIC.quota(hmW(size), w.used, w.elapsed, lv) }) } },
   sess: { name: () => L('Sessions', 'Phiên Claude'), icon: 'i-term', sizes: 'sw', go: 'nowsess', here: () => !!nowBridge(), html: size => {
     const a = AI_LAST; if (!a && !serverOff()) return hmWait();
     if (!a?.live) return hmNum('–', '', HOME_AI_OFF());
@@ -12226,7 +12209,6 @@ function homeLoad() {
   if (has('today')) ntLoad();
   if (has('buddy')) { if (!appState) appLoad().then(homePaint); cnUseLoad() }
   if (cnAsks()) cnPageLoad();
-  aqLoad();
   if (has('clips')) clipLoad();
   if (has('ports')) portsLoad();
   if (has('health') && (!HEALTH || Date.now() - homeHealthAt > 6e5)) { homeHealthAt = Date.now(); healthLoad() }   // a reading takes a moment: at most every 10 minutes from here

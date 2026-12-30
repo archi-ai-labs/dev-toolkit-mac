@@ -15,10 +15,11 @@ import { t } from './i18n.js';
 import { phaseOf } from './petmath.js';
 import { lifeClock } from './pet.js';
 import { briefing, toolWindows } from './butler.js';
-import { windowsOf, verdictOf, stripRows, spentText, cardText, quotaBar, usedText, stamp, wasteOf, pctText, forecastTip, barColor } from './quota.js';
+import { windowsOf, verdictOf, toneOf, stripRows, spentText, cardText, quotaBar, usedText, stamp, wasteOf, pctText, forecastTip, barColor } from './quota.js';
 import { parseTip } from './tip.js';
 import { scene, saying, quotaNote, WORK_TONE } from './menubar-view.js';
 import { surfaceIcon } from './surface.js';
+import { providerPic } from './provider-pic.js';
 
 /** Bề rộng cột trái: đúng khổ mà khung cảnh quản gia và thanh hạn mức được vẽ cho (360pt trừ lề thẻ). */
 const SIDE_W = 330;
@@ -246,6 +247,7 @@ function aboutOf(r) {
   if (r.key === 'seven') return t('dt.qAboutSeven');
   if (r.key.startsWith('scoped-')) return t('dt.qAboutScoped', { model: r.short });
   if (r.key === 'cursor') return t('dt.qAboutCursor');
+  if (r.key.startsWith('ai-')) return t('dt.qAboutAi', { name: r.of, win: r.win });
   return t('dt.qAboutAg', { name: r.win ?? r.short });
 }
 
@@ -329,10 +331,9 @@ const GO_ICON = html`<svg viewBox="0 0 24 24" width="11" height="11" fill="none"
 function claudeNote(q) {
   const note = quotaNote(q);
   if (!note || !['token-expired', 'no-auth'].includes(q?.degraded)) return note;
-  return html`${note}${loginBtn()}`;
-}
-const loginBtn = () => html`<button type="button" class="dt-termbtn" data-claude-login title="${t('dt.claudeLoginTitle')}">
+  return html`${note}<button type="button" class="dt-termbtn" data-claude-login title="${t('dt.claudeLoginTitle')}">
     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5"/><path d="M12 19h8"/></svg>${t('dt.claudeLogin')}</button>`;
+}
 
 /** Số của nguồn này là ảnh chụp cũ (vd. Antigravity đang tắt nên không hỏi được): nói rõ
  * số từ bao giờ và cách làm mới, không thì phần trăm cũ trông y như số của bây giờ. */
@@ -367,42 +368,28 @@ function quotaGroup(name, rows, o, src, note = '') {
     ? html`<button type="button" class="mb-agent-n dt-appname" data-app="${app}" title="${t('dt.appOpen', { name })}">${name}<span class="dt-appname-go">${GO_ICON}</span></button>`
     : html`<span class="mb-agent-n">${name}</span>`;
   return html`<div class="mb-agent">
-    <div class="mb-agent-h">${head}${planTag(name, o.plans)}<span class="rule"></span></div>
+    <div class="mb-agent-h">${providerPic(name)}${head}${planTag(name, o.plans)}<span class="rule"></span></div>
     ${staleNote(src, name)}
     ${rows.length ? rows.map((r) => quotaWin(r, o)) : html`<div class="mb-none mb-none-sm">${t('mb.noSource', { name })}</div>`}
     ${note}
   </div>`;
 }
 
-/* ── One row per AI ─────────────────────────────────────────────────────────────────────
- * What is left and when it refreshes, or why there is no number. The words come from the server
- * (src/collect/aiquota.js), so this page and Dev Buddy's Overview say the same thing.
- * The mark is a neutral stand-in: a maker's own mark goes in its place once its use is settled. */
-/** The bar holds what is left, cut into the window's days or hours; the line is how much of its time is left.
- * Colour that stops short of the line: spent faster than the time goes by. */
-const aiBar = (w, lead) => html`<span class="aq-bar${lead ? ' lead' : ''}" data-lv="${w.level}" title="${w.time == null ? '' : t('aq.time', { p: w.time })}" aria-hidden="true">
-  ${Array.from({ length: w.parts || 1 }, (_, i) => html`<i><b style="width:${Math.max(0, Math.min(1, (w.left / 100) * (w.parts || 1) - i)) * 100}%"></b></i>`)}
-  ${w.time == null ? '' : html`<u style="left:${w.time}%"></u>`}</span>`;
-const aiWin = (w, lead) => html`<div class="aq-w">${aiBar(w, lead)}<span class="aq-say"><span>${w.name}${lead ? '' : html` ${t('aq.left')} <b data-lv="${w.level}">${w.left}%</b>`}${w.again ? `, ${w.again}` : ''}</span>${w.out ? html`<span class="aq-out" data-lv="${w.level}">${w.out}</span>` : ''}</span></div>`;
-
-function aiRow(r, login) {
-  const [lead, ...rest] = r.windows;
-  const note = [r.old, r.why].filter(Boolean).join('. ');
-  return html`<li class="aq-row" data-ai="${r.id}">
-    <span class="aq-mark" aria-hidden="true">${r.name.slice(0, 1)}</span>
-    <div class="aq-b">
-      <span class="aq-name">${r.name}${r.reading && lead ? html`<i class="aq-spin" role="img" aria-label="${t('aq.reading')}"></i>` : ''}</span>
-      ${r.state === 'loading' ? html`<span class="aq-say"><i class="aq-spin" aria-hidden="true"></i>${t('aq.reading')}</span>` : note ? html`<span class="aq-say">${note}</span>` : ''}
-      ${login && r.id === 'claude' ? login : ''}
-    </div>
-    ${lead ? html`<span class="aq-n" data-lv="${lead.level}" title="${t('dt.qBarUsed')} ${lead.used}%"><small>${t('aq.left')}</small>${lead.level === 'ok' ? '' : html`<i aria-hidden="true">!</i>`}${lead.left}%</span>` : ''}
-    ${lead ? html`<div class="aq-ws">${aiWin(lead, true)}${rest.map((w) => aiWin(w, false))}</div>` : ''}
-  </li>`;
+/** Gemini and Codex (`/api/quotas`): the same rows as every other tool. */
+function aiWindows(p) {
+  return p.windows.map((w) => {
+    const min = Math.round(w.windowMs / 60000);
+    const win = min === 300 ? t('quota.fiveHourShort') : min === 10080 ? t('quota.sevenDayShort') : span(w.windowMs);
+    return { key: `ai-${p.id}-${min}`, of: p.name, label: `${p.name} · ${win}`, short: `${p.name} · ${win}`, win, w, verdict: verdictOf(w), tone: toneOf(w) };
+  });
 }
 
-export function aiRows(rows, login = '') {
-  const list = rows ?? ['Claude', 'Gemini', 'Codex'].map((name) => ({ id: name.toLowerCase(), name, state: 'loading', windows: [], reading: true }));
-  return html`<ul class="aq">${list.map((r) => aiRow(r, login))}</ul>`;
+/** One quiet line for the ones without a number: which, and why. */
+function aiMissing(list) {
+  const wait = list.filter((p) => p.reading);
+  const none = list.filter((p) => !p.reading && p.reason);
+  if (!wait.length && !none.length) return '';
+  return html`<p class="dt-ai-none">${wait.length ? html`<span><i class="dt-spin" aria-hidden="true"></i>${t('dt.aiReading', { names: wait.map((p) => p.name).join(', ') })}</span>` : ''}${none.map((p) => html`<span>${p.name}: ${t(`dt.aiWhy.${p.reason}`)}</span>`)}</p>`;
 }
 
 /* ── Trang Phiên (mục "Phiên" trong nhóm AI của Dev Tools) ───────────────────────────────
@@ -522,22 +509,21 @@ export function devtoolsView(s, opts = {}) {
   const cursor = ext.filter((r) => r.key === 'cursor');
   const ag = ext.filter((r) => r.key.startsWith('ag-'));
 
+  const more = ui.quotas ?? [];
+  const ai = more.filter((p) => p.windows.length);
+  const many = 1 + !!cursor.length + !!ag.length + ai.length >= 3;
+
   const mainKey = ui.main === 'task' ? 'task' : 'quota';
-  const detail = !!ui.detail;
-  const login = ['token-expired', 'no-auth', 'login-expired'].includes(s?.quota?.degraded) ? loginBtn() : '';
   const quotaCard = (swap) => card(
     t('dt.quota'),
-    detail
-      ? html`<div class="mb-wrap dt-flat dt-quota">
+    html`<div class="mb-wrap dt-flat dt-quota${many ? ' many' : ''}">
       ${quotaGroup('Claude', claude, o, null, claudeNote(s?.quota))}
       ${cursor.length ? quotaGroup('Cursor', cursor, o, s?.cursor) : ''}
       ${ag.length ? quotaGroup('Antigravity', ag, o, s?.agQuota) : ''}
-    </div>`
-      : aiRows(ui.quotas, login),
-    {
-      cls: 'dt-fill dt-limits',
-      tools: html`<span class="dt-tools"><button type="button" class="aq-more" data-detail aria-expanded="${detail ? 'true' : 'false'}">${t(detail ? 'aq.less' : 'aq.more')}</button>${swap ? swapBtn('quota') : ''}</span>`,
-    },
+      ${ai.map((p) => quotaGroup(p.name, aiWindows(p), o, p))}
+      ${aiMissing(more)}
+    </div>`,
+    { cls: 'dt-fill', tools: swap ? html`<span class="dt-tools">${swapBtn('quota')}</span>` : '' },
   );
   const leads = allLeads(b, s);
   const cardOf = (k, swap) => (k === 'task' ? taskCard(leads, ui, swap) : quotaCard(swap));

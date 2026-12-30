@@ -132,7 +132,7 @@ src/collect/cursorevents.js  log of individual Cursor calls — the timeline; pu
                         ~/.now-dashboard/cursor-events.json
 src/collect/agycli.js   Gemini quota, asked of the `agy` tool (`agy usage --json`)
 src/collect/codex.js    Codex quota, asked of `codex app-server`
-src/collect/aiquota.js  what is left per AI, one row each, for GET /api/quotas; asks in the
+src/collect/aiquota.js  Gemini and Codex for the quota card, GET /api/quotas; asks in the
                         BACKGROUND, only while the view is open
 src/lib/tool.js         finds a command line tool, asks it with a time limit, says why not
 src/collect/editors.js  open Cursor/VS Code folders

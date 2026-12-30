@@ -11,10 +11,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- **Quota left for Claude, Gemini and Codex, one row each**, on Overview and in AI › Overview: a bar of what is left, cut into days or
-  hours with a line for the time left, the number of the tighter window, when it refreshes, and red only when it will run out before that. When a quota cannot be read, the row says why, for example that Codex is not on this Mac.
-  Gemini is asked through the `agy` tool, only while the page is open. **Details** brings back the bars with the pace.
-  Codex has not been tried with a real account yet.
+- **AI › Overview: the quota card also holds Gemini and Codex**, with the same bars as Claude, and a small picture beside each name: the icon of
+  the maker's own app when it is on this Mac, else one drawn by Dev Buddy. Gemini is asked through the `agy` tool, only while the page is open.
+  An AI without a number gets one quiet line that says why. Codex has not been tried with a real account yet.
+- **⌥⌘ and a flick down goes back.** With the terminal, History or Dev Buddy in front, it closes that one and you are in the app before it.
+  With none of them open, down still does nothing.
+
+### Changed
+
+- **The names around the pointer on ⌥⌘ are one disc of dark glass**, each with an icon; the one you flick at lights up.
 
 ## [1.38.0] — 2026-12-30
 

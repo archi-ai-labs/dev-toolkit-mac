@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import vm from 'node:vm';
 import { parseAgy, readAgy } from '../src/collect/agycli.js';
 import { codexStep, parseCodexLimits, readCodex } from '../src/collect/codex.js';
-import { FRESH_MS, keeper, leftOf, levelOf, rowsOf } from '../src/collect/aiquota.js';
-import { forecastOf } from '../src/collect/quota.js';
+import { FRESH_MS, keeper, providersOf } from '../src/collect/aiquota.js';
 import { findTool, whyNot } from '../src/lib/tool.js';
+import { devtoolsView } from '../public/lib/devtools-view.js';
+import { rawText } from '../public/lib/dom.js';
+import { tIn } from '../public/lib/i18n.js';
+import { providerPic } from '../public/lib/provider-pic.js';
 
-/* One row per AI (src/collect/aiquota.js). Every answer here is made up; the tools are little scripts written on the spot. */
+/* Gemini and Codex beside Claude (src/collect/aiquota.js). Every answer here is made up; the tools are little scripts written on the spot. */
 const NOW = Date.parse('2026-12-30T08:00:00Z');
 const H = 3600_000;
 const DAY = 24 * H;
@@ -127,51 +129,47 @@ test('a tool is asked one question at a time and left alone while its answer is 
 });
 
 const win = (u, windowMs, inMs) => ({ used: u, windowMs, resetsAt: NOW + inMs });
-const none = { windows: null, reason: 'not-installed', reading: false };
-const rows = (o) => rowsOf({ state: null, gemini: none, codex: none, now: NOW, ...o });
-test('a row leads with the tighter window and says when it refreshes', () => {
-  const [claude, gemini, codex] = rows({ state: { quota: { ok: true, at: NOW, fiveHour: win(38, 5 * H, 3 * H), sevenDay: win(86, 7 * DAY, 10 * H) } }, codex: { at: NOW, windows: [win(0, 5 * H, 5 * H)], reason: null } });
-  assert.deepEqual(claude.windows.map((w) => [w.name, w.left, w.used, w.again]), [['Tuần', 14, 86, 'làm mới sau 10 giờ'], ['5 giờ', 62, 38, 'làm mới sau 3 giờ']]);
-  assert.deepEqual(claude.windows.map((w) => [w.parts, w.in]), [[7, '10 giờ'], [5, claude.windows[1].in]], 'the bar has a part a day, or an hour');
-  assert.ok(claude.windows.every((w) => w.time >= 0 && w.time <= 100));
-  assert.deepEqual([gemini.state, gemini.why], ['none', 'Chưa có Antigravity trên máy này']);
-  assert.deepEqual([codex.windows[0].left, codex.why, codex.old], [100, null, null]);
-  assert.equal(rows({ lang: 'en' })[2].why, 'Codex is not on this Mac');
+const textOf = rawText;
+const none = { at: null, windows: null, reason: 'not-installed', reading: false };
+const list = (o) => providersOf({ state: null, gemini: none, codex: none, now: NOW, ...o });
+test('a provider has the windows of the quota card: used, elapsed, forecast, the short one first', () => {
+  const [g, c] = list({ gemini: { at: NOW, windows: [win(23, 7 * DAY, 2 * DAY), win(0, 5 * H, 4 * H)], reason: null, reading: false } });
+  assert.deepEqual(g.windows.map((w) => [w.used, w.windowMs, w.resetsInMs, w.expired]), [[0, 5 * H, 4 * H, false], [23, 7 * DAY, 2 * DAY, false]]);
+  assert.equal(g.windows[1].forecast.known, true);
+  assert.deepEqual([g.stale, g.reason, c.windows.length, c.reason], [false, null, 0, 'not-installed']);
 });
-test('before the first reading a row waits; an old number says its age and why; a window past its refresh is dropped', () => {
-  assert.deepEqual(rows({ gemini: { windows: null, reason: null, reading: true } }).map((r) => r.state), ['loading', 'loading', 'none']);
-  const g = rows({ gemini: { at: NOW - 3 * H, windows: [win(20, 7 * DAY, DAY), win(90, 5 * H, -1)], reason: 'offline', reading: false } })[1];
-  assert.deepEqual([g.windows.length, g.windows[0].left, g.old, g.why], [1, 80, 'Số từ 3 giờ trước', 'Không có mạng nên chưa đọc được']);
-  const gone = rows({ gemini: { at: NOW - 3 * H, windows: [win(90, 5 * H, -1)], reason: null, reading: false } })[1];
-  assert.deepEqual([gone.state, gone.reason], ['none', 'rolled']);
+test('an old number keeps its place and is marked old; without a number there is a wait or a reason', () => {
+  const old = list({ gemini: { at: NOW - 3 * H, windows: [win(20, 7 * DAY, DAY)], reason: 'offline', reading: true } })[0];
+  assert.deepEqual([old.windows.length, old.stale, old.reading, old.reason], [1, true, false, null]);
+  assert.equal(list({ gemini: { at: null, windows: null, reason: null, reading: true } })[0].reading, true);
 });
-test('Claude: each way of failing has its words, and one of its own words is never missing', () => {
-  const why = (quota) => rows({ state: { quota } })[0].reason;
-  assert.deepEqual(['no-auth', 'token-expired', 'network', 'http', 'broken'].map((reason) => why({ ok: false, reason })), ['signed-out', 'expired', 'offline', 'refused', 'changed']);
-  assert.equal(rows({ state: { quota: { ok: false, reason: 'idle' } } })[0].state, 'loading');
-  for (const lang of ['vi', 'en']) for (const reason of ['not-installed', 'signed-out', 'expired', 'offline', 'timeout', 'refused', 'changed', 'old-tool', 'api-key', 'open-app', 'locked', 'empty', 'failed'])
-    assert.doesNotMatch(rows({ lang, codex: { windows: null, reason, reading: false } })[2].why, /aq\.why/, reason);
-});
-test('Gemini: the Antigravity app or its command line tool, whichever is newer', () => {
-  const app = (at, stale, more = {}) => ({ agQuota: { ok: true, at, stale, groups: [{ key: 'gemini', buckets: [win(30, 7 * DAY, DAY)] }, { key: '3p', buckets: [win(99, 7 * DAY, DAY)] }], ...more } });
+test('Gemini is not shown twice: the group of the Antigravity app has it already', () => {
   const cli = { at: NOW, windows: [win(50, 7 * DAY, DAY)], reason: null, reading: false };
-  const left = (state, gemini) => rows({ state, gemini })[1].windows.map((w) => w.left);
-  assert.deepEqual(left(app(NOW, false), none), [70]);
-  assert.deepEqual(left(app(NOW - H, true), cli), [50]);
-  const closed = rows({ state: app(NOW - H, true, { degraded: 'not-running' }) })[1];
-  assert.deepEqual([closed.windows[0].left, closed.why], [70, 'Mở Antigravity để đọc số mới']);
-  assert.equal(rows({ state: { agQuota: { ok: false, reason: 'not-running' } } })[1].reason, 'open-app');
+  const names = (agQuota) => list({ state: { agQuota }, gemini: cli }).map((p) => p.name);
+  assert.deepEqual(names({ ok: true, groups: [{ key: 'gemini', buckets: [] }] }), ['Codex']);
+  assert.deepEqual(names({ ok: true, groups: [{ key: '3p', buckets: [] }] }), ['Gemini', 'Codex']);
+  assert.deepEqual(names({ ok: false, reason: 'idle' }), ['Gemini', 'Codex']);
 });
-test('whole percents: only nothing is 0 and only everything is 100', () => {
-  assert.deepEqual([0, 0.3, 23.4, 99.7, 100].map(leftOf), [100, 99, 77, 1, 0]);
+test('the card: Claude alone keeps its layout, others get the same rows, a missing one takes one quiet line', () => {
+  const page = (quotas) => textOf(devtoolsView({ generatedAt: NOW, projects: [], unassignedSessions: [], waiting: [], usage: { ok: false }, decisions: [], tasks: [], worktrees: [], ghosts: [], repos: [], alerts: [], surfaces: [], quota: { ok: true, at: NOW, fiveHour: list({ codex: { at: NOW, windows: [win(30, 5 * H, H)] } })[1].windows[0], scoped: [] } }, { ui: { quotas } }));
+  const alone = page(list({}));
+  assert.doesNotMatch(alone, /dt-quota many/);
+  assert.equal(alone.match(/class="dt-ai-none"/g).length, 1);
+  assert.doesNotMatch(page(null), /dt-ai-none/);
+  const src = { at: NOW, windows: [win(23, 7 * DAY, 2 * DAY)], reason: null, reading: false };
+  const all = page(list({ gemini: src, codex: src }));
+  assert.match(all, /dt-quota many/);
+  assert.match(all, /data-qk="ai-gemini-10080"/);
+  assert.match(all, /data-qk="ai-codex-10080"/);
+  assert.doesNotMatch(all, /dt-ai-none/);
 });
-test('a week is judged by pace, with the rule of the page and the menu bar', () => {
-  const page = fs.readFileSync(new URL('../../devtools/index.html', import.meta.url), 'utf8');
-  const quotaLv = vm.runInNewContext(`${page.slice(page.indexOf('function quotaLv('), page.indexOf('/* AI: both tabs'))}; quotaLv`);
-  for (let u = 0; u <= 100; u += 4) for (let gone = 0; gone < 7; gone += 0.25) {
-    const forecast = forecastOf(u, NOW + (7 - gone) * DAY, 7 * DAY, NOW);
-    const theirs = quotaLv({ used: u, known: forecast.known, exhaustInMs: forecast.willExhaust ? forecast.exhaustInMs : null, elapsed: gone / 7 });
-    assert.equal(levelOf({ used: u, windowMs: 7 * DAY, forecast }), theirs, `${u}% after ${gone} days`);
-  }
-  assert.deepEqual([79, 80, 100].map((u) => levelOf({ used: u, windowMs: 5 * H, forecast: forecastOf(u, NOW + H, 5 * H, NOW) })), ['ok', 'warn', 'bad']);
+test('every reason has its words in both languages, and every AI its picture', () => {
+  for (const lang of ['vi', 'en']) for (const reason of ['not-installed', 'signed-out', 'offline', 'timeout', 'changed', 'old-tool', 'api-key', 'empty', 'failed'])
+    assert.doesNotMatch(tIn(lang, `dt.aiWhy.${reason}`), /aiWhy/, reason);
+  const pics = ['Claude', 'Gemini', 'Codex', 'Cursor', 'Antigravity'].map((n) => textOf(providerPic(n)));
+  assert.equal(new Set(pics).size, 5);
+  globalThis.APP_ICONS = { Claude: 'data:image/png;base64,AAAA', Codex: 'https://example.com/x.png' };
+  assert.match(textOf(providerPic('Claude')), /<img/);
+  assert.match(textOf(providerPic('Codex')), /<svg/, 'only a picture handed over by the app, never one from the web');
+  delete globalThis.APP_ICONS;
 });
