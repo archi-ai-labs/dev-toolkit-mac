@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.37.0] — 2026-12-30
+
 ### Added
 
 - **The Archi beside the pointer is the real one.** It is now drawn from the same solid figure as the big Archi: it runs, stands guard,
