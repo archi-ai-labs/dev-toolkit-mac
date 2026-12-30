@@ -14,6 +14,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **⌥⌘ and a flick down goes back.** With the terminal, History or Dev Buddy in front, it closes that one and you are in the app before it.
   With none of them open, down still does nothing.
 
+### Changed
+
+- **The names around the pointer on ⌥⌘ are one disc of dark glass**, each with an icon; the one you flick at lights up.
+
 ## [1.38.0] — 2026-12-30
 
 ### Added

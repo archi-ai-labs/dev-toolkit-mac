@@ -53,15 +53,20 @@ let area = NSRect(x: 0, y: 0, width: 1440, height: 900)
 for at in [NSPoint(x: 0, y: 0), NSPoint(x: 1440, y: 900), NSPoint(x: 700, y: 400), NSPoint(x: 5, y: 890)] {
     check(area.contains(NSRect(origin: FlickRose.origin(at, in: area), size: FlickRose.size)), "every name is on the screen, pointer at \(at)")
 }
-check(FlickRose.origin(NSPoint(x: 700, y: 400), in: area) == NSPoint(x: 470, y: 300), "in the open the dot is under the pointer")
+check(FlickRose.origin(NSPoint(x: 700, y: 400), in: area) == NSPoint(x: 576, y: 276), "in the open the dot is under the pointer")
 for lang in Lang.allCases {
     Lang.override = lang
-    let boxes = FlickCode.Way.allCases.map { FlickRoseView.pill($0, text: NSAttributedString(string: FlickSign.name($0), attributes: [.font: FlickRoseView.font]).size()) }
-    check(boxes.allSatisfy { NSRect(origin: .zero, size: FlickRose.size).insetBy(dx: 12, dy: 12).contains($0) }, "\(lang): the names and their shadows fit")
-    check(!boxes[0].intersects(boxes[1]) && !boxes[0].intersects(boxes[2]) && !boxes[3].intersects(boxes[1]) && !boxes[3].intersects(boxes[2]), "\(lang): no name covers another")
+    let ways = FlickCode.Way.allCases, boxes = ways.map(FlickRoseView.box), m = FlickRose.middle
+    for (way, b) in zip(ways, boxes) {
+        let far = [NSPoint(x: b.minX, y: b.minY), NSPoint(x: b.maxX, y: b.minY), NSPoint(x: b.minX, y: b.minY + 16), NSPoint(x: b.maxX, y: b.minY + 16)].map { hypot($0.x - m.x, $0.y - m.y) }.max()!
+        check(far <= FlickRose.size.width / 2 - 8, "\(lang): \(FlickSign.name(way)) stands inside the disc, \(far)")
+        check(NSImage(systemSymbolName: FlickRoseView.icon(way), accessibilityDescription: nil) != nil, "there is a symbol for \(way)")
+        check(FlickRoseView.part(way).contains(NSPoint(x: b.midX, y: b.midY)), "\(way): the lit part is where the name is")
+    }
+    check(!(0..<4).contains { i in (0..<i).contains { boxes[$0].intersects(boxes[i]) } }, "\(lang): no name covers another")
     guard CommandLine.arguments.count > 1 else { continue }
     for dark in [false, true] { for only in [nil, FlickCode.Way.up] {
-        let v = FlickRoseView(frame: NSRect(origin: .zero, size: FlickRose.size)); v.only = only; v.back = true
+        let v = FlickRoseView(frame: NSRect(origin: .zero, size: FlickRose.size)); v.only = only; v.back = !dark
         v.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
         v.cacheDisplay(in: v.bounds, to: rep)
