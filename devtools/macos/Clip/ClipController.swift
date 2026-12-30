@@ -738,6 +738,7 @@ final class ClipController: NSObject {
         case .net:
             guard let copy = NetCopy.read(text) else { break }
             net = NetShown(text: text, note: note, copy: copy, decoded: decoded?.copy)
+            net?.quad9 = quad9
             net?.facts = copy.ask.flatMap(netLookup.remembered)
             if let ask = copy.ask, net?.facts == nil, lookUp, netLookup.mayByItself(saving: ProcessInfo.processInfo.isLowPowerModeEnabled) { net?.waiting = true; netAsk = ask }
             if let net { (parts, note) = netCard(net) }
@@ -786,7 +787,7 @@ final class ClipController: NSObject {
         var text: String, note: BadgeNote, copy: NetCopy
         /// The link in readable letters, when it was percent-encoded.
         var decoded: String?
-        var facts: NetFacts?, waiting = false, all = false
+        var facts: NetFacts?, waiting = false, all = false, quad9 = false
         /// The page, once somebody pressed for it (NetPage.swift).
         var page: NetPage?, opening = false
         var side: BadgeNote.Side?, value: String?
@@ -880,7 +881,7 @@ final class ClipController: NSObject {
         if let ask = s.copy.ask, !s.waiting, s.facts == nil || card.again {
             let of = switch ask { case .address(let a): a; case .domain(let d): NetNames.shown(d) }
             parts.append(BadgePart(icon: BadgePart.symbol(s.facts == nil ? CopyKind.net.symbol : "arrow.clockwise"), title: s.facts == nil ? CopyKind.net.title : L("Try again", "Thử lại"),
-                                   about: quad9 ? L("Ask the DNS, the registry and Quad9 about \(of), and nothing else", "Hỏi DNS, sổ đăng ký và Quad9 về \(of), không gửi gì khác")
+                                   about: s.quad9 ? L("Ask the DNS, the registry and Quad9 about \(of), and nothing else", "Hỏi DNS, sổ đăng ký và Quad9 về \(of), không gửi gì khác")
                                        : L("Ask the DNS and the registry about \(of), and nothing else", "Hỏi DNS và sổ đăng ký về \(of), không gửi gì khác"), outcome: "used", stays: true) { press(.ask(ask)) })
         }
         if s.decoded != nil {
