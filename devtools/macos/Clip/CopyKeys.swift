@@ -35,31 +35,36 @@ struct CopyDoubleCount {
     /// An app may take this long to write what the second press copies.
     static let writes = 1.0
     private struct Press { var at: Double, ups: UInt32, board: Int }
-    private var last: Look?, first: Press?, second: (since: Double, press: Press)?
+    /// `sure`: a key went up since the first press. macOS may leave that out while ⌘ is down, and then a key held down looks the same
+    /// until it counts once more, `quiet` later at most.
+    private struct Second { var since: Double, press: Press, sure: Bool }
+    private var last: Look?, first: Press?, second: Second?, held: Press?
+    /// Longer than a key held down waits before it counts again.
+    var quiet = 0.14
 
     /// The time of the first press, once the second one has changed the clipboard too.
     mutating func feed(_ n: Look, at now: Double) -> Double? {
         defer { last = n }
         guard let was = last else { return nil }
-        if n.downs != was.downs {
-            // Held down, a key counts again and again, without going up in between.
-            if n.command, let f = first, n.ups == f.ups { return wrote(n, now) }
-            second = nil
-            guard n.command else { first = nil; return nil }
-            // A first press that changed nothing was another key: ⌘A, then ⌘C.
-            if let f = first, now - f.at <= CopyDouble.window, was.board != f.board {
-                first = nil; second = (f.at, Press(at: now, ups: n.ups, board: was.board))
-            } else { first = Press(at: now, ups: n.ups, board: was.board) }
-        }
-        return wrote(n, now)
-    }
-    private mutating func wrote(_ n: Look, _ now: Double) -> Double? {
+        if n.downs != was.downs { pressed(n, was, now) }
         guard let s = second else { return nil }
-        if n.board != s.press.board { second = nil; return s.since }
+        if n.board != s.press.board, s.sure || n.ups != s.press.ups || now - s.press.at > quiet { second = nil; return s.since }
         if now - s.press.at > Self.writes { second = nil }
         return nil
     }
-    mutating func forget() { last = nil; first = nil; second = nil }
+    private mutating func pressed(_ n: Look, _ was: Look, _ now: Double) {
+        let press = Press(at: now, ups: n.ups, board: was.board)
+        if let h = held, h.ups == n.ups, now - h.at <= quiet { held = press; return }
+        held = nil
+        if let s = second, !s.sure, s.press.ups == n.ups, now - s.press.at <= quiet { second = nil; first = nil; held = press; return }
+        second = nil
+        guard n.command else { first = nil; return }
+        // A first press that changed nothing was another key: ⌘A, then ⌘C.
+        if let f = first, now - f.at <= CopyDouble.window, was.board != f.board {
+            first = nil; second = Second(since: f.at, press: press, sure: n.ups != f.ups)
+        } else { first = press }
+    }
+    mutating func forget() { last = nil; first = nil; second = nil; held = nil }
     func isOpen(at now: Double) -> Bool { second != nil || first.map { now - $0.at <= CopyDouble.window } ?? false }
 }
 
@@ -105,6 +110,7 @@ struct CopyDoubleCount {
             asked = now
             let may = AXIsProcessTrusted() || CGPreflightListenEventAccess()
             if may != mayAsk { mayAsk = may; double = CopyDouble(); count.forget() }
+            count.quiet = min(NSEvent.keyRepeatInterval, 0.4) + 0.05
         }
         let first = mayAsk ? double.feed(c: command && CGEventSource.keyState(.combinedSessionState, key: key), at: now)
             : count.feed(.init(command: command, downs: CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown),

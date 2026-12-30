@@ -596,6 +596,25 @@ if args.contains("--offscreen") {
 }
 let delegate = AppDelegate()
 app.delegate = delegate
+/// By hand: while ⌘ is down, what CopyKeys has to go by, into keys.log in the trial's own folder. Numbers only: no key, no text.
+@MainActor enum KeyLog {
+    static var last = "", lines = 0, timer: Timer?
+    static func start() {
+        let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("keys.log"), s = CGEventSourceStateID.combinedSessionState
+        FileManager.default.createFile(atPath: file.path, contents: Data("accessibility \(AXIsProcessTrusted()), input monitoring \(CGPreflightListenEventAccess())\n".utf8))
+        guard let out = try? FileHandle(forWritingTo: file) else { return }
+        _ = try? out.seekToEnd()
+        let t = Timer(timeInterval: 0.02, repeats: true) { _ in MainActor.assumeIsolated {
+            guard CGEventSource.flagsState(s).contains(.maskCommand), lines < 5_000 else { return }
+            let now = "down \(CGEventSource.counterForEventType(s, eventType: .keyDown)) up \(CGEventSource.counterForEventType(s, eventType: .keyUp)) clipboard \(NSPasteboard.general.changeCount) active \(NSApp.isActive) key window \(NSApp.keyWindow != nil)"
+            guard now != last else { return }
+            last = now; lines += 1
+            out.write(Data((String(format: "%.2f ", ProcessInfo.processInfo.systemUptime) + now + "\n").utf8))
+        } }
+        RunLoop.main.add(t, forMode: .common); timer = t
+    }
+}
+if BadgePlace.below { MainActor.assumeIsolated { KeyLog.start() } }
 if BadgePlace.below { MainActor.assumeIsolated {   // by hand: the real network, and made-up answers about example.org (five days old) and example.net (nobody answers)
     let real = NetWires.real
     func made(_ s: String) -> Bool { s.hasSuffix("example.org") || s.hasSuffix("example.net") }

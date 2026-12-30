@@ -85,29 +85,33 @@ deaf.forget(); check(deaf.feed(c: true, at: 1.2) == nil, "a press of Dev Buddy's
 
 // The same from the counts alone, for a Mac that does not say which key is down. A key: when it goes down and up, with ⌘ or not, and
 // when the clipboard changes after it.
-func counted(_ keys: [(down: Double, up: Double, command: Bool, writes: [Double])], repeats: Bool = false) -> [Double] {
+func counted(_ keys: [(down: Double, up: Double, command: Bool, writes: [Double])], repeats: Bool = false, ups: Bool) -> [Double] {
     var d = CopyDoubleCount(), out: [Double] = []
     for i in 0..<400 {
         let t = Double(i) / 100, held = repeats ? keys.reduce(0) { $0 + max(0, Int((min(t, $1.up) - $1.down - 0.25) / 0.03)) } : 0
         let look = CopyDoubleCount.Look(command: keys.contains { $0.command && $0.down - 0.05 <= t && t <= $0.up + 0.02 }, downs: UInt32(keys.count { $0.down <= t } + held),
-                                        ups: UInt32(keys.count { $0.up <= t }), board: keys.flatMap(\.writes).count { $0 <= t })
+                                        ups: UInt32(keys.count { $0.up <= t && (ups || !$0.command) }), board: keys.flatMap(\.writes).count { $0 <= t })
         if let first = d.feed(look, at: t) { out.append((first * 100).rounded() / 100) }
     }
     return out
 }
-check(counted([(0.1, 0.2, true, [0.14])]) == [], "counts: once")
-check(counted([(0.1, 0.2, true, [0.14]), (0.35, 0.42, true, [0.4])]) == [0.1], "counts: twice, with the time of the first")
-check(counted([(0.1, 0.2, true, [0.14, 0.17]), (0.35, 0.42, true, [0.4, 0.43])]) == [0.1], "counts: an app that writes twice for one: one card")
-check(counted([(0.1, 0.2, true, [0.14, 0.17])]) == [], "counts: and one press of it is one press")
-check(counted([(0.1, 0.2, true, [0.14]), (0.35, 0.42, true, [1.1])]) == [0.1], "counts: an app that writes late")
-check(counted([(0.1, 0.2, true, []), (0.35, 0.42, true, [0.4])]) == [], "counts: ⌘A, then ⌘C")
-check(counted([(0.1, 0.2, true, []), (0.3, 0.35, true, [0.34]), (0.5, 0.55, true, [0.54])]) == [0.3], "counts: ⌘A, then ⌘C C")
-check(counted([(0.1, 0.2, true, [0.14]), (0.35, 0.42, true, [])]) == [], "counts: ⌘C, then ⌘V")
-check(counted([(0.1, 0.2, true, [0.14]), (0.25, 0.3, false, []), (0.4, 0.5, true, [0.45])]) == [], "counts: a letter in between")
-check(counted([(0.1, 0.2, true, [0.14]), (0.7, 0.8, true, [0.75])]) == [], "counts: too long after the first")
-check(counted([(0.1, 1.5, true, [0.14, 0.4, 0.45])], repeats: true) == [], "counts: held down it is one press")
-check(counted([(0.1, 0.15, true, [0.13]), (0.3, 0.35, true, [0.33]), (0.5, 0.55, true, [0.53])]) == [0.1], "counts: three times: one card")
-check(counted([(0.1, 0.15, false, [0.13]), (0.3, 0.35, false, [0.33])]) == [], "counts: a program that writes while somebody types")
+for ups in [true, false] {   // whether macOS counts a key that goes up while ⌘ is down
+    let how = "counts, ups \(ups):"
+    check(counted([(0.1, 0.2, true, [0.14])], ups: ups) == [], "\(how) once")
+    check(counted([(0.1, 0.2, true, [0.14]), (0.35, 0.42, true, [0.4])], ups: ups) == [0.1], "\(how) twice, with the time of the first")
+    check(counted([(0.1, 0.15, true, [0.13]), (0.22, 0.27, true, [0.25])], ups: ups) == [0.1], "\(how) twice, fast")
+    check(counted([(0.1, 0.2, true, [0.14, 0.17]), (0.35, 0.42, true, [0.4, 0.43])], ups: ups) == [0.1], "\(how) an app that writes twice for one: one card")
+    check(counted([(0.1, 0.2, true, [0.14, 0.17])], ups: ups) == [], "\(how) and one press of it is one press")
+    check(counted([(0.1, 0.2, true, [0.14]), (0.35, 0.42, true, [1.1])], ups: ups) == [0.1], "\(how) an app that writes late")
+    check(counted([(0.1, 0.2, true, []), (0.35, 0.42, true, [0.4])], ups: ups) == [], "\(how) ⌘A, then ⌘C")
+    check(counted([(0.1, 0.2, true, []), (0.3, 0.35, true, [0.34]), (0.5, 0.55, true, [0.54])], ups: ups) == [0.3], "\(how) ⌘A, then ⌘C C")
+    check(counted([(0.1, 0.2, true, [0.14]), (0.35, 0.42, true, [])], ups: ups) == [], "\(how) ⌘C, then ⌘V")
+    check(counted([(0.1, 0.2, true, [0.14]), (0.25, 0.3, false, []), (0.4, 0.5, true, [0.45])], ups: ups) == [], "\(how) a letter in between")
+    check(counted([(0.1, 0.2, true, [0.14]), (0.7, 0.8, true, [0.75])], ups: ups) == [], "\(how) too long after the first")
+    check(counted([(0.1, 1.5, true, [0.14, 0.4, 0.45, 0.6, 0.9, 1.2])], repeats: true, ups: ups) == [], "\(how) held down it is one press, also in an app that copies again each time")
+    check(counted([(0.1, 0.15, true, [0.13]), (0.3, 0.35, true, [0.33]), (0.5, 0.55, true, [0.53])], ups: ups) == [0.1], "\(how) three times: one card")
+    check(counted([(0.1, 0.15, false, [0.13]), (0.3, 0.35, false, [0.33])], ups: ups) == [], "\(how) a program that writes while somebody types")
+}
 
 // MARK: What a card may show
 let dots = CopySecret.dots
