@@ -56,7 +56,15 @@ final class ClipController: NSObject {
     private var speakHotKey: HotKey?
     private var lastTranslatePress: Date?
     private var isTranslating = false
-    private lazy var grabber = SelectionGrabber(watcher: watcher)
+    private lazy var grabber: SelectionGrabber = {
+        let g = SelectionGrabber(watcher: watcher, keys: copyKeys, mayPress: { Paster.hasPermission }, press: { Paster.sendCommand(CGKeyCode(kVK_ANSI_C), overTyping: $0) })
+        // The last copy is on the clipboard again, at another place of its count.
+        g.onRestored = { [weak self] before in
+            guard let self, self.lastCopy?.counts.contains(before) == true else { return }
+            self.lastCopy?.counts.insert(self.watcher.count)
+        }
+        return g
+    }()
     private let appleTranslator = AppleTranslator()
     private let haikuClient = PortClient(provider: AiProxyAPI.claudeProvider, model: HaikuAPI.model)
     private let openRouterClient = PortClient(provider: AiProxyAPI.openRouterProvider, model: OpenRouterAPI.model)
@@ -147,7 +155,7 @@ final class ClipController: NSObject {
         selectionWatcher.onSelection = { [weak self] text in self?.selectionChanged(text) }
         selectionWatcher.readByCopy = { [weak self] in
             guard let self, !self.isTranslating else { return nil }
-            return try? await self.grab()
+            return try? await self.grabber.grab(silent: true)
         }
         applyAutoDecode()
         VaultStore.preloadCatalog()
@@ -421,7 +429,7 @@ final class ClipController: NSObject {
         }
         Task {
             let source: String
-            do { source = try await grab() } catch {
+            do { source = try await grabber.grab() } catch {
                 translatePanel.showError((error as? TranslateError)?.message ?? "\(error)")
                 return
             }
@@ -465,7 +473,7 @@ final class ClipController: NSObject {
                                                      "app": NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""])
         }
         let source: String
-        do { source = try await grab() } catch {
+        do { source = try await grabber.grab() } catch {
             logPress("error")
             translatePanel.showError((error as? TranslateError)?.message ?? "\(error)")
             return
@@ -605,13 +613,6 @@ final class ClipController: NSObject {
         if let c = lastCopy, c.at >= first - 0.05, now - c.at >= 0.1, c.counts.contains(watcher.count) { return look(c) }
         guard now - first < CopyDouble.window + 1 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in self?.settle(first, turn) }
-    }
-
-    /// Our own ⌘C (⌃⇧T T, and the button on a selection in some apps) is not a press.
-    private func grab() async throws -> String {
-        copyKeys.isDeaf = true
-        defer { copyKeys.isDeaf = false }
-        return try await grabber.grab()
     }
 
     /// Copied by Dev Buddy itself: it is in front, has the keyboard, or one of its windows was just clicked (a Copy button there).

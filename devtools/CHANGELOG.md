@@ -21,6 +21,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **The names around the pointer on ⌥⌘ are one disc of dark glass**, each with an icon; the one you flick at lights up.
 
+### Fixed
+
+- **⌘C C right after selecting text shows its card again in Telegram.** There Dev Buddy reads a selection by pressing ⌘C itself, and while it
+  did, or waited for ⌘ to be let go, it ignored your presses. Now it gives way when you hold ⌘ or have just copied, and only its own press is
+  left out. What you copy at that moment stays on the clipboard and in the history; before, the old clipboard could come back over it.
+
 ## [1.38.0] — 2026-12-30
 
 ### Added
