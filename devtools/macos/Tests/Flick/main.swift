@@ -10,8 +10,9 @@ let none = E.mods(command: false, option: false, other: false), both = E.mods(co
 let cmd = E.mods(command: true, option: false, other: false), opt = E.mods(command: false, option: true, other: false)
 let shift = E.mods(command: true, option: true, other: true)
 func p(_ x: CGFloat, _ y: CGFloat) -> E { .at(CGPoint(x: x, y: y)) }
-func run(_ what: String, _ events: [(Double, E)], _ want: [FlickCode.Result], idle: Bool = true) {
+func run(_ what: String, _ events: [(Double, E)], _ want: [FlickCode.Result], idle: Bool = true, back: Bool = false) {
     var c = FlickCode(), got: [FlickCode.Result] = []
+    c.hasBack = back
     for (at, e) in events { if let r = c.feed(e, at: at) { got.append(r) } }
     check(got == want, "\(what): \(got), expected \(want)")
     check(c.isIdle == idle, "\(what): \(idle ? "ready again" : "still at it")")
@@ -23,6 +24,10 @@ run("touch, flick up", touch + [(0.15, p(100, 100)), (0.2, p(102, 120)), (0.25, 
 run("touch, flick left", touch + [(0.15, p(100, 100)), (0.25, p(40, 96))], [.show, .pick(.left)])
 run("touch, flick right", touch + [(0.15, p(100, 100)), (0.25, p(160, 96))], [.show, .pick(.right)])
 run("touch, flick down: never mind", touch + [(0.15, p(100, 100)), (0.25, p(100, 40))], [.show, .hide])
+run("touch, arrow down: never mind", touch + [(0.5, .arrow(.down))], [.show, .hide])
+run("something is open: down goes back", touch + [(0.15, p(100, 100)), (0.25, p(100, 40))], [.show, .pick(.down)], back: true)
+run("something is open: arrow down", touch + [(0.5, .arrow(.down))], [.show, .pick(.down)], back: true)
+run("something is open: held and flicked down", [(0, both), (0.03, p(0, 100)), (0.12, p(5, 30)), (0.2, none)], [.pick(.down)], back: true)
 run("a small move is not a flick", touch + [(0.15, p(100, 100)), (0.25, p(130, 110))], [.show], idle: false)
 run("touch, an arrow", touch + [(0.5, .arrow(.right))], [.show, .pick(.right)])
 run("touch, Esc", touch + [(0.5, .close)], [.show, .hide])
@@ -48,15 +53,15 @@ let area = NSRect(x: 0, y: 0, width: 1440, height: 900)
 for at in [NSPoint(x: 0, y: 0), NSPoint(x: 1440, y: 900), NSPoint(x: 700, y: 400), NSPoint(x: 5, y: 890)] {
     check(area.contains(NSRect(origin: FlickRose.origin(at, in: area), size: FlickRose.size)), "every name is on the screen, pointer at \(at)")
 }
-check(FlickRose.origin(NSPoint(x: 700, y: 400), in: area) == NSPoint(x: 470, y: 340), "in the open the dot is under the pointer")
+check(FlickRose.origin(NSPoint(x: 700, y: 400), in: area) == NSPoint(x: 470, y: 300), "in the open the dot is under the pointer")
 for lang in Lang.allCases {
     Lang.override = lang
     let boxes = FlickCode.Way.allCases.map { FlickRoseView.pill($0, text: NSAttributedString(string: FlickSign.name($0), attributes: [.font: FlickRoseView.font]).size()) }
     check(boxes.allSatisfy { NSRect(origin: .zero, size: FlickRose.size).insetBy(dx: 12, dy: 12).contains($0) }, "\(lang): the names and their shadows fit")
-    check(!boxes[0].intersects(boxes[1]) && !boxes[0].intersects(boxes[2]), "\(lang): no name covers another")
+    check(!boxes[0].intersects(boxes[1]) && !boxes[0].intersects(boxes[2]) && !boxes[3].intersects(boxes[1]) && !boxes[3].intersects(boxes[2]), "\(lang): no name covers another")
     guard CommandLine.arguments.count > 1 else { continue }
     for dark in [false, true] { for only in [nil, FlickCode.Way.up] {
-        let v = FlickRoseView(frame: NSRect(origin: .zero, size: FlickRose.size)); v.only = only
+        let v = FlickRoseView(frame: NSRect(origin: .zero, size: FlickRose.size)); v.only = only; v.back = true
         v.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
         v.cacheDisplay(in: v.bounds, to: rep)

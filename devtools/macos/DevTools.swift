@@ -2044,17 +2044,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     @objc func closePopoverFromMenu() { closePopover(reason: "cmdW") }
 
     private var terminalKey: HotKey?
-    /// ⌥⌘ touched alone, then a flick: Terminal, History or this panel. Off until switched on.
+    /// ⌥⌘ touched alone, then a flick: Terminal, History or this panel, and down to leave it again. Off until switched on.
     private let flick = FlickSign()
     private func startFlick() {
         flick.elsewhere = { CopyRules.viewers.contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() ?? "") }
+        flick.hasBack = { [weak self] in self.map { $0.popover.isShown || $0.clipController.historyShown || TermWindow.isFront } ?? false }
         flick.onPick = { [weak self] way in
             guard let self else { return }
             UsageLog.shared.log("hotkey.flick", ["to": way.rawValue])
             switch way {
-            case .up: self.closePopover(reason: "terminal"); TermWindow.open()
+            case .up: self.closePopover(reason: "terminal"); TermWindow.comeFrom(); TermWindow.open()
             case .left: self.clipController.openHistory()
             case .right: if !self.popover.isShown { self.show(via: "hotkey", home: true) }
+            case .down:   // the thing on top first
+                if self.popover.isShown { self.closePopover(reason: "flick") }
+                else if self.clipController.historyShown { self.clipController.closeHistory() }
+                else { TermWindow.goBack() }
             }
         }
         flick.apply()

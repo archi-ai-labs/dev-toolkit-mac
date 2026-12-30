@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **⌥⌘ and a flick down goes back.** With the terminal, History or Dev Buddy in front, it closes that one and you are in the app before it.
+  With none of them open, down still does nothing.
+
 ## [1.38.0] — 2026-12-30
 
 ### Added

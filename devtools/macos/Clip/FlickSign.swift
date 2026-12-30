@@ -13,11 +13,14 @@ import Carbon.HIToolbox
     var onPick: (FlickCode.Way) -> Void = { _ in }
     /// The code belongs to somebody else now: another Mac's screen is in front, and that Mac shows its own names.
     var elsewhere: () -> Bool = { false }
+    /// Something of ours is in front that down can leave.
+    var hasBack: () -> Bool = { false }
     nonisolated static func name(_ way: FlickCode.Way) -> String {
         switch way {
         case .up: "Terminal"
         case .left: L("History", "Lịch sử chép")
         case .right: "Dev Buddy"
+        case .down: L("Back", "Quay lại")
         }
     }
 
@@ -54,7 +57,7 @@ import Carbon.HIToolbox
             mods = flags
             // Password fields are left alone, and so is a window onto another Mac.
             if flags.isEmpty || IsSecureEventInputEnabled() || elsewhere() { return }
-            presses = Self.pressed()
+            presses = Self.pressed(); code.hasBack = hasBack()
             feed(Self.event(flags), now)
         } else {
             let count = Self.pressed()
@@ -75,7 +78,7 @@ import Carbon.HIToolbox
     private func feed(_ event: FlickCode.Event, _ now: Double) {
         let result = code.feed(event, at: now)
         switch result {
-        case .show: rose.show(at: NSEvent.mouseLocation)
+        case .show: rose.show(at: NSEvent.mouseLocation, back: code.hasBack)
         case .hide: rose.hide()
         case .pick(let way):
             rose.show(at: NSEvent.mouseLocation, only: way)
@@ -88,7 +91,7 @@ import Carbon.HIToolbox
     private func takeKeys(_ take: Bool) {
         guard take else { keys = []; return }
         let all: [(Int, FlickCode.Event)] = [(kVK_UpArrow, .arrow(.up)), (kVK_LeftArrow, .arrow(.left)), (kVK_RightArrow, .arrow(.right)),
-                                             (kVK_DownArrow, .close), (kVK_Escape, .close)]
+                                             (kVK_DownArrow, .arrow(.down)), (kVK_Escape, .close)]
         keys = all.enumerated().compactMap { i, k in
             HotKey(id: UInt32(60 + i), keyCode: UInt32(k.0), modifiers: 0) { [weak self] in
                 // Not inside the handler: the pick lets go of this very key.
@@ -103,9 +106,9 @@ import Carbon.HIToolbox
     private final class Panel: NSPanel { override var canBecomeKey: Bool { false } }
     private let panel = Panel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     private var place: NSPoint = .zero, leaving: Timer?
-    nonisolated static let size = NSSize(width: 460, height: 190)
+    nonisolated static let size = NSSize(width: 460, height: 230)
     /// Where the pointer is inside the view.
-    nonisolated static let middle = NSPoint(x: 230, y: 60)
+    nonisolated static let middle = NSPoint(x: 230, y: 100)
 
     init() {
         panel.level = .popUpMenu
@@ -120,10 +123,10 @@ import Carbon.HIToolbox
         NSPoint(x: max(area.minX, min(pointer.x - middle.x, area.maxX - size.width)), y: max(area.minY, min(pointer.y - middle.y, area.maxY - size.height)))
     }
 
-    func show(at pointer: NSPoint, only way: FlickCode.Way? = nil) {
+    func show(at pointer: NSPoint, only way: FlickCode.Way? = nil, back: Bool = false) {
         leaving?.invalidate(); leaving = nil
         let view = FlickRoseView(frame: NSRect(origin: .zero, size: Self.size))
-        view.only = way
+        view.only = way; view.back = back
         if !panel.isVisible || way == nil {   // a pick stays where the names were
             let area = (NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
             place = Self.origin(pointer, in: area)
@@ -140,7 +143,7 @@ import Carbon.HIToolbox
             leaving = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.hide() } }
             say(FlickSign.name(way))
         } else {
-            say(L("Arrow up Terminal, left History, right Dev Buddy", "Mũi tên lên Terminal, trái Lịch sử chép, phải Dev Buddy"))
+            say(L("Arrow up Terminal, left History, right Dev Buddy", "Mũi tên lên Terminal, trái Lịch sử chép, phải Dev Buddy") + (back ? L(", down Back", ", xuống Quay lại") : ""))
         }
     }
     func hide() { leaving?.invalidate(); leaving = nil; panel.orderOut(nil) }
@@ -151,7 +154,7 @@ import Carbon.HIToolbox
 }
 
 final class FlickRoseView: NSView {
-    var only: FlickCode.Way?
+    var only: FlickCode.Way?, back = false
     static let gap: CGFloat = 34, high: CGFloat = 44
 
     /// The pill of one name, for its text size.
@@ -161,6 +164,7 @@ final class FlickRoseView: NSView {
         case .up: NSRect(x: (m.x - w / 2).rounded(), y: m.y + gap, width: w, height: high)
         case .left: NSRect(x: m.x - gap - w, y: m.y - high / 2, width: w, height: high)
         case .right: NSRect(x: m.x + gap, y: m.y - high / 2, width: w, height: high)
+        case .down: NSRect(x: (m.x - w / 2).rounded(), y: m.y - gap - high, width: w, height: high)
         }
     }
     static let font = NSFont.systemFont(ofSize: 17, weight: .medium)
@@ -170,7 +174,7 @@ final class FlickRoseView: NSView {
         let paper = dark ? NSColor(srgbRed: 0.13, green: 0.14, blue: 0.16, alpha: 1) : .white
         let ink = dark ? NSColor(srgbRed: 0.89, green: 0.91, blue: 0.92, alpha: 1) : NSColor(srgbRed: 0.10, green: 0.11, blue: 0.13, alpha: 1)
         let m = FlickRose.middle
-        for way in FlickCode.Way.allCases where only == nil || only == way {
+        for way in FlickCode.Way.allCases where only == way || only == nil && (way != .down || back) {
             let hit = only == way
             let text = NSAttributedString(string: FlickSign.name(way), attributes: [.font: Self.font, .foregroundColor: hit ? paper : ink])
             let size = text.size(), box = Self.pill(way, text: size), shape = NSBezierPath(roundedRect: box, xRadius: box.height / 2, yRadius: box.height / 2)

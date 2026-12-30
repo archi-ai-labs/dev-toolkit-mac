@@ -210,6 +210,8 @@ final class ClipController: NSObject {
     }
 
     /// History as ⌘⇧V shows it, from elsewhere in the app (FlickSign). One that is open stays as it is.
+    var historyShown: Bool { bezel.isVisible }
+    func closeHistory() { bezel.cancel() }
     func openHistory() { onShortcut?(); if !bezel.isVisible { bezel.trigger() } }
 
     /// Install `next` for `id` (`clip`, `translate` or `speak`). If macOS rejects it, the previous chords are put back.

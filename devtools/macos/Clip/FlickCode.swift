@@ -1,11 +1,11 @@
 import CoreGraphics
 
 /// ⌥⌘ as a code: touch the two keys alone for a moment and three names stand around the pointer; a flick of the pointer up, left or
-/// right opens one. Held ⌥⌘ and a flick opens it without waiting. Pure: events come with their own time, nothing is read here.
+/// right opens one; down leaves what is open. Held ⌥⌘ and a flick opens it without waiting. Pure: events come with their own time, nothing is read here.
 ///
 /// Only which modifier keys are down, that *some* other key or button was pressed, and where the pointer is. Never which key.
 struct FlickCode {
-    enum Way: String, CaseIterable { case up, left, right }
+    enum Way: String, CaseIterable { case up, left, right, down }
     enum Event: Equatable {
         case mods(command: Bool, option: Bool, other: Bool)
         /// Another key or a mouse button: this was ⌥⌘ for somebody else.
@@ -24,6 +24,8 @@ struct FlickCode {
     private enum Step { case idle, one, held, waiting, spent }
     private var step = Step.idle, began = 0.0, armed = 0.0, from: CGPoint?
     private(set) var isShowing = false
+    /// Something of ours is in front, so down goes back from it. Otherwise down means never mind.
+    var hasBack = false
     /// The names stay with no key down: arrows and Esc belong to them now.
     var isWaiting: Bool { step == .waiting }
     /// Nothing under way: looking at the modifier keys now and then is enough.
@@ -63,6 +65,7 @@ struct FlickCode {
 
     private mutating func wait(_ event: Event, _ now: Double) -> Result? {
         switch event {
+        case .arrow(.down) where !hasBack: return end(.idle)
         case .arrow(let way): _ = end(.idle); return .pick(way)
         case .at(let p): return flick(p, then: .idle)
         case .mods(false, false, false): return nil
@@ -78,7 +81,7 @@ struct FlickCode {
         let dx = p.x - from.x, dy = p.y - from.y
         guard hypot(dx, dy) >= Self.reach else { return nil }
         let hidden = end(next)
-        if abs(dy) > abs(dx) { return dy > 0 ? .pick(.up) : hidden }   // down: never mind
+        if abs(dy) > abs(dx) { return dy > 0 ? .pick(.up) : hasBack ? .pick(.down) : hidden }
         return .pick(dx < 0 ? .left : .right)
     }
 
