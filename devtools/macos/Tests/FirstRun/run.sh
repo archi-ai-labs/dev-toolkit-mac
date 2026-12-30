@@ -28,7 +28,7 @@ build)
   rename Health/HealthCLI.swift '"local.devtools.mac-health.alerts"' '"local.devtools.trial.health.alerts"'
   python3 "$mac/Now/make-tones.py" "$mac/../../now/public/styles.css" > "$src/Tones.swift"
   print -r -- 'enum NowConfig { static let root = "/nonexistent"; static let port = "4499" }' > "$src/NowConfig.swift"
-  cp "$mac/../index.html" "$mac/Habits/habit-core.js" "$mac/Pointer/Creature.metal" "$mac/Buddy/DayView.metal" "$app/Contents/Resources/"
+  cp "$mac/../index.html" "$mac/Habits/habit-core.js" "$mac/Pointer/Creature.metal" "$mac/Buddy/DayView.metal" "$mac/Clip/popular-sites.xz" "$app/Contents/Resources/"
   cp -R "$mac/Habits/ui" "$app/Contents/Resources/habit-ui"
   say() { sed -n "s|.*<key>$1</key><string>\(.*\)</string>.*|\1|p" "$mac/build.sh" }
   commit=$(git -C "$mac" rev-parse --short HEAD); [[ -z "$(git -C "$mac" status --porcelain)" ]] || commit+=+

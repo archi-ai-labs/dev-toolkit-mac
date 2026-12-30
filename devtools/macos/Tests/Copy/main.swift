@@ -83,6 +83,58 @@ var deaf = CopyDouble()
 _ = deaf.feed(c: true, at: 1); _ = deaf.feed(c: false, at: 1.1); check(deaf.isOpen(at: 1.4) && !deaf.isOpen(at: 1.6), "waits for the second no longer than that")
 deaf.forget(); check(deaf.feed(c: true, at: 1.2) == nil, "a press of Dev Buddy's own is forgotten")
 
+// The same from the counts alone, for a Mac that does not say which key is down. A key: when it goes down, until when ⌘ is held with it
+// (nil: without ⌘), and when the clipboard changes after it. macOS brings the number of keys up to date every half second, `tick` after
+// the full one.
+func counted(_ keys: [(down: Double, command: Double?, writes: [Double])], tick: Double) -> [Double] {
+    var d = CopyDoubleCount(), out: [Double] = []
+    for i in 0..<400 {
+        let t = Double(i) / 100, told = ((t - tick) * 2 + 1e-6).rounded(.down) / 2 + tick
+        let look = CopyDoubleCount.Look(command: keys.contains { k in k.command.map { k.down - 0.1 <= t && t <= $0 } ?? false },
+                                        downs: UInt32(keys.count { $0.down <= told + 1e-6 }), board: keys.flatMap(\.writes).count { $0 <= t + 1e-6 })
+        if let first = d.feed(look, at: t) { out.append((first * 100).rounded() / 100) }
+    }
+    return out
+}
+for i in 0..<25 {
+    let tick = Double(i) / 50, how = "counts, tick \(tick):"
+    func gives(_ keys: [(down: Double, command: Double?, writes: [Double])], _ cards: [Double], _ what: String) { let is_ = counted(keys, tick: tick); check(is_ == cards, "\(how) \(what) \(is_)") }
+    gives([(0.6, 0.7, [0.64])], [], "once")
+    gives([(0.6, 1, [0.64]), (0.85, 1, [0.9])], [0.64], "twice")
+    gives([(0.6, 0.8, [0.64]), (0.72, 0.8, [0.76])], [0.64], "twice, fast")
+    gives([(0.6, 0.65, [0.7]), (0.95, 1, [1.05])], [0.7], "twice, ⌘ up each time before the app writes")
+    gives([(0.6, 1, [0.64, 0.67]), (0.85, 1, [0.9, 0.93])], [0.64], "an app that writes twice for one: one card")
+    gives([(0.6, 0.7, [0.64, 0.67])], [], "and one press of it is one press")
+    gives([(0.6, 0.7, [0.64, 0.85])], [], "also when it takes its time")
+    gives([(0.3, 1, []), (0.6, 1, [0.64])], [], "⌘A, then ⌘C")
+    gives([(0.3, 1, []), (0.6, 1, [0.64]), (0.8, 1, [0.84])], [0.64], "⌘A, then ⌘C C")
+    gives([(0.6, 1, [0.64]), (0.85, 1, [])], [], "⌘C, then ⌘V")
+    gives([(0.6, 0.7, [0.64])], [], "⌘X")
+    gives([(0.6, 0.7, [0.64]), (1.3, 1.4, [1.34])], [], "too long after the first")
+    gives([(0.6, 2.5, [0.64] + (0..<15).map { 1.1 + Double($0) * 0.09 })], [], "held down in an app that copies again each time")
+    gives([(0.1, 0.2, []), (0.9, 2.5, [0.94] + (0..<15).map { 1.4 + Double($0) * 0.09 })], [], "the same a moment after ⌘A")
+    gives([(0.6, nil, [0.63]), (0.8, nil, [0.83])], [], "a program that writes while somebody types")
+    gives([(0.6, 1, [0.64]), (0.8, 1, [0.84]), (1, 1.1, [1.04])], [0.64], "three times: one card")
+}
+
+// Written down from real presses in Chrome on 2026-12-30, by a trial without a permission: five times ⌘C C, C held down once, then two
+// other keys. Time, keys down, clipboard. The log was kept only while ⌘ was down; `up`: the number of the next line, given at the next
+// full half second, when macOS has it.
+let real: [(Double, UInt32, Int)] = [
+    (370.58, 4446, 22), (370.98, 4446, 23), (371.02, 4447, 23), (371.10, 4447, 24), (371.52, 4448, 24),
+    (377.00, 4448, 24), (377.18, 4448, 25), (377.38, 4448, 26), (377.52, 4450, 26),
+    (397.90, 4450, 26), (398.00, 4450, 27), (398.02, 4451, 27), (398.24, 4451, 28), (398.52, 4452, 28),
+    (400.24, 4452, 28), (400.34, 4452, 29), (400.50, 4452, 30), (400.52, 4454, 30),
+    (430.90, 4454, 30), (431.04, 4454, 31), (431.52, 4455, 31), (431.58, 4455, 32), (431.70, 4455, 33), (433.26, 4455, 34),
+    (441.40, 4455, 34), (441.52, 4456, 35), (441.80, 4456, 36), (442.02, 4457, 36), (450.66, 4458, 36), (451.02, 4459, 36)]
+let holds = [370.58...371.12, 377.00...377.52, 397.90...398.26, 400.24...400.52, 430.90...433.26, 441.40...442.02, 450.66...451.52]
+var replay = CopyDoubleCount(), cards: [Double] = [], shownAt: [Double] = []
+for i in 37_000...45_200 {
+    let t = Double(i) / 100, n = real.last { $0.0 <= t + 1e-6 } ?? real[0]
+    if let first = replay.feed(.init(command: holds.contains { $0.contains(t) }, downs: n.1, board: n.2), at: t) { cards.append((first * 100).rounded() / 100); shownAt.append(t) }
+}
+check(cards == [370.98, 377.18, 398, 400.34, 441.52], "real presses: a card for each ⌘C C, none for C held down \(cards) at \(shownAt)")
+
 // MARK: What a card may show
 let dots = CopySecret.dots
 check(CopySecret.shown("  two\n  lines ") == "two lines", "on one line")

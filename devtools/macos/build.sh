@@ -132,7 +132,7 @@ suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.
 # Typing (Typing/): secrets in a text and where they are masked, the keyboard language per app, the counts; made-up secrets, no live system.
 suite "$tmp/run-typing-tests" -- -target $app_target "$here"/Lang.swift "$here"/Typing/SecretScan.swift "$here"/Typing/PasteMask.swift "$here"/Typing/AppLanguage.swift "$here"/Typing/TypingNumbers.swift "$here"/Typing/VietEngine.swift "$here"/Tests/Typing/*.swift
 # The button after a plain ⌘C (Clip/CopyOffer.swift): when it shows, how it gets rarer, where it stands, which shortcuts are on; made-up text.
-suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here"/Clip/CopyKeys.swift "$here"/Clip/NetInfo.swift "$here"/Clip/NetLookup.swift "$here"/Buddy/ReadFetch.swift "$here"/Tests/Copy/net.swift "$here/Tests/Copy/main.swift"
+suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here"/Clip/CopyKeys.swift "$here"/Clip/NetInfo.swift "$here"/Clip/NetLookup.swift "$here"/Clip/NetLists.swift "$here"/Clip/NetTrust.swift "$here"/Clip/NetPage.swift "$here"/Buddy/ReadFetch.swift "$here"/Tests/Copy/net.swift "$here"/Tests/Copy/trust.swift "$here"/Tests/Copy/page.swift "$here/Tests/Copy/main.swift"
 
 # ⌥⌘ touched alone and a flick of the pointer (Clip/FlickCode.swift, FlickSign.swift): what counts and where the names stand; shows nothing.
 suite "$tmp/run-flick-tests" -- -target $app_target "$here"/Lang.swift "$here"/Clip/HotKey.swift "$here"/Clip/FlickCode.swift "$here"/Clip/FlickSign.swift "$here/Tests/Flick/main.swift"
@@ -257,6 +257,7 @@ cp "$here/Pointer/Creature.metal" "$app/Contents/Resources/Creature.metal"   # c
 cp "$here/../index.html" "$app/Contents/Resources/index.html"
 cp "$here/Habits/habit-core.js" "$app/Contents/Resources/habit-core.js"   # the habit rules, run by Habits/HabitCore.swift
 cp "$here/Buddy/DayView.metal" "$app/Contents/Resources/DayView.metal"   # the view on the card of today, compiled when it runs (Buddy/BuddyDayPainter.swift)
+cp "$here/Clip/popular-sites.xz" "$app/Contents/Resources/popular-sites.xz"   # the best-known sites, for the card of a copied link (Clip/NetTrust.swift)
 cp -R "$here/Habits/ui" "$app/Contents/Resources/habit-ui"               # the habit screens, the Habits tab (Habits/HabitTab.swift)
 [[ -f "$here/AppIcon.icns" ]] && cp "$here/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 mv "$tmp/DevToolsWidget" "$appex/Contents/MacOS/DevToolsWidget"

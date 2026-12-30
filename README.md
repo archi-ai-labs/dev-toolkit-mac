@@ -13,7 +13,7 @@
 - **Status item:** CPU, RAM and your Claude quota at a glance, or what you pick in **Personal › Menu bar**; right-click for the dashboard.
 - **Tools page**: JSON, timestamps, encode/decode (Base64, URL, JWT), generators, open ports, system info, a ⌘K command palette and a local vault.
 - **Clipboard stack** (⌘⇧V): hold ⌘⇧ and press V to walk back through what you copied, release to paste.
-- **⌘C twice**: hold ⌘ and press C twice, and a small card beside the pointer shows what you copied, with its translation or decoding right under it. Click the text to correct it before you paste. Secrets show only their ends and length, and can be masked. For an IP address or a link it says what it is and whose. ⌘C once only copies. No permission needed.
+- **⌘C twice**: hold ⌘ and press C twice, and a small card beside the pointer shows what you copied, with its translation or decoding right under it. Click the text to correct it before you paste. Secrets show only their ends and length, and can be masked. For an IP address or a link it says what it is, whose, and how far it can be trusted, with the reasons. ⌘C once only copies. No permission needed.
 - **Selection panel** (⌃⇧T T, off at first): select text anywhere, then translate it (Apple Translation offline, or Claude Haiku) or decode it.
 - **Keyboard and secrets** (Clip › Settings): brings back the keyboard you last used in each app, off until you switch it on. Pasting a key or password from ⌘⇧V into a chat pastes it masked; `M` gives the real one. Plain ⌘V is not covered by itself.
 - **NOW tab:** your NOW boards, open Claude sessions and quota for Claude, Cursor and Antigravity, served by the local NOW server in [`now/`](now/README.md).
@@ -269,6 +269,21 @@ If you created the signing certificate, delete "dev-toolkit-mac local signing" i
 - **The build stops at the tests:** a test failed; its output names the case. Nothing installed has been touched yet.
 - **The NOW tab is empty:** check the server with `curl -s localhost:4400 >/dev/null && echo up`. If it is down, turn it on in Settings › General. If that fails, run `now/bin/install-service`, which also finds Node from nvm.
 - **Auto-paste stopped after a rebuild:** you are building without the signing certificate. Run `make-cert.sh`, rebuild, and grant Accessibility one last time.
+
+## What the card of a copied link asks
+
+On `⌘C C` on an IP address or a link, Dev Buddy sends the bare address or the main domain, never the whole link, and only while **Look up addresses and links by itself** is on in Settings; otherwise it waits for a press. No account, no key; answers stay in memory.
+
+| Asked | What it gets | For |
+|---|---|---|
+| The DNS this Mac uses | the main domain, or the address | its address, name, DNS and e-mail servers |
+| The public registry (RDAP), found through IANA's list | the main domain, or the address | who, since when, until when, suspended or not |
+| [Quad9](https://quad9.net), encrypted | the main domain | whether it is reported for phishing or malware |
+| [Team Cymru](https://team-cymru.com/ip-asn-mapping), through Quad9 | the address, also the one of the site | who runs the network |
+| [DroneBL](https://dronebl.org) and the [Tor Project](https://www.torproject.org), through Quad9 | the address | attackers, open proxies, Tor exits |
+| The site itself, only when you press **Check the page** | its home page is opened once; it sees your IP address | title, whether it runs, certificate |
+
+Private addresses, local names and copies with a secret in them are never asked about. The card never says that a site is safe: it says what speaks against it, or that no bad sign was found, and what could not be asked. The list of the 100,000 best-known sites is in the app and comes from the [Majestic Million](https://majestic.com/reports/majestic-million) by Majestic ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), cut to main domains.
 
 ## Repo layout
 
