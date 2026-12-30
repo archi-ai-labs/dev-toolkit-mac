@@ -13,7 +13,7 @@
 - **Status item:** CPU, RAM and your Claude quota at a glance, or what you pick in **Personal › Menu bar**; right-click for the dashboard.
 - **Tools page**: JSON, timestamps, encode/decode (Base64, URL, JWT), generators, open ports, system info, a ⌘K command palette and a local vault.
 - **Clipboard stack** (⌘⇧V): hold ⌘⇧ and press V to walk back through what you copied, release to paste.
-- **After ⌘C**: a small card beside the pointer shows what you copied, with its translation or decoding right under it. Click the text to correct it before you paste. Secrets show only their ends and length, and can be masked. No permission needed.
+- **⌘C twice**: hold ⌘ and press C twice, and a small card beside the pointer shows what you copied, with its translation or decoding right under it. Click the text to correct it before you paste. Secrets show only their ends and length, and can be masked. For an IP address or a link it says what it is and whose. ⌘C once only copies. No permission needed.
 - **Selection panel** (⌃⇧T T, off at first): select text anywhere, then translate it (Apple Translation offline, or Claude Haiku) or decode it.
 - **Keyboard and secrets** (Clip › Settings): brings back the keyboard you last used in each app, off until you switch it on. Pasting a key or password from ⌘⇧V into a chat pastes it masked; `M` gives the real one. Plain ⌘V is not covered by itself.
 - **NOW tab:** your NOW boards, open Claude sessions and quota for Claude, Cursor and Antigravity, served by the local NOW server in [`now/`](now/README.md).
@@ -99,7 +99,7 @@ Until they are granted, the Settings button shows how many are missing.
 | ⌃⌥T | Open Dev Buddy (off at first: Settings › Shortcuts) |
 | ⌘K | Command palette (inside Dev Buddy) |
 | ⌘⇧V | Clipboard stack: hold ⌘⇧, press V to go back, release to paste |
-| ⌘C | Copy; a small card beside the pointer shows it, with its translation or decoding |
+| ⌘C C | Copy, and a small card beside the pointer shows it, with its translation or decoding |
 | ⌃⇧T T | Translate or decode the selected text (off at first: Settings › Shortcuts) |
 
 ## Update

@@ -13,6 +13,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **The Archi beside the pointer is the real one.** It is now drawn from the same solid figure as the big Archi: it runs, stands guard,
   strikes with a new bolt where you click, hauls a chain, sleeps on its throne and calls a golem of burning green rock to your sliders.
+- **Copy an IP address or a link and see what it is.** The card on `⌘C C` says whether an address is public, private, this Mac's own or one of the
+  other special kinds, and names the main domain of a link (`kb.example.co.uk` is `example.co.uk`). The rest follows a moment later: who runs the
+  address, the country it is registered in and its name; for a domain, when it was registered and expires, with whom, and its IP address. A
+  click on a value copies it, and a spinner turns while an answer or a translation is on its way. It warns about a link without encryption, a name that only looks like another, and a domain a few days old.
+  The first part is worked out on this Mac. For the rest it asks the DNS this Mac uses and the public registry (RDAP), free and without an account, and
+  sends only the address or the main domain, never the link. Nothing is asked about private addresses, local names or a copy with a
+  secret in it. Some endings, `.vn` among them, do not publish who registered. A switch in
+  Settings makes it wait for a press on Look up.
 - **⌥⌘ and a flick of the pointer.** Touch ⌥ and ⌘ together once and three names stand around the pointer: flick up for the terminal,
   left for History, right for Dev Buddy, down for nothing. Arrow keys work too, and holding ⌥⌘ while you flick opens it at once. Off
   until you switch it on in Settings › Shortcuts. It needs no permission and never knows which key you press; password fields are
@@ -45,6 +53,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The card shows only when you press `⌘C` twice.** Hold ⌘ and press C twice, or press `⌘C` again within half a second. `⌘C` once copies as
+  always, into `⌘⇧V` too, and shows nothing: no translation, no hidden secret, no warning about a dangerous command. Holding C down is one press.
+  It needs no permission and never holds a key back. Since you ask for the card, it always comes, also where you often close it. It can still be
+  switched off, for one app or everywhere.
 - **Plainer Vietnamese across the app.** Clipped and word-by-word labels are written out in full (for example "Cỡ" is now "Kích thước", "Pill" is now "Nút giải mã").
 - **Adding and editing in the terminal happens on the panel.** A command, a server or a group of servers no longer opens a box over the
   window: the panel at the right turns to the form, and Save or back brings you to where you were, with what you were searching for. The

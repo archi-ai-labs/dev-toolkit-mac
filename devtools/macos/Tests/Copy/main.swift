@@ -1,6 +1,6 @@
 import Foundation
 
-// Tests for the button after ⌘C (Clip/CopyOffer.swift): when it shows, for what, how it gets rarer, where it stands, and which
+// Tests for the card on ⌘C C (Clip/CopyOffer.swift, CopyKeys.swift): when it shows, for what, where it stands, and which
 // shortcuts are on. Made-up text and fake secrets, a settings store of its own; the real clipboard is not touched.
 var failed = 0
 func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAIL", what) } }
@@ -65,29 +65,23 @@ check(CopyRules.shownElsewhere(app: "com.apple.Notes", session: 20, hands: 200_0
 check(!CopyRules.shownElsewhere(app: "com.apple.Notes", session: 0.4, hands: 0.4), "nobody else: a copy by hand")
 check(!CopyRules.shownElsewhere(app: "com.apple.Terminal", session: 90, hands: 90), "nobody else: a script copies later")
 
-// MARK: Written twice for one copy
-var twice = CopyTwice()
-check(twice.isNew(1, at: 10) && !twice.isNew(1, at: 10.3), "the same again at once is one copy")
-check(!twice.isNew(1, at: 11.5), "and once more")
-check(twice.isNew(2, at: 11.6), "something else is a new copy")
-check(twice.isNew(1, at: 11.7), "and so is the first after it")
-check(twice.isNew(1, at: 20), "the same much later is a new copy")
-
-// MARK: Rarer when closed by hand
-var h = CopyHabit(), shown = 0
-for _ in 0..<5 { if h.shows() { shown += 1; h.ended("closed") } }
-check(shown == 5 && h.every == 3, "five times closed: from then on one in three")
-shown = 0
-for _ in 0..<15 { if h.shows() { shown += 1; h.ended("closed") } }
-check(shown == 5 && h.every == 10, "closed five times more: one in ten")
-shown = 0
-for _ in 0..<20 where h.shows() { shown += 1 }
-check(shown == 2, "twenty copies, two cards")
-h.ended("used")
-check(h.every == 1 && h.shows(), "one use brings it back")
-h = CopyHabit()
-for _ in 0..<20 { _ = h.shows(); h.ended("timeout"); h.ended("dismissed") }
-check(h.every == 1, "read and gone by itself changes nothing")
+// MARK: ⌘C pressed twice
+/// Doubles in a run of presses: when C goes down and up, with ⌘ alone held as long as C at least.
+func doubles(_ presses: [(Double, Double)]) -> [Double] {
+    var d = CopyDouble(), out: [Double] = []
+    for i in 0..<400 { let t = Double(i) / 100; if let first = d.feed(c: presses.contains { $0.0 <= t && t < $0.1 }, at: t) { out.append(first) } }
+    return out
+}
+check(doubles([(0.1, 0.2)]) == [], "once")
+check(doubles([(0.1, 0.2), (0.35, 0.42)]) == [0.1], "twice: with the time of the first")
+check(doubles([(0.1, 3)]) == [], "held down it is one press")
+check(doubles([(0.1, 1.5), (1.7, 1.8)]) == [], "held, then once more: too long after the press began")
+check(doubles([(0.1, 0.2), (0.59, 0.7)]) == [0.1] && doubles([(0.1, 0.2), (0.65, 0.7)]) == [], "half a second at most")
+check(doubles([(0.1, 0.15), (0.3, 0.35), (0.5, 0.55)]) == [0.1], "three times: one card")
+check(doubles([(0.1, 0.15), (0.3, 0.35), (0.5, 0.55), (0.7, 0.75)]) == [0.1, 0.5], "four times: two")
+var deaf = CopyDouble()
+_ = deaf.feed(c: true, at: 1); _ = deaf.feed(c: false, at: 1.1); check(deaf.isOpen(at: 1.4) && !deaf.isOpen(at: 1.6), "waits for the second no longer than that")
+deaf.forget(); check(deaf.feed(c: true, at: 1.2) == nil, "a press of Dev Buddy's own is forgotten")
 
 // MARK: What a card may show
 let dots = CopySecret.dots
@@ -140,7 +134,7 @@ for (t, line) in [
     ("func start() {\n    print(1)\n}", "Code · 3 lines"), ("const a = b.map((x) => x + 1);", "Code · 30 characters"),
 ] { check(what(t).line == "Copied · " + line, "\(t.prefix(24)): \(what(t).line)") }
 // Not certain: only "Text".
-for t in ["Dev Buddy", "192.168.1.1", "v1.33.2-beta", "make sure it is open", "go home now", "let me know", "a/b", "yes; no", "@someone", "Total = 5", "SelectionBadge.swift"] { check(what(t).name == "Text", "only text: \(t) (\(what(t).name))") }
+for t in ["Dev Buddy", "v1.33.2-beta", "make sure it is open", "go home now", "let me know", "a/b", "yes; no", "@someone", "Total = 5", "SelectionBadge.swift"] { check(what(t).name == "Text", "only text: \(t) (\(what(t).name))") }
 check(what("The meeting has moved to Thursday afternoon.", "en").name == "English", "English for somebody who reads English")
 check(what(key).line == "Copied · API key · \(key.count) characters" && what(env).line == "Copied · Text with 3 secrets · 3 lines", "secrets by name and number: \(what(env).line)")
 check(what(jwt).line == "Copied · JWT · \(jwt.count) characters" && what("Fake!Pass2026").name == "Could be a password" && what(seed).size == "12 words", "and what is only a guess says so")
@@ -170,15 +164,8 @@ check(CopyWhat.link("see https://example.com").strong.isEmpty, "a link inside a 
 let suite = "copy-tests-\(UUID().uuidString)", d = UserDefaults(suiteName: suite)!
 let memory = CopyMemory(defaults: d)
 check(memory.on, "on until switched off")
-memory.keep(CopyHabit(ignored: 6, passed: 1), .translate, "com.example.reader")
-memory.keep(CopyHabit(ignored: 1, passed: 0), .decode, "com.example.notes")
-check(memory.habit(.translate, "com.example.reader") == CopyHabit(ignored: 6, passed: 1), "kept")
-check(memory.habit(.mask, "com.example.reader") == CopyHabit(), "one kind closed says nothing about another")
-memory.set("com.example.chat", on: false)
-check(memory.apps.map(\.id) == ["com.example.chat", "com.example.reader", "com.example.notes"], "off first, then the rarer ones")
-check(memory.apps[0].off && memory.apps[1].rarer == [.translate] && memory.apps[2].rarer.isEmpty, "and why")
-memory.set("com.example.reader", on: true)
-check(memory.habit(.translate, "com.example.reader") == CopyHabit(), "switched on by hand: from the start")
+memory.set("com.example.chat", on: false); memory.set("com.example.notes", on: false); memory.set("com.example.notes", on: true)
+check(memory.offApps == ["com.example.chat"], "switched off for one app, and on again")
 memory.on = false
 check(!memory.on && !CopyMemory(defaults: d).on, "off stays off")
 
@@ -211,15 +198,17 @@ func ev(_ e: String, _ p: [String: Any]) -> [String: Any] { p.merging(["e": e, "
 let sum = UsageSummary.make([
     ev("copy.shown", ["kind": "translate", "app": "a"]), ev("copy.shown", ["kind": "translate", "app": "a"]), ev("copy.shown", ["kind": "mask", "app": "b"]),
     ev("copy.outcome", ["kind": "translate", "app": "a", "outcome": "used"]), ev("copy.outcome", ["kind": "translate", "app": "a", "outcome": "closed"]),
-    ev("copy.outcome", ["kind": "mask", "app": "b", "outcome": "used"]), ev("copy.quiet", ["kind": "translate", "app": "a"]),
+    ev("copy.outcome", ["kind": "mask", "app": "b", "outcome": "used"]),
     ev("hotkey.send", [:]), ev("hotkey.palette", [:]), ev("hotkey.palette", [:]), ev("hotkey.speak", [:]), ev("popover.open", ["via": "hotkey"]), ev("popover.open", ["via": "icon"]),
 ], days: 7, end: Date())
 let copy = sum["copy"] as? [String: Any] ?? [:], kinds = copy["kinds"] as? [[String: Any]] ?? [], apps = copy["apps"] as? [[String: Any]] ?? []
-check(copy["shown"] as? Int == 3 && copy["used"] as? Int == 2 && copy["closed"] as? Int == 1 && copy["quiet"] as? Int == 1, "shown, used, closed, kept quiet")
+check(copy["shown"] as? Int == 3 && copy["used"] as? Int == 2 && copy["closed"] as? Int == 1, "shown, used, closed")
 check(kinds.first?["key"] as? String == "translate" && kinds.first?["shown"] as? Int == 2 && kinds.first?["used"] as? Int == 1 && kinds.first?["closed"] as? Int == 1, "per kind")
 check(apps.map { $0["key"] as? String } == ["a", "b"] && apps[1]["used"] as? Int == 1, "per app")
 let keys = sum["hotkey"] as? [String: Any] ?? [:]
 check(keys["send"] as? Int == 1 && keys["palette"] as? Int == 2 && keys["speak"] as? Int == 1 && keys["open"] as? Int == 1, "every shortcut is counted")
+
+netTests()   // net.swift
 
 print(failed == 0 ? "Copy tests passed" : "\(failed) copy test(s) failed")
 exit(failed == 0 ? 0 : 1)
