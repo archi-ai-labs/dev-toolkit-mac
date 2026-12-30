@@ -842,5 +842,71 @@ do {
     if ProcessInfo.processInfo.environment["NAMING"] != nil { let t1 = Date(); _ = TermNaming.question("docker logs -f web --since 1h", group: "Docker", among: many); print("names in \(Int(each * 1000)) ms, the question in \(Int(Date().timeIntervalSince(t1) * 1000)) ms, unoptimised, 500 commands") }
 }
 
+// How far a connection has come, from ssh's own words (Term/TermTrace.swift). The lines are those of OpenSSH 10.6 on macOS, with made-up names.
+do {
+    func d(_ f: String, _ s: String, _ n: Int = 1) -> String { "debug\(n): \(f):12 (bin=/usr/bin/ssh, pid=7): \(s)\r\n" }
+    let way: [(String, TermStep, Bool)] = [
+        (d("ssh.c:load_public_identity_files()", "identity file /Users/x/.ssh/id type 2"), .unknown, false),
+        (d("sshconnect.c:ssh_connect_direct()", "Connecting to web.example port 22."), .address, false),
+        (d("sshconnect.c:ssh_connect_direct()", "Connecting to web.example [203.0.113.7] port 22."), .reach, false),
+        (d("sshconnect.c:ssh_connect_direct()", "Connection established."), .answer, false),
+        (d("kex.c:kex_exchange_identification()", "Local version string SSH-2.0-OpenSSH_10.6"), .answer, false),
+        (d("kex.c:kex_exchange_identification()", "Remote protocol version 2.0, remote software version OpenSSH_9.6"), .key, false),
+        (d("sshconnect2.c:order_hostkeyalgs()", "no algorithms matched; accept original", 3), .key, false),
+        (d("kex.c:kex_input_kexinit()", "SSH2_MSG_KEXINIT received"), .key, false),
+        ("sshconnect.c:check_host_key():1469 (bin=/usr/bin/ssh, pid=7): Warning: Permanently added 'web.example' (ED25519) to the list of known hosts.\r\n", .key, true),
+        (d("kex.c:kex_input_newkeys()", "SSH2_MSG_NEWKEYS received"), .sign, false),
+        (d("kex.c:kex_input_ext_info()", "SSH2_MSG_EXT_INFO received"), .sign, false),
+        (d("sshconnect2.c:userauth_pubkey()", "Offering public key: /Users/x/.ssh/id"), .sign, false),
+        ("sshconnect2.c:ssh_userauth2():489 (bin=/usr/bin/ssh, pid=7): Authenticated to web.example ([203.0.113.7]:22) using \"publickey\".\r\n", .shell, false),
+        (d("ssh.c:ssh_session2()", "Requesting no-more-sessions@openssh.com"), .shell, false)]
+    var r = TermTraceReader()
+    for (l, step, shown) in way { let out = r.read(Array(l.utf8)); check(r.step == step && out.isEmpty != shown, "\(l) → \(r.step), \(out)") }
+    check(r.log.count == way.count - 1 && !r.log.contains { $0.contains("bin=") }, "the details, tidy: \(r.log)")
+    // Cut anywhere, it comes to the same.
+    let whole = Array(way.map(\.0).joined().utf8)
+    for n in [1, 2, 3, 7, 64, 1000] {
+        var c = TermTraceReader(), out: [String] = []
+        for i in stride(from: 0, to: whole.count, by: n) { out += c.read(whole[i..<min(i + n, whole.count)]) }
+        check(c.step == r.step && c.log == r.log && out == ["Warning: Permanently added 'web.example' (ED25519) to the list of known hosts."], "in pieces of \(n)")
+    }
+    for n in 0..<whole.count where n % 5 == 0 { var c = TermTraceReader(); let a = c.read(whole[..<n]), b = c.read(whole[n...]); check(c.log == r.log && a.count + b.count == 1, "cut at \(n)") }
+
+    // Words that are not known, or that say another part of ssh is at work, never leave a wrong step standing.
+    func at(_ l: [String]) -> TermStep { var r = TermTraceReader(); _ = r.read(Array(l.joined().utf8)); return r.step }
+    let reach = d("sshconnect.c:ssh_connect_direct()", "Connecting to web.example [203.0.113.7] port 22.")
+    check(at([d("new.c:thing()", "Something new")]) == .unknown && at(["Something new\n"]) == .unknown && at([]) == .unknown, "nothing known")
+    check(at([reach, d("sshconnect2.c:userauth_pubkey()", "Something new")]) == .unknown, "signing in, not reaching")
+    check(at([reach, d("kex.c:kex_send_kexinit()", "Something new")]) == .unknown && at([reach, d("ssh.c:ssh_session2_open()", "x")]) == .unknown, "nor here")
+    check(at([d("sshconnect.c:ssh_proxy_connect()", "Executing proxy command: exec nc x 22")]) == .reach, "by way of another")
+    check(at([d("mux.c:mux_client_request_session()", "master session id: 2")]) == .shell, "over a connection that is there")
+    check(at(["debug1: Connecting to web.example [203.0.113.7] port 22.\n"]) == .unknown, "only what was asked for is read")
+
+    // The person's own LogLevel: what it lets through is on the screen as ever.
+    r = TermTraceReader()
+    check(r.read(Array("debug1: Reading configuration data\r\n".utf8)) == ["debug1: Reading configuration data"], "their own details")
+    check(r.read(Array(reach.utf8)) == ["debug1: Connecting to web.example [203.0.113.7] port 22."] && r.read(Array(d("kex.c:x()", "deep", 2).utf8)).isEmpty, "as deep as they asked")
+    r = TermTraceReader(); let long = r.read([UInt8](repeating: 65, count: 100_000)); check(long.count == 12 && r.rest().count == 1, "a line without an end is not kept: \(long.count)")
+    r = TermTraceReader(); for i in 0..<2000 { _ = r.read(Array(d("ssh.c:x()", "\(i)").utf8)) }; check(r.log.count == TermTraceReader.mostLog && r.log.last == "1999", "the details have an end")
+    r.forget(); check(r.log.isEmpty && r.said.isEmpty, "and go")
+    _ = r.read([0xFF, 0xFE, 0x0A, 0x64, 0x65, 0x62, 0x75, 0x67, 0x31, 0x3A, 0x20, 0x0A]); check(true, "odd bytes")
+
+    // Why not, in plain words.
+    func why(_ s: String..., through: Bool = false, changed: Bool = false) -> TermFault { TermFault(s, through: through, changed: changed) }
+    let host = "ssh: connect to host web.example port 22: "
+    check(why("ssh: Could not resolve hostname web.example: nodename nor servname provided, or not known") == .address, "address")
+    check(why(host + "Operation timed out") == .silent && why(host + "Connection refused") == .refused && why(host + "No route to host") == .noRoute && why(host + "Network is unreachable") == .noRoute, "reaching")
+    check(why("Host key verification failed.") == .keyRefused && why("@@@", "Host key verification failed.", changed: true) == .keyChanged, "keys")
+    check(why("x@web.example: Permission denied (publickey).") == .denied && why("Received disconnect from 203.0.113.7 port 22:2: Too many authentication failures", "Disconnected from 203.0.113.7 port 22") == .tooMany, "signing in")
+    check(why("kex_exchange_identification: read: Connection reset by peer", "Connection reset by 203.0.113.7 port 22") == .closed && why("Connection closed by UNKNOWN port 65535", through: true) == .between, "closed")
+    check(why("/Users/x/.ssh/config: line 3: Bad configuration option: foo", "/Users/x/.ssh/config: terminating, 1 bad configuration options") == .config && why("Something new") == .other && why() == .other, "others")
+
+    // Only letters count as speaking, and not the ones just typed.
+    var e = TermEars(); check(!e.hears(Array("\u{1b}]0;title\u{7}\u{1b}[?2004h\r\n  \u{1b}(B\u{1b}[1;31m".utf8)), "nothing to read yet"); check(e.hears([65]), "a letter")
+    let all = Array("\u{1b}]0;tit\u{1b}\\\u{1b}[31m".utf8); for n in 0...all.count { e = TermEars(); check(!e.hears(all[..<n]) && !e.hears(all[n...]), "cut at \(n)") }
+    var t = TermEcho(); t.typed(Array("ls\r\u{3}".utf8)); check(t.strip(Array("ls".utf8)).isEmpty && Array(t.strip(Array("\r\n^Cok".utf8))) == Array("ok".utf8), "the echo of what was typed")
+    t = TermEcho(); t.typed(Array("ab".utf8)); check(Array(t.strip(Array("password: ".utf8))) == Array("password: ".utf8), "a question is not an echo")
+}
+
 print(failures == 0 ? "OK — \(checks) terminal checks passed" : "\(failures)/\(checks) terminal checks FAILED")
 exit(failures == 0 ? 0 : 1)

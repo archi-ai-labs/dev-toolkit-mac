@@ -1,13 +1,39 @@
 import AppKit
+import Security
 
 // The terminal's window, never put on the screen: who gets what is typed, and what the buttons say. Servers are made up, and in place of
 // ssh is a small program that says back what it was sent. The clipboard is not touched.
 
+/// Settings of this run alone, in memory. The real ones go by the name of the program, so two runs at once (two builds, say) changed each
+/// other's: one turned the naming off, and the other waited for a question that never came.
+final class OwnSettings: UserDefaults {
+    private var kept: [String: Any] = [:]
+    override func object(forKey k: String) -> Any? { kept[k] ?? super.object(forKey: k) }
+    override func string(forKey k: String) -> String? { object(forKey: k) as? String }
+    override func stringArray(forKey k: String) -> [String]? { object(forKey: k) as? [String] }
+    override func bool(forKey k: String) -> Bool { (object(forKey: k) as? NSNumber)?.boolValue ?? false }
+    override func integer(forKey k: String) -> Int { (object(forKey: k) as? NSNumber)?.intValue ?? 0 }
+    override func double(forKey k: String) -> Double { (object(forKey: k) as? NSNumber)?.doubleValue ?? 0 }
+    override func set(_ v: Any?, forKey k: String) { kept[k] = v }
+    override func set(_ v: Bool, forKey k: String) { kept[k] = v }
+    override func set(_ v: Int, forKey k: String) { kept[k] = v }
+    override func set(_ v: Double, forKey k: String) { kept[k] = v }
+    override func removeObject(forKey k: String) { kept[k] = nil }
+    /// From here on `UserDefaults.standard` is this one, for the app's code too.
+    static func use() {
+        let own = OwnSettings(suiteName: "term-window-test-\(getpid())")!   // nothing is ever written under this name
+        let get: @convention(block) (AnyObject) -> UserDefaults = { _ in own }
+        method_setImplementation(class_getClassMethod(UserDefaults.self, #selector(getter: UserDefaults.standard))!, imp_implementationWithBlock(get))
+    }
+}
+
 @MainActor func begin() {
+    OwnSettings.use()
     var ran = 0, failed = 0
     func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) { ran += 1; if !ok { failed += 1; print("FAIL line \(line): \(what())") } }
     func all<T: NSView>(_ v: NSView, _: T.Type) -> [T] { v.subviews.flatMap { ($0 as? T).map { [$0] } ?? [] + all($0, T.self) } }
 
+    check(UserDefaults.standard is OwnSettings, "settings of its own")
     let app = NSApplication.shared; app.setActivationPolicy(.prohibited)
     let home = FileManager.default.temporaryDirectory.appendingPathComponent("term-window-\(UUID().uuidString)")
     try! FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
@@ -15,6 +41,10 @@ import AppKit
     let ssh = home.appendingPathComponent("ssh")
     try! "#!/bin/sh\nstty raw -echo\nprintf ready\nexec cat -v -t -u\n".write(to: ssh, atomically: true, encoding: .utf8)
     try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: ssh.path)
+    // Passwords of servers go to a keychain of this run alone; without one nothing is run.
+    var chain: SecKeychain?
+    guard SecKeychainCreate(home.appendingPathComponent("own.keychain").path, 4, "test", false, nil, &chain) == errSecSuccess, let chain else { print("FAILED: no keychain of its own"); exit(1) }
+    TermSafe.file = chain; TermSafe.service = "local.devtools.test.\(getpid())"; TermPass.isSSH = { _ in true }
     TermWindow.folder = { home }; TermWindow.hosts = { [] }; TermWindow.ssh = ssh.path
     Lang.override = .en
     let store = TermStore(folder: home), servers = ["a", "b", "c"].map { TermServer(id: $0, name: "Server \($0)", address: "203.0.113.10", user: "demo") }
@@ -30,7 +60,8 @@ import AppKit
         for r in c.firstRow..<(c.screenTop + c.rows) where c.read(row: r, into: cells, wraps: &wraps) { for i in 0..<c.cols where cells[i].flags & TermFlag.tail == 0 { if cells[i].ch != 0, let u = Unicode.Scalar(cells[i].ch) { out.unicodeScalars.append(u) } } }
         return out.replacingOccurrences(of: " ", with: "")
     } }
-    func wait(_ ok: () -> Bool) { let end = Date().addingTimeInterval(5); while !ok(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
+    /// Long, for a Mac with much to do: only a check that fails ever waits to the end.
+    func wait(_ ok: () -> Bool) { let end = Date().addingTimeInterval(20); while !ok(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
     /// Has just come to these screens, and to no other.
     var seen: [ObjectIdentifier: String] = [:]
     func came(_ words: String, to list: [TermSession], _ what: String, line: Int = #line) {
@@ -182,12 +213,13 @@ import AppKit
     TermNamingMode.haiku.save()
     var answers: [CheckedContinuation<String?, Never>] = []
     TermNamer.ask = { m, _, q in asked.append(q); check(m == TermNamingMode.saved(), "the one that was picked is asked"); return await withCheckedContinuation { answers.append($0) } }
+    func answer(_ s: String?, line: Int = #line) { check(!answers.isEmpty, "somebody was asked", line: line); if !answers.isEmpty { answers.removeFirst().resume(returning: s) } }
     func rest() { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
     f = form(TermCommand(text: "docker logs -f web", group: "Docker")); rest(); check(asked.isEmpty, "the rules are sure: it is not asked")
     f = form(TermCommand()); for t in ["f", "ffm", "ffmpeg -i a", "ffmpeg -i in.mov out.mp4"] { put(f, "Command", t) }
     wait { !answers.isEmpty }; rest()
     check(asked.count == 1 && asked[0].hasSuffix("ffmpeg -i in.mov out.mp4 =>"), "one question, once the typing rests: \(asked)")
-    answers.removeFirst().resume(returning: "1. Convert video\n2. Video to MP4\n3. MOV into MP4"); wait { stands(f) == "Convert video" }
+    answer("1. Convert video\n2. Video to MP4\n3. MOV into MP4"); wait { stands(f) == "Convert video" }
     check(stands(f) == "Convert video" && chips(f).map(\.name) == ["Video to MP4", "MOV into MP4"], "its names come in: \(stands(f))")
     chips(f)[0].performClick(nil); check(chips(f).map(\.name) == ["Convert video", "MOV into MP4"], "taking one keeps the others"); f.go(); check(kept?.name == "Video to MP4", "and it is kept")
     f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); wait { stands(f) == "Convert video" }; check(asked.count == 1 && stands(f) == "Convert video", "the same is not asked twice")
@@ -197,20 +229,20 @@ import AppKit
     check((line as! TermInput).isActive && asked.count == n && stands(f) == "ffmpeg e.mov", "while it is typed nobody is asked, the rules' name stands: \(stands(f))")
     f.window!.makeFirstResponder(field(f, "Name")); wait { !answers.isEmpty }; check(asked.count == n + 1 && asked.last!.hasSuffix("ffmpeg -i e.mov =>"), "it is asked once the field is left")
     f.window!.makeFirstResponder(line); rest(); f.window!.makeFirstResponder(field(f, "Name")); rest(); check(asked.count == n + 1, "back and away again, the same command: not asked twice")
-    answers.removeFirst().resume(returning: "Convert e"); wait { stands(f) == "Convert e" }; check(stands(f) == "Convert e", "and its answer still comes in")
+    answer("Convert e"); wait { stands(f) == "Convert e" }; check(stands(f) == "Convert e", "and its answer still comes in")
     // A late answer.
     f = form(TermCommand(text: "ffmpeg -i b.mov b.mp4")); wait { !answers.isEmpty }; put(f, "Name", "Mine")
-    answers.removeFirst().resume(returning: "Late"); rest(); check(field(f, "Name").stringValue == "Mine" && chips(f).isEmpty, "late: what was typed stands"); f.go(); check(kept?.name == "Mine", "and is kept")
+    answer("Late"); rest(); check(field(f, "Name").stringValue == "Mine" && chips(f).isEmpty, "late: what was typed stands"); f.go(); check(kept?.name == "Mine", "and is kept")
     f = form(TermCommand(text: "ffmpeg -i c.mov c.mp4")); wait { !answers.isEmpty }; put(f, "Command", "docker ps")
-    answers.removeFirst().resume(returning: "Old one"); rest(); check(stands(f) != "Old one", "late for another command: not used")
+    answer("Old one"); rest(); check(stands(f) != "Old one", "late for another command: not used")
     // Broken, or none.
-    f = form(TermCommand(text: "cd /srv/shop && ffmpeg -i d.mov d.mp4")); wait { !answers.isEmpty }; let own = stands(f); answers.removeFirst().resume(returning: nil); rest(); check(stands(f) == own, "no answer: as it was")
+    f = form(TermCommand(text: "cd /srv/shop && ffmpeg -i d.mov d.mp4")); wait { !answers.isEmpty }; let own = stands(f); answer(nil); rest(); check(stands(f) == own, "no answer: as it was")
     // Never asked: a secret, a server.
     let before = asked.count
     for t in ["export API_TOKEN=abcd1234abcd1234abcd", "rsync x deploy@203.0.113.10:/srv"] { f = form(TermCommand(text: t)); rest() }
     let sv = hold(TermServerForm(paper, TermServer(address: "api.shop.example", user: "deploy"), new: true, others: servers) { _ in nil }); rest()
     check(stands(sv) == "API shop" && asked.count == before && answers.isEmpty, "a secret and a server are never told: \(stands(sv))")
-    TermNamingMode.local.save(); f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); wait { !answers.isEmpty }; check(asked.count == before + 1, "the other one is asked anew"); answers.removeFirst().resume(returning: nil); rest()
+    TermNamingMode.local.save(); f = form(TermCommand(text: "ffmpeg -i in.mov out.mp4")); wait { !answers.isEmpty }; check(asked.count == before + 1, "the other one is asked anew"); answer(nil); rest()
     check(stands(f) == "ffmpeg in.mov", "no small model: the rules' name stays")
     TermNamingMode.off.save(); f = form(TermCommand(text: "docker logs -f web", group: "Docker")); check(stands(f).hasPrefix("e.g.") && chips(f).isEmpty, "off is off"); f.go(); check(kept?.name == "", "and saves none")
     do {
@@ -470,6 +502,91 @@ import AppKit
     w.strip.onName(0); quitKey(); check(ear.heard == 0 && ask() != nil && w.tabs.count == open0, "and while a name is typed"); ask()!.safe.performClick(nil); settle()
     last.close(); wait { last.busyWith == nil }; w.start.onAddCommand(); settle(); quitKey(); check(ear.heard == 0 && w.tabs.isEmpty, "nothing to lose, an empty form: the window shuts, the app does not hear of it")
     app.mainMenu = had0
+
+    // While a server has not answered, its screen says so; the question it asks is never covered.
+    TermWindow.ssh = CommandLine.arguments[1]
+    let far = ["quick-fine", "quick-slow-reach", "quick-fail-refused"].map { TermSession.Kind.saved(TermServer(id: $0, name: $0, address: $0 + ".example")) }
+    let c = TermWindow(); c.newPage(); c.open(far); c.contentView!.layoutSubtreeIfNeeded()
+    let ps = c.stage.panes
+    func labels(_ v: NSView) -> [String] { all(v, NSTextField.self).filter { !$0.isHidden && !$0.stringValue.isEmpty }.map(\.stringValue) }
+    func buttons(_ v: NSView) -> [FormButton] { all(v, FormButton.self).filter { !$0.isHidden && !$0.frame.isEmpty } }
+    check(ps.count == 3 && ps.allSatisfy { !$0.wait.isHidden } && c.strip.busyTabs == [true], "all three say so from the first moment")
+    wait { ps[0].wait.isHidden && ps[1].session.connect?.step == .reach && ps[2].session.ended != nil }; c.contentView!.layoutSubtreeIfNeeded()
+    check(ps[0].wait.isHidden && ps[0].session.connect == nil && !ps[1].wait.isHidden && !ps[2].wait.isHidden, "a slow one holds up nobody")
+    check(labels(ps[1].wait).contains("Reaching the server") && Set(buttons(ps[1].wait).map(\.title)).isSubset(of: ["Show details", "Cancel"]) && buttons(ps[1].wait).contains { $0.title == "Cancel" }, "the step: \(labels(ps[1].wait))")
+    ps[1].wait.clock = { ProcessInfo.processInfo.systemUptime + 9 }; c.refresh(); ps[1].layoutSubtreeIfNeeded(); ps[1].wait.layoutSubtreeIfNeeded()
+    check(labels(ps[1].wait).contains { $0.contains("VPN") } && Set(buttons(ps[1].wait).map(\.title)).isSuperset(of: ["Cancel", "Try again"]), "slow: \(labels(ps[1].wait)) \(buttons(ps[1].wait).map(\.title))")
+    check(labels(ps[2].wait).contains("The server refused this port.") && labels(ps[2].wait).contains { $0.hasPrefix("ssh: connect to host") } && Set(buttons(ps[2].wait).map(\.title)).isSuperset(of: ["Try again", "Edit server"]), "why not: \(labels(ps[2].wait))")
+    check(c.strip.busyTabs == [true] && c.start.connecting == ["saved:quick-slow-reach"], "the tab and the card: \(c.start.connecting)")
+    buttons(ps[1].wait).first { $0.title == "Cancel" }!.performClick(nil); wait { ps[1].session.ended != nil }; ps[1].wait.layoutSubtreeIfNeeded()
+    check(labels(ps[1].wait).contains("Connecting was cancelled.") && c.strip.busyTabs == [false] && c.start.connecting.isEmpty, "cancelled")
+    buttons(ps[1].wait).first { $0.title == "Try again" }!.performClick(nil); wait { ps[1].session.connect?.step == .reach }; check(ps[1].session.isConnecting && c.strip.busyTabs == [true], "and again")
+    for n in [NSSize(width: 60, height: 40), NSSize(width: 150, height: 90), NSSize(width: 300, height: 250), NSSize(width: 2000, height: 1200)] {
+        let v = TermWaitView(c.look); v.frame = NSRect(origin: .zero, size: n)
+        for end in [nil, .stopped, .failed(.keyChanged)] as [TermConnect.End?] {
+            v.clock = { 1000 }; v.show(far[0], TermConnect(began: 900, step: .sign, end: end, line: String(repeating: "word ", count: 80), log: ["a"]), many: false); v.needsLayout = true; v.layoutSubtreeIfNeeded()
+            let seen = v.subviews.filter { !$0.isHidden && !$0.frame.isEmpty && !($0 is NSProgressIndicator) && !($0 is NSImageView) }
+            check(seen.contains { $0 is NSTextField }, "something is said at \(n)")
+            if n.width >= 150 { check(seen.allSatisfy { v.bounds.insetBy(dx: -4, dy: 0).contains($0.frame) }, "within \(n): \(seen.map(\.frame))") }
+            for (i, a) in seen.enumerated() { for b in seen[(i + 1)...] where a.frame.insetBy(dx: 1, dy: 1).intersects(b.frame.insetBy(dx: 1, dy: 1)) { check(false, "nothing over another at \(n): \(a.frame) \(b.frame)") } }
+        }
+    }
+    let quiz = TermSession.Kind.saved(TermServer(id: "q", name: "q", address: "quick-ask-password.example")); c.newTab(quiz)
+    let q = c.stage.panes[0]; wait { q.session.connect?.spoke == true }
+    check(q.wait.isHidden && q.session.isConnecting && c.strip.busyTabs == [true, true] && text(q.session).contains("password:"), "a question is not covered, and the tab still turns")
+    q.session.send("x\r"); q.session.send("x\r"); q.session.send("x\r"); wait { q.session.ended != nil }
+    check(q.wait.isHidden && labels(q).contains("The server did not take the key or the password.") , "why, below what was said: \(labels(q))")
+    c.tabs.flatMap(\.panes).forEach { $0.close() }
+
+    // The password of a server. In its form:
+    do {
+        var did: [TermPassChange] = []
+        let shop = TermServer(id: "pw", name: "Shop", address: "quick-ask-password.example", user: "deploy")
+        func form(holds: Bool, refused: Bool = false) -> TermServerForm { let f = TermServerForm(paper, shop, new: false, others: [], holds: holds, refused: refused) { _ in nil }; f.onPass = { did.append($1); return nil }; _ = hold(f); f.layoutSubtreeIfNeeded(); return f }
+        func said(_ f: NSView) -> String { labels(f).joined(separator: "|") }
+        func link(_ f: NSView, _ t: String) -> FormButton? { all(f, FormButton.self).first { $0.title == t && !$0.isHiddenOrHasHiddenAncestor } }
+        var f = form(holds: false)
+        check(box(f, "Password").isHiddenText && link(f, "Use a key") != nil && f.change == .none && said(f).contains("Keychain"), "empty: hidden, may stay so: \(said(f))")
+        put(f, "Password", "s3cret one"); check(f.change == .set("s3cret one") && box(f, "Password").eye?.isHidden == false, "typed")
+        box(f, "Password").eye!.performClick(nil); check(!box(f, "Password").isHiddenText && field(f, "Password").stringValue == "s3cret one", "shown when asked for, and still there"); check(box(f, "Password").input.isActive, "with the keyboard in it")
+        box(f, "Password").eye!.performClick(nil); check(box(f, "Password").isHiddenText && field(f, "Password").stringValue == "s3cret one", "and hidden again")
+        f.go(); check(did == [.set("s3cret one")], "saved: \(did)")
+        f = form(holds: false); put(f, "Password", "a\u{7}b"); check(f.save.dimmed && box(f, "Password").wrong, "one that no terminal takes"); f.go(); check(did.count == 1, "is not saved")
+        f = form(holds: true); check(f.change == .none && field(f, "Password").stringValue.isEmpty && link(f, "Forget") != nil, "one is kept: it is not shown, nor in the field")
+        link(f, "Forget")!.performClick(nil); check(f.change == .forget && link(f, "Keep") != nil, "forget"); link(f, "Keep")!.performClick(nil); check(f.change == .none, "or not")
+        put(f, "Address", "other.example"); check(f.change == .forget && said(f).contains("forgets the old password"), "another place: the old one goes, and it says so: \(said(f))")
+        put(f, "Address", shop.address); check(f.change == .none, "back again: it stays"); put(f, "User", "root"); check(f.change == .forget, "another user too")
+        f = form(holds: true, refused: true); check(box(f, "Password").wrong && said(f).contains("did not take it"), "the server did not take it")
+
+        // Offered once it has worked, beside the terminal.
+        try! store.put(shop); let c = TermWindow(); c.newPage(); c.contentView!.layoutSubtreeIfNeeded()
+        let kind = TermSession.Kind.saved(shop), id = kind.id
+        func side() -> TermAsk? { all(c.contentView!, TermAsk.self).first }
+        func enter() -> TermSession { c.newTab(kind); let s = c.current!; wait { s.connect?.spoke == true }; s.send("demo\r"); wait { s.connect == nil }; return s }
+        var s = enter(); wait { side() != nil }
+        check(side()?.question.title == "Remember the password of “Shop”?" && side()?.question.words.contains("demo") == false && !TermSafe.has(id), "offered, not yet kept: \(side()?.question.title ?? "nothing")")
+        check(!(c.firstResponder is FormButton), "the keyboard stays where it was: \(String(describing: c.firstResponder))")
+        side()?.buttons.last?.performClick(nil); settle(); check(side() == nil && !TermSafe.has(id), "No"); s.close(); s = enter(); RunLoop.main.run(until: Date().addingTimeInterval(1)); check(side() == nil, "is not asked again"); s.close()
+        UserDefaults.standard.removeObject(forKey: "terminalPasswordNo"); s = enter(); wait { side() != nil }; side()?.buttons.first?.performClick(nil); settle()
+        check(TermSafe.has(id) && side() == nil, "Remember"); s.close()
+        c.newTab(kind); s = c.current!; wait { s.connect == nil }; check(s.connect == nil && s.ended == nil, "and next time it is filled in"); RunLoop.main.run(until: Date().addingTimeInterval(0.7)); check(side() == nil, "with nothing to ask"); s.close()
+        // One that the server does not take any more.
+        _ = TermSafe.keep(id, Array("old one".utf8), place: TermPassKey(kind)!.place)
+        c.newTab(kind); s = c.current!; wait { s.connect?.spoke == true && TermSafe.isRefused(id) }; wait { c.root.notice.says.contains("did not take") }
+        check(c.root.notice.says.contains("did not take the saved password"), "said: \(c.root.notice.says)"); s.send("demo\r"); wait { side() != nil }
+        check(side()?.question.title == "Replace the saved password of “Shop”?", "the one that worked is offered in its place"); side()?.buttons.first?.performClick(nil); settle(); check(!TermSafe.isRefused(id), "replaced"); s.close()
+        // A key that the server does not take.
+        let file = home.appendingPathComponent("id_made_up"); try! Data("made up".utf8).write(to: file)
+        var keyed = TermServer(id: "ky", name: "Keyed", address: "quick-key-refused.example", user: "deploy"); keyed.key = file.path; try! store.put(keyed)
+        c.newTab(.saved(keyed)); s = c.current!; wait { c.root.notice.says.contains("id_made_up") }
+        check(c.root.notice.says == "“Keyed” did not take id_made_up for the user deploy, so it asks for a password." && all(c.root.notice, FormButton.self).contains { $0.title == "Edit the server" && !$0.isHidden }, "why a password is asked for although a key was chosen: \(c.root.notice.says)"); s.close()
+        // Removed with its server, and back with it.
+        c.newPage(); settle(); c.start.onRemoveServer(shop); settle(); check(!TermSafe.has(id) && c.root.notice.says.contains("and its password"), "both are gone: \(c.root.notice.says)")
+        c.root.notice.undo(); settle(); check(TermSafe.has(id) && store.servers.contains { $0.id == shop.id }, "both are back")
+        for f in FileManager.default.enumerator(at: home, includingPropertiesForKeys: nil)! { if let u = f as? URL, let d = try? Data(contentsOf: u) { for word in ["s3cret one", "old one"] { check(d.range(of: Data(word.utf8)) == nil, "\(word) is not in \(u.lastPathComponent)") } } }
+        c.tabs.flatMap(\.panes).forEach { $0.close() }
+    }
+    SecKeychainDelete(chain)
 
     w.tabs.flatMap(\.panes).forEach { $0.close() }
     TermWindow.hangUp()

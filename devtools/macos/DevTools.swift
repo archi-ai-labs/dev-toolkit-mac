@@ -551,6 +551,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         PopupRoom.shared.start()
         FormSheet.theme = { AppSettings.load().theme }
         TermWindow.theme = { AppSettings.load().theme }
+        // After an update the keychain does not let this build read what the last one kept: one Touch ID opens the sealed copies.
+        TermSafe.second = .init(seal: { SealedKeys.seal("terminal|" + $0, $1, stamp: $2) }, open: { id, stamp in
+            if case .value(let v) = SealedKeys.open("terminal|" + id, stamp: stamp, for: L("use the server passwords you saved", "dùng mật khẩu server bạn đã lưu")) { v } else { nil }
+        }, forget: { SealedKeys.forget("terminal|" + $0) })
         TermNamer.look = { m in
             guard let who = BuddyAsk.Light(rawValue: m.rawValue) else { return TermNamingModel() }
             let l = await BuddyAsk.light(who); return TermNamingModel(usable: l.usable, name: l.name)

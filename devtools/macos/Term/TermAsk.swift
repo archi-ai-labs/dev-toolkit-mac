@@ -29,6 +29,10 @@ struct TermQuestion {
     var head: String, title: String, words: String
     /// Without Cancel, which is always there. One that is safe is the first and has the keyboard; otherwise Cancel has it.
     var acts: [Act]
+    /// In place of Cancel, where no is an answer too.
+    var no: Act?
+    /// It does not take the keyboard: who is typing goes on typing.
+    var isCalm = false
     /// What it is about is still there.
     var stands: () -> Bool = { true }
 }
@@ -46,8 +50,8 @@ final class TermAsk: TermGuest {
         for t in [says, words] { t.isSelectable = false; addSubview(t) }
         let own = q.acts.contains(where: \.safe)
         buttons = q.acts.map { a in FormButton(a.name, a.safe ? .primary : .plain, look) { [weak self] in self?.onEnd(a.run) } }
-        let no = FormButton(L("Cancel", "Huỷ"), own ? .plain : .primary, look) { [weak self] in self?.onEnd(nil) }
-        no.hint("", keys: "esc", look)
+        let no = FormButton(q.no?.name ?? L("Cancel", "Huỷ"), own ? .plain : .primary, look) { [weak self] in self?.onEnd(q.no?.run) }
+        if q.no == nil { no.hint("", keys: "esc", look) }
         buttons.append(no)
         safe = own ? buttons[q.acts.firstIndex(where: \.safe)!] : no
         buttons.forEach(addSubview)
@@ -56,8 +60,8 @@ final class TermAsk: TermGuest {
     required init?(coder: NSCoder) { nil }
     override var stops: [NSView] { buttons }
     override func focusFirst() {
-        window?.makeFirstResponder(safe)
-        NSAccessibility.post(element: window ?? self, notification: .announcementRequested, userInfo: [.announcement: question.title + " " + question.words, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        if !question.isCalm { window?.makeFirstResponder(safe) }
+        NSAccessibility.post(element: window ?? self, notification: .announcementRequested, userInfo: [.announcement: question.title + " " + question.words, .priority: (question.isCalm ? NSAccessibilityPriorityLevel.medium : .high).rawValue])
     }
     override func layout() {
         super.layout()
