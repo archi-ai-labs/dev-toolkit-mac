@@ -303,6 +303,27 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     was = nil; clip.copiedTwice(since: now()); await wait(0.15); copy("The app in front is slow to copy this one.", times: 1); check(await comes() != nil && says().first?.hasPrefix("The app in front") == true, "written only after the second press: it still shows")
     _ = close(); await wait(0.3)
 
+    // From the keys to the card, on a Mac that gives no permission: macOS tells how many keys went down only every half second.
+    var downs = [Double](), under = false
+    CopyKeys.made = {
+        let t = (ProcessInfo.processInfo.systemUptime * 2).rounded(.down) / 2
+        return .init(command: under, downs: UInt32(1_000 + downs.count { $0 <= t }), board: NSPasteboard.general.changeCount)
+    }
+    @MainActor func hit(_ s: String?) async { downs.append(now()); await wait(0.05); if let s { copy(s, times: 1) } }
+    await wait(5.3)   // it looks for the permission every five seconds
+    for i in 0..<4 {   // at another moment of the half second each time
+        await wait(0.13 * Double(i)); under = true; await wait(0.1)
+        let s = "Pressed twice without a permission, number \(i)."
+        await hit(s); await wait(0.14); await hit(s); under = false
+        check(await comes() != nil && says().first == s, "without a permission: ⌘C C shows the card (\(i + 1))"); _ = close(); await wait(0.7)
+        under = true; await wait(0.1); await hit("Once only, number \(i)."); under = false
+        check(await comes() == nil, "and ⌘C once shows none (\(i + 1))")
+        under = true; await wait(0.1); await hit("Held down, number \(i).")
+        await wait(0.45); for _ in 0..<6 { copy("Held down, number \(i).", times: 1); await wait(0.09) }
+        under = false; check(await comes() == nil, "nor does C held down (\(i + 1))")
+    }
+    CopyKeys.made = nil
+
     copy("A second sentence that some other app writes twice for one copy.")
     check(await comes() != nil, "English again: it shows")
     for _ in 0..<60 where words().isEmpty { await wait(0.1) }   // translated
@@ -596,17 +617,19 @@ if args.contains("--offscreen") {
 }
 let delegate = AppDelegate()
 app.delegate = delegate
-/// By hand: while ⌘ is down, what CopyKeys has to go by, into keys.log in the trial's own folder. Numbers only: no key, no text.
+/// By hand: while ⌘ is down and a second more, what CopyKeys has to go by, into keys.log in the trial's own folder. Numbers only: no key, no text.
 @MainActor enum KeyLog {
-    static var last = "", lines = 0, timer: Timer?
+    static var last = "", lines = 0, timer: Timer?, command = -10.0
     static func start() {
         let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("keys.log"), s = CGEventSourceStateID.combinedSessionState
         FileManager.default.createFile(atPath: file.path, contents: Data("accessibility \(AXIsProcessTrusted()), input monitoring \(CGPreflightListenEventAccess())\n".utf8))
         guard let out = try? FileHandle(forWritingTo: file) else { return }
         _ = try? out.seekToEnd()
         let t = Timer(timeInterval: 0.02, repeats: true) { _ in MainActor.assumeIsolated {
-            guard CGEventSource.flagsState(s).contains(.maskCommand), lines < 5_000 else { return }
-            let now = "down \(CGEventSource.counterForEventType(s, eventType: .keyDown)) up \(CGEventSource.counterForEventType(s, eventType: .keyUp)) clipboard \(NSPasteboard.general.changeCount) active \(NSApp.isActive) key window \(NSApp.keyWindow != nil)"
+            let up = ProcessInfo.processInfo.systemUptime, held = CGEventSource.flagsState(s).contains(.maskCommand)
+            if held { command = up }
+            guard up - command < 1, lines < 5_000 else { return }
+            let now = "⌘ \(held) down \(CGEventSource.counterForEventType(s, eventType: .keyDown)) up \(CGEventSource.counterForEventType(s, eventType: .keyUp)) clipboard \(NSPasteboard.general.changeCount) active \(NSApp.isActive) key window \(NSApp.keyWindow != nil)"
             guard now != last else { return }
             last = now; lines += 1
             out.write(Data((String(format: "%.2f ", ProcessInfo.processInfo.systemUptime) + now + "\n").utf8))

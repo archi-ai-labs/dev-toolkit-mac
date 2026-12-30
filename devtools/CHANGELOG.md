@@ -21,8 +21,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - **`⌘C C` shows its card without a permission, as promised.** macOS hides from an app without Accessibility or Input Monitoring that C is
-  down, so in 1.37.0 the card came only for people who had allowed Dev Buddy one of them. Without it, the two presses are now told from how
-  many keys went down and whether the clipboard changed after each.
+  down, so in 1.37.0 the card came only for people who had allowed Dev Buddy one of them. Without it, the two presses are now told from
+  the clipboard changing twice while ⌘ is down, and from how many keys went down. macOS gives that number every half second, so the card may come
+  up to half a second later than with the permission.
 
 ## [1.37.0] — 2026-12-30
 

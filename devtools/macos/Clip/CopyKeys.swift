@@ -23,49 +23,53 @@ struct CopyDouble {
 }
 
 /// The same where macOS does not say whether C is down: it says so only to an app with Accessibility or Input Monitoring, and to
-/// any other that the key is up. Everybody is told the modifier keys, how many keys went down and up, and the clipboard's count. So a
-/// key with ⌘ was C when the clipboard changed after it, and both presses have to show that. Pure; tested in Tests/Copy.
+/// any other that the key is up. Everybody is told the modifier keys, the clipboard's count and how many keys went down. That last
+/// number is exact, and a key held down counts once, but macOS brings it up to date only every half second. So the clipboard comes
+/// first: it changed twice under ⌘, too far apart for one copy written twice. Then the number has to say that there were two
+/// keys, half a second later at most. Pure; tested in Tests/Copy, also on numbers written down from real presses.
 struct CopyDoubleCount {
     struct Look: Equatable {
         /// ⌘ and no other modifier key.
         var command: Bool
-        /// Keys that went down and up since the Mac started, and how often the clipboard changed.
-        var downs: UInt32, ups: UInt32, board: Int
+        /// Keys that went down since the Mac started, and how often the clipboard changed.
+        var downs: UInt32, board: Int
     }
-    /// An app may take this long to write what the second press copies.
-    static let writes = 1.0
-    private struct Press { var at: Double, ups: UInt32, board: Int }
-    /// `sure`: a key went up since the first press. macOS may leave that out while ⌘ is down, and then a key held down looks the same
-    /// until it counts once more, `quiet` later at most.
-    private struct Second { var since: Double, press: Press, sure: Bool }
-    private var last: Look?, first: Press?, second: Second?, held: Press?
-    /// Longer than a key held down waits before it counts again.
-    var quiet = 0.14
+    /// Changes closer than this are one copy, written in several steps.
+    static let steps = 0.06
+    /// From the key to the change of the clipboard, ⌘ perhaps up by then.
+    static let writes = 0.25
+    /// How late the number of keys may be, and a little more.
+    static let late = 0.56
+    private var last: Look?, command = -10.0, changed = -10.0
+    /// The number of keys and since when, back to `writes` ago.
+    private var keys: [(at: Double, downs: UInt32)] = []
+    private var first: (at: Double, downs: UInt32)?, second: (at: Double, since: Double, downs: UInt32)?
 
-    /// The time of the first press, once the second one has changed the clipboard too.
+    /// The time of the first copy, once it is certain that there was a second press.
     mutating func feed(_ n: Look, at now: Double) -> Double? {
         defer { last = n }
-        guard let was = last else { return nil }
-        if n.downs != was.downs { pressed(n, was, now) }
+        if n.command { command = now }
+        guard let was = last else { keys = [(now, n.downs)]; return nil }
+        if n.downs != was.downs { keys.append((now, n.downs)) }
+        while keys.count > 1, keys[1].at <= now - Self.writes { keys.removeFirst() }
+        if n.board != was.board {
+            let step = now - changed < Self.steps
+            changed = now
+            if !step, second == nil {
+                if now - command > Self.writes { first = nil }   // no ⌘: a menu or a program
+                else if let f = first, now - f.at <= CopyDouble.window { first = nil; second = (now, f.at, f.downs) }
+                else { first = (now, keys[0].downs) }
+            }
+        }
         guard let s = second else { return nil }
-        if n.board != s.press.board, s.sure || n.ups != s.press.ups || now - s.press.at > quiet { second = nil; return s.since }
-        if now - s.press.at > Self.writes { second = nil }
+        if n.downs &- s.downs >= 2 { second = nil; return s.since }
+        // One key only: held down, or the app wrote again.
+        if now - s.at > Self.late { second = nil }
         return nil
     }
-    private mutating func pressed(_ n: Look, _ was: Look, _ now: Double) {
-        let press = Press(at: now, ups: n.ups, board: was.board)
-        if let h = held, h.ups == n.ups, now - h.at <= quiet { held = press; return }
-        held = nil
-        if let s = second, !s.sure, s.press.ups == n.ups, now - s.press.at <= quiet { second = nil; first = nil; held = press; return }
-        second = nil
-        guard n.command else { first = nil; return }
-        // A first press that changed nothing was another key: ⌘A, then ⌘C.
-        if let f = first, now - f.at <= CopyDouble.window, was.board != f.board {
-            first = nil; second = Second(since: f.at, press: press, sure: n.ups != f.ups)
-        } else { first = press }
-    }
-    mutating func forget() { last = nil; first = nil; second = nil; held = nil }
-    func isOpen(at now: Double) -> Bool { second != nil || first.map { now - $0.at <= CopyDouble.window } ?? false }
+    /// What was pressed so far does not count.
+    mutating func forget() { self = Self() }
+    func isOpen(at now: Double) -> Bool { second != nil || now - command <= Self.writes || first.map { now - $0.at <= CopyDouble.window } ?? false }
 }
 
 /// Tells of ⌘C pressed twice, without a permission and without coming between the keys and the app in front. Where macOS lets this app
@@ -75,6 +79,8 @@ struct CopyDoubleCount {
     var onDouble: (Double) -> Void = { _ in }
     /// While Dev Buddy presses ⌘C itself.
     var isDeaf = false { didSet { double.forget(); count.forget() } }
+    /// Tests put made-up numbers here; the app then goes by them alone.
+    static var made: (() -> CopyDoubleCount.Look)?
     private var double = CopyDouble(), count = CopyDoubleCount(), mayAsk = false, asked = -10.0, timer: Timer?, fast = false
     private var key = CopyKeys.keyOfC(), layout: NSObjectProtocol?
 
@@ -108,14 +114,12 @@ struct CopyDoubleCount {
         let mods = CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl]), command = mods == .maskCommand
         if now - asked > 5 {   // the permission may be given or taken away meanwhile; asking shows nothing
             asked = now
-            let may = AXIsProcessTrusted() || CGPreflightListenEventAccess()
+            let may = Self.made == nil && (AXIsProcessTrusted() || CGPreflightListenEventAccess())
             if may != mayAsk { mayAsk = may; double = CopyDouble(); count.forget() }
-            count.quiet = min(NSEvent.keyRepeatInterval, 0.4) + 0.05
         }
         let first = mayAsk ? double.feed(c: command && CGEventSource.keyState(.combinedSessionState, key: key), at: now)
-            : count.feed(.init(command: command, downs: CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown),
-                               ups: CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyUp), board: NSPasteboard.general.changeCount), at: now)
-        let busy = command || (mayAsk ? double.isOpen(at: now) : count.isOpen(at: now))
+            : count.feed(Self.made?() ?? .init(command: command, downs: CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown), board: NSPasteboard.general.changeCount), at: now)
+        let busy = command || Self.made != nil || (mayAsk ? double.isOpen(at: now) : count.isOpen(at: now))
         if busy != fast { look(fast: busy) }
         if let first, !isDeaf { onDouble(first) }
     }
