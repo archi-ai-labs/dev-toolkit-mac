@@ -481,7 +481,7 @@ import AppKit
     check(ps.count == 3 && ps.allSatisfy { !$0.wait.isHidden } && c.strip.busyTabs == [true], "all three say so from the first moment")
     wait { ps[0].wait.isHidden && ps[1].session.connect?.step == .reach && ps[2].session.ended != nil }; c.contentView!.layoutSubtreeIfNeeded()
     check(ps[0].wait.isHidden && ps[0].session.connect == nil && !ps[1].wait.isHidden && !ps[2].wait.isHidden, "a slow one holds up nobody")
-    check(labels(ps[1].wait).contains("Reaching the server") && buttons(ps[1].wait).allSatisfy { $0.title == "Show details" }, "the step: \(labels(ps[1].wait))")
+    check(labels(ps[1].wait).contains("Reaching the server") && Set(buttons(ps[1].wait).map(\.title)).isSubset(of: ["Show details", "Cancel"]) && buttons(ps[1].wait).contains { $0.title == "Cancel" }, "the step: \(labels(ps[1].wait))")
     ps[1].wait.clock = { ProcessInfo.processInfo.systemUptime + 9 }; c.refresh(); ps[1].layoutSubtreeIfNeeded(); ps[1].wait.layoutSubtreeIfNeeded()
     check(labels(ps[1].wait).contains { $0.contains("VPN") } && Set(buttons(ps[1].wait).map(\.title)).isSuperset(of: ["Cancel", "Try again"]), "slow: \(labels(ps[1].wait)) \(buttons(ps[1].wait).map(\.title))")
     check(labels(ps[2].wait).contains("The server refused this port.") && labels(ps[2].wait).contains { $0.hasPrefix("ssh: connect to host") } && Set(buttons(ps[2].wait).map(\.title)).isSuperset(of: ["Try again", "Edit server"]), "why not: \(labels(ps[2].wait))")
