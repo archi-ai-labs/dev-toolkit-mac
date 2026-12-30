@@ -79,6 +79,8 @@ final class TermPty {
     var onEnd: (Int32) -> Void = { _ in }
 
     static let mostWaiting = 16 << 20
+    /// 0: not to be collected yet. A test answers late.
+    static var ask: (pid_t, UnsafeMutablePointer<Int32>) -> pid_t = { waitpid($0, $1, WNOHANG) }
     private static let chunk = 64 * 1024
 
     init?(_ launch: TermLaunch, cols: Int, rows: Int, queue: DispatchQueue) {
@@ -138,19 +140,26 @@ final class TermPty {
         }
         reader = r
         let e = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: queue)
-        e.setEventHandler { [self] in   // the source holds this until the program has been collected
-            var status: Int32 = 0
-            guard waitpid(pid, &status, WNOHANG) == pid else { return }
-            exit?.cancel(); exit = nil
-            if reader != nil {
-                let last = UnsafeMutablePointer<UInt8>.allocate(capacity: Self.chunk)
-                drain(last, most: 4096)
-                last.deallocate()
-            }
-            finish(status & 0x7F == 0 ? status >> 8 & 0xFF : 128 + (status & 0x7F))
-        }
+        e.setEventHandler { [self] in collect() }   // the source holds this until the program has been collected
         exit = e
         r.resume(); e.resume()
+    }
+
+    /// macOS tells of the end once, and now and then a moment before the program can be collected. Then it is asked again, or the tab
+    /// would never know.
+    private func collect() {
+        guard exit != nil else { return }
+        var status: Int32 = 0
+        let got = Self.ask(pid, &status)
+        if got == 0 { return queue.asyncAfter(deadline: .now() + 0.01) { [self] in collect() } }
+        guard got == pid else { return }
+        exit?.cancel(); exit = nil
+        if reader != nil {
+            let last = UnsafeMutablePointer<UInt8>.allocate(capacity: Self.chunk)
+            drain(last, most: 4096)
+            last.deallocate()
+        }
+        finish(status & 0x7F == 0 ? status >> 8 & 0xFF : 128 + (status & 0x7F))
     }
 
     private func drain(_ buffer: UnsafeMutablePointer<UInt8>, most: Int) {

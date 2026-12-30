@@ -27,6 +27,13 @@ var s = run("tty; stty size; test -t 0 && test -t 1 && test -t 2 && echo three; 
 check(until { s.ended != nil } && s.ended == 7, "exit code: \(String(describing: s.ended))")
 check(s.all.contains("/dev/ttys") && s.all.contains("33 91") && s.all.contains("three"), "a terminal of its own size: \(s.all)")
 
+// The end is told before the program can be collected, as macOS does about once in a thousand: it is asked again.
+let asking = TermPty.ask; var asked = 0
+TermPty.ask = { asked += 1; return asked < 4 ? 0 : asking($0, $1) }
+s = run("echo last; exit 9")
+check(until { s.ended != nil } && s.ended == 9 && s.all.contains("last") && asked == 4, "an end that comes early is not missed: \(String(describing: s.ended)), asked \(asked)")
+TermPty.ask = asking
+
 // Nothing of the app is handed on.
 s = run("ls /dev/fd | tr '\\n' ' '; env | grep -c SECRET; ps -o tpgid=,pgid= -p $$")
 check(until { s.ended != nil } && !s.all.contains(" 5 ") && s.all.contains(" 0\n"), "no open files, no surroundings: \(s.all)")

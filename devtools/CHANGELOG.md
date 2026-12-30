@@ -19,6 +19,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the server's card and each screen of a group turn a small wheel meanwhile, and the page of files tells the same steps. How ssh connects
   and signs in is unchanged, no time limit was added, and what it tells is kept in memory only.
 
+### Fixed
+
+- **A tab in the terminal always notices that its program is gone.** About once in a thousand times the end was missed: the tab of a server
+  that had refused the connection went on waiting without a word, and a shell that was over looked as if it were still there.
+
 ## [1.37.0] — 2026-12-30
 
 ### Added
