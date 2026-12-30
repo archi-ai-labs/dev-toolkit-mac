@@ -45,6 +45,7 @@ case "${to#quick-}" in
       [ $i -gt 1 ] && e sshconnect2.c userauth_passwd "Permission denied, please try again."
       stty -echo; printf "demo@%s's password: " "$to"; read -r a; stty echo; printf '\r\n'
       [ "$a" = demo ] && { nap 1; welcome; shell; }
+      sleep 0.15   # the server is asked before the next line can be said, however quick it is
     done
     e sshconnect2.c userauth "demo@$to: Permission denied (publickey,password)."; exit 255 ;;
   banner*) sign; printf 'Only for people who work here.\r\n' >&2; nap 1.5; welcome; shell ;;

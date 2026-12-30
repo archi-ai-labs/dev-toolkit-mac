@@ -96,7 +96,7 @@ var meter = TermMeter()
 meter.sample([device]); _ = until(1) { false }; meter.sample([device])
 check(meter.cpu > 40 && meter.cpu < 130, "one busy core: \(meter.cpu)")
 check(meter.programs > 500_000 && meter.programs < 200 << 20, "its programs' memory: \(meter.programs)")
-s.send("\r"); check(until { s.ended != nil }, "ends"); meter.sample([device]); check(meter.programs == 0, "nothing left: \(meter.programs)")
+s.send("\r"); check(until { s.ended != nil }, "ends"); check(until { meter.sample([device]); return meter.programs == 0 }, "nothing left: \(meter.programs)")
 check(TermWork.total > 0, "its own work is counted")
 
 // Full-screen programs that come with macOS: they start, draw, and give the screen back.
