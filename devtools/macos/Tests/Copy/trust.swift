@@ -61,14 +61,14 @@ private func answer(code: UInt8, recursion: Bool = true, authority: UInt8 = 0, _
         Lang.override = lang
         var seen = 0
         for host in ["https://vietcombank-login.xyz/", "https://example.com/", "http://example.com/"] {
-            for filter in [NetFacts.Filter.clean, .blocked, .quiet, .absent] { for hold in [nil, NetFacts.Hold.registry, .registrar, .ended] { for age in [nil, 0, 45, 9_000] as [Double?] { for known in [nil, 100_000] as [Int?] {
+            for filter in [NetFacts.Filter.clean, .blocked, .quiet, .absent, .off] { for hold in [nil, NetFacts.Hold.registry, .registrar, .ended] { for age in [nil, 0, 45, 9_000] as [Double?] { for known in [nil, 100_000] as [Int?] {
                 let f = NetFacts(registry: .said, since: age.map(days), dns: true, hold: hold, filter: filter, popular: known)
                 guard let v = judge(host, f) else { continue }
                 let w = (v.line as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13)]).width
                 seen += 1; check(w <= 376, "\(Int(w)) wide: \(v.line)")
             } } } }
         }
-        for listed in [NetFacts.Listed.clean, .attacks, .proxy, .quiet] { for tor in [true, false] {
+        for listed in [NetFacts.Listed.clean, .attacks, .proxy, .quiet, .off] { for tor in [true, false] {
             guard let v = judge("http://8.8.8.8/", NetFacts(listed: listed, tor: tor)) else { continue }
             check((v.line as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13)]).width <= 376, "too wide: \(v.line)")
         } }

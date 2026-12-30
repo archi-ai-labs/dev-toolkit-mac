@@ -272,13 +272,13 @@ If you created the signing certificate, delete "dev-toolkit-mac local signing" i
 
 ## What the card of a copied link asks
 
-On `⌘C C` on an IP address or a link, Dev Buddy sends the bare address or the main domain, never the whole link, and only while **Look up addresses and links by itself** is on in Settings; otherwise it waits for a press. No account, no key; answers stay in memory.
+On `⌘C C` on an IP address or a link, Dev Buddy sends the bare address or the main domain, never the whole link, and only while **Look up addresses and links by itself** is on in Settings; otherwise it waits for a press. Quad9, and those asked through it, only after you switch on **Check for reported sites with Quad9** there. No account, no key; answers stay in memory.
 
 | Asked | What it gets | For |
 |---|---|---|
 | The DNS this Mac uses | the main domain, or the address | its address, name, DNS and e-mail servers |
 | The public registry (RDAP), found through IANA's list | the main domain, or the address | who, since when, until when, suspended or not |
-| [Quad9](https://quad9.net), encrypted | the main domain | whether it is reported for phishing or malware |
+| [Quad9](https://quad9.net), encrypted, off at first | the main domain | whether it is reported for phishing or malware |
 | [Team Cymru](https://team-cymru.com/ip-asn-mapping), through Quad9 | the address, also the one of the site | who runs the network |
 | [DroneBL](https://dronebl.org) and the [Tor Project](https://www.torproject.org), through Quad9 | the address | attackers, open proxies, Tor exits |
 | The site itself, only when you press **Check the page** | its home page is opened once; it sees your IP address | title, whether it runs, certificate |

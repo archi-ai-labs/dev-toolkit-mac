@@ -9,14 +9,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.38.0] — 2026-12-30
+
 ### Added
 
 - **The card of a copied link or IP address says how far it can be trusted, and why.** One line: Danger (reported for phishing or malware, or
   suspended by the registry), Be careful (a few weeks old, a name that looks like a known one, no encryption, a source of attacks, a Tor exit), or
   No bad signs found, with what speaks for it. It never says safe, and it says what could not be asked. There are more facts too: who runs the
   server, whose DNS and e-mail, the transfer lock, the network, when an address was given out and where to report abuse.
-  **Check the page** opens the site's home page, only on a press: title, speed, where it sends on to, certificate. New places that are asked, under the same switch:
-  Quad9 and, through it, Team Cymru, DroneBL and the Tor Project. The list of well-known sites is in the app (Majestic Million, CC BY 3.0).
+  **Check the page** opens the site's home page, only on a press: title, speed, where it sends on to, certificate. The list of reported sites is Quad9's, which also
+  asks Team Cymru, DroneBL and the Tor Project about an address. It is off until you switch on **Check for reported sites with Quad9** in Settings › Shortcuts;
+  until then the card says that it was not asked. The list of well-known sites is in the app (Majestic Million, CC BY 3.0).
 - **The terminal remembers a server's password.** Type it in the server's form, or sign in once and say Remember on the panel; next time it is
   filled in when that server asks. It is kept in this Mac's Keychain only, sealed for this Mac, and never on a command line, in the environment,
   a file, the history or a log. It is sent once, and only when `ssh` itself says that the server's key is the known one and that it is signing in

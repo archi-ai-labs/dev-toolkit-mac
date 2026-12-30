@@ -279,10 +279,10 @@ struct NetFacts: Equatable, Sendable {
     var runBy: String?, kindOf: NetKind?
     /// When the address was given out, and where to report abuse.
     var given: Date?, abuse: String?
-    /// `absent`: there is no such name. `quiet`: not known, which is never taken for a good sign.
-    enum Filter: Equatable, Sendable { case clean, blocked, absent, quiet }
+    /// `absent`: there is no such name. `quiet`: not known, which is never taken for a good sign. `off`: Quad9 was not asked (NetLookup.quad9).
+    enum Filter: Equatable, Sendable { case clean, blocked, absent, quiet, off }
     var filter = Filter.quiet
-    enum Listed: Equatable, Sendable { case clean, attacks, proxy, quiet }
+    enum Listed: Equatable, Sendable { case clean, attacks, proxy, quiet, off }
     var listed = Listed.quiet
     var tor: Bool?
     /// Among so many best-known sites (PopularSites).
@@ -313,6 +313,7 @@ struct NetCard: Equatable {
         let rows = all.compactMap { $0 }
         return NetCard(rows: Array(rows.prefix(shownFirst)), more: Array(rows.dropFirst(shownFirst)), again: again)
     }
+    static var off: String { L("Quad9 is off in Settings", "Quad9 đang tắt trong Cài đặt") }
     private static var silent: String { L("No answer just now", "Chưa trả lời") }
 
     private static func address(_ a: IPAddress, _ link: Bool, _ f: NetFacts?, _ waiting: Bool) -> NetCard {
@@ -326,7 +327,7 @@ struct NetCard: Equatable {
         case .quiet: silent
         }
         let given = f?.given.map(date)
-        return made([said(L("Registered to", "Đăng ký cho"), f?.owner, none), said(L("Network by", "Nhà mạng"), f?.runBy, f == nil ? later : f?.listed == .quiet ? silent : L("Not on the Internet now", "Hiện không ai dùng")),
+        return made([said(L("Registered to", "Đăng ký cho"), f?.owner, none), said(L("Network by", "Nhà mạng"), f?.runBy, f == nil ? later : f?.listed == .quiet ? silent : f?.listed == .off ? off : L("Not on the Internet now", "Hiện không ai dùng")),
                      said(L("Registered in", "Nước đăng ký"), f?.country, none),
                      said(L("Kind of network", "Loại mạng"), f?.kindOf?.word), said(L("Name", "Tên máy"), f?.name), said(L("Given out", "Cấp từ"), given), said(L("Report abuse", "Báo lạm dụng"), f?.abuse),
                      said(L("Network", "Mạng"), f?.network), said(L("Network range", "Dải mạng"), f?.range)] + known,
@@ -366,7 +367,7 @@ struct NetCard: Equatable {
         }
         let soon = f?.until.map { $0.timeIntervalSince(t.now) < 30 * 86_400 } ?? false
         let since = said(L("Registered", "Đăng ký"), f?.since.map(day), none), ends = said(L("Expires", "Hết hạn"), f?.until.map(day))
-        let server = said(L("Served by", "Máy chủ của"), f?.runBy, f == nil ? later : f?.address == nil && f?.dns == true ? L("It has no server", "Không có máy chủ") : silent)
+        let server = said(L("Served by", "Máy chủ của"), f?.runBy, f == nil ? later : f?.address == nil && f?.dns == true ? L("It has no server", "Không có máy chủ") : f?.filter == .off ? off : silent)
         let place = f?.popular.map { L("Among the \($0.formatted(.number.locale(Locale(identifier: "en_US")))) best known", "Trong \($0.formatted(.number.locale(Locale(identifier: "vi_VN")))) website nổi tiếng nhất") }
         return made([name, soon ? ends : since, server, soon ? since : nil, said(L("Registered with", "Nhà đăng ký"), f?.registrar), soon ? nil : ends, said(L("How well known", "Độ phổ biến"), place),
                      said(L("DNS by", "DNS của"), f?.dnsBy), said(L("E-mail by", "Email của"), f?.mailBy, f?.noMail == true ? L("It takes no e-mail", "Không nhận email") : nil),

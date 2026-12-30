@@ -24,6 +24,9 @@ struct NetWires: Sendable {
 final class NetLookup {
     static let keep: TimeInterval = 3600, keepList: TimeInterval = 86_400, most = 60, perMinute = 10
     let wires: NetWires, patience: Double, clock: () -> TimeInterval, popular: @Sendable (String) -> Int?
+    /// Whether Quad9 may be asked. Its pages allow everybody to use it and say nothing about apps given to others, so there it is off
+    /// until somebody switches it on; then the card says that it was not asked.
+    var quad9: () -> Bool = { true }
     private var known: [NetAsk: (facts: NetFacts, at: TimeInterval)] = [:]
     private var lists: [String: (data: Data, at: TimeInterval)] = [:]
     private var running: [NetAsk: Task<NetFacts, Never>] = [:]
@@ -37,6 +40,8 @@ final class NetLookup {
     /// Answered within the hour: nothing is asked again.
     func remembered(_ ask: NetAsk) -> NetFacts? { known[ask].flatMap { clock() - $0.at < Self.keep ? $0.facts : nil } }
 
+    func forget() { known = [:] }
+
     /// Whether it may ask without a press now: not on a low battery, and not for a whole list of links copied one by one.
     func mayByItself(saving: Bool) -> Bool {
         let now = clock()
@@ -49,27 +54,31 @@ final class NetLookup {
     func look(_ ask: NetAsk) async -> NetFacts {
         if let f = remembered(ask) { return f }
         if let task = running[ask] { return await task.value }
-        let task = Task { await self.fetch(ask) }
+        let quad = quad9(), task = Task { await self.fetch(ask, quad) }
         running[ask] = task
         let f = await task.value
         running[ask] = nil
-        if f.registry != .quiet, f.dns, f.filter != .quiet || f.listed != .quiet {   // half an answer is asked for again next time
+        if quad == quad9(), f.registry != .quiet, f.dns, f.filter != .quiet || f.listed != .quiet {   // half an answer is asked for again next time
             if known.count >= Self.most, let oldest = known.min(by: { $0.value.at < $1.value.at })?.key { known[oldest] = nil }
             known[ask] = (f, clock())
         }
         return f
     }
 
-    private func fetch(_ ask: NetAsk) async -> NetFacts {
-        switch ask {
-        case .address(let a): await fetch(address: a, ask)
-        case .domain(let d): await fetch(domain: d, ask)
+    private func fetch(_ ask: NetAsk, _ quad: Bool) async -> NetFacts {
+        var wires = wires
+        if !quad { wires.quad = { _, _ in nil } }
+        var f = switch ask {
+        case .address(let a): await fetch(address: a, ask, wires)
+        case .domain(let d): await fetch(domain: d, ask, wires)
         }
+        if !quad { switch ask { case .address: f.listed = .off; case .domain: f.filter = .off } }
+        return f
     }
 
-    private func fetch(address a: String, _ ask: NetAsk) async -> NetFacts {
+    private func fetch(address a: String, _ ask: NetAsk, _ wires: NetWires) async -> NetFacts {
         guard let one = IPAddress.parse(a) else { return NetFacts() }
-        let wires = wires, time = patience
+        let time = patience
         async let name = Self.within(time) { await wires.dns(.init(name: one.reverse, kind: .name)) } ?? nil
         async let by = Self.within(time) { await Self.runBy(one, wires) } ?? nil
         async let bad = Self.within(time) { await wires.quad(NetList.attackers(one), false) } ?? nil
@@ -85,8 +94,8 @@ final class NetLookup {
         return f
     }
 
-    private func fetch(domain d: String, _ ask: NetAsk) async -> NetFacts {
-        let wires = wires, time = patience, popular = popular, end = clock() + patience
+    private func fetch(domain d: String, _ ask: NetAsk, _ wires: NetWires) async -> NetFacts {
+        let time = patience, popular = popular, end = clock() + patience
         async let system = Self.within(time) { () async -> [String]? in
             let four = await wires.dns(.init(name: d, kind: .a))
             return four?.isEmpty == false ? four : await wires.dns(.init(name: d, kind: .aaaa)) ?? four

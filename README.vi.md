@@ -271,13 +271,13 @@ Nếu đã tạo chứng chỉ ký, xoá "dev-toolkit-mac local signing" trong K
 
 ## Thẻ của link vừa chép hỏi những đâu
 
-Khi bạn bấm `⌘C C` trên địa chỉ IP hoặc link, Dev Buddy chỉ gửi địa chỉ đó hoặc tên miền chính, không bao giờ gửi cả link, và chỉ tự hỏi khi bật **Tự tra cứu địa chỉ IP và link** trong Cài đặt; tắt thì chờ bạn bấm. Không cần tài khoản hay khoá; câu trả lời chỉ nằm trong bộ nhớ.
+Khi bạn bấm `⌘C C` trên địa chỉ IP hoặc link, Dev Buddy chỉ gửi địa chỉ đó hoặc tên miền chính, không bao giờ gửi cả link, và chỉ tự hỏi khi bật **Tự tra cứu địa chỉ IP và link** trong Cài đặt; tắt thì chờ bạn bấm. Quad9 và những nơi được hỏi qua Quad9 chỉ được hỏi khi bạn đã bật **Hỏi Quad9 về trang bị báo xấu** ở đó. Không cần tài khoản hay khoá; câu trả lời chỉ nằm trong bộ nhớ.
 
 | Hỏi ai | Họ nhận được | Để biết |
 |---|---|---|
 | DNS máy đang dùng | tên miền chính, hoặc địa chỉ IP | địa chỉ, tên máy, máy chủ DNS và email |
 | Sổ đăng ký công khai (RDAP), tìm qua danh sách của IANA | tên miền chính, hoặc địa chỉ IP | của ai, từ khi nào, tới khi nào, có bị đình chỉ không |
-| [Quad9](https://quad9.net), có mã hoá | tên miền chính | có bị báo lừa đảo hoặc mã độc không |
+| [Quad9](https://quad9.net), có mã hoá, ban đầu tắt | tên miền chính | có bị báo lừa đảo hoặc mã độc không |
 | [Team Cymru](https://team-cymru.com/ip-asn-mapping), qua Quad9 | địa chỉ IP, cả địa chỉ của trang | nhà mạng nào vận hành |
 | [DroneBL](https://dronebl.org) và [Tor Project](https://www.torproject.org), qua Quad9 | địa chỉ IP | nguồn tấn công, proxy mở, cổng ra của mạng Tor |
 | Chính trang đó, chỉ khi bạn bấm **Kiểm tra trang** | trang chủ được mở một lần; trang thấy địa chỉ IP của bạn | tiêu đề, còn chạy không, chứng chỉ |

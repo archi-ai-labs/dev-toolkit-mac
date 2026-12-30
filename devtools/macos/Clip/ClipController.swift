@@ -314,6 +314,7 @@ final class ClipController: NSObject {
         }
         else if let on = body["copyButton"] as? Bool { copyMemory.on = on; listenForDouble(); if !on { badge.hide() } }
         else if let on = body["copyLookup"] as? Bool { lookUp = on }
+        else if let on = body["copyQuad9"] as? Bool { quad9 = on }
         else if let app = body["copyApp"] as? String, app.count < 200, let on = body["on"] as? Bool { copyMemory.set(app, on: on) }
         else if let id = body["copyLang"] as? String, let lang = TranslateLang(rawValue: id), Self.copyLangOrder.contains(lang), let on = body["on"] as? Bool {
             copyLangs = copyLangs.filter { $0 != lang } + (on ? [lang] : [])
@@ -762,7 +763,11 @@ final class ClipController: NSObject {
     // MARK: What an address or a link is (Clip/NetInfo.swift, NetLookup.swift)
 
     /// Made-up answers in Tests/Copy/try.
-    var netLookup = NetLookup()
+    lazy var netLookup: NetLookup = {
+        let look = NetLookup()
+        look.quad9 = { [weak self] in self?.quad9 ?? false }
+        return look
+    }()
     var netPage: @Sendable (String) async -> NetPage = { await NetPageCheck.open($0) }
     /// The card as it is now: the page and the lookup can be on their way together, and each adds to what the other brought.
     private var netNow: NetShown?
@@ -771,6 +776,11 @@ final class ClipController: NSObject {
     private var lookUp: Bool {
         get { defaults.object(forKey: "copy.lookup") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "copy.lookup") }
+    }
+    /// Off until switched on (NetLookup.quad9).
+    private var quad9: Bool {
+        get { defaults.bool(forKey: "copy.quad9") }
+        set { defaults.set(newValue, forKey: "copy.quad9"); netLookup.forget() }
     }
     struct NetShown {
         var text: String, note: BadgeNote, copy: NetCopy
@@ -870,7 +880,8 @@ final class ClipController: NSObject {
         if let ask = s.copy.ask, !s.waiting, s.facts == nil || card.again {
             let of = switch ask { case .address(let a): a; case .domain(let d): NetNames.shown(d) }
             parts.append(BadgePart(icon: BadgePart.symbol(s.facts == nil ? CopyKind.net.symbol : "arrow.clockwise"), title: s.facts == nil ? CopyKind.net.title : L("Try again", "Thử lại"),
-                                   about: L("Ask the DNS, the registry and Quad9 about \(of), and nothing else", "Hỏi DNS, sổ đăng ký và Quad9 về \(of), không gửi gì khác"), outcome: "used", stays: true) { press(.ask(ask)) })
+                                   about: quad9 ? L("Ask the DNS, the registry and Quad9 about \(of), and nothing else", "Hỏi DNS, sổ đăng ký và Quad9 về \(of), không gửi gì khác")
+                                       : L("Ask the DNS and the registry about \(of), and nothing else", "Hỏi DNS và sổ đăng ký về \(of), không gửi gì khác"), outcome: "used", stays: true) { press(.ask(ask)) })
         }
         if s.decoded != nil {
             parts.append(BadgePart(icon: BadgePart.symbol(CopyKind.decode.symbol), title: CopyKind.decode.title, about: CopyKind.decode.about, outcome: "used", stays: true) { press(.open) })
@@ -1101,7 +1112,7 @@ final class ClipController: NSObject {
 
     /// For Clip › Settings.
     private func copyState() -> [String: Any] {
-        ["on": copyMemory.on, "lookup": lookUp,
+        ["on": copyMemory.on, "lookup": lookUp, "quad9": quad9,
          "langs": targetLang == .en ? [] : Self.copyLangOrder.filter { $0 != targetLang }.map { ["id": $0.rawValue, "name": $0.shortName, "on": copyLangs.contains($0)] as [String: Any] },
          "apps": copyMemory.offApps.sorted().prefix(12).map { ["id": $0, "name": Self.appName($0)] }]
     }

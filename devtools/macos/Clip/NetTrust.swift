@@ -45,10 +45,10 @@ struct NetVerdict: Equatable {
             let listed: String? = switch f.listed {
             case .attacks: L("Attacks or spams (DroneBL)", "Nguồn tấn công, thư rác (DroneBL)")
             case .proxy: L("An open proxy (DroneBL)", "Proxy ai cũng mượn được (DroneBL)")
-            case .clean, .quiet: nil
+            case .clean, .quiet, .off: nil
             }
             return made([], [listed, f.tor == true ? L("An exit of the Tor network", "Cổng ra của mạng Tor") : nil, http],
-                        [f.listed == .quiet ? L("DroneBL did not answer", "DroneBL chưa trả lời") : nil],
+                        [f.listed == .quiet ? L("DroneBL did not answer", "DroneBL chưa trả lời") : f.listed == .off ? NetCard.off : nil],
                         [L("Not on the list of attackers (DroneBL)", "Không có trong danh sách nguồn tấn công (DroneBL)")])
         case .site(let s):
             guard s.place == .open || s.place == .rented else { return nil }
@@ -58,6 +58,7 @@ struct NetVerdict: Equatable {
             let age = f.since.map { Int(now.timeIntervalSince($0) / 86_400) }
             let new = age.flatMap { (0..<90).contains($0) ? $0 == 0 ? L("Registered today", "Đăng ký hôm nay") : L("Registered \($0) day\($0 == 1 ? "" : "s") ago", "Đăng ký \($0) ngày trước") : nil }
             let silent: String? = switch f.filter {
+            case .off: NetCard.off
             case .quiet: L("Quad9 did not answer", "Quad9 chưa trả lời")
             case .absent where f.registry == .unknown: L("Nobody registered this name", "Tên miền chưa ai đăng ký")
             case .absent: L("The name leads nowhere", "Tên miền không dẫn tới đâu")

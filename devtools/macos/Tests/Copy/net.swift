@@ -181,6 +181,17 @@ private let network = #"{"startAddress":"8.8.8.0","endAddress":"8.8.8.255","name
     look = made(dns: { _ in ["bad\u{1b}[31m name"] })
     f = await look.look(.address("8.8.8.8")); check(f.name == nil, "a name with control characters is left out")
 
+    // MARK: Quad9 off
+    var on = false
+    look = made(); look.quad9 = { on }
+    let quiet = wires.said.count
+    f = await look.look(ask)
+    check(f.filter == .off && f.registry == .said && f.address == "203.0.113.8" && f.runBy == nil && !NetCard.make(NetCopy.read("https://example.com")!, f).again, "the rest is still looked up: \(f)")
+    check(NetVerdict.of(NetCopy.read("https://example.com")!, f)?.level == .unsure && NetVerdict.of(NetCopy.read("https://example.com")!, f)?.line.contains("Quad9 is off") == true, "never called fine when it was not asked")
+    f = await look.look(.address("8.8.8.8")); check(f.listed == .off && f.tor == nil && f.owner == "Made Up LLC", "an address too")
+    check(!wires.said.dropFirst(quiet).contains { $0.hasPrefix("quad") }, "nothing went to Quad9")
+    on = true; look.forget(); f = await look.look(ask); check(f.filter == .clean, "switched on: asked again")
+
     // MARK: By itself
     look = made()
     check(!look.mayByItself(saving: true), "not in Low Power Mode")
