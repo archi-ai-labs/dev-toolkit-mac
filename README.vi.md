@@ -63,7 +63,7 @@ Cài đặt › Giới thiệu liệt kê đúng những gì đang có trên má
 
 macOS báo “can run in the background” một lần cho mỗi dịch vụ, lúc bạn bật nó.
 
-Mỗi ngày một lần, bản tải về hỏi GitHub danh sách bản phát hành để báo có bản mới. Không gửi gì về máy bạn.
+Mỗi ngày một lần, và mỗi khi bạn bấm **Kiểm tra cập nhật**, bản tải về hỏi GitHub danh sách bản phát hành. Không gửi gì về máy bạn. Khi cập nhật, bản trước được giữ ở `~/Library/Application Support/Dev Tools/Previous version`.
 
 ## Lần chạy đầu
 
@@ -104,9 +104,11 @@ Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
 
 ## Cập nhật
 
-Khi có bản mới, Dev Buddy gửi một thông báo với hai nút **Cập nhật** và **Để sau**. Bản mới cũng hiện trong menu chuột phải và ở Cài đặt › Giới thiệu. Chỉ khi bạn bấm Cập nhật thì Dev Buddy mới tải về, kiểm file, rồi tự đóng và mở lại.
+Cài đặt › Giới thiệu luôn cho biết: đang dùng bản mới nhất, có bản mới, hay vì sao chưa hỏi được GitHub. Nút **Kiểm tra cập nhật** nằm ở đó và trong menu chuột phải, bấm là hỏi GitHub ngay. Có bản mới thì Dev Buddy cũng gửi một thông báo.
 
-Chạy lại lệnh cài cũng được. Các bản trước 1.4.0 cập nhật qua Terminal.
+Chỉ khi bạn bấm **Tải và cài** thì Dev Buddy mới tải. Bạn thấy đã tải tới đâu và huỷ được. File được kiểm tra, rồi Dev Buddy đóng, mở lại bằng bản mới và cho biết có gì mới. Nếu terminal đang chạy chương trình hay kết nối, đang chép file hoặc đang chia sẻ cổng thì app hỏi trước. Nếu bản mới không mở được, bản trước tự quay lại; bản mở được rồi mới treo thì app không nhận ra.
+
+Chạy lại lệnh cài cũng cập nhật được. Các bản trước 1.4.0 cập nhật qua Terminal.
 
 ## Build từ mã nguồn
 
@@ -121,7 +123,7 @@ Chạy lại lệnh cài cũng được. Các bản trước 1.4.0 cập nhật 
 git clone https://github.com/archi-ai-labs/dev-toolkit-mac.git ~/Projects/dev-toolkit-mac && ~/Projects/dev-toolkit-mac/install.sh
 ```
 
-`install.sh` liệt kê thứ còn thiếu, rồi build app, cài vào `~/Applications` và mở lên. Cập nhật: `git pull && ./install.sh`.
+`install.sh` liệt kê thứ còn thiếu, rồi build app, cài vào `~/Applications` và mở lên. Cập nhật: `git pull && ./install.sh`. Với app tự build, **Kiểm tra cập nhật** chỉ cho biết bản phát hành mới nhất chứ không thay app.
 
 - Để nguyên thư mục này tại chỗ. Server NOW chạy từ đó, nên dời đi thì chạy lại `install.sh`.
 - Trình cài thêm một chứng chỉ tự ký, “Dev Tools local signing”, vào keychain đăng nhập. Nó chỉ nằm trên máy bạn, giúp macOS nhớ quyền Trợ năng sau mỗi lần build.

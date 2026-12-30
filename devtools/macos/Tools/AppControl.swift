@@ -201,6 +201,7 @@ enum AppControl {
                 missing = probeMissing ? 2 : Permissions.missing
                 var about: [String: Any] = ["version": Release.current, "commit": Release.commit, "built": Release.built, "packaged": NowClient.bundled, "parts": parts]
                 if let v = Release.update { about["update"] = v }
+                about["upd"] = Release.page
                 about["updating"] = Release.installing
                 about["checked"] = Release.checked
                 if let p = Release.problem { about["updateProblem"] = p }
@@ -225,7 +226,7 @@ enum AppControl {
 
 /// Page → app for Settings › General: `{read}`, `{grant: PermKind | "keys"}` (Tools/Permissions.swift), `{login: Bool}`,
 /// `{notify: "waiting" | "health", on: Bool}`, `{server: Bool}`, `{quit: true}`, `{off: true}`,
-/// `{pet: Bool}`, `{petKind: id}`, `{petSounds | petYields: Bool}`, `{petHear: true}` (PointerPet.swift), `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddySize: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{buddyTheme: id}`, `{buddyKnowsMac | buddyChanges | buddyKeepChat: Bool}`, `{buddyInstructions: String}`, `{buddyPresets: [String]}`, `{buddyPresetsReset: true}`, `{buddyForget | buddyRemember: String}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
+/// `{pet: Bool}`, `{petKind: id}`, `{petSounds | petYields: Bool}`, `{petHear: true}` (PointerPet.swift), `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddySize: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{buddyTheme: id}`, `{buddyKnowsMac | buddyChanges | buddyKeepChat: Bool}`, `{buddyInstructions: String}`, `{buddyPresets: [String]}`, `{buddyPresetsReset: true}`, `{buddyForget | buddyRemember: String}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{upd: "check" | "get" | "install" | "force" | "later" | "cancel" | "seen"}` (Tools/Release.swift). `{memory: true}` and
 /// `{part: "panel" | "health", on: Bool}` (Settings › Usage) answer with the memory of each part instead. `{use: true}` and
 /// `{tiles: true, faces?: look, weather?: true}` answer the Overview's own tiles (OwnTiles.swift), `{menubar: true, dark: Bool, set? | icon? | look?, part?: id, style?: id}` answers Personal › Menu bar. Every other reply is the fresh snapshot, plus `error` when something failed.
 final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
@@ -233,7 +234,6 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onNotice: (NoticeKind?, Bool) -> Void = { _, _ in }
     var onNoticeOpen: (NoticeLog.Entry) -> Void = { _ in }
     var onServer: (Bool, @escaping (Bool) -> Void) -> Void = { $1(false) }
-    var onUpdate: () -> Void = {}
     var onBuddy: (Bool) -> Void = { _ in }
     var onBuddyAgent: (Bool) -> Void = { _ in }
     var onBuddyInfo: (Bool) -> Void = { _ in }
@@ -303,7 +303,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             if let url = pages[site].flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
             return reply()
         }
-        if body["update"] != nil { onUpdate(); return reply() }
+        if let act = body["upd"] as? String { Release.act(act); return act == "seen" ? replyHandler([:] as [String: Any], nil) : reply() }
         if let on = body["server"] as? Bool { return onServer(on) { reply(error: $0 ? nil : AppControl.serverProblem ?? "server") } }
         if let kind = body["notify"] as? String, let on = body["on"] as? Bool {
             guard kind == "all" || NoticeKind(rawValue: kind) != nil else { return reply() }

@@ -1898,6 +1898,20 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .set-err .btn{margin-left:8px;color:var(--ink)}
 .set-err[data-s=wait]{color:var(--warn)}
 .ab-what{margin:0 0 8px;max-width:66ch}
+/* Updating: one line that says how it stands, and the button that goes with it. */
+.ab-upd{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:20px 0 14px}
+.up-t{flex:1 1 240px;min-width:0}
+.up-t b{font-size:17px;font-weight:600;line-height:1.4}
+.up-t p{margin:4px 0 0;font-size:14px;color:var(--mute);max-width:60ch;overflow-wrap:anywhere}
+.up-t p:empty{display:none}
+.ab-upd .btn{padding:7px 16px;font-size:14px}
+.ab-upd [hidden]{display:none}
+.up-bar{height:4px;margin-top:12px;max-width:420px;border-radius:2px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
+.up-bar i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:0 50%;transition:transform var(--dur-md) linear}
+.up-t .up-n{margin-top:8px;font-variant-numeric:tabular-nums}
+.up-spin{flex:none;align-self:flex-start;margin-top:3px;width:18px;height:18px;border-radius:50%;border:2px solid color-mix(in srgb,var(--ink) 14%,transparent);border-top-color:var(--acc);animation:upTurn .9s linear infinite}
+@keyframes upTurn{to{transform:rotate(1turn)}}
+.ab-ver{margin:0 0 14px;font-size:12.5px;color:var(--mute)}
 .ab-part{display:flex;align-items:center;gap:12px;padding:7px 0}
 .ab-part > div{flex:1;min-width:0}
 .ab-part b{display:block;font-weight:600}
@@ -3032,8 +3046,13 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <div class="kblk">
       <h2 id="setAboutH">Dev Buddy</h2>
       <p class="ab-what">A menu bar app for everyday developer work: tools, clipboard history, quick translation, Mac health and your Claude sessions.</p>
-      <div class="krow2"><span class="kt">Version <b id="abVer" data-no-tr></b></span><span class="kfx" id="abFrom" role="status"></span><button type="button" class="btn sm pri" id="abUpdate" hidden></button></div>
-      <p class="set-err" id="abUpdErr" role="alert" data-no-tr hidden></p>
+      <div class="ab-upd" id="abUpd" data-no-tr>
+        <i class="up-spin" id="upSpin" aria-hidden="true" hidden></i>
+        <div class="up-t"><div role="status"><b id="upSay"></b><p id="upMore"></p></div>
+          <div class="up-bar" id="upBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><p class="up-n" id="upN" hidden></p></div>
+        <button type="button" class="btn" id="upNo" hidden></button><button type="button" class="btn" id="upGo"></button>
+      </div>
+      <p class="ab-ver" id="abVer" data-no-tr></p>
       <div class="krow2"><span class="kt">Made by <b data-no-tr>archi-ai-labs</b></span><button type="button" class="btn sm" id="abSource"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Source code on GitHub ↗</button></div>
     </div>
     <details class="kblk more ab-more"><summary><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg>What runs on this Mac</summary>
@@ -10912,12 +10931,67 @@ function appErrText(s) {
     : s.error === 'server' ? (s.server ? L("The NOW server isn't answering yet. Wait a few seconds; the log is ~/.now-dashboard/service.err.log.", 'Server NOW chưa trả lời. Chờ vài giây; log nằm ở ~/.now-dashboard/service.err.log.')
       : L("The NOW server didn't switch. Try again; the log is ~/.now-dashboard/service.err.log.", 'Server NOW chưa đổi được. Hãy thử lại; log nằm ở ~/.now-dashboard/service.err.log.')) : srvWhy(s.error) || s.error;
 }
-/* Why an update failed. The version in use is still there in every case. */
-const updWhy = p => ({
-  network: L("The update didn't download. Check the network, then press Update again.", 'Chưa tải được bản mới. Kiểm tra mạng rồi bấm Cập nhật lần nữa.'),
-  check: L('The download failed its safety check, so it was not installed. Press Update to download it again.', 'File tải về không qua được bước kiểm tra an toàn nên chưa cài. Bấm Cập nhật để tải lại.'),
-  folder: L("Dev Buddy can't replace itself in this folder. Move it to Applications in your home folder, or run the install command from the GitHub page.", 'Dev Buddy không có quyền thay bản mới ở thư mục này. Chuyển app vào Applications trong thư mục nhà, hoặc chạy lệnh cài ở trang GitHub.'),
-})[p] || L("The update didn't finish. Press Update again, or run the install command from the GitHub page.", 'Chưa cập nhật xong. Bấm Cập nhật lần nữa, hoặc chạy lệnh cài ở trang GitHub.');
+/* Why GitHub could not be asked, or a new version was not put in. The version in use is still there in every case. */
+const updWhy = (p, until) => ({
+  network: L('No answer from GitHub. Check the network.', 'GitHub không trả lời. Kiểm tra lại mạng.'),
+  limit: until ? L(`GitHub takes no more questions from this network until ${updTime(until)}.`, `Mạng này đã hỏi GitHub quá nhiều lần. Thử lại sau ${updTime(until)}.`)
+    : L('GitHub takes no more questions from this network for now. Try again in an hour.', 'Mạng này đã hỏi GitHub quá nhiều lần. Thử lại sau một giờ.'),
+  refused: L('GitHub is having trouble answering. Try again later.', 'GitHub đang trục trặc. Thử lại sau ít phút.'),
+  unread: L('GitHub answered, but not with a list of versions.', 'GitHub có trả lời nhưng không đọc được danh sách bản phát hành.'),
+  gone: L('This version is no longer on GitHub.', 'Bản này không còn trên GitHub.'),
+  check: L('The download failed its safety check, so it was not installed.', 'File tải về không qua được bước kiểm tra an toàn nên chưa cài.'),
+  space: L('There is not enough free space on this Mac.', 'Máy không còn đủ dung lượng trống.'),
+  folder: L('Dev Buddy may not change this folder. Move it to Applications in your home folder.', 'Dev Buddy không có quyền thay bản mới ở thư mục này. Chuyển app vào Applications trong thư mục nhà.'),
+  open: L('It did not open on this Mac.', 'Bản mới không mở được trên máy này.'),
+})[p] || L('Something stopped it. Nothing was changed.', 'Có lỗi giữa chừng. App chưa bị thay đổi.');
+const updTime = ms => new Date(ms).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+const updWhen = ms => { const d = new Date(ms), t = updTime(ms); return d.toDateString() === new Date().toDateString() ? L(`${t} today`, `${t} hôm nay`) : `${t}, ${d.toLocaleDateString(LOC, { day: '2-digit', month: '2-digit' })}` };
+const updMb = b => nVi(b / 1e6, b < 1e7 ? 1 : 0) + ' MB';
+/* What would stop with the app: programs and connections in the terminal, a file being copied, a shared port. */
+function updHolds(h) {
+  const of = k => h.filter(x => x.kind === k).map(x => x.name), all = [], some = a => a.slice(0, 3).join(', ') + (a.length > 3 ? '…' : '');
+  const run = of('program'), srv = of('server'), port = of('port');
+  if (run.length) all.push(L(`${some(run)} running in the terminal`, `terminal đang chạy ${some(run)}`));
+  if (srv.length) all.push(L(`a connection to ${some(srv)}`, `đang kết nối tới ${some(srv)}`));
+  if (of('copy').length) all.push(L('files being copied', 'đang chép file'));
+  if (port.length) all.push(L(`port ${port[0]} being shared`, `cổng ${port[0]} đang chia sẻ`));
+  const last = all.pop(), t = all.length ? all.join(', ') + L(' and ', ' và ') + last : last;
+  return L(`Installing now stops ${t}.`, `${t[0].toUpperCase() + t.slice(1)}. Cài bây giờ thì những thứ này dừng.`);
+}
+/* How updating stands, in one line, with the one button that goes with it: [act, label, main?]. */
+function updView(u, v) {
+  const check = ['check', L('Check for updates', 'Kiểm tra cập nhật')], again = a => [a, L('Try again', 'Thử lại')], stop = ['cancel', L('Cancel', 'Huỷ')], get = ['get', L('Download and install', 'Tải và cài'), true];
+  const at = u.at ? L(`Checked at ${updWhen(u.at)}`, `Kiểm tra lúc ${updWhen(u.at)}`) : '';
+  if (u.step === 'checking') return { spin: 1, say: L('Asking GitHub…', 'Đang hỏi GitHub…') };
+  if (u.step === 'downloading') return { spin: 1, say: L(`Downloading ${u.latest}`, `Đang tải ${u.latest}`), part: u.size ? Math.min(1, u.got / u.size) : 0, n: u.size ? L(`${updMb(u.got)} of ${updMb(u.size)}`, `${updMb(u.got)} / ${updMb(u.size)}`) : updMb(u.got), no: stop };
+  if (u.step === 'verifying') return { spin: 1, say: L('Checking the download', 'Đang kiểm tra file vừa tải'), no: stop };
+  if (u.step === 'restarting') return { spin: 1, say: L(`Installing ${u.latest}`, `Đang cài ${u.latest}`), more: L('Dev Buddy closes, then opens again by itself.', 'Dev Buddy sẽ đóng rồi tự mở lại.') };
+  if (u.step === 'ready') return u.later || !u.holds?.length ? { say: L(`${u.latest} is ready to install`, `${u.latest} đã tải xong`), more: L('Dev Buddy closes, then opens again by itself.', 'Khi cài, Dev Buddy sẽ đóng rồi tự mở lại.'), go: ['install', L('Install', 'Cài'), true], no: stop }
+    : { say: L(`${u.latest} is ready to install`, `${u.latest} đã tải xong`), more: updHolds(u.holds), go: ['force', L('Stop them and install', 'Dừng và cài'), true], no: ['later', L('Later', 'Để sau')] };
+  if (u.back) return { say: L(`Back on ${v}`, `Đã quay về ${v}`), more: L(`${u.back.version} was not installed. `, `Chưa lên được ${u.back.version}. `) + updWhy(u.back.why), go: again(u.newer ? 'get' : 'check') };
+  if (u.problem) return { say: L(`${u.latest} was not installed`, `Chưa cài được ${u.latest}`), more: updWhy(u.problem, u.until), go: again(u.problem === 'gone' ? 'check' : 'get') };
+  if (u.fail) return { say: L('Could not check', 'Chưa kiểm tra được'), more: updWhy(u.fail, u.until), go: again('check') };
+  if (u.landed) return { say: L(`Updated to ${v}`, `Đã lên ${v}`), more: u.landed.summary || '', go: check };
+  if (u.source && u.latest) return { say: L(`The newest release is ${u.latest}`, `Bản phát hành mới nhất là ${u.latest}`),
+    more: (u.newer ? L('This copy was built on this Mac and does not replace itself.', 'App này build từ mã nguồn trên máy này nên không tự thay.') : L('This copy was built on this Mac and is not older.', 'App này build từ mã nguồn trên máy này và không cũ hơn.')) + (at ? ' ' + at + '.' : ''), go: check };
+  if (u.newer) return { say: L(`${u.latest} is out`, `Có bản ${u.latest}`), more: u.summary || '', n: u.size ? updMb(u.size) : '', go: get };
+  if (u.at && u.stale) return { say: L('Not checked for a while', 'Lâu rồi chưa kiểm tra bản mới'), more: at, go: check };
+  if (u.at) return { say: L('You have the newest version', 'Đang dùng bản mới nhất'), more: at, go: check };
+  return { say: L('Not checked yet', 'Chưa kiểm tra bản mới'), more: '', go: check };
+}
+function updPaint() {
+  const s = appState, u = s?.upd; if (!u) return;
+  const w = updView(u, s.version), put = (el, t) => { if (el.textContent !== t) el.textContent = t }, had = document.activeElement?.closest?.('#abUpd .btn');
+  $('#upSpin').hidden = !w.spin; put($('#upSay'), w.say); put($('#upMore'), w.more || '');
+  const bar = $('#upBar'), part = Math.round((w.part || 0) * 100);
+  bar.hidden = w.part == null; bar.firstElementChild.style.transform = `scaleX(${w.part || 0})`; bar.setAttribute('aria-valuenow', part); bar.setAttribute('aria-label', w.say);
+  $('#upN').hidden = !w.n; put($('#upN'), w.n || '');
+  for (const [id, b] of [['#upGo', w.go], ['#upNo', w.no]]) { const el = $(id); el.hidden = !b; if (!b) continue; put(el, b[1]); el.dataset.act = b[0]; el.classList.toggle('pri', !!b[2]) }
+  if (had?.hidden) [$('#upGo'), $('#upNo')].find(b => !b.hidden)?.focus();
+  if ((u.landed || u.back) && !u.seen && nowPanel) { u.seen = true; appCtl()?.postMessage({ upd: 'seen' }).catch(() => {}) }   // said once: gone the next time the page is made or opened
+}
+/* The app tells each step by itself; the whole state of Settings is not read again for it. */
+window.updSet = u => { if (!appState) return; appState.upd = u; if (document.body.dataset.tab === 'set' && setSec === 'about') updPaint() };
 async function appSend(body) {
   let s;
   try { s = await appCtl()?.postMessage(body) } catch {}
@@ -11423,15 +11497,8 @@ function aboutPaint() {
   if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
   heroSet('set', { title, label, big: `Dev Buddy ${s.version}`, word: true, subs: [] });
   const built = Date.parse(s.built || ''), when = built ? new Date(built).toLocaleString(LOC, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-  $('#abVer').textContent = [s.version, s.commit, when].filter(Boolean).join(' · ');
-  $('#abFrom').textContent = s.updating ? L('downloading, then Dev Buddy reopens by itself', 'đang tải, xong Dev Buddy tự mở lại')
-    : s.update ? L('Dev Buddy closes and reopens', 'Dev Buddy sẽ đóng rồi tự mở lại')
-    : s.packaged ? L('downloaded from GitHub', 'tải từ GitHub') : L('built from source on this Mac', 'build từ mã nguồn trên máy này');
-  $('#abUpdate').hidden = !s.update;
-  $('#abUpdate').disabled = !!s.updating;
-  $('#abUpdate').textContent = s.updating ? L('Updating…', 'Đang cập nhật…') : L(`Update to ${s.update}`, `Cập nhật lên ${s.update}`);
-  $('#abUpdErr').hidden = !s.updateProblem;
-  $('#abUpdErr').textContent = s.updateProblem ? updWhy(s.updateProblem) : '';
+  $('#abVer').textContent = [s.version, s.commit, when, s.packaged ? L('downloaded from GitHub', 'tải từ GitHub') : L('built from source on this Mac', 'build từ mã nguồn trên máy này')].filter(Boolean).join(' · ');
+  updPaint();
   const on = v => v ? ['on', '✓ ' + L('On', 'Đang bật')] : ['', '○ ' + L('Off', 'Đang tắt')];
   const row = ([id, name, note, st]) => `<div class="ab-part"><div><b>${esc(name)}</b><small>${esc(note)}</small></div>`
     + (st ? `<span class="gstat" data-s="${st[0]}">${st[1]}</span>` : '')
@@ -11454,7 +11521,7 @@ function aboutPaint() {
 }
 $('#set-about').addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (b) appSend({ show: b.dataset.show }) });
 $('#abSource').onclick = () => appSend({ open: 'source' });
-$('#abUpdate').onclick = () => appSend({ update: true });
+for (const id of ['#upGo', '#upNo']) $(id).onclick = e => appSend({ upd: e.currentTarget.dataset.act });
 $('#abRemove').onclick = () => aiAsk({
   title: L('Remove Dev Buddy from this Mac?', 'Gỡ Dev Buddy khỏi máy này?'),
   body: L("The app goes to the Trash. The NOW server, the Mac Health readings, the mac-health command and the Accessibility permission are removed. Tools that use NOW's port lose it. Your data folders and Keychain items stay.",
@@ -12447,7 +12514,7 @@ function cnClose() {
 }
 async function cnAct(what) {
   if (what === 'close') return cnClose();
-  if (what === 'update') { await appSend({ update: true }); return cnPaint() }
+  if (what === 'update') { cnClose(); setSec = 'about'; goTab('set'); return appSend({ upd: 'get' }) }
   if (what === 'server') { const done = appServer(true); cnPaint(); await done; if (appState?.server !== true) toast(appErrText(appState?.error ? appState : { ...appState, error: 'server' })); return cnPaint() }
   if (what === 'weather') return cnPageLoad({ weather: true });
   cnClose();

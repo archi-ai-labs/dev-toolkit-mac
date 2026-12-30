@@ -63,7 +63,7 @@ Settings › About lists this with what is there right now, and has the button t
 
 macOS shows “can run in the background” once for each of the two services, when you turn it on.
 
-Once a day the downloaded app asks GitHub for the list of releases, to offer an update. Nothing about your Mac is sent.
+Once a day, and whenever you press **Check for updates**, the downloaded app asks GitHub for the list of releases. Nothing about your Mac is sent. An update keeps the version before it in `~/Library/Application Support/Dev Tools/Previous version`.
 
 ## First run
 
@@ -104,9 +104,11 @@ Until they are granted, the Settings button shows how many are missing.
 
 ## Update
 
-When a new version is out, Dev Buddy sends one notification with **Update** and **Later**. The version also stays offered in the right-click menu and in Settings › About. Nothing is installed until you press Update; then Dev Buddy downloads it, checks it, closes and reopens by itself.
+Settings › About always says how it stands: the newest version, a new one, or why GitHub could not be asked. **Check for updates** is there and in the right-click menu, and asks GitHub right away. A new version is also told once by a notification.
 
-Running the install command again does the same. Versions before 1.4.0 update through Terminal.
+Nothing is downloaded until you press **Download and install**. You see how far the download is and can cancel it. The file is checked, then Dev Buddy closes, reopens as the new version and says what is new. If a program or connection in the terminal, a file being copied or a shared port would stop, it asks first. If the new version does not open, the one before it comes back by itself; one that opens and then hangs is not noticed.
+
+Running the install command again also updates. Versions before 1.4.0 update through Terminal.
 
 ## Build from source
 
@@ -121,7 +123,7 @@ Running the install command again does the same. Versions before 1.4.0 update th
 git clone https://github.com/archi-ai-labs/dev-toolkit-mac.git ~/Projects/dev-toolkit-mac && ~/Projects/dev-toolkit-mac/install.sh
 ```
 
-`install.sh` lists whatever is missing, then builds the app, installs it in `~/Applications` and opens it. To update: `git pull && ./install.sh`.
+`install.sh` lists whatever is missing, then builds the app, installs it in `~/Applications` and opens it. To update: `git pull && ./install.sh`. In a copy built this way **Check for updates** says what the newest release is, but does not replace the app.
 
 - Keep the folder where it is. The NOW server runs from it, so after moving it run `install.sh` again.
 - The installer adds a self-signed certificate, “Dev Tools local signing”, to your login keychain. It stays on this Mac and lets macOS remember the Accessibility permission across builds.
