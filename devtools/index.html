@@ -1758,7 +1758,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .told-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .told-bar[hidden]{display:none}
 .told-bar .seg{flex-wrap:wrap}
-/* Languages with a button on the card after ⌘C: any number of them, on or off. */
+/* Languages with a button on the card on ⌘C C: any number of them, on or off. */
 #copyCard .krow2.lang-row{display:block}
 .lang-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .lang-pick button{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 10px;border:1px solid var(--line);border-radius:var(--r-ctrl);background:none;color:var(--mute);font-size:12.5px;font-weight:500;cursor:pointer}
@@ -1856,6 +1856,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .lab-more{color:var(--mute);font-size:13px}
 .lab-go .kt{flex:none}
 .lab-go .kfx{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:760px){.lab-go .kfx{white-space:normal}}
 .lab-ch{color:var(--mute);font-size:18px;line-height:1}
 .lab-go:hover .kt,.lab-more:hover{text-decoration:underline}
 .lab-go:focus-visible,.lab-more:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
@@ -1944,6 +1945,10 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 /* Shortcuts: each row reads as a sentence, keys drawn as keycaps; click the keys to change them. */
 .key-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto 44px;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
 .key-row:first-of-type{border-top:0}
+.flick-row{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
+.flick-row .tgl{margin-left:auto;grid-column:3}
+.flick-row .us-note{grid-column:1/-1;order:2;margin:2px 0 0;padding-right:56px}
+.flick-row .kcaps{cursor:default}
 .kcaps{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:8px}
 .kcaps:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .kcap{box-sizing:border-box;min-width:26px;height:26px;padding:0 6px;display:inline-grid;place-items:center;font:600 12.5px var(--sans);border-radius:var(--r-kbd);background:var(--surface);border:1px solid var(--line);border-bottom-width:3px;color:var(--ink)}
@@ -3073,6 +3078,8 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <div class="key-row" data-id="palette"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">open the command bar</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="speak"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">read the selected text aloud; press again to stop</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
     <div class="key-row" data-id="send"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kact">send the files selected in Finder to another buddy</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button type="button" class="tgl" role="switch" aria-checked="true"></button></div>
+    <div class="flick-row"><span class="kcaps" aria-hidden="true"><span class="kcap">⌥</span><span class="kcap">⌘</span></span><span class="kact" id="flickName">touch both once, then flick the pointer</span><button type="button" class="tgl" id="flickTgl" role="switch" aria-checked="false" aria-labelledby="flickName"></button>
+      <p class="us-note" id="flickHow">Up opens the terminal, left History, right Dev Buddy; down does nothing. ⌥⌘ with another key works as before.</p></div>
     <p class="us-note key-note" data-keep>Click the keys to change them. A shortcut needs Command, Option, Control or Shift.</p>
     <p class="set-err" id="setKeyErr" role="alert" hidden></p>
   </section>
@@ -3431,7 +3438,7 @@ const VI_STATIC = {
   "AWDL is back on": "AWDL đã bật lại",
   "This Mac still locks by itself": "Máy vẫn tự khoá",
   "Without the lock, anyone at this Mac can use it.": "Khi tắt tự khoá, ai ngồi vào máy cũng dùng được.",
-  "locks it by hand.": "để khoá tay.",
+  "locks it by hand.": "để khoá máy bằng tay.",
   "Stop automatic lock": "Tắt tự khoá",
   "Turn off…": "Tắt đi…",
   "Display": "Màn hình",
@@ -3440,7 +3447,7 @@ const VI_STATIC = {
   "An idea we are trying out. It may change or go away, and you can switch it off at any time: nothing of it keeps running.": "Đây là ý tưởng đang thử. Nó có thể thay đổi hoặc bị bỏ, và bạn tắt lúc nào cũng được: tắt rồi thì không còn gì chạy ngầm.",
   "Character": "Nhân vật",
   "Color": "Màu",
-  "Size": "Cỡ",
+  "Size": "Kích thước",
   "Information beside the buddy": "Thông tin bên cạnh nhân vật",
   "Show a small strip of numbers": "Hiện dải số liệu nhỏ",
   "Style": "Kiểu hiển thị",
@@ -3450,21 +3457,21 @@ const VI_STATIC = {
   "Remind me about": "Nhắc về",
   "Look of its windows": "Giao diện",
   "How lively it is": "Mức năng nổ",
-  "Who started something decides. What you asked for (a finished command, your reminders, the focus timer, something you drop on it) comes at every level, and so does what needs you (a waiting Claude session, memory almost full, a watched port). The level decides only the rest. It waits while you type, are away, on a call or showing slides; and what you close three times in a row stays quiet for a day.": "Ai bắt đầu thì quyết định. Việc bạn nhờ (lệnh chạy xong, lời hẹn, hẹn giờ tập trung, thứ bạn thả lên nhân vật) đến ở mọi mức, việc cần bạn (phiên Claude chờ, máy sắp hết bộ nhớ, cổng đang canh) cũng vậy. Mức năng nổ chỉ quyết phần còn lại. Nhân vật chờ khi bạn đang gõ, vắng mặt, đang gọi hay trình chiếu; thứ gì bạn đóng ba lần liền thì im một ngày.",
+  "Who started something decides. What you asked for (a finished command, your reminders, the focus timer, something you drop on it) comes at every level, and so does what needs you (a waiting Claude session, memory almost full, a watched port). The level decides only the rest. It waits while you type, are away, on a call or showing slides; and what you close three times in a row stays quiet for a day.": "Ai bắt đầu thì quyết định. Việc bạn nhờ (lệnh chạy xong, lời hẹn, hẹn giờ tập trung, thứ bạn thả lên nhân vật) đến ở mọi mức, việc cần bạn (phiên Claude chờ, máy sắp hết bộ nhớ, cổng đang theo dõi) cũng vậy. Mức năng nổ chỉ quyết định phần còn lại. Nhân vật chờ khi bạn đang gõ, vắng mặt, đang gọi hay trình chiếu; thứ gì bạn đóng ba lần liền thì im một ngày.",
   "Sit on the window I work in": "Ngồi trên cửa sổ đang dùng",
   "Lively only": "Chỉ ở mức Năng nổ",
   "Effects": "Hiệu ứng",
   "What moves by itself: the buddy, the pointer companion and the drawings on the pages. Warnings and answers to your clicks stay as they are.": "Những thứ tự chuyển động: nhân vật, con vật cạnh con trỏ và hình vẽ trên các trang. Cảnh báo và phản hồi khi bạn bấm vẫn giữ nguyên.",
-  "Ports to watch": "Cổng cần canh",
+  "Ports to watch": "Cổng cần theo dõi",
   "e.g. 3000, 5173": "VD: 3000, 5173",
   "It says when a server on one of these starts or stops. Up to 8, separated by commas.": "Nhân vật báo khi server ở một trong các cổng này bật hay tắt. Tối đa 8 cổng, cách nhau bằng dấu phẩy.",
   "Hear when a long command finishes": "Báo khi lệnh chạy lâu xong",
   "Add this to the end of the command in Terminal. Dev Buddy stays in the background; only the title and whether it failed are passed on.": "Thêm đoạn này vào cuối lệnh trong Terminal. Dev Buddy vẫn ở phía sau; chỉ tên lệnh và việc nó có lỗi hay không được báo sang.",
   "Quiet for a day because you closed them": "Đang im một ngày vì bạn đã đóng",
-  "The chat, the strip, the bubble and the right-click panel. Also in the panel: right-click the buddy, then Look.": "Áp cho khung chat, dải số, bong bóng nhắc và bảng chuột phải. Đổi nhanh trong bảng: bấm chuột phải vào nhân vật, chọn Giao diện.",
+  "The chat, the strip, the bubble and the right-click panel. Also in the panel: right-click the buddy, then Look.": "Áp dụng cho khung chat, dải số liệu, bong bóng nhắc và bảng chuột phải. Đổi nhanh trong bảng: bấm chuột phải vào nhân vật, chọn Giao diện.",
   "What the chat knows": "Những gì cuộc trò chuyện biết",
   "Tell it how the Mac is doing": "Cho biết tình hình máy",
-  "With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Buddy when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.": "Bật công tắc đầu, mỗi câu hỏi kèm CPU, RAM, pin, ổ đĩa trống, hạn mức Claude và tên các phiên Claude đang chờ, gửi tới công ty của model bạn chọn. Với Claude, khi câu hỏi cần, nó còn tra thêm trong Dev Buddy (các cổng và dự án của chúng, tiến trình đang ngốn máy, mạng kèm địa chỉ IP, router và DNS, app đang mở, tên file trong thư mục nhà dạng ~/) rồi gửi kết quả đi; mỗi lần tra hiện thành một bước trên câu trả lời. Nó không bao giờ đọc lịch sử chép hay Két. Dùng AI trên máy này thì không gì rời khỏi máy.",
+  "With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Buddy when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.": "Bật công tắc đầu, mỗi câu hỏi kèm CPU, RAM, pin, ổ đĩa trống, hạn mức Claude và tên các phiên Claude đang chờ, gửi tới công ty của model bạn chọn. Với Claude, khi câu hỏi cần, nó còn tra thêm trong Dev Buddy (các cổng và dự án của chúng, tiến trình đang tốn nhiều tài nguyên, mạng kèm địa chỉ IP, router và DNS, app đang mở, tên file trong thư mục nhà dạng ~/) rồi gửi kết quả đi; mỗi lần tra hiện thành một bước trên câu trả lời. Nó không bao giờ đọc lịch sử chép hay Két. Dùng AI trên máy này thì không gì rời khỏi máy.",
   "readings with each question, lookups when needed": "số liệu máy kèm mỗi câu hỏi, tra thêm khi cần",
   "Let it offer to change these settings": "Cho phép đề xuất đổi cài đặt",
   "a button under the answer; nothing changes until you press it": "hiện nút dưới câu trả lời; bạn bấm thì mới đổi",
@@ -3492,7 +3499,7 @@ const VI_STATIC = {
   "Strip of numbers": "Dải số liệu",
   "AI that answers": "AI trả lời",
   "Character and look": "Nhân vật và giao diện",
-  "character, color, size, windows": "nhân vật, màu, cỡ, cửa sổ",
+  "character, color, size, windows": "nhân vật, màu, kích thước, cửa sổ",
   "beside the buddy": "cạnh nhân vật",
   "Reminders and liveliness": "Lời nhắc và mức năng nổ",
   "what it says, how often, ports": "nhắc gì, bao lâu một lần, cổng",
@@ -3512,7 +3519,7 @@ const VI_STATIC = {
   "its eyes follow the pointer; click it to chat": "mắt nhìn theo chuột; bấm vào để trò chuyện",
   "no permission; to chat, an API key you pick from the Vault; to talk to it, Microphone and Speech Recognition, asked for the first time": "không cần quyền nào; muốn trò chuyện thì chọn một khoá API trong Két; muốn nói với nó thì cần quyền Micro và Nhận dạng giọng nói, hỏi lần đầu dùng",
   "Let it do tasks on this Mac": "Cho nó làm việc trên máy này",
-  "You give it a task, it shows a numbered plan, and it starts only after you approve. While it works it uses the mouse and keyboard, and sends screenshots to Anthropic. It never opens password managers or terminals, asks before buttons that send, buy or delete, and stops after 30 actions or 5 minutes. Esc stops it at once.": "Bạn giao việc, nó đưa kế hoạch đánh số, bạn duyệt rồi nó mới làm. Khi làm, nó dùng chuột và bàn phím, và gửi ảnh chụp màn hình cho Anthropic. Nó không bao giờ đụng vào trình quản lý mật khẩu hay terminal, hỏi trước những nút gửi, mua hoặc xoá, và dừng sau 30 thao tác hoặc 5 phút. Bấm Esc là dừng ngay.",
+  "You give it a task, it shows a numbered plan, and it starts only after you approve. While it works it uses the mouse and keyboard, and sends screenshots to Anthropic. It never opens password managers or terminals, asks before buttons that send, buy or delete, and stops after 30 actions or 5 minutes. Esc stops it at once.": "Bạn giao việc, nó đưa kế hoạch đánh số, bạn duyệt rồi nó mới làm. Khi làm, nó dùng chuột và bàn phím, và gửi ảnh chụp màn hình cho Anthropic. Nó không bao giờ thao tác trong trình quản lý mật khẩu hay terminal, hỏi trước những nút gửi, mua hoặc xoá, và dừng sau 30 thao tác hoặc 5 phút. Bấm Esc là dừng ngay.",
   "Allow tasks": "Cho phép giao việc",
   "switch the buddy on first": "bật nhân vật trước đã",
   "Screen Recording": "Ghi màn hình",
@@ -3564,9 +3571,11 @@ const VI_STATIC = {
   "into the app you are typing in": "vào app đang gõ",
   "The panel, the menu and NOW use this language.": "Bảng, menu và NOW dùng ngôn ngữ này.",
   "Each theme changes the type, the corners and how controls are drawn.": "Mỗi giao diện đổi kiểu chữ, độ bo góc và cách vẽ nút.",
+  "touch both once, then flick the pointer": "chạm cả hai một cái, rồi hất con trỏ",
+  "Up opens the terminal, left History, right Dev Buddy; down does nothing. ⌥⌘ with another key works as before.": "Lên mở terminal, trái mở Lịch sử, phải mở Dev Buddy; xuống là bỏ. ⌥⌘ kèm phím khác vẫn chạy như cũ.",
   "Click the keys to change them. A shortcut needs Command, Option, Control or Shift.": "Bấm vào phím để đổi. Tổ hợp cần có Command, Option, Control hoặc Shift.",
   "Pick a chord with at least one of Command, Option, Control or Shift.": "Tổ hợp cần ít nhất một phím Command, Option, Control hoặc Shift.",
-  "The AI port and MCP share this number.\nMCP is at /mcp on the same process.\nA new port is used after the server starts again.": "AI port và MCP dùng chung cổng này.\nMCP ở /mcp trên cùng tiến trình.\nCổng mới có hiệu lực sau khi server chạy lại.",
+  "The AI port and MCP share this number.\nMCP is at /mcp on the same process.\nA new port is used after the server starts again.": "Cổng AI và MCP dùng chung số cổng này.\nMCP ở /mcp trên cùng tiến trình.\nCổng mới có hiệu lực sau khi server chạy lại.",
   "Translate": "Dịch",
   "Models": "Model",
 /*@VI_STATIC@*/
@@ -3602,17 +3611,17 @@ const VI_STATIC = {
   "Subtitles": "Phụ đề",
   "Commands": "Lệnh",
   "Risk": "Mức rủi ro",
-  "Check a command before you run it": "Kiểm lệnh trước khi chạy",
+  "Check a command before you run it": "Kiểm tra lệnh trước khi chạy",
   "Shell command": "Lệnh shell",
   "e.g. git push --force && rm -rf ~/.ssh": "VD: git push --force && rm -rf ~/.ssh",
-  "Read on this Mac only: nothing is run or sent. Each part of a chain (;, &&, |, $(…)) is checked on its own and the riskiest one counts.": "Chỉ đọc trên máy này: không chạy, không gửi đi đâu. Mỗi phần của chuỗi lệnh (;, &&, |, $(…)) được kiểm riêng, phần rủi ro nhất quyết định.",
+  "Read on this Mac only: nothing is run or sent. Each part of a chain (;, &&, |, $(…)) is checked on its own and the riskiest one counts.": "Chỉ đọc trên máy này: không chạy, không gửi đi đâu. Mỗi phần của chuỗi lệnh (;, &&, |, $(…)) được kiểm tra riêng, phần rủi ro nhất quyết định.",
   "What the levels mean": "Ý nghĩa các mức",
   "Safe": "An toàn",
   "Check first": "Cần xem kỹ",
   "Dangerous": "Nguy hiểm",
   "Only reads: listing, searching, viewing, git status.": "Chỉ đọc: liệt kê, tìm, xem, git status.",
-  "Changes files, installs, pushes, or is a command the rules don't know.": "Sửa file, cài đặt, đẩy code, hoặc là lệnh bộ quy tắc chưa biết.",
-  "Deletes widely, rewrites history, touches the system or secrets, runs code from the internet.": "Xoá diện rộng, viết lại lịch sử, đụng vào hệ thống hoặc bí mật, chạy code tải từ mạng.",
+  "Changes files, installs, pushes, or is a command the rules don't know.": "Sửa file, cài đặt, đẩy code lên repo, hoặc là lệnh bộ quy tắc chưa biết.",
+  "Deletes widely, rewrites history, touches the system or secrets, runs code from the internet.": "Xoá diện rộng, viết lại lịch sử, tác động đến hệ thống hoặc bí mật, chạy code tải từ mạng.",
   "The same rules guard the buddy when it types for you. Selecting or copying a dangerous command anywhere shows a warning badge.": "Buddy cũng dùng bộ quy tắc này khi gõ giúp bạn. Bôi đen hoặc chép một lệnh nguy hiểm ở bất kỳ đâu sẽ hiện huy hiệu cảnh báo.",
   "Subtitles of a video": "Phụ đề của một video",
   "Link or video id": "Link hoặc mã video",
@@ -3778,7 +3787,7 @@ const VI_STATIC = {
   "Clipboard settings": "Cài đặt kho",
   "Clipboard: history and Vault": "Kho: lịch sử chép và Két",
   "Close": "Đóng",
-  "Collapse all": "Thu hết",
+  "Collapse all": "Thu gọn hết",
   "Command bar": "Thanh lệnh",
   "Command bar (⌘K)": "Thanh lệnh (⌘K)",
   "Compare": "So sánh",
@@ -3848,7 +3857,7 @@ const VI_STATIC = {
   "Expression": "Biểu thức",
   "Expression (5 fields: minute hour day month weekday)": "Biểu thức (5 trường: phút giờ ngày tháng thứ)",
   "Filter copied items": "Lọc các mục đã chép",
-  "Flags": "Cờ",
+  "Flags": "Tuỳ chọn",
   "Format": "Định dạng",
   "Generate": "Tạo mã",
   "Generate tools": "Công cụ tạo mã",
@@ -3903,7 +3912,7 @@ const VI_STATIC = {
   "Overview": "Tổng quan",
   "Parse URL": "Phân tích URL",
   "Parse URLs and query strings": "Phân tích URL và query string",
-  "Period start and end": "Đầu, cuối kỳ",
+  "Period start and end": "Đầu và cuối kỳ",
   "RAM": "RAM",
   "Random secret string": "Chuỗi bí mật ngẫu nhiên",
   "Read": "Đọc",
@@ -3934,7 +3943,7 @@ const VI_STATIC = {
   "Sort and filter by type": "Sắp xếp và lọc theo loại",
   "Sort keys A–Z": "Xếp khoá A–Z",
   "Start and end of a year, month or day": "Đầu và cuối của năm, tháng hoặc ngày",
-  "Stored": "Đang cất",
+  "Stored": "Đã lưu",
   "System": "Hệ thống",
   "Tab": "Tab",
   "Test a regular expression": "Thử biểu thức chính quy",
@@ -3989,7 +3998,7 @@ const VI_STATIC = {
   "With a key it computes HMAC; leave it empty for MD5 and SHA.": "Có khoá thì tính HMAC; để trống thì tính MD5 và SHA.",
   "Write": "Ghi",
   "Year": "Năm",
-  "Your Mac, drawn from live measurements": "Máy Mac của bạn, vẽ từ số đo trực tiếp",
+  "Your Mac, drawn from live measurements": "Máy Mac của bạn, vẽ từ số liệu trực tiếp",
   "Your ports": "Cổng của bạn",
   "· Unix right now": "· Unix lúc này",
   "Language": "Ngôn ngữ",
@@ -4390,7 +4399,7 @@ window.startDid = id => {
 };
 const startNext = () => START_STEPS.find(s => !START.done.has(s)) || null;
 const startKeys = id => window.APP_HOTKEYS?.[id]?.label || ({ clip: '⌘⇧V', translate: '⌃⇧T T', open: '⌃⌥T' })[id];
-/* A shortcut that is switched off is not taught: ⌘C and the button beside the pointer, or the menu bar icon, do the same. */
+/* A shortcut that is switched off is not taught: ⌘C C and the card beside the pointer, or the menu bar icon, do the same. */
 const startKeyOn = id => window.APP_HOTKEYS?.[id]?.on !== false;
 function startSteps() {
   const clip = startKeys('clip'), hold = window.APP_HOTKEYS?.clip?.symbol || '⌘⇧', last = clip.replace(hold, '');
@@ -4400,8 +4409,8 @@ function startSteps() {
       body: `<p>${L(`Copy both lines. Then hold ${kbdKeys(hold)} and press ${kbdKeys(last)}: once for the newest, again for the one before. Let go to choose.`, `Chép cả hai câu. Rồi giữ ${kbdKeys(hold)} và nhấn ${kbdKeys(last)}: một lần là câu mới nhất, thêm lần nữa là câu trước đó. Thả tay để chọn.`)}</p>
         <div class="st-r">${say.map((t, i) => { const ok = START.copied.has(i); return `<button type="button" class="btn" data-copy-line="${i}"${ok ? ' data-ok' : ''}><svg class="i" aria-hidden="true"><use href="#${ok ? 'i-check' : 'i-copy'}"/></svg>${esc(t)}</button>` }).join('')}
         <input class="inp" id="startBox" aria-label="${esc(L('Paste here', 'Dán vào đây'))}" placeholder="${esc(L('Paste here', 'Dán vào đây'))}" autocomplete="off" spellcheck="false"></div>`, lines: say },
-    translate: { name: L('Translate text in any app', 'Dịch chữ ở bất kỳ app nào'), keys: startKeyOn('translate') ? startKeys('translate') : '⌘C',
-      body: `<p>${!startKeyOn('translate') ? L(`Click the sentence to select it, then press ${kbdKeys('⌘C')}. The translation shows beside the pointer.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys('⌘C')}. Bản dịch hiện ngay cạnh con trỏ.`) : L(`Click the sentence to select it, then press ${kbdKeys(startKeys('translate'))}.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys(startKeys('translate'))}.`)}</p><p class="st-q" lang="${LANG === 'vi' ? 'en' : 'fr'}">${LANG === 'vi' ? 'The meeting has moved to Thursday afternoon.' : 'La réunion est reportée à jeudi après-midi.'}</p>` },
+    translate: { name: L('Translate text in any app', 'Dịch chữ ở bất kỳ app nào'), keys: startKeyOn('translate') ? startKeys('translate') : '⌘C C',
+      body: `<p>${!startKeyOn('translate') ? L(`Click the sentence to select it, then hold ${kbdKeys('⌘')} and press ${kbdKeys('C')} twice. The translation shows beside the pointer.`, `Bấm vào câu dưới để chọn, rồi giữ ${kbdKeys('⌘')} và nhấn ${kbdKeys('C')} hai lần. Bản dịch hiện ngay cạnh con trỏ.`) : L(`Click the sentence to select it, then press ${kbdKeys(startKeys('translate'))}.`, `Bấm vào câu dưới để chọn, rồi nhấn ${kbdKeys(startKeys('translate'))}.`)}</p><p class="st-q" lang="${LANG === 'vi' ? 'en' : 'fr'}">${LANG === 'vi' ? 'The meeting has moved to Thursday afternoon.' : 'La réunion est reportée à jeudi après-midi.'}</p>` },
     mac: { name: L('See how your Mac is doing', 'Xem máy đang thế nào'),
       body: `<dl class="st-m" id="startMac"></dl><button type="button" class="btn" data-start-go="mac">${esc(L('See more', 'Xem kỹ hơn'))}</button>` },
     open: { name: L('Open Dev Buddy from anywhere', 'Mở Dev Buddy từ bất kỳ đâu'), keys: startKeyOn('open') ? startKeys('open') : '',
@@ -4446,7 +4455,7 @@ $('#start').addEventListener('click', async e => {
   if (b.dataset.startGo === 'all') startAll();
   if (b.dataset.startGo === 'home') goTab('home');
 });
-// Dev Buddy's own copies get no button; the start's sentence is the exception, so that it can be tried here.
+// Dev Buddy's own copies show no card; the start's sentence is the exception, so that it can be tried here. The app waits for the second ⌘C.
 $('#start').addEventListener('copy', e => { const q = e.target.closest?.('.st-q') || getSelection().anchorNode?.parentElement?.closest('.st-q'); if (q) clipSend({ tryCopy: q.textContent }) });
 $('#startSimple').onclick = () => { startSimple(!START.simple); setTab('set') };
 $('#startAgain').onclick = () => { START.open = null; goTab('start') };
@@ -4594,7 +4603,7 @@ function clipPaint() {
   swap.setAttribute('aria-disabled', String(from === 'auto'));
   swap.dataset.tip = from === 'auto' ? L('Pick a source language to swap.\nDetect only works as the source.', 'Chọn ngôn ngữ nguồn để đảo.\nTự nhận chỉ dùng được ở bên nguồn.') : L('Swap languages', 'Đảo chiều');
   $('#clipLangLabel').innerHTML = st.translateShortcut ? `${esc(L('Select text, then press', 'Bôi đen chữ rồi bấm'))} <kbd>${esc(st.translateShortcut)}</kbd>`
-    : esc(st.copyButton?.on ? L('Copy text and the translation shows beside the pointer', 'Chép chữ là bản dịch hiện cạnh con trỏ') : L('The shortcut is off: Settings › Shortcuts', 'Phím tắt đang tắt: Cài đặt › Phím tắt'));
+    : esc(st.copyButton?.on ? L('Select text and press ⌘C twice: the translation shows beside the pointer', 'Bôi đen chữ rồi bấm ⌘C hai lần: bản dịch hiện cạnh con trỏ') : L('The shortcut is off: Settings › Shortcuts', 'Phím tắt đang tắt: Cài đặt › Phím tắt'));
   const engines = st.engines && st.engines.length ? st.engines : [st.engine];
   const short = { apple: 'Apple', haiku: 'Haiku', openrouter: 'OpenRouter' };
   const names = engines.map(e => short[e] || e).join(' + ');
@@ -4639,8 +4648,8 @@ function tyPaint() {
   $('#kbCard').hidden = false;
   $('#kbCard').innerHTML = `<h2 class="card-h" id="kbH">${esc(L('Keyboard for each app', 'Bộ gõ theo từng app'))}</h2>`
     + `<div class="krow2"><label class="kt" for="kbOn">${esc(L('Bring back the one you last used there', 'Mở app nào, về bộ gõ bạn dùng ở đó'))}</label><button class="tgl" type="button" role="switch" aria-checked="${!!st.language}" id="kbOn"></button></div>`
-    + (!two ? `<p class="kb-tip"><span>${esc(L('This Mac has only one keyboard. Add Vietnamese to switch between them.', 'Máy mới có một bộ gõ. Thêm tiếng Việt để có cái mà đổi.'))}</span>${keys}</p>` : '')
-    + (st.language && st.perDocument ? `<p class="kb-tip"><span>${esc(L('macOS also switches keyboards by itself, per document. Turn that off so the two do not clash.', 'macOS cũng đang tự đổi bộ gõ theo tài liệu. Tắt mục đó để hai bên khỏi chọi nhau.'))}</span>${keys}</p>` : '')
+    + (!two ? `<p class="kb-tip"><span>${esc(L('This Mac has only one keyboard. Add Vietnamese to switch between them.', 'Máy hiện chỉ có một bộ gõ. Thêm tiếng Việt để chuyển qua lại.'))}</span>${keys}</p>` : '')
+    + (st.language && st.perDocument ? `<p class="kb-tip"><span>${esc(L('macOS also switches keyboards by itself, per document. Turn that off so the two do not clash.', 'macOS cũng đang tự đổi bộ gõ theo tài liệu. Tắt mục đó để hai bên không xung đột.'))}</span>${keys}</p>` : '')
     + (st.language && st.suggestion ? `<p class="kb-tip"><span>${L(`<b>${esc(st.suggestion.app)}</b>: you changed to ${esc(st.suggestion.source)} ${st.suggestion.times} times. Always use it there?`, `<b>${esc(st.suggestion.app)}</b>: bạn đã đổi sang ${esc(st.suggestion.source)} ${st.suggestion.times} lần. Luôn dùng ở đó?`)}</span><button class="btn sm pri" type="button" data-ty="keep">${esc(L('Always use it', 'Luôn dùng'))}</button><button class="btn sm" type="button" data-ty="no">${esc(L('Not now', 'Bỏ qua'))}</button></p>` : '')
     + (st.language && two ? (shown.length ? `<ul class="kb-apps">${shown.map(a => `<li data-app="${esc(a.id)}"><span class="nm">${esc(a.name)}</span><select class="sel" aria-label="${esc(a.name)}">${choice(a)}</select></li>`).join('')}</ul>`
         : `<p class="khint">${esc(L('Terminal and code editors start in English. Change the keyboard in any app and it is remembered.', 'Terminal và app viết code bắt đầu bằng tiếng Anh. Đổi bộ gõ ở app nào, app đó được nhớ.'))}</p>`)
@@ -4670,15 +4679,16 @@ $('#kbCard').addEventListener('change', e => { const app = e.target.closest('[da
 $('#maskOn').onclick = () => tySend({ mask: !tyState.mask }).then(clipLoad);
 $('#tyNums').addEventListener('click', e => { if (e.target.closest('#tyCount')) tySend({ count: !tyState.count }) });
 
-/* The small card after a plain ⌘C (Clip/CopyOffer.swift). An app is listed once the button has shown there. */
+/* The small card on ⌘C pressed twice (Clip/CopyOffer.swift). An app is listed while the card is off there. */
 function copyPaint(c) {
   const box = $('#copyCard'); box.hidden = !c; if (!c) return;
   const at = box.contains(document.activeElement) ? document.activeElement.id : '';
   const row = (id, name, note, on, more) => `<div class="krow2"><label class="kt" for="${id}">${esc(name)}</label>${note ? `<span class="kfx">${esc(note)}</span>` : ''}<button class="tgl" type="button" role="switch" aria-checked="${on}" id="${id}" ${more}></button></div>`;
-  box.innerHTML = `<h2 class="card-h" id="ksCopy">${esc(L('After you copy', 'Sau khi chép'))}<kbd>⌘C</kbd></h2>`
-    + row('copyOn', L('Show what was copied', 'Hiện thứ vừa chép'), L('with its translation or decoding below; secrets are hidden', 'kèm bản dịch hoặc giải mã ngay bên dưới; bí mật thì che'), c.on, 'data-copy-on')
+  box.innerHTML = `<h2 class="card-h" id="ksCopy">${esc(L('Copy twice', 'Bấm chép hai lần'))}<kbd>⌘C C</kbd></h2>`
+    + row('copyOn', L('Show what was copied', 'Hiện thứ vừa chép'), L('hold ⌘ and press C twice: the card has its translation or decoding too, and hides secrets. ⌘C once only copies', 'giữ ⌘ rồi bấm C hai lần: thẻ có cả bản dịch hoặc giải mã, bí mật thì che. Bấm ⌘C một lần thì chỉ chép'), c.on, 'data-copy-on')
+    + (c.on ? row('copyLookup', L('Look up addresses and links by itself', 'Tự tra cứu địa chỉ IP và link'), L("on the second ⌘C, this Mac's DNS and the public registry (RDAP) are asked. They get the IP address or the main domain, never the whole link. Off: only when you press Look up", 'khi bạn bấm ⌘C lần thứ hai, máy hỏi DNS đang dùng và sổ đăng ký công khai (RDAP). Chỉ gửi địa chỉ IP hoặc tên miền chính, không gửi cả link. Tắt thì chỉ tra khi bạn bấm Tra cứu'), c.lookup, 'data-copy-lookup') : '')
     + (c.on && c.langs?.length ? `<div class="krow2 lang-row"><span class="kt" id="copyLangW">${esc(L('Buttons to translate into', 'Nút dịch sang'))}</span><div class="lang-pick" role="group" aria-labelledby="copyLangW">${c.langs.map(l => `<button type="button" id="copyLang-${l.id}" data-copy-lang="${l.id}" aria-pressed="${l.on}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${esc(l.name)}</button>`).join('')}</div></div>` : '')
-    + (c.on ? c.apps.map((a, i) => row('copyApp' + i, a.name, !a.on ? L('off here', 'đang tắt ở app này') : a.rarer.length ? L(`shows less often, because you close it: ${a.rarer.join(', ')}`, `tự hiện thưa hơn vì bạn hay đóng: ${a.rarer.join(', ')}`) : '', a.on, `data-copy-app="${esc(a.id)}"`)).join('') : '');
+    + (c.on ? c.apps.map((a, i) => row('copyApp' + i, a.name, L('off here', 'đang tắt ở app này'), false, `data-copy-app="${esc(a.id)}"`)).join('') : '');
   if (at) document.getElementById(at)?.focus({ preventScroll: true });
 }
 $('#copyCard').onclick = e => {
@@ -4686,6 +4696,7 @@ $('#copyCard').onclick = e => {
   if (lang) return clipSend({ copyLang: lang.dataset.copyLang, on: lang.getAttribute('aria-pressed') !== 'true' });
   const t = e.target.closest('[role=switch]'); if (!t) return;
   const on = t.getAttribute('aria-checked') !== 'true';
+  if ('copyLookup' in t.dataset) return clipSend({ copyLookup: on });
   clipSend(t.dataset.copyApp ? { copyApp: t.dataset.copyApp, on } : { copyButton: on });
 };
 function clipMove(d) {
@@ -4919,7 +4930,7 @@ function vaultPaint() {
   }
   $('#vault').dataset.side = vaultSide;
   placeInd({ bar: $('#vaultSide'), ind: $('#vaultSide .ind') });
-  heroSet('vault', { label: pubSide ? L('Public', 'Công khai') : L('Stored', 'Đang cất'), big: side.length, unit: L(plural(side.length, 'item'), 'mục'),
+  heroSet('vault', { label: pubSide ? L('Public', 'Công khai') : L('Stored', 'Đã lưu'), big: side.length, unit: L(plural(side.length, 'item'), 'mục'),
     subs: [filtered && [L('Showing', 'Đang hiện'), shown.length]],
     ctx: pubSide ? L('shown here, copied without Touch ID', 'hiện ở đây, chép không cần Touch ID') : L('after a copy, the clipboard clears itself in 45 s', 'chép xong, clipboard tự xoá sau 45 giây') });
   const picked = [...vaultKinds], base = vaultMatch(new Set());
@@ -5365,7 +5376,7 @@ function healthPaint(x) {
 
   // Footer: readings, the agent, missing tools, limits.
   const hints = [];
-  $('#hlFoot').innerHTML = `<span>${L(`${x.readings24h} readings/24 h`, `${x.readings24h} bản đo/24 giờ`)} · ${x.agent
+  $('#hlFoot').innerHTML = `<span>${L(`${x.readings24h} readings/24 h`, `${x.readings24h} lần đo/24 giờ`)} · ${x.agent
     ? L(`every ${t.intervalMinutes} min`, `mỗi ${t.intervalMinutes} phút`) : `<b>${L('auto off', 'chưa tự đo')}</b>`}</span>${hints.map(h => `<span>· ${h}</span>`).join('')}<span class="sp"></span>`
     + (x.agent ? '' : `<button type="button" class="btn sm" id="hlInstall">${L('Turn on', 'Bật tự đo')}</button>`);
 }
@@ -5431,19 +5442,19 @@ function hlMetrics(x) {
         what: [w != null && w > .1 && (b.amperageMA < 0 ? L(`Drawing ${hlN(w)} W from the battery.`, `Đang lấy ${hlN(w)} W từ pin.`) : L(`Taking in ${hlN(w)} W.`, `Đang nạp ${hlN(w)} W.`)),
                b.adapterW && L(`Charger: ${b.adapterW} W.`, `Bộ sạc: ${b.adapterW} W.`),
                b.voltageMV && L(`Voltage ${hlN(b.voltageMV / 1000, 2)} V.`, `Điện áp ${hlN(b.voltageMV / 1000, 2)} V.`)].filter(Boolean).join(' ') || L('The charge at this reading.', 'Mức pin lúc đo.'),
-        normal: L('Changes all day; it says nothing about the battery health.', 'Đổi liên tục trong ngày; không nói lên độ chai của pin.') });
+        normal: L('Changes all day; it says nothing about the battery health.', 'Thay đổi liên tục trong ngày; không nói lên độ chai của pin.') });
     }
     if (b.tempC != null) m({ id: 'btemp', group: 'bat', uses: ['personal', 'server'], name: L('Battery temperature', 'Nhiệt độ pin'), value: `${hlN(b.tempC)} °C`,
       lv: hlLevel(t, 'bat.temp', b.tempC),
-      what: L('Heat wears a battery faster than use does.', 'Nóng làm pin mòn nhanh hơn cả việc dùng.'),
+      what: L('Heat wears a battery faster than use does.', 'Nhiệt làm pin chai nhanh hơn cả việc sử dụng.'),
       normal: L(`Under ${t.batteryTempC} °C; around 30–35 °C in normal use.`, `Dưới ${t.batteryTempC} °C; dùng bình thường khoảng 30–35 °C.`),
-      hint: L('Find what heats it and give it air.', 'Tìm app làm nóng máy, để máy thoáng.'),
-      fix: [L('Put the Mac on a hard surface with the vents clear, not on a bed or blanket.', 'Kê máy trên mặt cứng, thoáng khe tản nhiệt, không đặt trên chăn đệm.'),
+      hint: L('Find what heats it and give it air.', 'Tìm nguyên nhân làm nóng máy, để máy thoáng.'),
+      fix: [L('Put the Mac on a hard surface with the vents clear, not on a bed or blanket.', 'Đặt máy trên mặt phẳng cứng, không che khe tản nhiệt, không để trên giường hay chăn.'),
             L('Find what is using the CPU and quit it.', 'Tìm app đang chiếm CPU và tắt nó.'), L('Avoid heavy work while charging.', 'Tránh vừa sạc vừa chạy nặng.')], act: HL_ACT.activity() });
     if (d.batteryDropPerMonth != null) {
       const drop = d.batteryDropPerMonth, toLimit = b.maxCapacity != null && drop > 0 ? (b.maxCapacity - t.batteryCapacityPercent) / drop : null;
-      m({ id: 'drop', group: 'bat', uses: [], name: L('Capacity lost per month', 'Dung lượng mất mỗi tháng'), value: `${hlN(drop)}%`, lv: 'info',
-        what: toLimit > 0 ? L(`At this pace it reaches ${t.batteryCapacityPercent}% in about ${hlSpan(toLimit * 30.4)}.`, `Theo tốc độ này, khoảng ${hlSpan(toLimit * 30.4)} nữa thì xuống ${t.batteryCapacityPercent}%.`)
+      m({ id: 'drop', group: 'bat', uses: [], name: L('Capacity lost per month', 'Dung lượng giảm mỗi tháng'), value: `${hlN(drop)}%`, lv: 'info',
+        what: toLimit > 0 ? L(`At this pace it reaches ${t.batteryCapacityPercent}% in about ${hlSpan(toLimit * 30.4)}.`, `Với tốc độ này, khoảng ${hlSpan(toLimit * 30.4)} nữa pin sẽ còn ${t.batteryCapacityPercent}%.`)
           : L('From the readings of the last weeks.', 'Tính từ các lần đo mấy tuần qua.'),
         normal: L('The lower the better.', 'Càng thấp càng tốt.') });
     }
@@ -5451,17 +5462,17 @@ function hlMetrics(x) {
     m({ id: 'limit', group: 'bat', uses: ['personal', 'server'], name: L('Charge limit', 'Giới hạn sạc'),
       value: unknown ? L('Unknown', 'Chưa đọc được') : lim != null ? `${lim}%` : L('Not set', 'Chưa đặt'),
       lv: lim != null && lim <= capAt ? 'ok' : server && b.onAC ? 'warn' : 'info',
-      what: L('The highest charge the Mac allows, so the battery does not sit at 100%.', 'Mức sạc cao nhất máy cho phép, để pin không nằm ở 100% lâu.'),
-      normal: server ? L('50–80% for a Mac plugged in all the time: at 100% the battery swells.', '50–80% với máy cắm sạc suốt ngày: để 100% lâu pin dễ phồng.')
+      what: L('The highest charge the Mac allows, so the battery does not sit at 100%.', 'Mức sạc cao nhất máy cho phép, để pin không ở mức 100% quá lâu.'),
+      normal: server ? L('50–80% for a Mac plugged in all the time: at 100% the battery swells.', '50–80% với máy cắm sạc liên tục: giữ ở 100% lâu thì pin dễ bị phồng.')
                      : L('Optimised charging on, or a limit of about 80%.', 'Bật Sạc pin tối ưu, hoặc giới hạn khoảng 80%.'),
       hint: L('Set it to 80%.', 'Đặt về 80%.'),
       fix: [L('System Settings › Battery › Charge Limit: 80%.', 'Cài đặt hệ thống › Pin › Giới hạn sạc: 80%.')],
       act: HL_ACT.battery() });
   }
   if (z) {
-    m({ id: 'worn', group: 'ssd', uses: ['personal'], name: L('SSD wear', 'SSD đã mòn'), value: `${z.percentUsed}%`, lv: z.percentUsed >= 80 ? 'warn' : 'ok',
+    m({ id: 'worn', group: 'ssd', uses: ['personal'], name: L('SSD wear', 'Độ mòn SSD'), value: `${z.percentUsed}%`, lv: z.percentUsed >= 80 ? 'warn' : 'ok',
       what: L('Share of the write endurance the maker promises that is used up.', 'Phần độ bền ghi nhà sản xuất cam kết đã dùng hết.'),
-      normal: L('Under 10% reads as almost new. 100% is the promise running out, not the SSD failing.', 'Dưới 10% coi như còn mới. 100% là hết mốc cam kết, chưa phải SSD hỏng.'),
+      normal: L('Under 10% reads as almost new. 100% is the promise running out, not the SSD failing.', 'Dưới 10% coi như còn mới. 100% là hết mức cam kết, chưa phải là SSD đã hỏng.'),
       fix: [L('Back up with Time Machine regularly.', 'Sao lưu Time Machine đều đặn.'), L('Write less: find the apps that write most.', 'Giảm ghi: tìm app ghi nhiều nhất.')], act: HL_ACT.writers() });
     m({ id: 'spare', group: 'ssd', uses: [], name: L('Spare blocks', 'Khối dự phòng'), value: `${z.spare}%`, lv: z.spare < 100 ? 'warn' : 'ok',
       what: L('Blocks kept to replace worn ones.', 'Khối để thay cho khối bị mòn.'),
@@ -5471,11 +5482,11 @@ function hlMetrics(x) {
       what: L('Data the SSD could not read back correctly.', 'Dữ liệu SSD không đọc lại được đúng.'),
       normal: L('Always 0.', 'Luôn là 0.'),
       fix: [L('Back up now, before anything else.', 'Sao lưu ngay, trước mọi việc khác.'), L('Take the Mac to Apple: the SSD is soldered to the board.', 'Mang máy tới Apple: SSD hàn trên bo mạch.')] });
-    if (z.criticalWarning != null) m({ id: 'critical', group: 'ssd', uses: [], name: L('SSD warning flag', 'Cờ cảnh báo SSD'), value: z.criticalWarning ? `0x${z.criticalWarning.toString(16)}` : L('None', 'Không có'), lv: z.criticalWarning ? 'bad' : 'ok',
-      what: L('The SSD raises it for low spare, heat, read-only mode or failing memory.', 'SSD tự bật cờ này khi hết khối dự phòng, quá nóng, chuyển sang chỉ đọc hoặc bộ nhớ hỏng.'),
+    if (z.criticalWarning != null) m({ id: 'critical', group: 'ssd', uses: [], name: L('SSD warning flag', 'Cảnh báo từ SSD'), value: z.criticalWarning ? `0x${z.criticalWarning.toString(16)}` : L('None', 'Không có'), lv: z.criticalWarning ? 'bad' : 'ok',
+      what: L('The SSD raises it for low spare, heat, read-only mode or failing memory.', 'SSD tự báo khi hết khối dự phòng, quá nóng, chuyển sang chỉ đọc hoặc bộ nhớ hỏng.'),
       normal: L('None (0).', 'Không có (0).'),
       fix: [L('Back up now.', 'Sao lưu ngay.'), L('Take the Mac to Apple to check the SSD.', 'Mang máy tới Apple kiểm tra SSD.')] });
-    if (z.errorLogEntries != null) m({ id: 'errlog', group: 'ssd', uses: [], name: L('Error log entries', 'Mục nhật ký lỗi'), value: hlN(z.errorLogEntries, 0), lv: z.errorLogEntries > 0 ? 'warn' : 'ok',
+    if (z.errorLogEntries != null) m({ id: 'errlog', group: 'ssd', uses: [], name: L('Error log entries', 'Số lỗi trong nhật ký'), value: hlN(z.errorLogEntries, 0), lv: z.errorLogEntries > 0 ? 'warn' : 'ok',
       what: L('Errors the SSD controller logged, including ones it recovered from.', 'Lỗi bộ điều khiển SSD đã ghi lại, kể cả lỗi tự khắc phục được.'),
       normal: L('0, or a number that does not grow.', '0, hoặc một số không tăng thêm.'),
       fix: [L('Watch whether it grows over the next readings.', 'Theo dõi xem số này có tăng qua các lần đo.'), L('If it grows: back up and have the SSD checked.', 'Nếu tăng: sao lưu và mang SSD đi kiểm tra.')] });
@@ -5489,7 +5500,7 @@ function hlMetrics(x) {
       ref: perHour != null ? L(`${hlGB(perHour)} per powered-on hour, against ≈ ${HL_REF.gbPerHour} GB for everyday use (an estimate: about ${HL_REF.gbPerDay} GB over an 8-hour day).`,
                                `${hlGB(perHour)} mỗi giờ máy bật, so với ≈ ${hlN(HL_REF.gbPerHour)} GB khi dùng phổ thông (ước lượng chung: khoảng ${HL_REF.gbPerDay} GB cho một ngày 8 giờ).`) : '',
       what: L('Total written since new.', 'Tổng đã ghi từ lúc mới.'),
-      normal: L('Wear follows what is written.', 'Độ mòn đi theo lượng ghi.') });
+      normal: L('Wear follows what is written.', 'Ghi càng nhiều, SSD càng mòn.') });
     const usualMonth = ratedGB ? HL_REF.gbPerDay * 30 / ratedGB * 100 : null;   // % a month at everyday writing
     if (d.wear30d) m({ id: 'wear30', group: 'ssd', uses: [], name: L('Wear in the last 30 days', 'Mòn thêm 30 ngày qua'), value: `+${d.wear30d.delta}%`, lv: 'info',
       // No ratio: the SSD counts wear in whole percents, so one month's +1% would read as a huge multiple.
@@ -5516,14 +5527,14 @@ function hlMetrics(x) {
       what: (life.byWrites ? L('If you keep writing as much as now.', 'Nếu vẫn ghi nhiều như hiện nay.') : L('From its wear since new.', 'Tính theo độ mòn từ lúc mới.'))
         + (life.short ? L(' Under a week of readings so far, so this can still move a lot.', ' Mới đo chưa đủ một tuần nên số này còn thay đổi nhiều.') : '')
         + L(' An estimate: the SSD reports wear in whole percents.', ' Đây là ước lượng: SSD chỉ báo độ mòn theo từng 1%.'),
-      normal: L('Several years. The SSD is soldered: when it wears out, the board is replaced.', 'Vài năm trở lên. SSD hàn trên bo: mòn hết là thay cả bo.'),
+      normal: L('Several years. The SSD is soldered: when it wears out, the board is replaced.', 'Vài năm trở lên. SSD hàn trên bo mạch: mòn hết là thay cả bo.'),
       fix: [L('Write less: find the apps that write most.', 'Giảm ghi: tìm app ghi nhiều nhất.'), L('Move heavy writes to an external disk.', 'Chuyển phần ghi nặng sang ổ ngoài.')], act: HL_ACT.writers() });
     // What the write rate means if it carries on. 1% of wear ≈ bytes written so far ÷ Percentage Used: this disk's
     // own figure, so an estimate (ước lượng), not the maker's rating.
     const perPct = hlPerPct(z);
     if (perPct) m({ id: 'wearpace', group: 'ssd', uses: [], name: L('1% of wear', '1% mòn'), value: L(`≈ ${hlN(perPct / 1e12, 1)} TB written`, `≈ ${hlN(perPct / 1e12, 1)} TB ghi`), lv: 'info',
       chip: life?.byWrites ? hlTxt(L(`+1% in ≈ ${hlSpan(life.pctDays)}`, `+1% sau ≈ ${hlSpan(life.pctDays)}`)) : null,
-      what: L('How much this SSD writes for each 1% of wear, from what it wrote so far. The steps are under “SSD life left”.', 'SSD này ghi chừng đó thì mòn thêm 1%, tính từ lượng đã ghi tới nay. Các bước tính nằm ở mục “SSD còn dùng được”.'),
+      what: L('How much this SSD writes for each 1% of wear, from what it wrote so far. The steps are under “SSD life left”.', 'Lượng dữ liệu SSD này ghi cho mỗi 1% độ mòn, tính từ lượng đã ghi đến nay. Các bước tính nằm ở mục “SSD còn dùng được”.'),
       normal: L('Only to know.', 'Chỉ để biết.') });
     if (z.unsafeShutdowns != null) m({ id: 'unsafe', group: 'ssd', uses: ['server'], name: L('Unsafe shutdowns', 'Tắt máy đột ngột'), value: hlN(z.unsafeShutdowns, 0), lv: 'info',
       chip: z.powerCycles > 0 ? hlTxt(L(`${hlN(z.unsafeShutdowns / z.powerCycles * 100, 0)}% of starts`, `${hlN(z.unsafeShutdowns / z.powerCycles * 100, 0)}% số lần bật`)) : null,
@@ -5539,12 +5550,12 @@ function hlMetrics(x) {
   const now = SYS.last, ramLv = now ? memLv(now) : 'info';
   m({ id: 'ram', group: 'mem', uses: [], name: 'RAM', value: now ? L(`${pct(now.ram.percent)} of ${hlGB(s.ramTotal / GIB, 0)} in use`, `đã dùng ${pct(now.ram.percent)} của ${hlGB(s.ramTotal / GIB, 0)}`) : hlGB(s.ramTotal / GIB, 0), lv: ramLv === 'ok' ? 'info' : ramLv,
     chip: now?.pressure ? hlTxt(`macOS: ${LV[levelOf('pressure', now)].toLowerCase()}`) : null,
-    what: L('Apps, macOS and compressed memory, as on the System page.', 'Gồm ứng dụng, macOS và phần nén, như ở trang Hệ thống.')
+    what: L('Apps, macOS and compressed memory, as on the System page.', 'Gồm ứng dụng, macOS và bộ nhớ đã nén, như ở trang Hệ thống.')
       + (s.memFreePercent != null ? L(` macOS can still use ${s.memFreePercent}% right away: that also counts memory it can take back.`, ` macOS vẫn dùng được ngay ${s.memFreePercent}%: số này tính cả phần nó lấy lại được.`) : ''),
     normal: L(`Under ${t.memoryUsedPercent}%, and macOS says normal.`, `Dưới ${t.memoryUsedPercent}% và macOS đánh giá bình thường.`),
     fix: [L('Quit the app that uses most memory.', 'Tắt app tốn bộ nhớ nhất.')], act: HL_ACT.ram() });
   m({ id: 'swap', group: 'mem', uses: ['server'], name: 'Swap', value: s.swapTotal ? `${hlN(swapGB)} / ${hlGB(s.swapTotal / GIB)}` : hlGB(swapGB), lv: hlLevel(t, 'swap.used', swapGB),
-    what: L('Memory that did not fit in RAM, kept on the SSD.', 'Phần bộ nhớ không vừa RAM, đẩy xuống SSD.'),
+    what: L('Memory that did not fit in RAM, kept on the SSD.', 'Phần bộ nhớ không đủ chỗ trong RAM, được lưu trên SSD.'),
     normal: L(`Under ${t.swapUsedGB} GB.`, `Dưới ${t.swapUsedGB} GB.`),
     hint: L('Quit the app that uses most memory.', 'Tắt app tốn bộ nhớ nhất.'),
     fix: [L('Quit the app that uses most memory (Activity Monitor › Memory).', 'Tắt app tốn bộ nhớ nhất (Activity Monitor › Bộ nhớ).'), L('Restart the Mac to clear swap.', 'Khởi động lại máy để xoá swap.')], act: HL_ACT.activity() });
@@ -5556,12 +5567,12 @@ function hlMetrics(x) {
   // If swap-out carries on at this pace: the last 24 h, else the average since the restart.
   const swapDay = d.swapOutPerDay != null ? d.swapOutPerDay * GIB : s.swapouts / Math.max(upDays, 1 / 24);
   const wearPct = hlPerPct(z);
-  if (swapDay > 0) m({ id: 'swappace', group: 'mem', uses: [], name: L('At this pace', 'Nhịp độ này'),
+  if (swapDay > 0) m({ id: 'swappace', group: 'mem', uses: [], name: L('At this pace', 'Theo đà này'),
     value: L(`1 TB in ≈ ${hlSpan(1e12 / swapDay)}`, `1 TB sau ≈ ${hlSpan(1e12 / swapDay)}`), lv: 'info',
     chip: wearPct ? hlTxt(L(`+1% SSD wear in ≈ ${hlSpan(wearPct / swapDay)}`, `SSD mòn thêm 1% sau ≈ ${hlSpan(wearPct / swapDay)}`)) : null,
     what: L(`${hlGB(swapDay / GIB, 0)} a day${d.swapOutPerDay == null ? ' (average since restart)' : ''}. Swap writes straight to the SSD: it wears it (soldered: a worn SSD means a new board) and slows apps.`,
-            `${hlGB(swapDay / GIB, 0)} mỗi ngày${d.swapOutPerDay == null ? ' (trung bình từ lần khởi động)' : ''}. Swap ghi thẳng xuống SSD: làm SSD mòn (hàn trên bo, hỏng là thay cả bo) và làm app chậm.`),
-    normal: L('Swapping now and then is fine; tens of GB a day for days is not.', 'Thỉnh thoảng swap không sao; vài chục GB mỗi ngày kéo dài nhiều ngày thì nên giảm.'),
+            `${hlGB(swapDay / GIB, 0)} mỗi ngày${d.swapOutPerDay == null ? ' (trung bình từ lần khởi động lại)' : ''}. Swap ghi thẳng xuống SSD: làm SSD mòn (SSD hàn trên bo mạch, mòn hết là phải thay cả bo) và làm app chạy chậm.`),
+    normal: L('Swapping now and then is fine; tens of GB a day for days is not.', 'Thỉnh thoảng có swap thì không sao; vài chục GB mỗi ngày, kéo dài nhiều ngày, thì không ổn.'),
     fix: [L('Give Docker less memory.', 'Giảm RAM cấp cho Docker.'), L('Quit heavy apps and tabs.', 'Đóng app và tab nặng.'), L('Restart every few days.', 'Khởi động lại vài ngày một lần.')] });
   if (s.swapins > 0 || s.swapouts > 0) m({ id: 'swapboot', group: 'mem', uses: [], name: L('Swap since restart', 'Swap từ lần khởi động'), value: `↓ ${hlGB(s.swapouts / GIB, 0)} · ↑ ${hlGB(s.swapins / GIB, 0)}`, lv: 'info',
     chip: s.ramTotal > 0 ? hlTxt(L(`↓ ${hlN(s.swapouts / s.ramTotal, 1)}× the RAM`, `↓ bằng ${hlN(s.swapouts / s.ramTotal, 1)} lần RAM`)) : null,
@@ -5599,7 +5610,7 @@ const hlChip = mt => {
 function hlWatchPaint(x) {
   const items = HL_METRICS.filter(mt => mt.uses.includes(HL_USE) || hlOff(mt));
   const offN = items.filter(hlOff).length, box = $('#hlWatchBox');
-  $('#hlWatchT').textContent = HL_USE === 'server' ? L('Watched on a 24/7 server', 'Theo dõi khi chạy 24/7') : L('Watched to keep its value', 'Theo dõi để giữ giá');
+  $('#hlWatchT').textContent = HL_USE === 'server' ? L('Watched on a 24/7 server', 'Theo dõi khi chạy 24/7') : L('Watched to keep its value', 'Theo dõi để giữ giá máy');
   $('#hlWatchN').textContent = offN ? L(`${offN} of ${items.length} to look at`, `${offN}/${items.length} mục cần chú ý`) : L(`${items.length} ${plural(items.length, 'reading')}, all fine`, `${items.length} mục, đều ổn`);
   // Opens by itself when something is off, and only when that changes, so a fold made by hand stays.
   if (box.dataset.off !== String(offN)) { box.dataset.off = offN; box.open = offN > 0 }
@@ -5736,7 +5747,7 @@ function healthCharts(x) {
       const row = byDay[slots[i]], v = row?.[c.key];
       off(); svg.querySelector(`.hov[data-i="${i}"]`)?.classList.add('on');
       tip = document.createElement('div'); tip.className = 'hl-tip';
-      tip.textContent = `${label(slots[i])}: ${v != null ? c.fmt(v) : L('no reading', 'chưa đo')}${row ? ` · ${row.n} ${L(plural(row.n, 'reading'), 'bản đo')}` : ''}`;
+      tip.textContent = `${label(slots[i])}: ${v != null ? c.fmt(v) : L('no reading', 'chưa đo')}${row ? ` · ${row.n} ${L(plural(row.n, 'reading'), 'lần đo')}` : ''}`;
       const fr = fig.getBoundingClientRect();
       tip.style.left = `${Math.min(Math.max(e.clientX - fr.left, 60), fr.width - 60)}px`; tip.style.top = `${r.top - fr.top - 4}px`;
       fig.appendChild(tip);
@@ -5930,14 +5941,14 @@ async function limSuggest(how) {
 function limAsk() {
   const d = LIM.data, ai = d.ai, enough = d.known > 0, box = $('#limDlg');
   const acts = b => `<div class="ai-dlg-acts">${b}</div>`, cancel = limBtn('close', L('Cancel', 'Huỷ'));
-  box.innerHTML = !enough ? `<h2 id="limDlgT">${L('Not enough history yet', 'Chưa đủ lịch sử')}</h2><p>${L(`This Mac has ${d.days} full ${plural(d.days, 'day')} of readings. Suggestions follow its own habits, so they need ${d.need}. Until then the limits stay as they are.`, `Máy mới có ${d.days} ngày đủ số đo. Gợi ý dựa trên thói quen của chính máy này nên cần ${d.need} ngày. Trước đó ngưỡng giữ nguyên.`)}</p>${acts(limBtn('close', L('Close', 'Đóng'), { pri: true }))}`
+  box.innerHTML = !enough ? `<h2 id="limDlgT">${L('Not enough history yet', 'Chưa đủ lịch sử')}</h2><p>${L(`This Mac has ${d.days} full ${plural(d.days, 'day')} of readings. Suggestions follow its own habits, so they need ${d.need}. Until then the limits stay as they are.`, `Máy hiện mới có ${d.days} ngày đủ kết quả đo. Gợi ý dựa trên thói quen của chính máy này nên cần ${d.need} ngày. Trước đó, ngưỡng được giữ nguyên.`)}</p>${acts(limBtn('close', L('Close', 'Đóng'), { pri: true }))}`
     : !ai.ok ? `<h2 id="limDlgT">${L('No AI chosen yet', 'Chưa chọn AI')}</h2><p>${L('This Mac can still suggest limits from its own readings, by a simple sum. Nothing is sent. To use an AI, choose one with /ai in the buddy’s chat.', 'Máy vẫn tự gợi ý được từ lịch sử của chính nó, bằng phép tính đơn giản. Không gửi gì đi. Muốn dùng AI thì gõ /ai trong khung chat của buddy.')}</p>${acts(cancel + limBtn('here', L('Work it out here', 'Tính trên máy này'), { pri: true }))}`
     : `<h2 id="limDlgT">${L('Suggest limits for this Mac', 'Gợi ý ngưỡng cho máy này')}</h2>
       <div class="lim-who">${limIc(ai.local ? 'chip' : 'spark')}<span>${esc(ai.name)}<small>${ai.local ? L('On this Mac, nothing leaves it', 'Chạy trên máy này, không gửi đi đâu') : L(`${esc(ai.company)}, over the internet`, `${esc(ai.company)}, gửi qua mạng`)}</small></span></div>
       <dl><dt>${L('Based on', 'Dựa trên')}</dt><dd>${L(`<b>${d.days} days</b> of this Mac's own readings`, `<b>${d.days} ngày</b> số đo của chính máy này`)}</dd>
       <dt>${ai.local ? L('It reads', 'AI đọc') : L('Sent', 'Gửi đi')}</dt><dd>${L(`${d.known} measures: now, low, usual, high, days over, limits. RAM size, how the Mac is used.`, `${d.known} chỉ số: hiện tại, thấp, thường, cao, số ngày vượt, ngưỡng. Dung lượng RAM, cách dùng máy.`)}</dd>
       <dt>${ai.local ? L('Never', 'Không đọc') : L('Never sent', 'Không gửi')}</dt><dd>${L('Names of apps, files, projects or this Mac.', 'Tên app, file, dự án, tên máy.')}</dd></dl>
-      <details><summary>${L('See exactly what', 'Xem đúng nội dung')}</summary><pre tabindex="0">${esc(d.sent)}</pre></details>${acts(cancel + limBtn('here', L('Without AI', 'Không dùng AI')) + limBtn('ai', ai.local ? L('Get suggestions', 'Lấy gợi ý') : L('Send and suggest', 'Gửi và lấy gợi ý'), { pri: true }))}`;
+      <details><summary>${L('See exactly what', 'Xem chính xác nội dung')}</summary><pre tabindex="0">${esc(d.sent)}</pre></details>${acts(cancel + limBtn('here', L('Without AI', 'Không dùng AI')) + limBtn('ai', ai.local ? L('Get suggestions', 'Lấy gợi ý') : L('Send and suggest', 'Gửi và lấy gợi ý'), { pri: true }))}`;
   $('#limBack').hidden = false; box.querySelector('.btn.pri').focus();
 }
 const limAskClose = () => { $('#limBack').hidden = true };
@@ -6587,7 +6598,7 @@ function ntPaintWeek(live) {
   const rows = live.filter(h => (h.week || []).some(s => s !== 'notCounted') || !NT_HIDE.has(h.today));
   if (!rows.length) { heroSet('habitweek', { label: span, empty: L('No habits yet', 'Chưa có thói quen') }); box.innerHTML = `<div class="nt-empty"><p>${esc(L('No habits this week yet.', 'Tuần này chưa có thói quen nào.'))}</p><button type="button" class="btn sm" data-nt-go="habits">${esc(L('Open Habits', 'Mở Thói quen'))}</button></div>`; return }
   const { done, counted, steady } = ntSum(rows), slipping = ntSlipping(rows), CELL = NT_CELL();
-  heroSet('habitweek', { label: span, big: `${done}/${counted || 0}`, unit: L('times done', 'lần đã làm'), subs: [[L('Steady', 'Giữ nhịp'), `${steady}/${rows.length}`], slipping.length && [L('Slipping', 'Đang tuột'), slipping.length, '', 'warn']] });
+  heroSet('habitweek', { label: span, big: `${done}/${counted || 0}`, unit: L('times done', 'lần đã làm'), subs: [[L('Steady', 'Giữ nhịp'), `${steady}/${rows.length}`], slipping.length && [L('Slipping', 'Hay bị lỡ'), slipping.length, '', 'warn']] });
   const days = [6, 5, 4, 3, 2, 1, 0].map(b => ntShift(nt.today, -b));
   const head = `<tr><td class="n" aria-hidden="true"></td>${days.map((d, i) => `<th scope="col">${esc(i === 6 ? L('Today', 'Nay') : ntWd(d))}</th>`).join('')}</tr>`;
   const body = rows.map(h => `<tr><th scope="row" title="${esc(h.text)}">${esc(h.text)}</th>${h.week.map((s, i) => { const c = CELL[s] || ['n', '', L('not due', 'không có lịch')]; return `<td class="${c[0]}" title="${esc(ntWd(days[i]) + ': ' + c[2])}"><span aria-hidden="true">${c[1]}</span><span class="vh">${esc(c[2])}</span></td>` }).join('')}</tr>`).join('');
@@ -7203,7 +7214,7 @@ function aiOpenEdit(id, push) {
   $('#aiVaultName').value = typeof p.vault === 'string' ? p.vault : '';
   $('#aiEditKeyBox').hidden = p.mode !== 'key';
   if (p.mode === 'key') {
-    $('#aiEditKeyState').textContent = L('The value stays in the Vault. Choosing it asks once. Later use does not ask again, and this screen never shows the value.', 'Giá trị nằm trong Két. Chọn một lần. Lần sau không hỏi lại, và màn này không hiện giá trị.');
+    $('#aiEditKeyState').textContent = L('The value stays in the Vault. Choosing it asks once. Later use does not ask again, and this screen never shows the value.', 'Giá trị nằm trong Két. Chọn một lần. Lần sau không hỏi lại, và màn hình này không hiện giá trị.');
     aiVaultPaint();
     aiVaultLoad(p);
   }
@@ -7389,9 +7400,9 @@ function aimStatus(p) {
   return ['warn', ({
     'no-key': L('Needs a key before it can be asked.', 'Cần khóa mới hỏi được.'),
     timeout: L(`${host} did not answer within 4 seconds.`, `${host} không trả lời sau 4 giây.`),
-    unreachable: L(`Cannot reach ${host}.`, `Không tới được ${host}.`),
+    unreachable: L(`Cannot reach ${host}.`, `Không kết nối được tới ${host}.`),
     http: L(`${host} returned error ${r.status}.`, `${host} báo lỗi ${r.status}.`),
-  }[r.reason] || L(`${host} sent an answer the port cannot read.`, `${host} trả lời kiểu cổng không đọc được.`)) + when];
+  }[r.reason] || L(`${host} sent an answer the port cannot read.`, `${host} trả lời theo dạng mà cổng AI không đọc được.`)) + when];
 }
 /* Name problems: callers find a model by this name across every source, so it must be unique. */
 function aimProblems() {
@@ -7645,7 +7656,7 @@ async function aiLoad() {
   const skipped = (data.ignored || []).map(i => i.reason || i.id || '').filter(Boolean);
   if (skipped.length) {
     $('#aiMsg').className = 'ai-st warn';
-    $('#aiMsg').textContent = L('One entry was skipped: ', 'Một mục bị bỏ: ') + skipped[0];
+    $('#aiMsg').textContent = L('One entry was skipped: ', 'Một mục đã bị bỏ qua: ') + skipped[0];
   }
   aiDraw();
   aiSyncHash();
@@ -7813,7 +7824,7 @@ const cmdBridge = () => window.webkit?.messageHandlers?.cmd;
 const CMD_LV = { 1: 'lv-ok', 2: 'lv-warn', 3: 'lv-bad' };
 let cmdTimer = 0, cmdSeq = 0;
 function cmdOpen() {
-  if (!cmdBridge()) { $('#cmdErr').textContent = L('Checking commands needs the Dev Buddy app.', 'Kiểm lệnh cần app Dev Buddy.'); $('#cmdErr').hidden = false }
+  if (!cmdBridge()) { $('#cmdErr').textContent = L('Checking commands needs the Dev Buddy app.', 'Kiểm tra lệnh cần app Dev Buddy.'); $('#cmdErr').hidden = false }
   cmdRun();
   $('#cmdIn').focus({ preventScroll: true });
 }
@@ -8404,7 +8415,7 @@ function jdiff() {
     return;
   }
   const ops = lineDiff(a.split('\n'), b.split('\n'));
-  if (!ops) return o.innerHTML = bad(L('The two versions are too long to compare line by line here (line count product over 4 million).', 'Hai bản quá dài để so theo dòng ở đây (tích số dòng quá 4 triệu).'));
+  if (!ops) return o.innerHTML = bad(L('The two versions are too long to compare line by line here (line count product over 4 million).', 'Hai bản quá dài để so theo dòng ở đây (số dòng hai bản nhân với nhau quá 4 triệu).'));
   const changed = ops.filter(x => x[0] !== 'same').length;
   if (!changed) return o.innerHTML = L('<div class="diff-sum"><span class="badge ok">Identical</span></div>', '<div class="diff-sum"><span class="badge ok">Giống hệt nhau</span></div>');
   const keep = ops.map((x, i) => x[0] !== 'same' || ops.slice(Math.max(0, i - 2), i + 3).some(y => y[0] !== 'same'));
@@ -8683,7 +8694,7 @@ function urlc() {
   $('#urlIn').placeholder = urlMode() === 'enc' ? L('e.g. a b&c=é', 'VD: a b&c=đ') : L('e.g. a%20b%26c%3D%C3%A9', 'VD: a%20b%26c%3D%C4%91');
   if (!v) return o.innerHTML = '';
   if (urlMode() === 'enc') return o.innerHTML = out(encodeURIComponent(v), 'encodeURIComponent');
-  try { o.innerHTML = out(decodeURIComponent(v.replace(/\+/g, ' '))) } catch { o.innerHTML = bad(L('Broken percent-encoding, for example a stray % sign.', 'Mã hoá phần trăm bị hỏng, ví dụ có dấu % đứng một mình.')) }
+  try { o.innerHTML = out(decodeURIComponent(v.replace(/\+/g, ' '))) } catch { o.innerHTML = bad(L('Broken percent-encoding, for example a stray % sign.', 'Đoạn mã hoá %xx bị lỗi, ví dụ có dấu % đứng một mình.')) }
 }
 $('#urlIn').oninput = urlc;
 
@@ -8798,7 +8809,7 @@ function chainAddr() {
     const h = v.slice(2), mixed = h !== h.toLowerCase() && h !== h.toUpperCase(), sum = eip55(h);
     if (mixed && sum !== v) return o.innerHTML = bad(L(`Wrong EIP-55 checksum (letter case does not match): a character was mistyped. It should be ${sum} if these 40 characters are right.`, `Checksum EIP-55 sai (chữ hoa thường không khớp): có ký tự bị gõ nhầm. Đúng phải là ${sum} nếu 40 ký tự này đúng.`));
     const body = unhex('41' + h.toLowerCase());
-    return ok('EVM: Ethereum, BNB Chain, Polygon…', mixed ? L('Valid, EIP-55 checksum correct', 'Hợp lệ, checksum EIP-55 đúng') : L('Valid (single letter case, so there is no checksum to verify)', 'Hợp lệ (viết một kiểu chữ nên không có checksum để kiểm)'),
+    return ok('EVM: Ethereum, BNB Chain, Polygon…', mixed ? L('Valid, EIP-55 checksum correct', 'Hợp lệ, checksum EIP-55 đúng') : L('Valid (single letter case, so there is no checksum to verify)', 'Hợp lệ (viết một kiểu chữ nên không có checksum để kiểm tra)'),
       [row(L('With EIP-55 checksum', 'Có checksum EIP-55'), sum), row(L('Lowercase', 'Chữ thường'), '0x' + h.toLowerCase()), row(L('Same 20 bytes as TRON', 'Cùng 20 byte dạng TRON'), b58enc(Uint8Array.from([...body, ...check4(body)])))]);
   }
   // Bitcoin bech32: bc1… / tb1…
@@ -8817,7 +8828,7 @@ function chainAddr() {
       return ok(net, L('Valid, checksum correct', 'Hợp lệ, checksum đúng'), [row('Hash160', hex(raw.slice(1, 21)))]);
     }
     if (raw.length === 32) return o.innerHTML = `<div class="sub-h"><span class="badge">Solana</span><span class="badge">${L('32 bytes, correct length', '32 byte, đúng độ dài')}</span></div>
-      <p class="help">${L('Solana addresses have no checksum, so only the length and character set can be checked; mistyping one character still gives another “valid” address.', 'Địa chỉ Solana không có checksum nên chỉ kiểm được độ dài và bảng ký tự; gõ nhầm một ký tự vẫn ra một địa chỉ “hợp lệ” khác.')}</p><div class="rows">${row('Hex', hex(raw))}</div>`;
+      <p class="help">${L('Solana addresses have no checksum, so only the length and character set can be checked; mistyping one character still gives another “valid” address.', 'Địa chỉ Solana không có checksum nên chỉ kiểm tra được độ dài và bảng ký tự; gõ nhầm một ký tự vẫn ra một địa chỉ “hợp lệ” khác.')}</p><div class="rows">${row('Hex', hex(raw))}</div>`;
     return o.innerHTML = bad(raw.length === 25 ? L('Base58Check 25 bytes but wrong checksum: a character was mistyped.', 'Base58Check 25 byte nhưng checksum sai: có ký tự bị gõ nhầm.') : L(`Base58 decodes to ${raw.length} bytes: matches neither TRON, Bitcoin nor Solana.`, `Base58 giải ra ${raw.length} byte: không khớp TRON, Bitcoin hay Solana.`));
   }
   if (/^T/.test(v)) return o.innerHTML = bad(L(`A TRON address is 34 characters long; this string is ${v.length}.`, `Địa chỉ TRON dài 34 ký tự; chuỗi này dài ${v.length}.`));
@@ -8883,7 +8894,7 @@ const RX_WORKER = URL.createObjectURL(new Blob([`const rxRun = ${rxRun}; onmessa
 let rxNoWorker = false;  // where the page may not start a worker (plain browser preview), run on the page
 let rxW = null, rxTimer = 0, rxSeq = 0;
 const rxBridge = () => window.webkit?.messageHandlers?.rx;  // in the app: a JSContext with a hard 0,4 s limit
-const RX_SLOW = L('The expression ran too long and was stopped. Usually caused by nested quantifiers like (a+)+ triggering backtracking.', 'Biểu thức chạy quá lâu nên đã dừng. Thường do lồng lượng từ kiểu (a+)+ gây backtracking.');
+const RX_SLOW = L('The expression ran too long and was stopped. Usually caused by nested quantifiers like (a+)+ triggering backtracking.', 'Biểu thức chạy quá lâu nên đã dừng. Thường do quantifier lồng nhau kiểu (a+)+ gây backtracking.');
 ['rxI', 'rxM', 'rxS'].forEach(id => { $('#' + id).checked = LS.get('dt.' + id, '0') === '1' });
 function rx() {
   const o = $('#rxOut'), src = $('#rxPat').value, text = $('#rxText').value, rep = $('#rxRep').value;
@@ -9197,7 +9208,7 @@ function cron() {
   o.innerHTML = `<p class="cron-say">${esc(cronSay(fs))}</p>
     <div class="cron-fields">${fs.map((f, i) => `<div><b>${esc(f.src)}</b><span>${CRON_F[i].name}${f.any ? L(': any', ': mọi') : ''}</span></div>`).join('')}</div>
     ${next.length ? `<div class="sub-h">${L(`Next ${next.length} ${plural(next.length, 'run')}, in ${esc(z)}`, `${next.length} lần chạy tới, theo ${esc(z)}`)}</div><div class="rows">${next.map((t, i) => row(i ? L(`Run ${i + 1}`, `Lần ${i + 1}`) : L('Next run', 'Lần tới'), `${fmt(t, z)}, ${weekday(t, z)} (${rel(t)})`, null, fmt(t, z))).join('')}</div>`
-      : L(`<p class="help">No runs in the next 8 years (for example 31 February). Check the day and month fields.</p>`, `<p class="help">Không có lần chạy nào trong 8 năm tới (ví dụ ngày 31 tháng 2). Kiểm lại trường ngày và tháng.</p>`)}`;
+      : L(`<p class="help">No runs in the next 8 years (for example 31 February). Check the day and month fields.</p>`, `<p class="help">Không có lần chạy nào trong 8 năm tới (ví dụ ngày 31 tháng 2). Kiểm tra lại trường ngày và tháng.</p>`)}`;
 }
 $('#cronIn').addEventListener('input', cron); $('#cronUtc').onchange = cron;
 document.querySelector('.cron-ex').addEventListener('click', e => { const b = e.target.closest('[data-cron]'); if (b) { $('#cronIn').value = b.dataset.cron; cron() } });
@@ -9233,7 +9244,7 @@ function curlToFetch(src) {
   if (w[0] !== 'curl') throw new Error(L('The command must start with curl.', 'Lệnh phải bắt đầu bằng curl.'));
   let url = null, method = null, get = false; const headers = [], data = [], form = [], ignored = new Set(), unknown = [];
   const takes = new Set(['-X', '--request', '-H', '--header', '-d', '--data', '--data-raw', '--data-binary', '--data-ascii', '--data-urlencode', '--json', '-u', '--user', '-b', '--cookie', '-A', '--user-agent', '-e', '--referer', '-F', '--form', '--url', '-o', '--output', '-m', '--max-time', '--connect-timeout', '-x', '--proxy']);
-  const N_LOC = L('-L: fetch follows redirects by itself', '-L: fetch tự theo chuyển hướng'), N_CERT = L('-k: fetch cannot turn off certificate verification', '-k: fetch không tắt được kiểm chứng chỉ'), N_ZIP = L('--compressed: fetch decompresses by itself', '--compressed: fetch tự giải nén'), N_TMO = L('-m: use AbortSignal.timeout() if needed', '-m: dùng AbortSignal.timeout() nếu cần'), N_PRX = L('-x: fetch cannot set a proxy', '-x: fetch không đặt được proxy');
+  const N_LOC = L('-L: fetch follows redirects by itself', '-L: fetch tự theo chuyển hướng'), N_CERT = L('-k: fetch cannot turn off certificate verification', '-k: fetch không tắt được việc kiểm tra chứng chỉ'), N_ZIP = L('--compressed: fetch decompresses by itself', '--compressed: fetch tự giải nén'), N_TMO = L('-m: use AbortSignal.timeout() if needed', '-m: dùng AbortSignal.timeout() nếu cần'), N_PRX = L('-x: fetch cannot set a proxy', '-x: fetch không đặt được proxy');
   const NOTE = { '-L': N_LOC, '--location': N_LOC, '-k': N_CERT, '--insecure': N_CERT,
     '--compressed': N_ZIP, '-s': null, '--silent': null, '-S': null, '-v': null, '-i': null, '--include': null, '-o': null, '--output': null, '-m': N_TMO, '--max-time': N_TMO, '--connect-timeout': null, '-x': N_PRX, '--proxy': N_PRX };
   for (let i = 1; i < w.length; i++) {
@@ -9302,7 +9313,7 @@ function curl() {
   let r; try { r = curlToFetch(v) } catch (e) { return o.innerHTML = bad(e.message) }
   o.innerHTML = out(r.code, L('fetch (click to copy)', 'fetch (bấm để sao chép)')) +
     (r.notes.length ? L(`<p class="help curl-note">Ignored: ${r.notes.map(esc).join('; ')}.</p>`, `<p class="help curl-note">Đã bỏ qua: ${r.notes.map(esc).join('; ')}.</p>`) : '') +
-    (r.unknown.length ? L(`<p class="help curl-note">Unknown flags: ${r.unknown.map(x => `<code>${esc(x)}</code>`).join(' ')}. Check that part by hand.</p>`, `<p class="help curl-note">Chưa hiểu cờ: ${r.unknown.map(x => `<code>${esc(x)}</code>`).join(' ')}. Kiểm lại phần đó bằng tay.</p>`) : '');
+    (r.unknown.length ? L(`<p class="help curl-note">Unknown flags: ${r.unknown.map(x => `<code>${esc(x)}</code>`).join(' ')}. Check that part by hand.</p>`, `<p class="help curl-note">Chưa hiểu tuỳ chọn: ${r.unknown.map(x => `<code>${esc(x)}</code>`).join(' ')}. Kiểm tra lại phần đó bằng tay.</p>`) : '');
 }
 $('#curlIn').addEventListener('input', curl);
 
@@ -9472,8 +9483,8 @@ const M = {
     zones: { ok: L('No', 'Không'), warn: L('Slowed down', 'Đang giảm tốc'), bad: L('A lot', 'Giảm mạnh') },
     what: L('macOS slows the CPU and GPU down when the Mac is too hot. This is its own report, not a guess from the temperature.', 'Khi máy quá nóng, macOS cho CPU và GPU chạy chậm lại. Đây là điều macOS tự báo, không phải đoán từ nhiệt độ.'),
     why: { ok: L('The Mac runs at full speed.', 'Máy đang chạy hết tốc độ.'),
-           warn: L('The Mac is hot, so macOS holds the CPU and GPU back.', 'Máy nóng, macOS đang ghìm CPU và GPU lại.'),
-           bad: L('The Mac is very hot: macOS holds everything back to protect it.', 'Máy rất nóng: macOS ghìm mọi thứ lại để bảo vệ máy.') },
+           warn: L('The Mac is hot, so macOS holds the CPU and GPU back.', 'Máy nóng, macOS đang làm CPU và GPU chạy chậm lại.'),
+           bad: L('The Mac is very hot: macOS holds everything back to protect it.', 'Máy rất nóng: macOS làm mọi thứ chạy chậm lại để bảo vệ máy.') },
     todo: { ok: L('Nothing to do.', 'Không cần làm gì.'),
             warn: L('Leave space around the vents and quit the first app in the list below.', 'Chừa khoảng trống quanh khe gió và thoát app đứng đầu danh sách bên dưới.'),
             bad: L('Quit heavy apps now and let the Mac cool down somewhere with airflow.', 'Thoát app nặng ngay, để máy nguội ở chỗ thoáng.') },
@@ -9487,7 +9498,7 @@ const M = {
     what: L('macOS\'s own verdict on whether RAM is enough, like the Memory Pressure graph in Activity Monitor. It also counts compressed RAM, swap and how fast they grow, so it is more reliable than the % used.', 'Đánh giá của chính macOS về việc RAM có đủ dùng không, giống biểu đồ Memory Pressure trong Activity Monitor. Nó tính cả RAM nén, swap và tốc độ chúng tăng, nên đáng tin hơn % đã dùng.'),
     why: { ok: L('macOS sees enough RAM for everything that is open, even when the % used is high.', 'macOS thấy RAM đủ cho mọi thứ đang mở, kể cả khi % đã dùng cao.'),
            warn: L('macOS has to compress and push data out to swap often to cope: it still runs, but switching apps may stutter.', 'macOS đang phải nén và đẩy dữ liệu ra swap thường xuyên để xoay xở: vẫn chạy được, nhưng chuyển app có thể khựng.'),
-           bad: L('macOS is out of memory: it will force apps to give RAM back, the machine is clearly slow, and a dialog may appear asking you to quit apps.', 'macOS cạn bộ nhớ: sẽ ép app nhả RAM, máy chậm rõ, có thể hiện hộp thoại đề nghị thoát app.') },
+           bad: L('macOS is out of memory: it will force apps to give RAM back, the machine is clearly slow, and a dialog may appear asking you to quit apps.', 'macOS cạn bộ nhớ: sẽ buộc app giải phóng RAM, máy chậm rõ, có thể hiện hộp thoại đề nghị thoát app.') },
     todo: { ok: L('Nothing to do.', 'Không cần làm gì.'),
             warn: L('Close tabs and apps you are not using. If the machine has run for days without a restart, restarting clears the accumulated swap.', 'Đóng tab và app không dùng tới. Nếu máy đã chạy nhiều ngày không khởi động lại, khởi động lại sẽ dọn sạch swap tích tụ.'),
             bad: L('Close heavy apps right away (browsers with many tabs, Docker, virtual machines) and save your unfinished work.', 'Đóng app nặng ngay (trình duyệt nhiều tab, Docker, máy ảo), lưu công việc đang dở.') },
@@ -9495,14 +9506,14 @@ const M = {
   mem: {
     title: 'Memory used', vi: L('RAM used', 'RAM đã dùng'), dir: 'up', warn: 85, bad: 95, min: 0, max: 100, unit: '%',
     get: s => s.ram.percent, fmt: v => pct(v), detail: s => `${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`,
-    what: L('RAM used = Apps + Wired + Compressed (Cache is not counted because macOS gives it back as soon as an app needs it). macOS deliberately fills RAM to run faster, so a high number does not always mean a slow Mac. Memory pressure says whether RAM is really short.', 'RAM đã dùng = Ứng dụng + Khoá cứng + Nén (Cache không tính vì macOS trả lại ngay khi app cần). macOS cố tình lấp đầy RAM để chạy nhanh hơn, nên số cao chưa chắc máy đã chậm. Áp lực bộ nhớ cho biết RAM có thiếu thật không.'),
+    what: L('RAM used = Apps + Wired + Compressed (Cache is not counted because macOS gives it back as soon as an app needs it). macOS deliberately fills RAM to run faster, so a high number does not always mean a slow Mac. Memory pressure says whether RAM is really short.', 'RAM đã dùng = Ứng dụng + Cố định + Nén (Cache không tính vì macOS trả lại ngay khi app cần). macOS cố tình lấp đầy RAM để chạy nhanh hơn, nên số cao chưa chắc máy đã chậm. Áp lực bộ nhớ cho biết RAM có thiếu thật không.'),
     why: { ok: L('There is RAM to spare.', 'RAM còn thoải mái.'),
            warn: L('Most of the RAM is in use: little is left for new apps.', 'Đã dùng phần lớn RAM, còn ít chỗ cho app mới.'),
            bad: L('Almost all the RAM is in use: the Mac may slow down at any moment.', 'Gần như hết RAM: máy có thể chậm bất cứ lúc nào.') },
     todo: { ok: L('Nothing to do.', 'Không cần làm gì.'),
             warn: L('Close apps and tabs you are not using.', 'Đóng app và tab không dùng.'),
             bad: L('Close a heavy app now and save your work.', 'Đóng ngay một app nặng và lưu việc đang làm.') },
-    refs: [[L('Apps', 'Ứng dụng'), L('memory used by apps', 'bộ nhớ của các ứng dụng')], [L('Wired', 'Khoá cứng'), L('locked by macOS, cannot be freed', 'macOS khoá cứng, không dọn được')], [L('Compressed', 'Nén'), L('data compressed for lack of space', 'dữ liệu bị nén vì thiếu chỗ')], ['Cache', L('recently read files, returned when needed', 'file đọc gần đây, trả lại khi cần')]],
+    refs: [[L('Apps', 'Ứng dụng'), L('memory used by apps', 'bộ nhớ của các ứng dụng')], [L('Wired', 'Cố định'), L('locked by macOS, cannot be freed', 'macOS giữ cố định, không giải phóng được')], [L('Compressed', 'Nén'), L('data compressed for lack of space', 'dữ liệu bị nén vì thiếu chỗ')], ['Cache', L('recently read files, returned when needed', 'file đọc gần đây, trả lại khi cần')]],
   },
   compressed: {
     title: 'Compressed memory', vi: L('Compressed RAM', 'RAM bị nén'), dir: 'up', warn: 25, bad: 50, min: 0, max: 60, unit: '% RAM',
@@ -9556,8 +9567,8 @@ const M = {
     title: 'Link rate', vi: L('Mac ↔ router speed', 'Tốc độ máy ↔ router'), dir: 'down', warn: 200, bad: 50, min: 0, max: 1200, unit: 'Mbps',
     get: s => s.net?.wifi?.tx ?? null, fmt: v => `${Math.round(v)} Mbps`,
     detail: s => L(`≈ ${fmtB(s.net.wifi.tx * 1e6 / 8 / 2)}/s in practice`, `≈ ${fmtB(s.net.wifi.tx * 1e6 / 8 / 2)}/s thực tế`),
-    what: L('The link speed Wi-Fi has negotiated between the Mac and the router. This is the in-home speed ceiling, not your Internet speed. In practice you usually get about half.', 'Tốc độ đường truyền giữa máy và router mà Wi-Fi đang thương lượng. Đây là trần tốc độ trong nhà, không phải tốc độ Internet. Thực tế thường đạt khoảng một nửa.'),
-    why: { ok: L('The in-home link is fast enough and is not a bottleneck.', 'Đường truyền trong nhà đủ nhanh, không phải nút thắt.'),
+    what: L('The link speed Wi-Fi has negotiated between the Mac and the router. This is the in-home speed ceiling, not your Internet speed. In practice you usually get about half.', 'Tốc độ đường truyền giữa máy và router mà Wi-Fi đang dùng. Đây là tốc độ tối đa trong nhà, không phải tốc độ Internet. Thực tế thường đạt khoảng một nửa.'),
+    why: { ok: L('The in-home link is fast enough and is not a bottleneck.', 'Đường truyền trong nhà đủ nhanh, không làm mạng bị chậm.'),
            warn: L('The link is fairly slow: it may be even lower than your Internet plan.', 'Đường truyền khá chậm: có thể thấp hơn cả gói cước Internet của bạn.'),
            bad: L('The link is very slow: downloads and high-quality video will be limited.', 'Đường truyền rất chậm: tải file, xem video chất lượng cao sẽ bị giới hạn.') },
     todo: { ok: L('Nothing to do.', 'Không cần làm gì.'),
@@ -9641,7 +9652,7 @@ const M = {
     title: 'Network traffic', vi: L('Network traffic', 'Lưu lượng mạng'), info: true,
     get: s => s.net ? s.net.rx : null, fmt: v => `↓ ${fmtR(v)}`, detail: s => `↑ ${fmtR(s.net.tx)}`,
     what: L('Data actually flowing through the network card over the last 2 seconds (Receiving = download, Sending = upload). This is not the maximum speed: on an idle Mac a few KB/s is normal.', 'Dữ liệu đang thực sự chạy qua card mạng trong 2 giây gần nhất (Đang nhận = tải về, Đang gửi = gửi đi). Không phải tốc độ tối đa: máy rảnh thì vài KB/s là bình thường.'),
-    refs: [[L('Idle Mac', 'Máy rảnh'), L('a few KB/s', 'vài KB/s')], [L('Music', 'Nghe nhạc'), '≈ 40 KB/s'], ['Video HD', '1–3 MB/s'], ['Video 4K', '3–6 MB/s'], [L('File download', 'Tải file'), L('up to your plan limit', 'tới trần gói cước')], [L('Conversion', 'Quy đổi'), '1 MB/s ≈ 8 Mbps']],
+    refs: [[L('Idle Mac', 'Máy rảnh'), L('a few KB/s', 'vài KB/s')], [L('Music', 'Nghe nhạc'), '≈ 40 KB/s'], ['Video HD', '1–3 MB/s'], ['Video 4K', '3–6 MB/s'], [L('File download', 'Tải file'), L('up to your plan limit', 'tối đa theo gói cước')], [L('Conversion', 'Quy đổi'), '1 MB/s ≈ 8 Mbps']],
   },
   diskio: {
     title: 'Disk read / write', vi: L('Disk read/write speed', 'Tốc độ đọc ghi ổ'), info: true,
@@ -10196,7 +10207,7 @@ window.setStats = s => {
   // Memory
   const ram = $('#cRam'), [ramK, ramL] = worst(s, memKeys(s)), prL = levelOf('pressure', s) || 'ok', cpL = levelOf('compressed', s), swL = levelOf('swap', s);
   const why = l => ramL === 'ok' ? '' : `<span class="dot ${l}" title="${LV[l]}"></span>`;   // the parts explain the verdict; they do not raise one of their own
-  const names = [L('Apps', 'Ứng dụng'), L('Wired', 'Khoá cứng'), L('Compressed', 'Nén'), 'Cache'], cols = ['var(--k)', 'var(--wired)', 'var(--m)', 'var(--s)'];
+  const names = [L('Apps', 'Ứng dụng'), L('Wired', 'Cố định'), L('Compressed', 'Nén'), 'Cache'], cols = ['var(--k)', 'var(--wired)', 'var(--m)', 'var(--s)'];
   ram.dataset.lv = ramL; pill(ram.querySelector('[data-pill]'), ramL, ramK);
   ram.querySelector('[data-big]').textContent = pct(s.ram.percent);
   ram.querySelector('[data-note]').innerHTML = `${L('Used', 'Đã dùng')} ${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}` +
@@ -10511,8 +10522,8 @@ function palAnswers(q) {
   // A link, an address or a command: named before the date reader, which would take digits in them for a year.
   if (YT_RE.test(t)) { if (ytBridge()) r.push(palGo(L('Get the subtitles', 'Lấy phụ đề'), t, 'i-play', () => palOpenTool('yt', '#ytUrl', t))); return r }
   if (/^https?:\/\/\S+$/i.test(t)) { r.push(palGo(L('Take the link apart', 'Tách địa chỉ web'), t, 'i-link', () => palOpenTool('enc', '#qsIn', t, qs))); return r }
-  if (/^(0x[0-9a-fA-F]{40}|T[1-9A-HJ-NP-Za-km-z]{33}|(bc|tb)1[0-9a-z]{20,})$/.test(t)) { r.push(palGo(L('Check the address', 'Kiểm địa chỉ ví'), t, 'i-chain', () => palOpenTool('chain', '#chAddr', t, chainAddr))); return r }
-  const risk = () => palGo(L('Check how risky it is', 'Kiểm mức rủi ro'), t, 'i-term', () => palOpenTool('cmd', '#cmdIn', t, cmdRun));
+  if (/^(0x[0-9a-fA-F]{40}|T[1-9A-HJ-NP-Za-km-z]{33}|(bc|tb)1[0-9a-z]{20,})$/.test(t)) { r.push(palGo(L('Check the address', 'Kiểm tra địa chỉ ví'), t, 'i-chain', () => palOpenTool('chain', '#chAddr', t, chainAddr))); return r }
+  const risk = () => palGo(L('Check how risky it is', 'Kiểm tra mức rủi ro'), t, 'i-term', () => palOpenTool('cmd', '#cmdIn', t, cmdRun));
   if (cmdBridge() && CMD_RE.test(t) && !/^curl\s/i.test(t)) { r.push(risk()); return r }
   // pasted values
   if (JWT_RE.test(t)) {
@@ -10656,7 +10667,7 @@ const US_LABEL = {
   link: () => L('Opened a link', 'Mở link'), activityMonitor: () => L('Opened Activity Monitor', 'Mở Activity Monitor'), terminal: () => L('Opened the terminal', 'Mở terminal'), cmdW: () => L('⌘W', '⌘W'),
   app: () => L('Closed by the app', 'App tự đóng'),
   clip: () => L('Pasted a clip', 'Dán một clip'), cancel: () => L('Cancelled', 'Huỷ'), empty: () => L('Nothing to show', 'Không có gì để hiện'),
-  openVault: () => L('Opened the Vault page', 'Mở trang Két'), held: () => L('Held', 'Giữ phím'), sticky: () => L('Tapped', 'Bấm nhả'),
+  openVault: () => L('Opened the Vault page', 'Mở trang Két'), held: () => L('Held', 'Giữ phím'), sticky: () => L('Tapped', 'Bấm rồi thả'),
   page: () => L('Vault page', 'Trang Két'), bezel: () => L('⌘⇧V panel', 'Bảng ⌘⇧V'),
   apple: () => 'Apple', haiku: () => 'Claude Haiku', openrouter: () => 'OpenRouter', error: () => L('Error', 'Lỗi'),
 };
@@ -10708,12 +10719,12 @@ function usInsight(u) {
   const b = u.badge, p = u.popover, h = u.hotkey;
   if (b.shown >= 10 && b.clickRate < .2) {
     const why = b.dismissed >= b.timeout ? L('most are closed by a click or key elsewhere', 'phần lớn bị tắt do click hay gõ phím chỗ khác') : L('most go away by themselves after 6 s', 'phần lớn tự ẩn sau 6 giây');
-    return L(`The decode pill is clicked only ${US_PCT(b.clickRate)} of the time; ${why}.`, `Pill giải mã chỉ được bấm ${US_PCT(b.clickRate)} số lần hiện; ${why}.`);
+    return L(`The decode pill is clicked only ${US_PCT(b.clickRate)} of the time; ${why}.`, `Nút giải mã chỉ được bấm ${US_PCT(b.clickRate)} số lần hiện; ${why}.`);
   }
   if (h.translateSingle + h.translateDouble >= 10 && h.translateSingle > h.translateDouble)
     return L(`⌃⇧T is pressed once more often than twice (${h.translateSingle} vs ${h.translateDouble}): the double tap may be hard to hit.`, `⌃⇧T bị bấm một lần nhiều hơn bấm đúp (${h.translateSingle} so với ${h.translateDouble}): bấm đúp có thể khó.`);
   if (p.opens >= 10 && p.dwellP50 < 3000) return L(`Half the time Dev Buddy is open under ${usDur(p.dwellP50)}: most visits are quick checks.`, `Một nửa số lần, Dev Buddy mở chưa tới ${usDur(p.dwellP50)}: phần lớn chỉ xem nhanh.`);
-  if (b.shown >= 10) return L(`The decode pill is clicked ${US_PCT(b.clickRate)} of the time it shows.`, `Pill giải mã được bấm ${US_PCT(b.clickRate)} số lần hiện.`);
+  if (b.shown >= 10) return L(`The decode pill is clicked ${US_PCT(b.clickRate)} of the time it shows.`, `Nút giải mã được bấm ${US_PCT(b.clickRate)} số lần hiện.`);
   return '';
 }
 function usTable(head, rows) {
@@ -10732,7 +10743,7 @@ function usagePaint(u) {
   heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), big: nInt(u.events), unit: L('events', 'sự kiện'),
     subs: [[L('Selections', 'Bôi đen'), nInt(sel.total)], [L('Opened Dev Buddy', 'Mở Dev Buddy'), nInt(p.opens)]], ctx: since && L('Since ' + since, 'Từ ' + since) });
   const c = u.copy, copyRows = (rows, name) => usTable([['', 0], [L('Shown', 'Hiện'), 1], [L('Used', 'Dùng'), 1], [L('Closed', 'Đóng tay'), 1]], rows.map(r => [name(r.key), nInt(r.shown), nInt(r.used), nInt(r.closed)]));
-  const copyKind = k => ({ translate: L('Translate', 'Dịch'), mask: L('Mask', 'Che'), send: L('Send', 'Gửi'), decode: L('Decode', 'Giải mã'), reverse: L('Other languages', 'Dịch sang tiếng khác'), plain: L('Only shown', 'Chỉ hiện') })[k] || k, hot = id => HOT[id]?.label || HOT_DEFAULT[id].label;
+  const copyKind = k => ({ translate: L('Translate', 'Dịch'), mask: L('Mask', 'Che'), send: L('Send', 'Gửi'), decode: L('Decode', 'Giải mã'), reverse: L('Other languages', 'Dịch sang tiếng khác'), net: L('Address or link', 'Địa chỉ IP hoặc link'), plain: L('Only shown', 'Chỉ hiện') })[k] || k, hot = id => HOT[id]?.label || HOT_DEFAULT[id].label;
   const insight = usInsight(u);
   const kpi = (label, value, note) => `<div class="us-kpi"><small>${esc(label)}</small><b>${esc(value)}</b><em>${esc(note || '')}</em></div>`;
   const outcomes = ['decode', 'translate', 'timeout', 'dismissed'].map(k => ({ key: k, n: b[k] || 0 })).filter(r => r.n);
@@ -10740,14 +10751,14 @@ function usagePaint(u) {
     ${insight ? `<p class="us-insight">${esc(insight)}</p>` : ''}
     <div class="us-kpis">
       ${kpi(L('Selections', 'Lần bôi đen'), nInt(sel.total), L(`${nInt(sel.decodable)} decodable · ${nInt(sel.translatable)} translatable`, `${nInt(sel.decodable)} giải mã được · ${nInt(sel.translatable)} dịch được`))}
-      ${kpi(L('Pill clicked', 'Pill được bấm'), b.shown ? US_PCT(b.clickRate) : '–', L(`of ${nInt(b.shown)} shown`, `trên ${nInt(b.shown)} lần hiện`))}
+      ${kpi(L('Pill clicked', 'Bấm nút giải mã'), b.shown ? US_PCT(b.clickRate) : '–', L(`of ${nInt(b.shown)} shown`, `trên ${nInt(b.shown)} lần hiện`))}
       ${kpi(L('Dev Buddy open, median', 'Mở Dev Buddy, trung vị'), p.opens ? usDur(p.dwellP50) : '–', L(`p90 ${usDur(p.dwellP90)} · ${nInt(p.opens)} opens`, `p90 ${usDur(p.dwellP90)} · ${nInt(p.opens)} lần`))}
       ${kpi(L('Shortcuts', 'Phím tắt'), nInt(h.translateDouble + h.clip), L(`⌃⇧T T ${nInt(h.translateDouble)} · ⌘⇧V ${nInt(h.clip)}`, `⌃⇧T T ${nInt(h.translateDouble)} · ⌘⇧V ${nInt(h.clip)}`))}
       ${kpi(L('Vault uses', 'Lần dùng Két'), nInt(v.uses), v.uses ? L(`median ${usDur(v.p50)}`, `trung vị ${usDur(v.p50)}`) : '')}
     </div>
     <div class="us-sec"><h3>${esc(L('Per day', 'Theo ngày'))}</h3>${usChart(u.daily)}</div>
     <div class="us-grid">
-      <div class="us-sec"><h3>${esc(L('What happens to the pill', 'Pill ra sao sau khi hiện'))}</h3>
+      <div class="us-sec"><h3>${esc(L('What happens to the pill', 'Chuyện gì xảy ra với nút giải mã'))}</h3>
         <p class="help">${esc(L(`Shows ${usDur(b.latencyP50)} after the selection (median) and stays ${usDur(b.dwellP50)}.`, `Hiện sau khi bôi đen ${usDur(b.latencyP50)} (trung vị), ở lại ${usDur(b.dwellP50)}.`))}</p>
         ${usBars(outcomes, usLabel, b.shown)}</div>
       <div class="us-sec"><h3>${esc(L('How long Dev Buddy stays open', 'Dev Buddy mở bao lâu'))}</h3>${usBars(p.dwellHist.map(r => ({ key: r.label, n: r.n })), k => k, 0, true)}</div>
@@ -10757,15 +10768,14 @@ function usagePaint(u) {
       <div class="us-sec"><h3>${esc(L('⌃⇧T presses', 'Lần bấm ⌃⇧T'))}</h3>
         <p class="help">${esc(L('A single press that never became a double may mean the double tap is hard to hit.', 'Bấm một lần mà không thành bấm đúp có thể là do bấm đúp khó.'))}</p>
         ${usBars([{ key: 'double', n: h.translateDouble }, { key: 'single', n: h.translateSingle }].filter(r => r.n), k => k === 'double' ? L('Double (opened)', 'Bấm đúp (mở panel)') : L('Single only', 'Chỉ một lần'))}</div>
-      <div class="us-sec"><h3>${esc(L('Card after ⌘C', 'Thẻ sau ⌘C'))}</h3>
-        <p class="help">${esc(L(`Kept quiet ${nInt(c.quiet)} times where it is usually closed.`, `Tự nhường ${nInt(c.quiet)} lần ở nơi hay bị đóng.`))}</p>${copyRows(c.kinds, copyKind)}</div>
-      <div class="us-sec"><h3>${esc(L('Card after ⌘C, per app', 'Thẻ sau ⌘C, theo app'))}</h3>${copyRows(c.apps, k => k)}</div>
+      <div class="us-sec"><h3>${esc(L('Card on ⌘C C', 'Thẻ khi bấm ⌘C C'))}</h3>${copyRows(c.kinds, copyKind)}</div>
+      <div class="us-sec"><h3>${esc(L('Card on ⌘C C, per app', 'Thẻ khi bấm ⌘C C, theo app'))}</h3>${copyRows(c.apps, k => k)}</div>
       <div class="us-sec"><h3>${esc(L('Shortcut presses', 'Lần bấm phím tắt'))}</h3>${usBars([['clip', h.clip], ['translate', h.translateDouble], ['open', h.open], ['speak', h.speak], ['send', h.send], ['palette', h.palette], ['terminal', h.terminal || 0]].map(([key, n]) => ({ key, n })), hot, 0, true)}</div>
       <div class="us-sec"><h3>${esc(L('⌘⇧V panel', 'Bảng ⌘⇧V'))}</h3>${usBars(h.clipOutcomes, usLabel)}</div>
       <div class="us-sec"><h3>${esc(L('Decoded kinds', 'Loại giải mã'))}</h3>${usBars(sel.kinds.slice(0, 8), k => k, 0, true)}</div>
     </div>
     <div class="us-grid">
-      <div class="us-sec"><h3>${esc(L('Translation engines', 'Engine dịch'))}</h3>${usTable(
+      <div class="us-sec"><h3>${esc(L('Translation engines', 'Nguồn dịch'))}</h3>${usTable(
         [[L('Engine', 'Engine')], [L('Runs', 'Lần'), 1], [L('Errors', 'Lỗi'), 1], [L('Median', 'Trung vị'), 1], ['p90', 1]],
         u.engines.map(e => [usLabel(e.engine), nInt(e.n), nInt(e.errors), usDur(e.p50), usDur(e.p90)]))}</div>
       <div class="us-sec"><h3>${esc(L('Apps where you select', 'App nơi bạn bôi đen'))}</h3>${usTable(
@@ -10903,7 +10913,7 @@ function appErrText(s) {
 /* Why an update failed. The version in use is still there in every case. */
 const updWhy = p => ({
   network: L("The update didn't download. Check the network, then press Update again.", 'Chưa tải được bản mới. Kiểm tra mạng rồi bấm Cập nhật lần nữa.'),
-  check: L('The download failed its safety check, so it was not installed. Press Update to download it again.', 'File tải về không qua được bước kiểm an toàn nên chưa cài. Bấm Cập nhật để tải lại.'),
+  check: L('The download failed its safety check, so it was not installed. Press Update to download it again.', 'File tải về không qua được bước kiểm tra an toàn nên chưa cài. Bấm Cập nhật để tải lại.'),
   folder: L("Dev Buddy can't replace itself in this folder. Move it to Applications in your home folder, or run the install command from the GitHub page.", 'Dev Buddy không có quyền thay bản mới ở thư mục này. Chuyển app vào Applications trong thư mục nhà, hoặc chạy lệnh cài ở trang GitHub.'),
 })[p] || L("The update didn't finish. Press Update again, or run the install command from the GitHub page.", 'Chưa cập nhật xong. Bấm Cập nhật lần nữa, hoặc chạy lệnh cài ở trang GitHub.');
 async function appSend(body) {
@@ -11076,7 +11086,7 @@ function workPaint() {
   $('#workOpen').innerHTML = '<span aria-hidden="true">⚠ </span>' + (s.lockOnce ? L(`Automatic lock starts working again after you lock this Mac once: press ${keys}, then unlock.`, `Tự khoá chỉ chạy lại sau khi bạn khoá máy một lần: nhấn ${keys} rồi mở khoá.`) : (min
     ? L(`This Mac now locks only when its display turns off (after ${min} min). Until then anyone at it can use it.`, `Máy chỉ còn khoá khi màn hình tắt (sau ${min} phút). Trước lúc đó ai ngồi vào máy cũng dùng được.`)
     : L('This Mac no longer locks by itself: anyone at it can use it.', 'Máy không tự khoá nữa: ai ngồi vào máy cũng dùng được.'))
-    + ' ' + L(`Press ${keys} to lock it by hand.`, `Nhấn ${keys} để khoá tay.`));
+    + ' ' + L(`Press ${keys} to lock it by hand.`, `Nhấn ${keys} để khoá máy bằng tay.`));
   $('#workLock').hidden = !s.stillLocks; $('#workLockOff').setAttribute('aria-disabled', String(!!s.busy));
   $('#workNote').hidden = !s.note || s.noteError; $('#workNote').textContent = s.noteError ? '' : s.note || '';
   $('#workErr').hidden = !s.noteError; $('#workErr').textContent = s.noteError ? s.note : '';
@@ -11184,7 +11194,7 @@ function permPaint() {
   const word = p => p.state === 'on' ? ['on', '✓', L('Granted', 'Đã cấp')]
     : p.id === 'keys' ? ['need', '!', L('Locked', 'Đang khoá')]
     // Accessibility and Screen Recording have no "no" button: off there only means not switched on yet.
-    : lacks(p) ? ['need', '!', p.few ? L('A few apps only', 'Mới vài app') : p.state === 'off' && !['accessibility', 'screen'].includes(p.id) ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')]
+    : lacks(p) ? ['need', '!', p.few ? L('A few apps only', 'Chỉ vài app') : p.state === 'off' && !['accessibility', 'screen'].includes(p.id) ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')]
     : p.state === 'off' ? ['', '✕', L('Refused', 'Đã từ chối')] : ['', '◷', L('Asked on first use', 'Hỏi khi dùng')];
   const line = p => !p.uses.length ? L('No feature uses it now', 'Chưa tính năng nào đang dùng')
     : (p.state === 'off' || lacks(p) ? L('Not working: ', 'Chưa chạy được: ') : L('Used by: ', 'Dùng cho: ')) + p.uses.join(', ');
@@ -11260,7 +11270,7 @@ function castPaint() {
         <button type="button" class="btn sm icon-only" data-cast="edit" aria-label="${esc(L(`Edit ${p.name}`, `Sửa ${p.name}`))}" title="${esc(L('Edit', 'Sửa'))}"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button>
         <button type="button" class="btn sm icon-only" data-cast="remove" aria-label="${esc(L(`Delete ${p.name}`, `Xoá ${p.name}`))}" title="${esc(L('Delete', 'Xoá'))}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>`).join('')
     || (q ? `<li class="cast-none"><p>${esc(L('No matches.', 'Không nhân vật nào khớp.'))}</p><button type="button" class="btn sm" data-cast="reset">${esc(L('Show all', 'Xem tất cả'))}</button></li>`
-      : `<li class="cast-none"><p>${esc(L('No characters yet. Keep who an AI should be, how it talks and what it does, then copy it when you need it.', 'Kho đang trống. Cất lại một AI nên là ai, nói năng thế nào, làm việc gì, rồi chép ra khi cần.'))}</p></li>`);
+      : `<li class="cast-none"><p>${esc(L('No characters yet. Keep who an AI should be, how it talks and what it does, then copy it when you need it.', 'Kho đang trống. Lưu lại một AI nên là ai, nói năng thế nào, làm việc gì, rồi chép ra khi cần.'))}</p></li>`);
   if (held) ($(`#castList [data-id="${CSS.escape(held.id)}"] [data-cast="${held.act}"]`) || $('#castAdd')).focus();
   castAgentsPaint();
 }
@@ -11432,7 +11442,7 @@ function aboutPaint() {
   $('#abFiles').innerHTML = [
     ['data', L('Dev Buddy data', 'Dữ liệu Dev Buddy'), L('Health history, usage log, Vault items that are not secret, and copies of your keys that only this Mac opens, with Touch ID or your Mac password', 'Lịch sử sức khoẻ máy, nhật ký sử dụng, mục Két không bí mật, và bản khoá đã mã hoá chỉ mở được trên máy này bằng Touch ID hoặc mật khẩu máy')],
     ['nowData', L('NOW server data', 'Dữ liệu server NOW'), L('Port and AI settings, quota history, logs', 'Cài đặt cổng và AI, lịch sử hạn mức, log')],
-    ['command', L('mac-health command', 'Lệnh mac-health'), L('Shows the Mac Health readings in Terminal', 'Xem số đo sức khoẻ máy trong Terminal')],
+    ['command', L('mac-health command', 'Lệnh mac-health'), L('Shows the Mac Health readings in Terminal', 'Xem kết quả đo sức khoẻ máy trong Terminal')],
     ['log', L('Mac Health log', 'Log sức khoẻ máy'), L('One line for each alert', 'Mỗi cảnh báo một dòng')],
   ].filter(x => s.parts?.[x[0]]).concat([
     ['', L('API keys and secret Vault items', 'Khoá API và mục Két bí mật'), L('In the macOS Keychain, under names starting with “Dev Tools”. Keys saved by older versions: “local.clipstack”.', 'Nằm trong Keychain của macOS, tên bắt đầu bằng “Dev Tools”. Khoá lưu từ bản cũ tên “local.clipstack”.')],
@@ -11713,7 +11723,7 @@ function paintKeys() {
   // Offered to somebody who had them all; their shortcuts change only on their press.
   const less = $('#keyLess');
   less.hidden = !HOT_OPTIONAL.every(id => (HOT[id] || {}).on !== false) || LS.get('dt.hotkeys.keep') === '1';
-  less.innerHTML = less.hidden ? '' : `<p>${esc(L('The card after ⌘C now does most of this. Switch off the four extra shortcuts? ⌘⇧V stays.', 'Thẻ sau ⌘C giờ làm được phần lớn việc này. Tắt bốn phím tắt phụ? ⌘⇧V vẫn giữ.'))}</p><button type="button" class="btn sm pri" data-less="off">${esc(L('Switch off four', 'Tắt bốn phím'))}</button><button type="button" class="btn sm" data-less="keep">${esc(L('Keep them', 'Giữ lại'))}</button>`;
+  less.innerHTML = less.hidden ? '' : `<p>${esc(L('The card on ⌘C C now does most of this. Switch off the four extra shortcuts? ⌘⇧V stays.', 'Thẻ khi bấm ⌘C C giờ làm được phần lớn việc này. Tắt bốn phím tắt phụ? ⌘⇧V vẫn giữ.'))}</p><button type="button" class="btn sm pri" data-less="off">${esc(L('Switch off four', 'Tắt bốn phím'))}</button><button type="button" class="btn sm" data-less="keep">${esc(L('Keep them', 'Giữ lại'))}</button>`;
   const pal = HOT.palette || HOT_DEFAULT.palette;
   $('#palHot').textContent = pal.label;
   $('#palBtn').setAttribute('aria-label', L('Command bar', 'Thanh lệnh') + ' (' + pal.label + ')');
@@ -11791,6 +11801,14 @@ document.querySelectorAll('.key-row').forEach(row => {
   const t = row.querySelector('.tgl');
   if (t) t.onclick = () => { keyCapture = null; saveHot({ id: row.dataset.id, on: t.getAttribute('aria-checked') !== 'true' }) };
 });
+/* ⌥⌘ and a flick (Clip/FlickSign.swift). A plain browser has no such code: there the switch only moves. */
+function paintFlick(on) { $('#flickTgl').setAttribute('aria-checked', String(!!on)) }
+paintFlick(window.APP_FLICK);
+$('#flickTgl').onclick = async () => {
+  const on = $('#flickTgl').getAttribute('aria-checked') !== 'true', app = window.webkit?.messageHandlers?.prefs;
+  if (app) { try { const r = await app.postMessage({ flick: on }); if (!r?.ok) return } catch { return } }
+  window.APP_FLICK = on; paintFlick(on);
+};
 $('#keyLess').onclick = async e => {
   const b = e.target.closest('[data-less]'); if (!b) return;
   if (b.dataset.less === 'keep') { LS.set('dt.hotkeys.keep', '1'); return paintKeys() }
@@ -12112,8 +12130,8 @@ const HOME = {
     return it.length ? `<div class="hm-list">${it.map((c, i) => `<button type="button" class="hm-clip" data-hm-clip="${i}" title="${esc(L('Copy again', 'Chép lại'))}"><span>${esc(clipFirstLine(clipSeen(c)))}</span><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>`).join('')}</div>`
       : `<p class="hm-none">${esc(L('Nothing copied yet', 'Chưa chép gì'))}</p>` } },
   sky: { name: () => L('Sky today', 'Trời hôm nay'), icon: 'i-cloud', sizes: 'w', here: () => !!appCtl(), html: cnSky },
-  rest: { name: () => L('Time for a break', 'Nhịp nghỉ'), icon: 'i-clock', sizes: 'w', here: () => !!nowBridge(), html: cnRest },
-  hands: { name: () => L('A helping hand', 'Buddy đỡ tay'), icon: 'i-check', sizes: 'w', here: () => !!appCtl(), html: cnHands },
+  rest: { name: () => L('Time for a break', 'Đến lúc nghỉ'), icon: 'i-clock', sizes: 'w', here: () => !!nowBridge(), html: cnRest },
+  hands: { name: () => L('A helping hand', 'Buddy giúp bạn'), icon: 'i-check', sizes: 'w', here: () => !!appCtl(), html: cnHands },
 };
 function homeRead() {
   let v; try { v = JSON.parse(LS.get('dt.home', '')) } catch {}
@@ -12143,7 +12161,7 @@ function homeBuild() {
       + ((w.go || w.open) && !homeEdit ? `<button type="button" class="hm-h" ${w.open ? `data-cn-open="${id}" aria-haspopup="dialog"` : `data-hm-go="${w.go}"${w.card ? ` data-hm-card="${w.card}"` : ''}`}>${head}</button>` : `<div class="hm-h">${head}</div>`)
       + `<div class="hm-b"${homeEdit ? ' inert' : ''}></div>`
       + (homeEdit ? `<div class="hm-act">${act('prev', '←', L('Move earlier', 'Dời lên trước'), !i)}${act('next', '→', L('Move later', 'Dời ra sau'), i === shown.length - 1)}`
-        + (w.sizes.length > 1 ? `<button type="button" data-hm-act="size" class="sz" aria-label="${esc(L(`Size of ${name}: ${HOME_SIZE[size]()}. Change to ${HOME_SIZE[next]()}`, `Cỡ ô ${name}: ${HOME_SIZE[size]()}. Đổi sang ${HOME_SIZE[next]()}`))}">${esc(HOME_SIZE[size]())}</button>` : '')
+        + (w.sizes.length > 1 ? `<button type="button" data-hm-act="size" class="sz" aria-label="${esc(L(`Size of ${name}: ${HOME_SIZE[size]()}. Change to ${HOME_SIZE[next]()}`, `Kích thước ô ${name}: ${HOME_SIZE[size]()}. Đổi sang ${HOME_SIZE[next]()}`))}">${esc(HOME_SIZE[size]())}</button>` : '')
         + act('off', hmIcon('i-x'), L('Remove', 'Bỏ ô')) + '</div>' : '') + '</section>' }).join('')
     || `<p class="hm-empty">${esc(L('No tiles yet. Press Customize to add some.', 'Chưa có ô nào. Bấm Tuỳ chỉnh để thêm.'))}</p>`;
   const rest = Object.keys(HOME).filter(id => HOME[id].here() && !homeTiles.some(t => t[0] === id));
@@ -12273,7 +12291,7 @@ function cnState(s) {
   if (!s) return ['', L('Reading…', 'Đang đọc…')];
   if (s.updating) return ['', L('updating…', 'đang cập nhật…')];
   if (s.update) return ['', L(`version ${s.update} is out`, `có bản ${s.update}`)];
-  return !s.packaged ? ['', L('built on this Mac', 'tự build trên máy này')] : s.checked ? ['ok', L('✓ newest', '✓ mới nhất')] : ['', L('not checked yet', 'chưa kiểm bản mới')];
+  return !s.packaged ? ['', L('built on this Mac', 'tự build trên máy này')] : s.checked ? ['ok', L('✓ newest', '✓ mới nhất')] : ['', L('not checked yet', 'chưa kiểm tra bản mới')];
 }
 const cnFace = k => cnFaces[k] ? `<img src="${cnFaces[k]}" alt="">` : '';
 function cnBuddy() {

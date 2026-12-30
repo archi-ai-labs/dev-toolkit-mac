@@ -1595,7 +1595,7 @@ final class SavedMemory: AgentMemory {
         case .stripDraw(let d): BuddySettings.infoStyle = .card; set(infoDraw: d)   // it is a way to draw the table
         case .stripItem(let item, let on):
             guard let items = BuddyMind.items(BuddySettings.infoItems, item, on: on) else {
-                return L("The strip shows 1 to \(InfoItem.most) items. Take one off first, in Settings › Experimental.", "Dải số hiện từ 1 tới \(InfoItem.most) mục. Bỏ bớt một mục trước, trong Cài đặt › Thử nghiệm.")
+                return L("The strip shows 1 to \(InfoItem.most) items. Take one off first, in Settings › Experimental.", "Dải số liệu hiện từ 1 tới \(InfoItem.most) mục. Bỏ bớt một mục trước, trong Cài đặt › Thử nghiệm.")
             }
             set(infoItems: items)
         case .reminders(let on): set(news: on)
@@ -2156,7 +2156,7 @@ final class SavedMemory: AgentMemory {
             }
             if !go.isEmpty { out.append(MenuSection(id: "go", entries: go)) }
             if !chatOnly {
-                out.append(MenuSection(id: "size", title: L("Size", "Cỡ"), layout: .segments, entries: BuddySize.allCases.map { s in
+                out.append(MenuSection(id: "size", title: L("Size", "Kích thước"), layout: .segments, entries: BuddySize.allCases.map { s in
                     var e = pick("size." + s.rawValue, s.name, s == BuddySettings.size) { $0.set(size: s) }
                     e.size = s
                     return e
@@ -2232,7 +2232,7 @@ final class SavedMemory: AgentMemory {
         case .strip:
             let items = BuddySettings.infoItems, on = BuddySettings.info
             return [
-                MenuSection(id: "strip.on", entries: [toggle("strip.show", L("Show the strip", "Hiện dải số"), on) { $0.set(info: !BuddySettings.info) }]),
+                MenuSection(id: "strip.on", entries: [toggle("strip.show", L("Show the strip", "Hiện dải số liệu"), on) { $0.set(info: !BuddySettings.info) }]),
                 MenuSection(id: "strip.items", title: L("Show up to \(InfoItem.most)", "Hiện tối đa \(InfoItem.most) mục"), entries: InfoItem.allCases.map { i in
                     pick("item." + i.rawValue, i.name, items.contains(i), enabled: on && (items.contains(i) ? items.count > 1 : items.count < InfoItem.most)) { c in
                         let now = BuddySettings.infoItems

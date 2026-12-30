@@ -1,0 +1,403 @@
+import AppKit
+
+// The forms on the panel: a command, a server, a group of servers (TermGroupForm.swift). TermPanel shows one in place of a page, and
+// TermWindow opens it and puts what it makes in the file.
+
+/// What they share: the fields, one under the other and scrolling where there is no room, and under them, always in sight, Save.
+class TermForm: NSView, NSTextFieldDelegate {
+    let look: FormLook, title: String
+    /// It is done with. True: something was saved.
+    var onEnd: (Bool) -> Void = { _ in }
+    private let scroll = NSScrollView(), page = TermList(), foot = TermList(), line = NSView(), said = NSTextField(wrappingLabelWithString: "")
+    private var parts: [TermPart] = [], first: [String] = []
+    private(set) var stops: [NSView] = []
+    private(set) var fields: [TermField] = [], save: FormButton!, stay: FormButton!, drop: FormButton!
+    /// Save was pressed: what is still missing is said from then on.
+    private(set) var pressed = false
+    /// What to do once the person let go of what they typed. Set: they are being asked.
+    private var after: (() -> Void)?
+    private weak var held: NSView?
+    var isAsking: Bool { after != nil }
+
+    /// `action`: what its button does.
+    init(_ look: FormLook, _ title: String, action: String = L("Save", "Lưu")) {
+        self.look = look; self.title = title
+        super.init(frame: .zero)
+        wantsLayer = true
+        scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.scrollerStyle = .overlay; scroll.autohidesScrollers = true
+        scroll.documentView = page
+        line.wantsLayer = true; line.layer?.backgroundColor = look.shade(0.12).cgColor
+        said.isSelectable = false
+        save = FormButton(action, .primary, look) { [weak self] in self?.go() }
+        stay = FormButton(L("Go on writing", "Viết tiếp"), .primary, look) { [weak self] in self?.answer(drop: false) }
+        drop = FormButton(L("Discard", "Bỏ đi"), .plain, look) { [weak self] in self?.answer(drop: true) }
+        for v in [said, save, stay, drop] as [NSView] { foot.addSubview(v) }
+        for v in [scroll, foot, line] as [NSView] { addSubview(v) }
+        setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel(title)
+    }
+    required init?(coder: NSCoder) { nil }
+    override var isFlipped: Bool { true }
+
+    // MARK: Parts
+
+    func field(_ name: String, _ text: String, example: String, code: Bool = false, needed: Bool = false) -> TermField {
+        let f = TermField(look, name, text, example: example, code: code, needed: needed)
+        f.input.delegate = self
+        f.onFocus = { [weak self, weak f] on in if let self, let f { if on { let row = f.superview ?? f; row.scrollToVisible(row.bounds) }; self.focused(f, on) } }
+        fields.append(f)
+        return f
+    }
+    /// Puts the form together, once. `stops`: where Tab goes, in order; Save comes after them.
+    func lay(_ parts: [TermPart], stops: [NSView]) {
+        self.parts = parts; self.stops = stops
+        parts.forEach(page.addSubview)
+        let all: [NSView] = stops + [save, drop, stay]
+        for (a, b) in zip(all, all.dropFirst() + [all[0]]) { a.nextKeyView = b }
+        draw()
+        first = stamp
+    }
+    /// Everything that can be changed here, as words.
+    var stamp: [String] { fields.map(\.input.stringValue) }
+    var changed: Bool { stamp != first }
+    /// The same form in other colours or words: what was typed, and where.
+    func follow(_ old: TermForm) {
+        for (a, b) in zip(fields, old.fields) { a.input.stringValue = b.input.stringValue; a.show() }
+        pressed = old.pressed
+        draw()
+        first = old.first
+        if let i = old.fields.firstIndex(where: \.input.isActive) { held = fields[i].input }
+        if let a = old.after { ask(a) }
+    }
+
+    /// Looks at what is in it, and says what is wrong where it is.
+    func draw() {}
+    /// Saves. Answers with what went wrong, or nil. Called when nothing is missing any more.
+    func keep() -> String? { nil }
+    /// Where something is still wrong.
+    func wrong() -> NSView? { nil }
+    /// The keyboard came to this field, or went.
+    func focused(_ f: TermField, _ on: Bool) {}
+    /// It is put away.
+    func stop() {}
+
+    func say(_ words: String?) {
+        said.stringValue = words ?? ""; said.font = look.font(12.5); said.textColor = isAsking ? look.ink : look.warn
+        needsLayout = true
+    }
+
+    // MARK: Save, back
+
+    func go() {
+        guard !isAsking else { return }
+        pressed = true; say(nil); draw()
+        if let v = wrong() { if let f = v as? TermField { f.focus() } else { window?.makeFirstResponder(v) }; return }
+        if let wrong = keep() { return say(wrong) }
+        onEnd(true)
+    }
+    /// Back. What was typed goes only when the person says so.
+    func back() { if isAsking { answer(drop: false) } else if changed { ask { [weak self] in self?.onEnd(false) } } else { onEnd(false) } }
+    func ask(_ then: @escaping () -> Void) {
+        if after == nil { held = (window?.firstResponder as? NSTextView).flatMap { $0.delegate as? NSView } ?? held }
+        after = then
+        say(L("Discard what you typed?", "Bỏ những gì vừa nhập?"))
+        layoutSubtreeIfNeeded()
+        window?.makeFirstResponder(stay)
+        NSAccessibility.post(element: window ?? self, notification: .announcementRequested, userInfo: [.announcement: said.stringValue, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+    private func answer(drop: Bool) {
+        let then = after
+        after = nil; say(nil)
+        if drop { then?() } else { focus() }
+    }
+
+    // MARK: The keyboard
+
+    /// Where the person begins: the first field that must be filled and is not.
+    func focusFirst() {
+        layoutSubtreeIfNeeded()
+        begin().focus()
+        fields.forEach { $0.moves = true }
+    }
+    func begin() -> TermField { fields.first { $0.input.isAccessibilityRequired() && $0.input.isBlank } ?? fields[0] }
+    /// The keyboard is back, at the field it was in.
+    func focus() {
+        if isAsking { window?.makeFirstResponder(stay) } else if let f = held?.superview as? TermField, f.isDescendant(of: self) { f.focus() } else { begin().focus() }
+        fields.forEach { $0.moves = true }
+    }
+    var hasKeyboard: Bool {
+        let r = window?.firstResponder as? NSView
+        return ((r as? NSTextView)?.delegate as? NSView ?? r)?.isDescendant(of: self) == true
+    }
+    /// It is out of sight for now.
+    override func viewDidHide() {
+        super.viewDidHide()
+        if let i = fields.first(where: \.input.isActive)?.input { held = i }
+    }
+    func controlTextDidChange(_ n: Notification) { fields.first { $0.input === n.object as? NSTextField }?.show(); say(nil); draw() }
+    func control(_ c: NSControl, textView: NSTextView, doCommandBy s: Selector) -> Bool {
+        if s == #selector(NSResponder.insertNewline(_:)) { go(); return true }
+        if s == #selector(NSResponder.cancelOperation(_:)) { back(); return true }
+        return false
+    }
+    override func keyDown(with e: NSEvent) { if e.keyCode == 53 { back() } else { super.keyDown(with: e) } }
+    override func mouseDown(with event: NSEvent) {}   // not through to what is under it
+
+    // MARK: Where things go
+
+    static let rim: CGFloat = 16
+    override func layout() {
+        super.layout()
+        let w = bounds.width, inner = max(0, w - Self.rim * 2)
+        var y: CGFloat = 0
+        said.isHidden = said.stringValue.isEmpty
+        if !said.isHidden {
+            let h = said.sizeThatFits(NSSize(width: inner + 4, height: 200)).height
+            said.frame = NSRect(x: Self.rim - 2, y: 2, width: inner + 4, height: h); y = h + 12
+        }
+        save.isHidden = isAsking; stay.isHidden = !isAsking; drop.isHidden = !isAsking
+        save.frame = NSRect(x: Self.rim, y: y, width: inner, height: 34)
+        drop.frame = NSRect(x: Self.rim, y: y, width: (inner - 8) / 2, height: 34); stay.frame = drop.frame.offsetBy(dx: drop.frame.width + 8, dy: 0)
+        let low = y + 34 + Self.rim, room = max(0, bounds.height - low - 10)
+        // A list takes what is left over and scrolls in it; where that is too little it is whole, and the page scrolls.
+        let list = parts.lazy.compactMap { $0 as? TermTickList }.first
+        list?.room = nil
+        var heights = parts.map { $0.isHidden ? 0 : $0.lay(inner) }
+        if let list, let i = parts.firstIndex(where: { $0 === list }) {
+            let rest = room - 14 - (heights.reduce(0, +) - heights[i])
+            if heights[i] > rest, rest >= TermTickList.least { list.room = rest; heights[i] = list.lay(inner) }
+        }
+        var at: CGFloat = 14
+        for (p, h) in zip(parts, heights) where !p.isHidden { p.frame = NSRect(x: Self.rim, y: at, width: inner, height: h); at += h }
+        page.frame = NSRect(x: 0, y: 0, width: w, height: at)
+        let had = scroll.frame.height
+        scroll.frame = NSRect(x: 0, y: 0, width: w, height: min(at, room))
+        // The window got lower: the field in hand stays in sight.
+        if scroll.frame.height < had, let f = fields.first(where: \.input.isActive), let row = f.superview { row.scrollToVisible(row.bounds) }
+        line.isHidden = at <= room + 0.5 && list?.room == nil
+        line.frame = NSRect(x: 0, y: scroll.frame.maxY, width: w, height: 1)
+        foot.frame = NSRect(x: 0, y: scroll.frame.maxY + (line.isHidden ? 0 : 10), width: w, height: low)
+    }
+}
+
+/// A command to keep.
+final class TermCommandForm: TermForm {
+    private let command: TermCommand, all: [TermCommand], closed: [String], groups: [String], put: (TermCommand) -> String?, naming: Bool
+    private var text: TermField!, called: TermNameRow!, group: TermField!, list: TermSuggest
+    private var over: TermFieldRow!, under: TermFieldRow!
+    /// The group was typed in since the keyboard came to it: then the list is searched, and before that it is whole.
+    private var typed = false
+    private var looked: (text: String, secret: Bool) = ("", false)
+
+    /// `all`: every command kept, to name this one like them. `closed`: the servers' addresses, never told to a model.
+    /// `naming`: the form was opened for the name.
+    init(_ look: FormLook, _ old: TermCommand, new: Bool, groups: [String], all: [TermCommand] = [], closed: [String] = [], naming: Bool = false, keep: @escaping (TermCommand) -> String?) {
+        command = old; put = keep; self.groups = groups; self.all = all.filter { $0.id != old.id }; self.closed = closed
+        self.naming = naming || new && !old.text.isEmpty   // the command is there: what is left is its name
+        list = TermSuggest(look)
+        super.init(look, new ? L("New command", "Lệnh mới") : L("Edit command", "Sửa lệnh"))
+        text = field(L("Command", "Lệnh"), old.text, example: L("e.g. docker ps", "VD: docker ps"), code: true, needed: true)
+        called = TermNameRow(look, field(L("Name", "Tên"), old.name, example: L("e.g. Running containers", "VD: Container đang chạy")))
+        called.onPick = { [weak self] in self?.draw() }
+        group = field(L("Group", "Nhóm"), old.group, example: L("Pick one or type a new one", "Chọn hoặc gõ tên mới"))
+        over = TermFieldRow(look, text); under = TermFieldRow(look, group)
+        // The name comes last: it is made of the other two, and the names on offer have their room at the end.
+        lay([over, under, called], stops: [text.input, group.input, called.field.input] + called.lines)
+    }
+    required init?(coder: NSCoder) { nil }
+    override func begin() -> TermField { naming ? called.field : super.begin() }
+
+    // MARK: The groups, under their field
+
+    override func focused(_ f: TermField, _ on: Bool) {
+        if f === text, !on { draw() }   // the command is written: a model may be asked now
+        guard f === group else { return }
+        if on { typed = false; suggest() } else { list.shut() }
+    }
+    private func suggest() {
+        guard let window, window.isVisible, !isHiddenOrHasHiddenAncestor else { return }
+        let now = group.input.stringValue
+        let items = TermFolder.offers(typed ? now : "", groups, command: text.input.stringValue).map { o in
+            switch o {
+            case .pick(let g, let hint):
+                TermChoiceItem(title: g, detail: hint ? L("Suggested", "Gợi ý") : "", icon: "folder", on: TermFolder.same(g, now)) { [weak self] in self?.take(g) }
+            case .make(let g):
+                TermChoiceItem(title: L("Make the group “\(g)”", "Tạo nhóm “\(g)”"), icon: "folder.badge.plus", apart: true) { [weak self] in self?.take(g) }
+            }
+        }
+        list.show(items, under: group, lit: typed && !TermFolder.tidied(now).isEmpty)
+    }
+    private func take(_ g: String) { group.input.stringValue = g; group.input.caretToEnd(); group.show(); typed = false; draw() }
+    override func controlTextDidChange(_ n: Notification) {
+        super.controlTextDidChange(n)
+        if n.object as? NSTextField === group.input { typed = true; suggest() }
+    }
+    override func control(_ c: NSControl, textView: NSTextView, doCommandBy s: Selector) -> Bool {
+        guard c === group.input else { return super.control(c, textView: textView, doCommandBy: s) }
+        switch s {
+        case #selector(NSResponder.moveDown(_:)): if list.isOpen { list.step(1) } else { typed = false; suggest() }
+        case #selector(NSResponder.moveUp(_:)) where list.isOpen: list.step(-1)
+        case #selector(NSResponder.insertNewline(_:)) where list.isPicking: list.pick()
+        case #selector(NSResponder.cancelOperation(_:)) where list.isOpen: list.shut()
+        default: return super.control(c, textView: textView, doCommandBy: s)
+        }
+        return true
+    }
+    override func viewDidHide() { super.viewDidHide(); list.shut() }
+    override func ask(_ then: @escaping () -> Void) { list.shut(); super.ask(then) }
+    override func stop() { list.shut(); called.namer.stop() }
+
+    private func read() -> TermCommand {
+        var c = command
+        c.text = text.input.stringValue; c.name = called.value; c.group = TermFolder.settled(group.input.stringValue, groups)
+        return c.tidied
+    }
+    override func draw() {
+        let now = text.input.stringValue
+        called.namer.command(now, group: TermFolder.settled(group.input.stringValue, groups), among: all, closed: closed, open: called.isOpen, writing: text.input.isActive)
+        let p = read().problem
+        save.dimmed = p != nil
+        if looked.text != now { looked = (now, TermSecret.isIn(now)) }
+        let words: String? = switch p {
+        case nil: nil
+        case .empty: pressed ? L("The command is missing.", "Còn thiếu lệnh.") : nil
+        case .long: pressed ? L("The command is too long.", "Lệnh quá dài.") : nil
+        case .control: L("One line only, plain characters.", "Chỉ một dòng, không có ký tự đặc biệt.")
+        case .name: L("The name is too long.", "Tên quá dài.")
+        case .group: L("The group's name is too long.", "Tên nhóm quá dài.")
+        }
+        func mark(_ f: TermField, _ r: TermFieldRow, _ mine: Bool) {
+            f.wrong = mine && words != nil; f.input.setAccessibilityHelp(f.wrong ? words : nil)
+            r.say(f.wrong ? words : nil)
+        }
+        mark(called.field, called, p == .name); mark(group, under, p == .group); mark(text, over, p != nil && p != .name && p != .group)
+        // Commands are kept as they are typed, also a password in one.
+        if !text.wrong, looked.secret { over.say(L("There is a password in it. It is kept as plain text.", "Trong lệnh có mật khẩu, lưu không mã hoá."), warns: false) }
+        called.draw()
+    }
+    override func wrong() -> NSView? { read().problem.map { $0 == .name ? called.field : $0 == .group ? group : text } }
+    override func keep() -> String? { put(read()) }
+}
+
+/// A server of one's own: where it is, who signs in, and which key file `ssh` should use. Only the place of that file is kept.
+final class TermServerForm: TermForm {
+    private var server: TermServer
+    private let others: [TermServer], put: (TermServer) -> String?
+    private var address: TermField!, port: TermField!, user: TermField!, called: TermNameRow!, note: TermField!, key: TermPicker!
+    private var top: TermFieldRow!, who: TermFieldRow!, lock: TermFieldRow!, more: TermFieldRow!, rest: TermMoreLine!
+    /// The port, the key file and the note are there to be filled in.
+    private(set) var isWhole = false
+
+    /// `keep` saves it, and answers with what went wrong.
+    init(_ look: FormLook, _ old: TermServer?, new: Bool, others: [TermServer], keep: @escaping (TermServer) -> String?) {
+        server = old ?? TermServer(); self.others = others; put = keep
+        super.init(look, new ? L("Add a server", "Thêm server") : L("Edit server", "Sửa server"))
+        let s = server
+        address = field(L("Address", "Địa chỉ"), s.address, example: L("e.g. 203.0.113.10", "VD: 203.0.113.10"), code: true, needed: true)
+        user = field(L("User", "Tên đăng nhập"), s.user, example: L("e.g. deploy", "VD: deploy"), code: true)
+        called = TermNameRow(look, field(L("Name", "Tên"), s.name, example: L("e.g. Web shop", "VD: Web bán hàng"), needed: true))
+        called.onPick = { [weak self] in self?.draw() }
+        port = field(L("Port", "Cổng"), s.port, example: "22", code: true)
+        key = TermPicker(look, L("Key file", "File key")) { [weak self] in self?.keyItems() ?? [] }
+        note = field(L("Note", "Ghi chú"), s.note, example: L("e.g. runs the shop's API", "VD: chạy API bán hàng"))
+        top = TermFieldRow(look, address); who = TermFieldRow(look, user); lock = TermFieldRow(look, [(port, 76), (key, nil)]); more = TermFieldRow(look, note)
+        rest = TermMoreLine(look) { [weak self] in self?.unfold(); self?.port.focus() }
+        lock.isHidden = true; more.isHidden = true
+        lay([top, who, rest, lock, more, called], stops: [address.input, user.input, rest, port.input, key, note.input, called.field.input] + called.lines)
+    }
+    private func unfold() {
+        guard !isWhole else { return }
+        isWhole = true; rest.isHidden = true; lock.isHidden = false; more.isHidden = false
+        for f in [port!, note!] { f.moves = true }
+        needsLayout = true; layoutSubtreeIfNeeded()
+    }
+    /// What the folded ones hold, in short.
+    private var short: String {
+        let p = port.input.stringValue, n = note.input.stringValue
+        let held = [p.isEmpty ? "" : L("Port \(p)", "Cổng \(p)"), server.key.isEmpty ? "" : "Key " + Self.parts(server.key).0, n].filter { !$0.isEmpty }
+        return held.isEmpty ? L("Port, key file, note", "Cổng, file key, ghi chú") : held.joined(separator: " · ")
+    }
+    required init?(coder: NSCoder) { nil }
+    override var stamp: [String] { super.stamp + [server.key] }
+    override func follow(_ old: TermForm) { if let o = old as? TermServerForm { server.key = o.server.key; if o.isWhole { unfold() } }; super.follow(old) }
+
+    private func keyItems() -> [TermChoiceItem] {
+        func item(_ path: String) -> TermChoiceItem {
+            let (file, folder) = Self.parts(path)
+            return TermChoiceItem(title: file, detail: folder, icon: "key", on: server.key == path) { [weak self] in self?.server.key = path; self?.draw() }
+        }
+        var keys = TermServer.keys()
+        if !server.key.isEmpty, !keys.contains(server.key) { keys.append(server.key) }
+        var all = [TermChoiceItem(title: Self.usual, icon: "sparkles", on: server.key.isEmpty) { [weak self] in self?.server.key = ""; self?.draw() }] + keys.map(item)
+        if all.count > 1 { all[1].apart = true }
+        all.append(TermChoiceItem(title: L("Choose a file…", "Chọn file khác…"), icon: "folder", apart: true) { [weak self] in self?.choose() })
+        return all
+    }
+    private static func parts(_ path: String) -> (String, String) { ((path as NSString).lastPathComponent, (path as NSString).deletingLastPathComponent) }
+    private static var usual: String { L("Automatic, as ssh does", "Tự động, theo ssh") }
+    private func choose() {
+        let p = NSOpenPanel()
+        p.showsHiddenFiles = true; p.canChooseDirectories = false; p.allowsMultipleSelection = false
+        p.directoryURL = URL(fileURLWithPath: NSHomeDirectory() + "/.ssh")
+        p.message = L("Choose the private key file", "Chọn file key riêng (không phải file .pub)")
+        guard p.runModal() == .OK, let path = p.url?.path else { return }
+        // The public half was picked: the key itself is beside it.
+        let real = path.hasSuffix(".pub") && FileManager.default.fileExists(atPath: String(path.dropLast(4))) ? String(path.dropLast(4)) : path
+        server.key = (real as NSString).abbreviatingWithTildeInPath
+        draw()
+    }
+
+    private func read() -> TermServer {
+        var s = server
+        s.name = called.value; s.address = address.input.stringValue; s.port = port.input.stringValue; s.user = user.input.stringValue; s.note = note.input.stringValue
+        return s.tidied
+    }
+    override func stop() { called.namer.stop() }
+    override func draw() {
+        let at = TermServer(address: address.input.stringValue, user: user.input.stringValue).tidied
+        called.namer.set(TermNaming.server(at.address, user: at.user, among: others.filter { $0.id != server.id }))
+        called.draw()
+        let (file, folder) = Self.parts(server.key)
+        key.show(server.key.isEmpty ? Self.usual : file, detail: folder)
+        let p = problem
+        save.dimmed = p != nil
+        let (words, view) = pressed ? Self.words(p) : (nil, .none), spot = place(view)
+        for (f, r) in [(address, top), (port, lock), (user, who), (called.field, called), (note, more)] as [(TermField, TermFieldRow)] {
+            f.wrong = words != nil && f === spot; f.input.setAccessibilityHelp(f.wrong ? words : nil)
+            if r !== lock { r.say(f.wrong ? words : nil) }
+        }
+        lock.say(port.wrong || view == .key ? words : gone)
+        rest.say(short)
+        // Something in them is to be put right.
+        if rest.superview != nil, [.port, .key, .note].contains(view) || gone != nil { unfold() }
+        called.draw()
+    }
+    /// The key file was there once.
+    private var gone: String? {
+        server.key.isEmpty || FileManager.default.fileExists(atPath: (server.key as NSString).expandingTildeInPath) ? nil
+            : L("The key file is not there any more.", "Không còn thấy file key này.")
+    }
+    private enum Spot { case none, name, address, port, user, key, note }
+    private func place(_ s: Spot) -> NSView? { switch s { case .none: nil; case .name: called.field; case .address: address; case .port: port; case .user: user; case .key: key; case .note: note } }
+    private static func words(_ p: TermServer.Problem?) -> (String?, Spot) {
+        switch p {
+        case nil: (nil, .none)
+        case .noName: (L("The name is missing.", "Còn thiếu tên."), .name)
+        case .name: (L("The name is too long.", "Tên quá dài."), .name)
+        case .taken: (L("Another server has this name.", "Đã có server khác tên này."), .name)
+        case .noAddress: (L("The address is missing.", "Còn thiếu địa chỉ."), .address)
+        case .address: (L("A name or an IP only, no spaces or slashes.", "Chỉ gồm tên miền hoặc IP, không có dấu cách hay gạch chéo."), .address)
+        case .port: (L("The port is a number from 1 to 65535.", "Cổng là số từ 1 đến 65535."), .port)
+        case .user: (L("It has characters that cannot be used.", "Có ký tự không dùng được."), .user)
+        case .key: (L("ssh cannot take this path: move the key where the name has no % $ \\ or quotes.", "ssh không nhận đường dẫn này. Hãy để key ở chỗ không có ký tự % $ \\ hay dấu nháy."), .key)
+        case .note: (L("The note is too long.", "Ghi chú quá dài."), .note)
+        }
+    }
+    private var problem: TermServer.Problem? {
+        var s = read()
+        guard s.problem(among: others) == .noName else { return s.problem(among: others) }
+        s.name = s.id   // the name is last in the form, so the rest is asked for first
+        return s.problem(among: others) ?? .noName
+    }
+    override func wrong() -> NSView? { place(Self.words(problem).1) }
+    override func keep() -> String? { put(read()) }
+}

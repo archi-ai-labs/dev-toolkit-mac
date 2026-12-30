@@ -144,6 +144,9 @@ final class TermSession {
         pty?.resize(cols: cols, rows: rows)
     }
 
+    /// The command at the prompt that was not run yet.
+    var waiting: String? { with { $0.watch.waiting($0) } }
+
     /// A program other than the shell is in front, or a server's full screen would be lost.
     var busyWith: String? {
         guard let pty else { return nil }

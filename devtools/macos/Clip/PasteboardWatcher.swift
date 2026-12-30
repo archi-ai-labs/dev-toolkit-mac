@@ -6,6 +6,8 @@ final class PasteboardWatcher {
     private let pasteboard: NSPasteboard
     private var lastChangeCount: Int
     private var timer: Timer?
+    /// The count before the change that `onCopy` tells of.
+    private(set) var before = -1
 
     /// While paused, changes are skipped and never imported later.
     var isPaused = false
@@ -40,7 +42,7 @@ final class PasteboardWatcher {
     func poll() -> String? {
         let current = pasteboard.changeCount
         guard current != lastChangeCount else { return nil }
-        lastChangeCount = current
+        before = lastChangeCount; lastChangeCount = current
         guard !isPaused else { return nil }
 
         let types = pasteboard.types?.map(\.rawValue) ?? []

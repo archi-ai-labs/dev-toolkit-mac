@@ -241,12 +241,132 @@ check(own.problem(among: [own]) == nil && own.problem(among: [TermServer(name: "
 check(TermCommand(text: "ls").problem == nil && TermCommand(text: "a\rb").problem == .control && TermCommand(text: "a\u{1b}").problem == .control && TermCommand(text: "a\u{2028}b").problem == .control && TermCommand().problem == .empty, "commands")
 check(TermCommand(text: " docker ps \n").tidied.title == "docker ps", "its own name")
 
+// A click types and never runs, also for what was saved to run at once by an earlier version.
+do {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent("term-runs-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: home) }
+    try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+    let file = home.appendingPathComponent("terminal.json")
+    try Data(#"{"version":1,"servers":[],"groups":[],"recent":[],"commands":[{"id":"a","name":"Log","text":"tail -f x","group":"G","runs":true},{"id":"b","name":"","text":"cd ","group":"","runs":false}]}"#.utf8).write(to: file)
+    let old = TermStore(folder: home)
+    check(!old.isLocked && old.commands.map(\.text) == ["tail -f x", "cd "] && old.commands[0].name == "Log" && old.commands[0].group == "G", "saved to run at once: still there, whole")
+    check(old.commands.map(\.typed) == ["tail -f x", "cd "], "a click types it without a Return")
+    try old.put(old.commands[0])
+    let kept = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+    check((kept?["commands"] as? [[String: Any]])?.map { $0["runs"] as? Bool } == [false, false], "an earlier version put back reads the file and runs nothing")
+} catch { check(false, "\(error)") }
+check(["a\r", "a\nb", "\u{3}", "a\u{1b}[A", "\u{85}"].allSatisfy { TermCommand(text: $0).typed.isEmpty }, "a click presses no key")
+
+// Run is only for a command with nothing left to type, and it is the whole line.
+for t in ["ls", "docker ps -a", "echo 'a b' | wc -l", "sort <in >out", "cat <a.txt", "a && b", "echo … done".replacingOccurrences(of: "…", with: "..")] {
+    check(TermCommand(text: t).run == "\u{15}" + t + "\r", "can be run: \(t)")
+}
+for t in ["", "docker logs -f ", "ssh …", "docker exec -it <name> sh", "ssh deploy@<host>", "curl /<tên file>", "ls |", "make &&", "echo \\", "a\nb", "a\rb"] { check(TermCommand(text: t).run == nil, "cannot be run: \(t.debugDescription)") }
+for r in TermRecipe.all { check((r.command.run != nil) == r.asks.isEmpty, "run only when nothing is asked for: \(r.text)") }
+
+// The groups of commands: there from when they are made until they are removed.
+do {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent("term-folders-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: home) }
+    try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+    let file = home.appendingPathComponent("terminal.json")
+    // Of 1.36: the groups are those the commands name, and an untidy one written by hand does not lock the file.
+    try Data(#"{"version":1,"servers":[],"groups":[],"recent":[],"commands":[{"id":"a","name":"","text":"ls","group":"Tệp","runs":true},{"id":"b","name":"","text":"df","group":" Đĩa","runs":false},{"id":"c","name":"","text":"w","group":"","runs":false}]}"#.utf8).write(to: file)
+    let st = TermStore(folder: home)
+    check(Set(st.folders) == ["Tệp", " Đĩa"] && !st.isLocked, "groups of an earlier file: \(st.folders)")
+    try st.put(TermCommand(id: "e", text: "id", group: "Trống")); try st.remove(command: "e"); try st.remove(command: "a")
+    var again = TermStore(folder: home)
+    check(Set(again.folders) == ["Tệp", " Đĩa", "Trống"] && !again.isLocked, "an empty group stays, also when its last command went")
+    try again.put(TermCommand(id: "d", text: "du", group: "Mới"))
+    check(again.folders.contains("Mới"), "a command's new group is made")
+    try again.rename(folder: "Mới", to: "Khác")
+    check(again.folders.contains("Khác") && !again.folders.contains("Mới") && again.commands.first { $0.id == "d" }?.group == "Khác", "renamed with its commands")
+    try again.remove(folder: "Khác")
+    again = TermStore(folder: home)
+    check(!again.folders.contains("Khác") && again.commands.count == 3 && again.commands.first { $0.id == "d" }?.group == "", "removed: its commands stay, in no group")
+    try Data(#"{"version":1,"servers":[],"groups":[],"recent":[],"commands":[],"folders":["ok","a\u0007b"]}"#.utf8).write(to: file)
+    check(TermStore(folder: home).isLocked, "a name that cannot be used is not dropped from the file")
+} catch { check(false, "\(error)") }
+do {
+    let all = ["Docker", "Dự án", "Git", "Kho đồ án"]
+    func offers(_ t: String, _ c: String = "") -> [TermFolder.Offer] { TermFolder.offers(t, all, command: c) }
+    func pick(_ s: String, _ h: Bool = false) -> TermFolder.Offer { .pick(s, hint: h) }
+    check(offers("") == all.map { pick($0) }, "nothing typed: all of them")
+    check(offers("", "sudo docker compose up -d") == [pick("Docker", true), pick("Dự án"), pick("Git"), pick("Kho đồ án")], "the one the command belongs to comes first")
+    check(offers("du an") == [pick("Dự án"), .make("du an")] && offers("DO") == [pick("Docker"), pick("Kho đồ án"), .make("DO")], "found without marks or capitals, first those that begin with it: \(offers("DO"))")
+    check(offers("docker") == [pick("Docker")] && offers(" dự án ") == [pick("Dự án")], "nothing to make when it is there")
+    check(offers("Mới") == [.make("Mới")] && offers(String(repeating: "x", count: 41)).isEmpty, "a new one")
+    check(TermFolder.settled("docker ", all) == "Docker" && TermFolder.settled("du an", all) == "du an" && TermFolder.settled(" ", all) == "", "typed whole it is the one that is there")
+    check(["git pull", "/usr/bin/git status", "GIT_DIR=x git log"].allSatisfy { TermFolder.hint($0, all) == "Git" } && ["", "gitk", "echo git", "-x", "./docker.sh"].allSatisfy { TermFolder.hint($0, all) == nil }, "a hint only when it is plain")
+    check(TermFolder.problem("docker", among: all) == .taken && TermFolder.problem("docker", among: all, old: "Docker") == nil && TermFolder.problem("  ", among: all) == .empty && TermFolder.problem("Du an", among: all) == nil, "names of groups")
+    var f = TermFolds(shut: ["commands/a", "commands/b"]); f.rename("commands/a", to: "commands/b"); check(f.shut == ["commands/b"], "folded as it was, by its new name"); f.forget("commands/b"); check(f.shut.isEmpty, "forgotten")
+}
+
+// What is removed comes back whole, into the file as it is by then.
+do {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent("term-undo-\(UUID().uuidString)"); defer { try? FileManager.default.removeItem(at: home) }
+    let st = TermStore(folder: home), saved = { TermStore(folder: home) }
+    for i in ["a", "b", "c", "d"] { try st.put(TermServer(id: i, name: "S" + i, address: "203.0.113.1")) }
+    for (i, g) in [("1", "X"), ("2", "X"), ("3", "Y"), ("4", "")] { try st.put(TermCommand(id: i, name: "", text: "cmd" + i, group: g)) }
+    for i in ["p", "q", "r"] { try st.put(TermGroup(id: i, name: "G" + i, places: ["saved:a", "saved:b"])) }
+    let servers = st.servers, commands = st.commands, groups = st.groups, folders = Set(st.folders)
+    func whole() -> Bool { let s = saved(); return s.servers == servers && s.commands == commands && s.groups == groups && Set(s.folders) == folders }
+    for i in ["a", "b", "d"] { let g = try st.remove(server: i)!; check(saved().servers.count == 3, "removed"); try st.restore(g); check(whole(), "server \(i): its place, and the groups are as they were") }
+    for i in ["1", "3", "4"] { let g = try st.remove(command: i)!; try st.restore(g); check(whole(), "command \(i): its place and its group") }
+    for i in ["p", "q", "r"] { let g = try st.remove(group: i)!; try st.restore(g); check(whole(), "group \(i): its place") }
+    do { let g = try st.remove(folder: "X")!; check(st.commands.allSatisfy { $0.group != "X" }, "its commands stay"); try st.restore(g); check(whole(), "a group of commands with all that was in it") }
+    // Two in a row, the later one first; and the other way round.
+    var one = try st.remove(server: "b")!, two = try st.remove(server: "c")!
+    try st.restore(two); try st.restore(one); check(whole(), "two in a row")
+    one = try st.remove(command: "1")!; two = try st.remove(command: "2")!
+    try st.restore(two); try st.restore(one); check(whole(), "the first two: \(st.commands.map(\.id))")
+    try st.restore(two); check(whole(), "twice is once")
+    // After other changes: those stay.
+    one = try st.remove(command: "2")!; try st.rename(folder: "X", to: "Z"); try st.put(TermCommand(id: "5", name: "", text: "new", group: ""))
+    try st.restore(one); check(st.commands.map(\.id) == ["1", "2", "3", "4", "5"] && st.commands[1].group == "Z" && !st.folders.contains("X"), "its group has another name by now")
+    one = try st.remove(folder: "Z")!; var moved = st.commands[0]; moved.group = "Y"; try st.put(moved)
+    try st.restore(one); check(st.commands[0].group == "Y" && st.commands[1].group == "Z", "a command that was put elsewhere meanwhile stays there")
+    one = try st.remove(command: "3")!; _ = try st.remove(folder: "Y"); try st.restore(one); check(st.folders.contains("Y") && st.commands.first { $0.id == "3" }?.group == "Y", "its group went too: it is there again")
+    one = try st.remove(server: "b")!; _ = try st.remove(server: "a"); try st.restore(one); check(st.servers.map(\.id) == ["b", "c", "d"] && st.groups[0].names?["saved:b"] == nil && st.groups[0].names?["saved:a"] == "Sa", "the one before it is gone: \(st.servers.map(\.id))")
+    one = try st.remove(server: "b")!; var g = st.groups[0]; g.name = "Other"; try st.put(g); try st.restore(one); check(st.groups[0].name == "Other" && st.groups[0].places == ["saved:a", "saved:b"], "a group that was changed keeps its change")
+    let none = [try st.remove(server: "no"), try st.remove(command: "no"), try st.remove(group: "no"), try st.remove(folder: "no")]
+    check(none.allSatisfy { $0 == nil }, "nothing there, nothing to put back")
+    // The history.
+    let re = TermRecall(folder: home), t = Date()
+    for i in 0..<5 { re.add("run \(i)", place: i == 2 ? "saved:c" : "local", name: "", at: t.addingTimeInterval(Double(i))) }
+    let all = re.all, mid = all[2]
+    re.remove(mid); re.restore([mid]); check(re.all == all, "a line of the history: its place by date")
+    re.remove(all[1]); re.remove(all[3]); re.restore([all[3]]); re.restore([all[1]]); check(re.all == all, "two of them")
+    re.clear(); check(re.all.isEmpty, "cleared"); re.restore(all); check(re.all == all, "all of it back")
+    re.clear(); re.add("run 1", place: "local", name: "", at: t.addingTimeInterval(9)); re.add("new", place: "local", name: "", at: t.addingTimeInterval(10)); re.restore(all)
+    check(re.all.map(\.text) == ["new", "run 1", "run 4", "run 3", "run 2", "run 0"] && re.all[1].times == 2, "what was run since stays, and one line for one command: \(re.all.map(\.text))")
+    re.saveNow(); check(TermRecall(folder: home).all.map(\.text) == re.all.map(\.text), "and so it is saved")
+}
+
+// How wide the panel is.
+do {
+    typealias W = TermAsideWidth
+    let name = "term-width-\(UUID().uuidString)", d = UserDefaults(suiteName: name)!
+    defer { d.removePersistentDomain(forName: name) }
+    check(W.saved(d) == W.usual, "the usual one at first")
+    W.save(420, d); check(W.saved(d) == 420, "remembered"); W.save(9999, d); check(W.saved(d) == W.most, "not too wide"); W.save(3, d); check(W.saved(d) == W.least, "not too narrow")
+    W.save(W.usual, d); check(d.object(forKey: "terminalPanelWidth") == nil, "the usual one is not written down")
+    for bad in ["x", Double.nan, Double.infinity] as [Any] { d.set(bad, forKey: "terminalPanelWidth"); check((W.least...W.most).contains(W.saved(d)), "a bad one: \(bad)") }
+    for room in stride(from: CGFloat(300), through: 2000, by: 7) { for chosen in [W.least, W.usual, 420, W.most] {
+        let w = W(chosen: chosen, room: room)
+        check(w.width <= chosen && w.width <= W.most && (!w.docks || w.width >= W.least && room - w.width >= W.beside) && w.docks == (room >= W.least + W.beside), "room \(room), chosen \(chosen): \(w)")
+        check(w.docks || w.width <= room - 40, "over the page some of it still shows")
+        check([-900, -3, 0, 5, 900].allSatisfy { let n = w.dragged(from: w.width, by: $0); return n <= w.limit && n <= W.most && (n >= W.least || n == w.limit) }, "dragged it stays inside")
+    } }
+    check(W(chosen: 560, room: 836).width == 356 && W(chosen: 560, room: 1500).width == 560, "a small window takes less, a large one gives it back")
+}
+
 // The file: kept private, put back whole, never overwritten when it cannot be read.
 let fm = FileManager.default, folder = fm.temporaryDirectory.appendingPathComponent("term-store-\(UUID().uuidString)")
 defer { try? fm.removeItem(at: folder) }
 let store = TermStore(folder: folder)
 check(store.servers.isEmpty && !store.isLocked && !fm.fileExists(atPath: folder.path), "nothing is written by looking")
-var cmd = TermCommand(name: "Log", text: "tail -f 'a b'", runs: true)
+var cmd = TermCommand(name: "Log", text: "tail -f 'a b'")
 do {
     try store.put(own); try store.put(cmd); own.note = "ghi chú"; try store.put(own); cmd.text = "ls"; try store.put(cmd)
     let again = TermStore(folder: folder)
@@ -309,10 +429,10 @@ do {
     let s = some(4), t = TermSpace(.start)
     check(t.add([s[0]]) && t.body == .screens && t.current === s[0] && t.typists.count == 1, "a page becomes a screen")
     t.together = true
-    check(!t.together, "nothing to type along with")
+    check(!t.together && t.reach == 0, "nothing to type along with")
     check(t.add([s[1], s[2]], at: 0) && t.panes.map { p in s.firstIndex { $0 === p } } == [1, 2, 0] && t.current === s[1], "put in before it")
     t.together = true
-    check(t.together && t.typists.count == 3 && t.typists[0] === s[1], "all of them get what is typed")
+    check(t.together && t.typists.count == 3 && t.typists[0] === s[1] && t.reach == 3, "all of them get what is typed")
     t.move(s[1], to: 3); check(t.panes.last === s[1] && t.current === s[1], "to the end")
     t.move(s[1], to: 0); check(t.panes.first === s[1] && t.focus == 0, "and back")
     t.move(s[3], to: 0); check(t.panes.count == 3, "one that is not here")
@@ -345,6 +465,59 @@ do {
     check(!TermGroup(name: "", places: ["local"]).isFine && !TermGroup(name: "x").isFine && !TermGroup(name: "x", places: Array(repeating: "local", count: 17)).isFine, "a group that will not do")
 }
 
+// MARK: Groups of servers: what a form lets through, and servers that are gone
+do {
+    let home = fm.temporaryDirectory.appendingPathComponent("term-teams-\(UUID().uuidString)")
+    defer { try? fm.removeItem(at: home) }
+    try fm.createDirectory(at: home, withIntermediateDirectories: true)
+    let file = home.appendingPathComponent("terminal.json")
+    // Written by 1.36: one screen, a server twice, two groups of one name.
+    try Data(#"{"version":1,"servers":[{"id":"1","name":"Shop","address":"a.example","user":"","port":"","key":"","note":""}],"commands":[],"recent":[],"groups":[{"id":"x","name":"One","places":["local"]},{"id":"y","name":"Two","places":["config:web","config:web","saved:1"]},{"id":"z","name":"Two","places":["config:web","config:db"]}]}"#.utf8).write(to: file)
+    let st = TermStore(folder: home)
+    let old = [TermGroup(id: "x", name: "One", places: ["local"]), TermGroup(id: "y", name: "Two", places: ["config:web", "config:web", "saved:1"]), TermGroup(id: "z", name: "Two", places: ["config:web", "config:db"])]
+    check(!st.isLocked && st.groups == old, "groups of an earlier version load unchanged: \(st.groups)")
+    st.visited("local")
+    check(TermStore(folder: home).groups == old, "and stay so when something else is saved")
+
+    // What an earlier version reads: the same names of fields, and nothing it would refuse.
+    struct Was: Decodable { struct Group: Decodable, Equatable { var id, name: String; var places: [String] }; var version: Int; var groups: [Group] }
+    func was() throws -> [Was.Group] { try JSONDecoder().decode(Was.self, from: Data(contentsOf: file)).groups }
+
+    // A server removed here: the group keeps its place and says its name.
+    var all: [TermSession.Kind] { [.local] + st.servers.map { .saved($0) } + ["web", "new"].map { .server($0) } }
+    check(st.groups[1].found(in: all).map(\.id) == ["config:web", "config:web", "saved:1"] && st.groups[1].missing(from: all).isEmpty, "opens all, a server twice too")
+    try st.remove(server: "1")
+    let again = TermStore(folder: home), g = again.groups[1]
+    check(!again.isLocked && g.places == old[1].places && g.found(in: all).map(\.id) == ["config:web", "config:web"], "a removed server: the group is whole, the others open")
+    check(g.missing(from: all) == ["saved:1"] && g.name(ofMissing: "saved:1") == "Shop" && again.groups[2].names == nil, "and it is told by its name")
+    check(again.groups[2].missing(from: all) == ["config:db"] && again.groups[2].name(ofMissing: "config:db") == "db", "one that is gone from ~/.ssh/config")
+    check(!TermGroup(name: "x", places: ["saved:9"]).name(ofMissing: "saved:9").isEmpty, "gone before its name was kept")
+    let read = try was()
+    check(read == old.map { .init(id: $0.id, name: $0.name, places: $0.places) }, "an earlier version put back reads them all")
+
+    // Changed: name and servers; what is no longer in it is forgotten.
+    var e = g; e.name = "  Three "; e.turn("saved:1"); e.turn("config:new"); try again.put(e)
+    let done = TermStore(folder: home)
+    check(done.groups.map(\.id) == ["x", "y", "z"] && done.groups[1] == TermGroup(id: "y", name: "Three", places: ["config:web", "config:web", "config:new"]), "edited in its place: \(done.groups[1])")
+    e.turn("config:web"); check(e.places == ["config:new"], "a server that is in it twice goes whole")
+    try done.remove(group: "y")
+    check(TermStore(folder: home).groups.map(\.id) == ["x", "z"], "removed alone")
+
+    // The form.
+    let some = done.groups
+    func wrong(_ n: String, _ p: [String], id: String = "new") -> TermGroup.Problem? { TermGroup(id: id, name: n, places: p).problem(among: some) }
+    check(wrong("A", ["local", "config:a"]) == nil && wrong("A", ["config:a", "config:a"]) == nil, "two screens are enough")
+    check(wrong("A", ["local"]) == .few && wrong("A", []) == .few && wrong("A", (0..<17).map { "config:\($0)" }) == .many, "fewer than two, more than sixteen")
+    check(wrong(" ", ["a", "b"]) == .noName && wrong(String(repeating: "x", count: 61), ["a", "b"]) == .name && wrong("a\nb", ["a", "b"]) == .name, "names")
+    check(wrong("two ", ["a", "b"]) == .taken && wrong("Two", ["a", "b"], id: "z") == nil && wrong("One", ["a", "b"], id: "z") == .taken, "one name each, but its own")
+    var full = TermGroup(name: "F", places: (0..<16).map { "config:\($0)" })
+    check(!full.turn("local") && full.places.count == 16 && full.turn("config:3") && full.turn("local") && full.places.last == "local", "sixteen and no more")
+} catch { check(false, "groups of servers: \(error)") }
+do {
+    let was = Lang.override; defer { Lang.override = was }; Lang.override = .en
+    check([["config:a", "config:b"], ["local", "config:a"], ["config:a", "config:a"], ["config:a"]].map { TermGroup(places: $0).count } == ["2 servers", "2 screens", "2 screens", "1 server"], "counted as what they are")
+}
+
 check([nil, "Maximize", "Fill"].allSatisfy { TermTopClick(action: $0, old: false) == .zoom } && TermTopClick(action: "None", old: true) == .nothing && TermTopClick(action: "Minimize", old: false) == .minimize && TermTopClick(action: nil, old: true) == .minimize, "two clicks on the top do what the person has set")
 
 // MARK: The list on the left, and the library
@@ -365,7 +538,7 @@ do {
         check(all.count > 50 && Set(all.map(\.text)).count == all.count && Set(all.map { $0.group + $0.name }).count == all.count, "each once")
         for r in all {
             let c = r.command
-            check(c.problem == nil && c.tidied == c && !c.runs, "can be saved as it is: \(r.text)")
+            check(c.problem == nil && c.tidied == c && c.typed == r.text, "can be saved as it is: \(r.text)")
             check(r.text.hasSuffix(" ") == !r.asks.isEmpty && !(r.text + r.asks).contains { "{}".contains($0) }, "what is asked for: \(r.text)")
             check(!r.text.hasSuffix("  ") && r.name.count <= 34, "short: \(r.name)")
         }
@@ -396,9 +569,50 @@ do {
     check(TermKeys.label(.big) == "⇧⌘↩" && TermKeys.label(.moveLeft) == "⌥⇧⌘←" && TermKeys.label(.full) == "⌃⌘F" && TermKeys.label(.nextTab) == "⌃⇥", "signs in the usual order")
     check(shown.contains { $0.keys == ["⌥⌘←→↑↓"] } && shown.contains { $0.keys == ["⌘G", "⇧⌘G"] } && shown.contains { $0.keys == ["⌘1–9"] }, "arrows on one sign, others apart")
     check(TermKeys.stroke([.command, .shift], "T", 17) == .act(.reopen) && TermKeys.stroke([.command, .shift], "|", 42) == .act(.commands) && TermKeys.stroke([.command, .shift], "+", 24) == .act(.larger) && TermKeys.stroke(.command, "=", 24) == .act(.larger) && TermKeys.stroke([.command, .shift], "}", 30) == .act(.nextTab), "letters as Shift gives them, and the second ways")
+    check(TermKeys.label(.together) == "⌘B" && TermKeys.stroke(.command, "b", 11) == .act(.together) && TermKeys.stroke([.command, .shift], "I", 34) == .act(.together) && TermKeys.stroke(.control, "b", 11) == nil, "typing in all: two ways, and Ctrl-B is the shell's")
     check(TermKeys.stroke([.command, .option, .numericPad, .function], "\u{F702}", 123) == .act(.left), "arrows as macOS sends them")
     check(TermKeys.stroke(.command, "3", 20) == .tab(3) && TermKeys.stroke([.command, .option], "9", 25) == nil && TermKeys.stroke(.command, "0", 29) == .act(.usual), "numbers")
     for (m, c, k) in [(NSEvent.ModifierFlags.control, "c", UInt16(8)), (.control, "d", 2), (.control, "r", 15), ([], "\t", 48), (.option, "f", 3), (.command, "c", 8), (.command, "v", 9), (.command, "a", 0), ([], "\u{F700}", 126)] { check(TermKeys.stroke(m, c, k) == nil, "left alone: \(c)") }
+}
+
+// The panel at the right: which page, and when it is open.
+do {
+    let name = "term-aside-\(UUID().uuidString)", d = UserDefaults(suiteName: name)!
+    defer { d.removePersistentDomain(forName: name) }
+    check(TermAside.allCases == [.commands, .history, .library, .settings], "four pages, in this order")
+    check(TermAside.home(d) == .commands, "at first the commands")
+    TermAside.keep(home: .history, d); check(TermAside.home(d) == .history, "the history is remembered")
+    for p in [TermAside.library, .settings] {
+        TermAside.keep(home: p, d); check(TermAside.home(d) == .history, "\(p) is not what it opens on")
+        d.set(p.rawValue, forKey: "terminalPanelPage"); check(TermAside.home(d) == .commands, "\(p) in the file: the commands")
+        check(TermAsideWay(home: p).page == .commands, "\(p) is no home")
+        TermAside.keep(home: .history, d)
+    }
+    var w = TermAsideWay(home: .history)
+    w.turn(to: .library); check(w.page == .library && w.home == .history, "to the library")
+    w.start(); check(w.page == .history, "opened again it is not at the library")
+    check(w.settings(open: false) && w.page == .settings, "the settings' key opens it there")
+    check(!w.settings(open: true), "and shuts it, for it was shut")
+    w.start(); check(w.page == .history, "and it does not come back at the settings")
+    for p in [TermAside.commands, .history, .library] {
+        w.turn(to: p); check(w.settings(open: true) && w.page == .settings && w.settings(open: true) && w.page == p, "from \(p) to the settings and back")
+    }
+    w.turn(to: .commands); w.turn(to: .settings); check(w.settings(open: true) && w.page == .commands, "the same after its tab was pressed")
+    w.start(); _ = w.settings(open: false); w.turn(to: .settings); check(!w.settings(open: true), "its own tab again changes nothing")
+    _ = w.settings(open: false); w.turn(to: .history); check(w.settings(open: true) && w.settings(open: true) && w.page == .history, "from the settings to a page, there again, and back to that page")
+
+    var s = TermAsideStand()
+    check(!s.open, "at the Station: shut"); s.onServer = true; check(!s.open, "there still")
+    s.screens = true; check(s.open, "on a server: open by itself"); s.onServer = false; check(!s.open, "on this Mac: shut")
+    check(s.flip() && s.open && s.chosen == true, "the button opens it, remembered"); s.screens = false; check(!s.open, "and at the Station it is shut all the same")
+    check(!s.flip() && s.open && s.chosen == true, "opened there: for now only"); check(!s.flip() && !s.open && s.chosen == true, "and shut there, nothing changes beside a terminal")
+    _ = s.flip(); s.screens = true; s.screens = false; check(!s.open, "gone with the page it was opened at")
+    s = TermAsideStand(chosen: nil, screens: true)
+    check(!s.flip(visit: true) && s.open && s.chosen == nil, "for the settings: not remembered"); s.visit = false; s.onServer = true; check(s.open && s.chosen == nil, "a server still opens it by itself")
+    check(s.flip() && !s.open && s.chosen == false, "shut on a server: it stays shut"); s.onServer = false; s.onServer = true; check(!s.open, "on the next one too")
+
+    let k = TermKeep(lines: 50_000, megabytes: 64)
+    check(!k.cuts(lines: 50_000, bytes: 64 << 20) && k.cuts(lines: 50_001, bytes: 0) && k.cuts(lines: 0, bytes: (64 << 20) + 1), "asked only when lines would go")
 }
 
 // Groups fold, stay so, and what is searched for is never hidden in one.
@@ -521,6 +735,111 @@ do {
     check(h.isLocked && (try! String(contentsOf: h.url, encoding: .utf8)) == #"{"version":2,"ran":[]}"#, "a newer version is left alone")
     try! Data("{{{".utf8).write(to: h.url)
     h = TermRecall(folder: folder, now: now); check(!h.isLocked && h.all.isEmpty, "a damaged one: starts again")
+}
+
+// Suggested names: the rules, what a model may be told, and what is taken from its answer.
+do {
+    let was = Lang.override; defer { Lang.override = was }; Lang.override = .vi
+    func cmd(_ text: String, _ name: String, _ group: String = "Docker") -> TermCommand { TermCommand(name: name, text: text, group: group) }
+    func names(_ t: String, _ all: [TermCommand] = [], _ g: String = "Docker") -> TermNames { TermNaming.command(t, group: g, among: all) }
+    let docker = [cmd("docker logs -f api", "Log api"), cmd("docker logs -f worker", "Log worker"), cmd("docker restart api", "Khởi động lại api")]
+
+    // As the group names them.
+    check(names("docker logs -f web", docker).list.first == "Log web" && names("docker logs -f web", docker).sure, "what differs in the command differs in the name")
+    check(names("docker logs --tail 50 -f web", docker).list.first == "Log web", "other options, the same kind of name")
+    check(names("tail -f /var/log/web.log", [cmd("tail -f /var/log/api.log", "Xem api")]).list.first == "Xem web", "the part of a path that differs")
+    check(names("pg_dump blog", [cmd("pg_dump shop", "Backup Shop")]).list.first == "Backup Blog", "its capital")
+    check(names("docker stop web", [cmd("docker restart api", "restart api"), cmd("docker logs api", "log api")]).list.first == "stop web", "English and small letters, as there")
+    check(names("docker logs -f web", [cmd("docker logs -f api", "Cái hay xem")]).list.first == "Log web", "a name that says nothing of the command is no pattern")
+    check(names("docker logs -f web", [cmd("docker logs -f api", "Theo dõi")]).list.allSatisfy { $0.contains("web") }, "nor is it said again")
+    // Taken, nearly the same, none.
+    let taken = names("docker logs -f web", docker + [cmd("docker logs web", "log WEB")]).list
+    check(!taken.isEmpty && !taken.contains { TermFolder.same($0, "Log web") }, "never a name the group has: \(taken)")
+    check(names("foo --bar baz") == TermNames(list: ["foo baz"]) && names("") == TermNames(), "no rule knows it: a plain name, not sure, so the model is still asked")
+    check(names("ffmpeg -i a.mov a.mp4") == TermNames(list: ["ffmpeg a.mov"]) && names("openssl x509 -in cert.pem -noout") == TermNames(list: ["openssl x509"]), "the program and what it is about")
+    for t in ["foo", "x", String(repeating: "x", count: 600), "ping 203.0.113.7", "nmap -p 22 203.0.113.7", "foo root@203.0.113.7", "foo -i ~/.ssh/id_shop", "foo ~/.ssh/config", "gpg --import shop.key", "foo --token=abcd1234abcd1234",
+              "export API_TOKEN=abcd1234abcd1234", "API_TOKEN=abcd1234abcd1234 foo", "foo https://user:hunter22@shop.example/x", "foo 2001:db8::7", "$(cat x)", "{ foo; }", "for i in 1 2; do foo $i; done", "| foo", "'", "…", "--", "a=b"] {
+        let n = TermNaming.command(t, group: "", among: [], closed: ["shop"], language: .vi)
+        check(n.list.count >= 1 && !n.sure && n.list.allSatisfy { x in !x.isEmpty && x.count <= 60 && x != t && !["203.0", "2001:", "shop", "hunter", "abcd", ".ssh", "id_", "root", ".key"].contains(where: x.contains) }, "always a name, and nothing private in it: \(t.prefix(40)) → \(n.list)")
+    }
+    do {
+        var all: [TermCommand] = []
+        for i in 0..<6 { let n = TermNaming.command("foo \(i)x", group: "g", among: all, language: .vi).list.first ?? ""; check(!n.isEmpty && !all.contains { TermFolder.same($0.name, n) }, "never a name the group has: \(n)"); all.append(TermCommand(name: n, text: "foo \(i)x", group: "g")) }
+        all = [TermCommand(name: "foo a", text: "foo a.b", group: "g"), TermCommand(name: "foo a 2", text: "foo b.a", group: "g")]
+        check(TermNaming.command("foo a", group: "g", among: all, language: .vi).list == ["Chạy foo a"], "nor the command itself")
+    }
+    for r in TermRecipe.all { for l in [Lang.vi, .en] {
+        let t = r.text + (r.asks.isEmpty ? "" : "api"), p = TermParts(t)
+        check(TermNaming.rule(p, l)?.names.isEmpty == false, "the rules name every command of the library: \(t)")
+    } }
+    check(TermNaming.near("Log web", "xem log web") && !TermNaming.near("Log web", "Log api"), "nearly the same is no choice")
+    // The library's own, in both languages; and by the rules alone, as for a command that is not quite in it.
+    for (l, least) in [(Lang.vi, 0.7), (.en, 0.7)] {
+        Lang.override = l
+        let all = TermRecipe.all, plain = all.filter(\.asks.isEmpty)
+        check(plain.allSatisfy { r in names(r.text).list.first == r.name && names(r.text).sure }, "\(l): the library's name")
+        for r in all { let n = names(r.text + (r.asks.isEmpty ? "" : "api")); check(!n.list.isEmpty && n.list.count <= 3 && n.list.allSatisfy { $0.count <= 60 }, "\(l): \(r.text) has a name") }
+        let ruled = all.count { !(TermNaming.rule(TermParts($0.text + ($0.asks.isEmpty ? "" : "api")), l)?.names ?? []).isEmpty }
+        check(Double(ruled) >= Double(all.count) * least, "\(l): the rules alone name \(ruled) of \(all.count)")
+        if ProcessInfo.processInfo.environment["NAMING"] != nil { print("\(l): the rules alone name \(ruled) of \(all.count)") }
+    }
+    Lang.override = .vi
+    for (t, n) in [("docker compose -f prod.yml up -d web", "Chạy web"), ("cd /srv/shop && git pull && docker compose up -d", "Cập nhật shop"), ("tail -100f /srv/shop/logs/error.log", "Log shop error"), ("lsof -i :3000", "Ai đang dùng cổng 3000"),
+                   ("ssh web-1 'docker ps'", "Container đang chạy trên web-1"), ("pg_dump -U shop shopdb > out.sql", "Sao lưu database shopdb"), ("service nginx restart", "Khởi động lại nginx")] { check(names(t).list.first == n, "\(t): \(names(t).list)") }
+    check(!names("docker rm $(docker ps -aq)").list.contains { $0.contains("$") || $0.contains("ps") }, "not what another command is to say")
+
+    // Servers and groups of them.
+    let web = [TermServer(name: "web-1", address: "203.0.113.10"), TermServer(name: "web-2", address: "203.0.113.11"), TermServer(name: "db", address: "203.0.113.12")]
+    check(TermNaming.server("203.0.113.40", user: "root", among: web).first == "web-3", "the next of a row")
+    check(TermNaming.server("198.51.100.7", user: "root", among: []) == ["Server 7"] && TermNaming.server("", user: "", among: web).isEmpty && TermNaming.server("a b", user: "", among: []).isEmpty, "a number alone, and none")
+    check(TermNaming.server("api.shop.com.vn", user: "", among: []).first == "API shop", "a name from a name")
+    check(!TermNaming.server("db.example", user: "", among: web).contains("db"), "not one that is there")
+    check(TermNaming.group(["Web bán hàng", "API bán hàng"], taken: []).first == "Bán hàng" && TermNaming.group(["web-1", "web-2"], taken: ["web"]) == ["web-1 + web-2"], "what they share")
+    check(TermNaming.group(["web-1"], taken: []).isEmpty && TermNaming.group(["a", "b", "c"], taken: []).count == 1 && TermNaming.group(["a", "b", "c"], taken: ["Group 1", "Nhóm 1"]).allSatisfy { !["Group 1", "Nhóm 1"].contains($0) }, "nothing shared: a number, and a free one")
+
+    // The question: the approved words, the nearest last, inside its limit.
+    check(TermNaming.system == "Suggest 3 different names for the last shell command, best first, one per line, nothing else. At most 5 words each, in the language and style of the names above." && TermNaming.longest == 1000, "as approved")
+    check(TermNaming.tokens(String(decoding: try! JSONSerialization.data(withJSONObject: TermNaming.shape), as: UTF8.self)) <= TermNaming.shapeCost, "the shape is counted at no less than it is")
+    let q = TermNaming.question("docker logs -f web", group: "Docker", among: docker)!
+    check(q.hasSuffix("docker restart api => Khởi động lại api\ndocker logs -f worker => Log worker\ndocker logs -f api => Log api\ndocker logs -f web =>") && q.contains("Group: Docker\n"), "the nearest stand last: \(q)")
+    let long = (0..<400).map { cmd("docker run --name việc-\($0) " + String(repeating: "đường/dẫn ", count: 30), "Chạy việc số \($0) đặc biệt") }
+    let big = TermNaming.question("docker run --name web " + String(repeating: "x", count: 400), group: "Docker", among: long)!
+    check(TermNaming.tokens(TermNaming.system) + TermNaming.shapeCost + TermNaming.tokens(big) <= 1000 && big.split(separator: "\n").allSatisfy { $0.count <= 160 + 4 + 60 }, "never over the limit, each command cut")
+    check(TermNaming.question("docker run x", group: "Docker", among: (0..<60).map { cmd("docker run a\($0)", "Chạy a\($0)") })!.components(separatedBy: "\n").count <= 1 + 20 + 3 + 1, "twenty examples at most")
+    // What never leaves.
+    let secret = "export API_TOKEN=abcd1234abcd1234abcd"
+    check(TermNaming.question(secret, group: "Docker", among: docker) == nil && !names(secret).list.contains { $0.contains("abcd") }, "a command with a secret")
+    check(!names("mysql -u root -pHunter2 shop").list.contains { $0.contains("Hunter2") || $0.contains("shop") }, "its name says nothing of it")
+    let mixed = docker + [cmd("docker run -e DB_PASSWORD=hunter2hunter2 db", "Chạy db"), cmd("docker login -p hunter2hunter2", "Đăng nhập", "Khác"), cmd("ssh root@203.0.113.9 docker ps", "Xem docker"), cmd("docker -H 203.0.113.10 ps", "Docker xa"), cmd("docker pull registry.shop.example/web", "Tải web")]
+    for g in ["Docker", "Khác", ""] {
+        let q = TermNaming.question("docker logs -f web", group: g, among: mixed, closed: ["203.0.113.10", "registry.shop.example"])!
+        check(!q.contains("hunter2") && !q.contains("203.0.113") && !q.contains("shop.example"), "no secret and no server among the examples of “\(g)”")
+    }
+    for t in ["ssh web-1", "scp a.sql db:/tmp", "ping 198.51.100.7", "rsync -a x deploy@web:/srv", "sudo ssh -p 22 x", "curl http://203.0.113.4/health"] { check(TermNaming.question(t, group: "", among: []) == nil, "\(t): says where a server is") }
+    check(TermNaming.question("curl http://127.0.0.1:3000/health", group: "", among: []) != nil && TermNaming.question("npm i @types/node", group: "", among: []) != nil, "this Mac's own number, and a package")
+
+    // An answer, however it comes.
+    func read(_ a: String) -> [String] { TermNaming.read(a, command: "docker logs -f web", taken: ["Log api"]) }
+    check(read("Log web\nXem nhật ký web\nWeb: dòng mới") == ["Log web", "Xem nhật ký web", "Web: dòng mới"], "as asked: \(read("Log web\nXem nhật ký web\nWeb: dòng mới"))")
+    check(read("Here are 3 names:\n1. **Log web**\n2) \"Nhật ký web\"\n- docker logs -f web => `Web log mới`.") == ["Log web", "Nhật ký web", "Web log mới"], "numbers, quotes and a sentence go: \(read("Here are 3 names:\n1. **Log web**\n2) \"Nhật ký web\"\n- docker logs -f web => `Web log mới`."))")
+    check(read("<think>hmm\nLog x</think>\nLog web") == ["Log web"] && read("<think>still at it") == [], "its thinking is not a name")
+    check(read("Log api\nLog web\nlog WEB\n" + String(repeating: "rất dài ", count: 20)) == ["Log web"], "taken, twice, too long")
+    // In the shape that was asked for: whole, cut off, with words round it, empty.
+    let three = ["Log web", "Nhật ký web", "Web log mới"], shaped = #"{"best":"Log web","second":"Nhật ký web","third":"Web log mới"}"#
+    check(read(shaped) == three && read("Here you go:\n```json\n" + shaped + "\n```\nHope it helps!") == three && read("<think>{\"best\":\"no\"}</think>" + shaped) == three, "whole, or with words round it")
+    check(read(#"{ "best" : "Log web",\n "second" : "Nhật k"#) == ["Log web"] && read(#"{"best":"Log w"#) == [], "cut off: only what is whole")
+    check(read(#"{"best":"","second":"","third":""}"#) == [] && read("{}") == [] && read(#"{"best":"Log \"web\" a","second":"Log api","third":"Log api"}"#) == [#"Log "web" a"#], "empty, quoted, taken")
+    check(read(#"["Log web", "Nhật ký web"]"#) == ["Log web", "Nhật ký web"] && read(#"{"best":"Log web\nNhật ký web","second":"","third":""}"#) == ["Log web", "Nhật ký web"], "a list, and all in one")
+    check(read(#"{"error":"no"}"#) == [] && read("{\"error\":") == [], "another shape is no name")
+    check(read("Log\u{1b}[31m web\u{7}\u{202e}").allSatisfy { TermCommand.isLine($0) && !$0.unicodeScalars.contains("\u{202e}") }, "no key is in it")
+    check(read("") == [] && read("```\n```") == [] && read("I'm sorry, I can not help with naming that shell command for you today.") == [], "nothing usable")
+
+    // Fast enough to be worked out at every key, with the store full.
+    let many = (0..<500).map { cmd("docker logs -f svc-\($0) --since 1h", "Log svc-\($0)", $0 % 2 == 0 ? "Docker" : "Khác") }, t0 = Date()
+    for _ in 0..<5 { _ = names("docker logs -f web --since 1h", many) }
+    let each = Date().timeIntervalSince(t0) / 5
+    check(each < 0.3, "at every key: \(each) s")
+    if ProcessInfo.processInfo.environment["NAMING"] != nil { let t1 = Date(); _ = TermNaming.question("docker logs -f web --since 1h", group: "Docker", among: many); print("names in \(Int(each * 1000)) ms, the question in \(Int(Date().timeIntervalSince(t1) * 1000)) ms, unoptimised, 500 commands") }
 }
 
 print(failures == 0 ? "OK — \(checks) terminal checks passed" : "\(failures)/\(checks) terminal checks FAILED")

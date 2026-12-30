@@ -143,6 +143,46 @@ struct LocalProvider: ChatProvider {
         guard status == 200, let m = Self.omlxModels(in: data) else { return .off }
         return .models(m)
     }
+    /// A chat model that is in memory now.
+    struct Loaded: Equatable, Sendable { var engine: LocalEngine, name: String, bytes: Int, context = 0 }
+    /// Larger than this is too slow for a word in passing, and somebody's real work.
+    nonisolated static let light = 20_000_000_000
+    /// Whether either app answers, and the smallest light chat model one of them has loaded. Only asks: nothing is loaded or changed.
+    func loaded(now: Date = Date()) async -> (answers: Bool, small: Loaded?) {
+        await checkAll()
+        var all: [Loaded] = [], answers = false
+        if case .models(let chat) = state(.ollama) {
+            answers = true
+            if let (status, data) = await Self.get(Self.home(.ollama) + "/api/ps"), status == 200 { all += Self.ollamaLoaded(in: data, chat: chat, now: now) }
+        }
+        if case .models(let chat) = state(.omlx) {
+            answers = true
+            let url = Self.home(.omlx) + "/v1/models/status"
+            var got = await Self.get(url)
+            if let g = got, g.0 == 401, Self.asksForKey(g.1), let key = await omlxKey(), !key.isEmpty { got = await Self.get(url, key: key) }
+            if let (status, data) = got, status == 200 { all += Self.omlxLoaded(in: data, chat: chat) }
+        }
+        return (answers, all.filter { $0.bytes > 0 && $0.bytes <= Self.light }.min { $0.bytes < $1.bytes })
+    }
+    /// From GET /api/ps. One about to go, or whose context is not told, is left out: asking it could load it again.
+    nonisolated static func ollamaLoaded(in data: Data, chat: [String], now: Date) -> [Loaded] {
+        let list = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["models"] as? [[String: Any]] ?? []
+        return list.compactMap { m in
+            guard let name = m["name"] as? String, chat.contains(name), let bytes = m["size"] as? Int, let context = m["context_length"] as? Int, context > 0,
+                  let goes = (m["expires_at"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)) }),
+                  goes.timeIntervalSince(now) > 30 else { return nil }
+            return Loaded(engine: .ollama, name: name, bytes: bytes, context: context)
+        }
+    }
+    /// From oMLX's GET /v1/models/status.
+    nonisolated static func omlxLoaded(in data: Data, chat: [String]) -> [Loaded] {
+        let list = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["models"] as? [[String: Any]] ?? []
+        return list.compactMap { m in
+            guard let id = m["id"] as? String, chat.contains(id), m["loaded"] as? Bool == true, m["is_loading"] as? Bool != true, m["is_helper"] as? Bool != true, m["distributed"] as? Bool != true,
+                  let bytes = m["actual_size"] as? Int ?? m["estimated_size"] as? Int else { return nil }
+            return Loaded(engine: .omlx, name: id, bytes: bytes)
+        }
+    }
     nonisolated private static func get(_ url: String, key: String? = nil) async -> (Int, Data)? {
         guard let u = URL(string: url) else { return nil }
         var r = URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 1.5)

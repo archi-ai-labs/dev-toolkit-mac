@@ -129,7 +129,7 @@ final class PlainMemory: AgentMemory {
         for name in plan.apps {
             guard let t = hands.find(app: name) else { return L("I can't find the app “\(name)” on this Mac.", "Không tìm thấy app “\(name)” trên máy này.") }
             if t.own || AgentGuard.neverApps.contains(t.bundle.lowercased()) {
-                return L("\(t.app) is off limits for me, so I can't take this task.", "\(t.app) nằm ngoài phạm vi tôi được đụng vào, nên tôi không nhận việc này.")
+                return L("\(t.app) is off limits for me, so I can't take this task.", "\(t.app) nằm ngoài phạm vi tôi được thao tác, nên tôi không nhận việc này.")
             }
         }
         return nil

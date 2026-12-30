@@ -71,7 +71,7 @@ enum BuddyCue: String, CaseIterable {
         case .session: L("A Claude session waits", "Phiên Claude chờ bạn")
         case .memory: L("Memory almost full", "Máy sắp hết bộ nhớ")
         case .battery: L("Battery low", "Pin yếu")
-        case .port: L("Watched ports", "Cổng đang canh")
+        case .port: L("Watched ports", "Cổng đang theo dõi")
         case .quota: L("Claude quota", "Hạn mức Claude")
         case .health: L("Mac health", "Sức khoẻ máy")
         case .rest: L("Breaks", "Nghỉ giải lao")

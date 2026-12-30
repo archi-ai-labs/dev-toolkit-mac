@@ -1,8 +1,8 @@
-// The whole app under another name (run.sh beside this folder), to try the card after ⌘C.
+// The whole app under another name (run.sh beside this folder), to try the card on ⌘C C.
 //   (nothing)            the app itself, on the real clipboard
 //   --live               made-up copies on a clipboard of its own; the card is checked and pressed from inside
 //   --badges DIR         every card, light and dark, Vietnamese and English, drawn into files
-//   --made-up-habits     settings as after a few weeks, for the pictures
+//   --made-up-habits     settings with an app switched off, for the pictures
 //   --probe-tab …        a page into a file (DevTools.swift)
 import AppKit
 import ObjectiveC
@@ -32,7 +32,7 @@ extension NSWorkspace { @objc func steadyFront() -> NSRunningApplication? { NSRu
 extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPasteboard(name: .init("local.devtools.copy-trial.\(getpid())")) } }
 
 /// Every card on one sheet, large enough to look at.
-@MainActor func badges(_ dir: URL) {
+@MainActor func badges(_ dir: URL, only: String = "") {
     for lang in Lang.allCases { for dark in [false, true] {
         Lang.override = lang
         let sheet = NSStackView()
@@ -89,13 +89,29 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
             ([press(.mask)], note((1...6).map { "KEY_\($0)_TOKEN=Fake\($0)value\($0)23456789" }.joined(separator: "\n"))),
             ([press(.mask)], note(block)), ([press(.mask)], note("apple river stone cloud window garden silver tiger ocean paper candle bridge")),
         ]
+        /// Addresses and links, with made-up answers.
+        let day = 86_400.0, now = Date()
+        func net(_ t: String, _ f: NetFacts? = nil, wait: Bool = false, all: Bool = false, value: String? = nil) -> ([BadgePart], BadgeNote) {
+            var (parts, n) = ClipController.netCard(.init(text: t, note: note(t, .none), copy: NetCopy.read(t)!, decoded: SelectionDecode.decode(t, disabled: [])?.copy, facts: f, waiting: wait, all: all), now: now) { _ in }
+            n.copies = .init(resultIsOn: value != nil, takenValue: value) { _ in }
+            return (parts, n)
+        }
+        let owned = NetFacts(registry: .said, owner: "Example Networks Ltd", country: NetAnswer.country("NL"), network: "EXAMPLE-NET", range: "203.0.113.0 – 203.0.113.255", name: "web1.example.net", dns: true)
+        let site = NetFacts(registry: .said, registrar: "Example Registrar, Inc.", since: now.addingTimeInterval(-11_400 * day), until: now.addingTimeInterval(226 * day), address: "203.0.113.7", dns: true)
+        var young = site
+        young.since = now.addingTimeInterval(-5 * day)
+        let nets = [net("8.8.4.4"), net("203.0.113.7:8080", owned), net("203.0.113.7", owned, all: true, value: "EXAMPLE-NET"), net("192.168.1.20"), net("10.0.0.0/8"), net("fe80::1%en0"),
+                    net("https://docs.example.com/guides/install?from=mail"), net("https://docs.example.com/guides/install?from=mail", wait: true), net("https://docs.example.com/guides/install?from=mail", site),
+                    net("https://docs.example.com/guides/install?from=mail", site, all: true), net("https://docs.example.com/guides/install", NetFacts()), net("https://docs.example.vn/", NetFacts(registry: .closed, address: "203.0.113.7", dns: true)),
+                    net("https://exаmple.com/login", young), net("http://example.com/tin%20t%E1%BB%A9c"), net("https://my-page.github.io/"), net("http://localhost:3000/admin")]
         let two = [BadgePart(icon: BadgePart.symbol("return"), title: L("Save", "Lưu"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Cancel", "Huỷ"), about: "", outcome: "", act: nothing)]
         let ask = [BadgePart(title: L("Use my text", "Dùng bản sửa"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Keep the new copy", "Giữ thứ mới"), about: "", outcome: "", act: nothing)]
         let cards: [(SelectionBadge) -> NSView] = all.map { parts, note in { $0.picture(parts, note: note) } }
                + [{ $0.picture(editing: text, hint: L("Saving drops the formatting", "Lưu sẽ bỏ định dạng"), two) },
                { $0.picture(editing: text, hint: L("Hidden: press Show to edit it", "Đang che: bấm Hiện để sửa"), two + [BadgePart(icon: BadgePart.symbol("eye"), title: L("Show", "Hiện"), about: "", outcome: "", act: nothing)], hidden: true) },
                { $0.picture(editing: text, hint: nil, ask, asks: L("Something else was copied meanwhile", "Vừa có thứ khác được chép")) }]
-        for draw in cards {
+        let translating = ([BadgePart](), note(text, .loading(L("Translating…", "Đang dịch…"))))
+        for draw in only == "net" ? (nets + [translating]).map { parts, note in { $0.picture(parts, note: note) } } : cards {
             let b = SelectionBadge(), v = draw(b), size = v.frame.size
             keep.append(b)
             v.removeFromSuperview(); v.translatesAutoresizingMaskIntoConstraints = false
@@ -114,7 +130,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
                                  colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         r.size = s
         sheet.cacheDisplay(in: sheet.bounds, to: r)
-        try! r.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent("button-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
+        try! r.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent("\(only.isEmpty ? "button" : only)-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
     } }
 }
 
@@ -152,11 +168,17 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     @MainActor func copies() -> [String] { parts().compactMap { $0.accessibilityLabel() }.filter { ["Copy the original", "Copy the result", "Copied"].contains($0) } }
     @MainActor func close() -> Bool { parts().first { $0.accessibilityLabel() == "Close" }?.accessibilityPerformPress() ?? false }
     var was: String?   // what the card before said: it may still be up
-    @MainActor func copy(_ s: String, also: String? = nil) {
+    /// As ⌘C C does it: the keys are CopyKeys' matter, what follows is not. `times`: how often C was pressed.
+    @MainActor func copy(_ s: String, also: String? = nil, times: Int = 2) {
         was = says().first
-        board.clearContents(); board.setString(s, forType: .string)
-        if let also { board.setString("", forType: .init(also)) }
+        let at = now()
+        for _ in 0..<times {
+            board.clearContents(); board.setString(s, forType: .string)
+            if let also { board.setString("", forType: .init(also)) }
+        }
+        if times > 1 { clip.copiedTwice(since: at) }
     }
+    @MainActor func now() -> Double { ProcessInfo.processInfo.systemUptime }
     @MainActor func gone() async { for _ in 0..<200 where badge() != nil { await wait(0.1) } }
     /// Waits for the button; nil when none came in the time it would have taken.
     @MainActor func comes() async -> [String]? {
@@ -173,7 +195,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
                                                         context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) else { return }
         if mods.contains(.command) { _ = w.performKeyEquivalent(with: e) } else { w.sendEvent(e) }
     }
-    @MainActor func rich(_ s: String) { was = says().first; board.clearContents(); board.setString("<b>\(s)</b>", forType: .html); board.setString(s, forType: .string) }
+    @MainActor func rich(_ s: String) { was = says().first; board.clearContents(); board.setString("<b>\(s)</b>", forType: .html); board.setString(s, forType: .string); clip.copiedTwice(since: now()) }
     @MainActor func history() -> [String] { (clip.snapshot()["items"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String } }
 
     func end() {
@@ -219,14 +241,14 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         copy("Con trỏ đang nằm trên buddy"); check(await comes() == langs, "the pointer resting on a window of Dev Buddy: it still shows")
         under.orderOut(nil)
 
-        CopyMemory(defaults: .standard).keep(CopyHabit(ignored: 8), .translate, NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "")
+        CopyMemory(defaults: .standard).set(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "", on: false)
         await settings()
         await page("(document.querySelector('[data-copy-lang=de]').click(), document.querySelector('[data-copy-lang=fr]').click(), 1)"); await wait(0.4)
         let chosen = await page("[...document.querySelectorAll('[data-copy-lang][aria-pressed=true]')].map(b => b.dataset.copyLang)")
         check(chosen == "en,zh,ja,ko,de", "languages are chosen on the page (\(chosen))")
         let row = await page("$('#copyCard').textContent")
-        check(row.contains("shows less often"), "on the page too")
-        await page("(document.querySelector('[data-copy-app]').click(), 1)"); await wait(0.5); await away()
+        check(row.contains("off here"), "the page says where it is off")
+        await away()
         copy("{\"other\": \"made up\", \"list\": [4, 5]}")
         check(await comes() == nil, "switched off for the app: nothing")
         await settings(); await page("(document.querySelector('[data-copy-app]').click(), 1)"); await wait(0.5); await away()
@@ -260,11 +282,26 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     let from = Date(); await gone(); let stayed = Date().timeIntervalSince(from)
     check(stayed > 7 && stayed < 14, "left alone it goes by itself (\(String(format: "%.1f", stayed)) s)")
 
+    // ⌘C once.
+    copy("Pressed once, this sentence shows no card at all.", times: 1); check(await comes() == nil && history().first?.hasPrefix("Pressed once") == true, "⌘C once: nothing shows, ⌘⇧V has it")
+    copy("Pressed once, but the app writes it twice.", times: 1); await wait(0.6); copy("Pressed once, but the app writes it twice.", times: 1)
+    check(await comes() == nil, "one copy that the app writes twice: nothing")
+    copy("rm -rf /", times: 1); check(await comes() == nil, "a dangerous command copied once: nothing")
+    copy("rm -rf /"); _ = await comes(); check(badge() != nil, "copied with ⌘C C: the warning \(words()) \(says())")
+    let kept = "This one was copied a while ago."
+    copy(kept, times: 1); await wait(0.6); was = nil; clip.copiedTwice(since: now()); check(await comes() == nil || badge() == nil, "⌘C C with nothing selected: nothing new, nothing shown")
+    copy(kept, times: 1); await wait(0.3); was = nil; clip.copiedTwice(since: now() - 0.35); check(await comes() != nil && says().first == kept, "the same text again with ⌘C C: it shows")
+    copy("Something else, copied once while a card is up.", times: 1); await wait(0.8); check(badge() == nil, "a newer copy takes the older card away")
+    was = nil; clip.copiedTwice(since: now()); await wait(0.15); copy("The app in front is slow to copy this one.", times: 1); check(await comes() != nil && says().first?.hasPrefix("The app in front") == true, "written only after the second press: it still shows")
+    _ = close(); await wait(0.3)
+
     copy("A second sentence that some other app writes twice for one copy.")
     check(await comes() != nil, "English again: it shows")
-    await wait(1); let one = badge()?.frame
-    copy("A second sentence that some other app writes twice for one copy."); await wait(0.8)
-    check(badge()?.frame == one, "the same copy written twice: one card, where it was")
+    for _ in 0..<60 where words().isEmpty { await wait(0.1) }   // translated
+    let one = badge()?.frame
+    copy("A second sentence that some other app writes twice for one copy.", times: 1); await wait(0.8)
+    check(badge()?.frame == one, "written once more: one card, where it was (\(one ?? .zero), \(badge()?.frame ?? .zero))")
+    check(icon("Copy the original") && !says().contains("Something else was copied meanwhile"), "and its buttons still know their copy")
 
     let secret = "sk-ant-api03-" + String(repeating: "FAKEfake0123", count: 7) + "AA"
     copy(secret)
@@ -293,11 +330,11 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     clip.canSend = { true }; clip.onSend = { sent = $0 }   // nothing leaves this Mac
     let file = FileManager.default.temporaryDirectory.appendingPathComponent("made up.txt")
     try? Data("x".utf8).write(to: file)
-    was = says().first; board.clearContents(); board.writeObjects([file as NSURL])
+    was = says().first; board.clearContents(); board.writeObjects([file as NSURL]); clip.copiedTwice(since: now())
     check(await comes() == ["Send"] && says() == ["made up.txt"] && what() == "Copied · 1 file", "a file: its name, and Send")
     check(press("Send") && sent.map(\.lastPathComponent) == ["made up.txt"], "it hands over that file")
     clip.canSend = { false }; await wait(0.3)
-    was = says().first; board.clearContents(); board.writeObjects([FileManager.default.temporaryDirectory as NSURL])
+    was = says().first; board.clearContents(); board.writeObjects([FileManager.default.temporaryDirectory as NSURL]); clip.copiedTwice(since: now())
     check(await comes() == [] && says().count == 1, "a file with nobody to send to: only its name")
 
     let own = "Cuộc họp đã dời sang chiều thứ Năm, nhớ báo mọi người nhé."
@@ -326,9 +363,48 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         check(await comes() == nil, "marked \(type.split(separator: ".").last!): nothing")
     }
 
+    // Addresses and links; the network is a made-up one that says who asked for what.
+    @MainActor func press(value: String) -> Bool {
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        return badge()?.contentView.map(all)?.first { String(describing: type(of: $0)).contains("ValueView") && $0.accessibilityLabel() == value }?.accessibilityPerformPress() ?? false
+    }
+    final class Asked: @unchecked Sendable { let lock = NSLock(); var all: [String] = []; func add(_ s: String) { lock.withLock { all.append(s) } } }
+    let asked = Asked()
+    let wires = NetWires(get: { u in
+        asked.add(u.absoluteString)
+        if u.host == "data.iana.org" { return .ok(Data(#"{"services":[[["com"],["https://registry.example/"]]]}"#.utf8)) }
+        try? await Task.sleep(for: .seconds(0.4))
+        return .ok(Data(#"{"ldhName":"example.com","events":[{"eventAction":"registration","eventDate":"1995-08-14T00:00:00Z"},{"eventAction":"expiration","eventDate":"2099-08-14T00:00:00Z"}]}"#.utf8))
+    }, dns: { q in asked.add("dns " + q.name); return ["203.0.113.7"] })
+    clip.netLookup = NetLookup(wires: wires); clip.handle(["copyLookup": false])
+    copy("192.168.1.20:3190"); check(await comes() == [] && says() == ["192.168.1.20:3190", "Kind", "Private, at home or at work"] && what() == "Copied · IP address · IPv4", "a private address: what it is, nothing to press \(says())")
+    let link = "https://docs.example.com/hidden/path?token=1"
+    copy(link); check(await comes() == ["Look up"] && says().dropFirst() == ["Main domain", "example.com", "Full name", "docs.example.com"], "a link: its main domain \(says())")
+    await wait(0.5); check(asked.all.isEmpty, "nobody was asked yet")
+    check(press("Look up"), "pressed"); await wait(0.1)
+    @MainActor func turning() -> Bool {
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        return badge()?.contentView.map(all)?.contains { $0 is NSProgressIndicator } ?? false
+    }
+    check(says().last == "Looking up…" && words() == [] && turning(), "it says that it is looking, and something turns")
+    check(press(value: "example.com") && board.string(forType: .string) == "example.com", "a click on a value copies it, also meanwhile")
+    for _ in 0..<30 where words().isEmpty { await wait(0.1) }
+    check(says().contains("14 Aug 1995, 31 years ago") || says().contains { $0.hasPrefix("14 Aug 1995") }, "the answer is on the card \(says())")
+    check(what() == "Original · Link" && Set(asked.all) == ["https://data.iana.org/rdap/dns.json", "https://registry.example/domain/example.com", "dns example.com"], "asked about the main domain only: \(asked.all)")
+    check(words() == ["More"] && press("More") && says().contains("203.0.113.7") && words() == [], "the rest, in the same card")
+    check(!turning(), "nothing turns any more")
+    check(icon("Copy the original") && board.string(forType: .string) == link && what() == "Copied · Link", "the link is back on the clipboard")
+    let sofar = asked.all.count
+    copy("https://www.example.com/other"); check(await comes() == ["More"] && asked.all.count == sofar, "known already: at once, and nobody is asked again")
+    clip.handle(["copyLookup": true]); clip.netLookup = NetLookup(wires: wires)
+    copy("https://example.com/by-itself"); check(await comes() != nil, "switched on"); await wait(0.9)
+    check(asked.all.count == sofar + 3 && says().contains { $0.hasPrefix("14 Aug 1995") }, "it looks up by itself, on the second ⌘C")
+    copy("https://admin:Fak3Passw0rd@example.com/x"); check(await comes() == ["Mask"] && !says().contains("Main domain") && asked.all.count == sofar + 3, "a password in a link: as before, and nobody is asked")
+    clip.handle(["copyLookup": false])
+
     copy("Fake!Pass2026"); check(await comes() == [] && says() == ["Fa\(CopySecret.dots)26"] && what() == "Copied · Could be a password · 13 characters", "a password alone: a guess, with its ends")
     let picture = NSImage(size: NSSize(width: 40, height: 30), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
-    was = says().first; board.clearContents(); board.writeObjects([picture]); check(await comes() == [] && what() == "Copied · Picture" && says().first?.contains(" × ") == true, "a picture: its size (\(says()))")
+    was = says().first; board.clearContents(); board.writeObjects([picture]); clip.copiedTwice(since: now()); check(await comes() == [] && what() == "Copied · Picture" && says().first?.contains(" × ") == true, "a picture: its size (\(says()))")
 
     // Correcting the text on the card.
     // The result is taken, then the original comes back as it was.
@@ -345,7 +421,7 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     check(icon("Copy the result"), "pressed"); await wait(0.3)
     check(board.string(forType: .string) == result && Set(history().prefix(2)) == [result, again], "back and forth, none of it a new copy")
     let styled = "The invoice was paid on Tuesday, so there is nothing left to do."
-    was = says().first; board.clearContents(); board.setString("<b>\(styled)</b>", forType: .html); board.setString(styled, forType: .string); _ = await comes()
+    was = says().first; board.clearContents(); board.setString("<b>\(styled)</b>", forType: .html); board.setString(styled, forType: .string); clip.copiedTwice(since: now()); _ = await comes()
     for _ in 0..<60 where words().count != 2 { await wait(0.1) }
     check(icon("Copy the result") && board.string(forType: .html) == nil && icon("Copy the original") && board.string(forType: .html) == "<b>\(styled)</b>", "the original comes back with its formatting")
     _ = parts().first { $0.accessibilityLabel() == "Edit before pasting" }?.accessibilityPerformPress(); await wait(0.2); key(36, "\r"); await wait(0.3)
@@ -444,11 +520,15 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     check(says().contains("+3 more") && says().filter { $0 == "Token" }.count == 3 && !everything().contains("value"), "six: three and how many more")
 
 
-    for i in 0..<5 { copy("This is made up sentence number \(i) that nobody wants to translate."); check(await comes() != nil, "shown (\(i + 1))"); check(close(), "closed by hand"); await wait(0.2) }
-    copy("This is one more made up sentence that nobody wants to translate.")
-    check(await comes() == [] && says().count == 1, "closed five times: no translation by itself, only what was copied")
+    for i in 0..<6 { copy("This is made up sentence number \(i) that nobody wants to translate."); check(await comes() != nil, "asked for, it shows (\(i + 1))"); check(close(), "closed by hand"); await wait(0.2) }
+    CopyMemory(defaults: .standard).set(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "", on: false)
     let state = clip.snapshot()["copyButton"] as? [String: Any], apps = state?["apps"] as? [[String: Any]] ?? []
-    check(apps.contains { ($0["rarer"] as? [String]) == ["Translate"] }, "and the settings say so")
+    check(apps.count == 1, "the settings list the app where it is off")
+    copy("This made up sentence is copied where the card is off."); check(await comes() == nil, "off for the app in front: nothing, also on ⌘C C")
+    if let id = apps.first?["id"] as? String { clip.handle(["copyApp": id, "on": true]) }
+    copy("This made up sentence is copied where the card is on again."); check(await comes() != nil, "on again: it shows")
+    clip.handle(["copyButton": false]); copy("This made up sentence is copied while the card is off."); check(await comes() == nil, "off everywhere: nothing")
+    clip.handle(["copyButton": true])
     end()
 }
 
@@ -473,13 +553,14 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
 }
 if let i = args.firstIndex(of: "--panels") { MainActor.assumeIsolated { Beyond.start(); panels(URL(fileURLWithPath: args[i + 1])) }; exit(0) }
 if let i = args.firstIndex(of: "--badges") {
-    MainActor.assumeIsolated { badges(URL(fileURLWithPath: args[i + 1])) }; exit(0)
+    MainActor.assumeIsolated { badges(URL(fileURLWithPath: args[i + 1])); badges(URL(fileURLWithPath: args[i + 1]), only: "net") }; exit(0)
 }
 if args.contains("--made-up-habits") {
     let m = CopyMemory(defaults: .standard)
-    m.keep(CopyHabit(ignored: 8), .translate, "com.apple.TextEdit"); m.keep(CopyHabit(), .translate, "com.apple.Safari"); m.set("com.apple.Notes", on: false)
+    m.set("com.apple.Notes", on: false)
     UserDefaults.standard.synchronize(); exit(0)
 }
+BadgePlace.below = !args.contains { $0.hasPrefix("--") }   // tried by hand: the installed app shows its card above the pointer
 if args.contains("--live") || args.contains("--offscreen") {   // before the app looks at the clipboard for the first time
     method_exchangeImplementations(class_getClassMethod(NSPasteboard.self, #selector(getter: NSPasteboard.general))!, class_getClassMethod(NSPasteboard.self, #selector(NSPasteboard.ownBoard))!)
 }

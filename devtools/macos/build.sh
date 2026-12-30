@@ -10,8 +10,8 @@
 # Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.36.0
-build=71
+version=1.37.0
+build=72
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -90,7 +90,7 @@ suites_done() {
 
 # Floating buddy (Buddy/): eyes, providers and every safety rule of agent mode, with a fake screen, mouse and model.
 opt=$quick suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/Buddy3D.swift "$here"/Buddy/BuddyCat3D.swift "$here"/Buddy/BuddyArchi.swift "$here"/Buddy/BuddyArt.swift "$here"/Stats/EaseOff.swift "$here"/Buddy/BuddyWindow.swift "$here"/Buddy/BuddyBolt.swift "$here"/Buddy/BuddyHoliday.swift "$here"/Buddy/BuddyHolidayArt.swift "$here"/Buddy/BuddyHolidayStage.swift \
-  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Tools/PermissionRules.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Buddy/BuddyOutside.swift "$here"/Buddy/ReadWeb.swift "$here"/Buddy/BuddyPapers.swift "$here"/Buddy/BuddyPictureShelf.swift "$here"/Buddy/BuddyToday.swift "$here"/Buddy/BuddyDayLight.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
+  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyShape.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Tools/PermissionRules.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Buddy/BuddyOutside.swift "$here"/Buddy/ReadWeb.swift "$here"/Buddy/BuddyPapers.swift "$here"/Buddy/BuddyPictureShelf.swift "$here"/Buddy/BuddyToday.swift "$here"/Buddy/BuddyDayLight.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
 
 # The reader (Buddy/Read*.swift): a page to a tree, a tree to an article or a plain no, and which addresses are never asked.
 suite "$tmp/run-reader-tests" -- -target $app_target "$here/Lang.swift" "$here"/Buddy/ReadWeb.swift "$here"/Buddy/ReadPage.swift "$here"/Buddy/ReadArticle.swift "$here"/Buddy/ReadFetch.swift "$here"/Buddy/ReadRules.swift "$here/Tests/Reader/main.swift"
@@ -132,10 +132,16 @@ suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.
 # Typing (Typing/): secrets in a text and where they are masked, the keyboard language per app, the counts; made-up secrets, no live system.
 suite "$tmp/run-typing-tests" -- -target $app_target "$here"/Lang.swift "$here"/Typing/SecretScan.swift "$here"/Typing/PasteMask.swift "$here"/Typing/AppLanguage.swift "$here"/Typing/TypingNumbers.swift "$here"/Typing/VietEngine.swift "$here"/Tests/Typing/*.swift
 # The button after a plain ⌘C (Clip/CopyOffer.swift): when it shows, how it gets rarer, where it stands, which shortcuts are on; made-up text.
-suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here/Tests/Copy/main.swift"
+suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here"/Clip/CopyKeys.swift "$here"/Clip/NetInfo.swift "$here"/Clip/NetLookup.swift "$here"/Buddy/ReadFetch.swift "$here"/Tests/Copy/net.swift "$here/Tests/Copy/main.swift"
+
+# ⌥⌘ touched alone and a flick of the pointer (Clip/FlickCode.swift, FlickSign.swift): what counts and where the names stand; shows nothing.
+suite "$tmp/run-flick-tests" -- -target $app_target "$here"/Lang.swift "$here"/Clip/HotKey.swift "$here"/Clip/FlickCode.swift "$here"/Clip/FlickSign.swift "$here/Tests/Flick/main.swift"
 
 # Mac Health rules (Health/HealthModel.swift, HealthRules.swift) and the SMART parser: made-up samples, no live system.
 suite "$tmp/run-health-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthSuggest.swift "$here"/Health/HealthStore.swift "$here"/Health/HealthNative.swift "$here/Tests/Health/main.swift"
+
+# ⌘Q never ends the app, and every ending leaves a line (Tools/Quit.swift).
+suite "$tmp/run-quit-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Tools/Quit.swift "$here/Tests/Quit/main.swift"
 
 # Work mode (Tools/WorkMode.swift): display mode picking, saved values, root commands; made-up modes, no root, no display change.
 suite "$tmp/run-work-tests" -- -target $app_target "$here"/Tools/WorkMode.swift "$here/Tests/WorkMode/main.swift"
@@ -170,15 +176,20 @@ suite "$tmp/run-agent-tests" "$here/Habits/habit-core.js" -- -target $app_target
 
 # The cat, robot or Archi beside the pointer (Pointer/): what is kept, changed and given back, with a pretend system, and how it moves.
 pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArchi,CreatureGolem,CreatureArt}.swift)
-suite "$tmp/run-pointer-tests" -- -target $app_target "${pointer_core[@]}" "$here/Tests/Pointer/main.swift"
+suite "$tmp/run-pointer-tests" -- -target $app_target "${pointer_core[@]}" "$here"/Pointer/Archi{Sheet,Actor,Zap}.swift "$here/Tests/Pointer/main.swift"
+# The pictures of Archi themselves, made from the solid Archi: feet on the ground, no jump from one act to the next, their fire.
+suite "$tmp/run-pointerpictures-tests" "$here/Pointer/Creature.metal" -- -target $app_target "${pointer_core[@]}" "$here"/Pointer/Archi*.swift "$here/Pointer/CreaturePainter.swift" "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Stats/{EaseOff,Trend,Stats}.swift \
+  "$here"/Buddy/Buddy{Face,Antics,Emote,Cast,Art,Knacks,3D,Cat3D,Archi,Bolt}.swift "$here"/Tests/PointerPictures/*.swift
 
 # The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved, the log commands, whole and cut
 #    at random places; the keys and what is folded.
-term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift "$here"/Term/TermSpace.swift "$here"/Term/TermLibrary.swift "$here"/Term/TermWatch.swift "$here"/Term/TermRecall.swift)
+term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift "$here"/Term/TermSpace.swift "$here"/Term/TermLibrary.swift "$here"/Term/TermWatch.swift "$here"/Term/TermRecall.swift "$here"/Term/TermFolder.swift "$here"/Term/TermNaming.swift "$here"/Term/TermGroup.swift)
 sftp_core=("${term_core[@]}" "$here"/Term/TermSftp.swift "$here"/Term/TermFiles.swift)
-suite "$tmp/run-term-tests" -- -target $app_target "${term_core[@]}" "$here"/Term/TermKeys.swift "$here/Tests/Term/main.swift"
+suite "$tmp/run-term-tests" -- -target $app_target "${term_core[@]}" "$here"/Term/TermKeys.swift "$here"/Term/TermAside.swift "$here/Tests/Term/main.swift"
 # The same with real programs on a pseudo-terminal (a shell, vim, less, top, a pretend ssh); no network. Always runs.
 suite live env SECRET_X=1 "$tmp/run-termpty-tests" -- -target $app_target "${term_core[@]}" "$here/Tests/TermPty/main.swift"
+# Its window, never shown: who gets what is typed in several screens, and the words and keys on the buttons.
+suite live "$tmp/run-termwindow-tests" -- -target $app_target "$here/Lang.swift" "$here"/Term/*.swift "$here"/Clip/{VaultName,FormRules,FormSheet}.swift "$here"/Tools/{PopupRoom,GlassPanel,SupportFolder}.swift "$here/Buddy/BuddyTheme.swift" "$here/Tests/TermWindow/main.swift"
 suite live "$tmp/run-termsftp-tests" -- -target $app_target "${sftp_core[@]}" "$here/Tests/TermSftp/main.swift"
 suites_done
 

@@ -28,11 +28,11 @@ enum NowClient {
                     b.live = true
                     b.quotaText = q["text"] as? String ?? "—"
                     if let waste = q["waste"] as? Int, let binding = q["binding"] as? String {
-                        b.tip = L("Claude \(binding): \(waste)% projected waste", "Claude \(binding): bỏ phí dự phóng \(waste)%")
+                        b.tip = L("Claude \(binding): \(waste)% projected waste", "Claude \(binding): dự kiến bỏ phí \(waste)%")
                     } else {
-                        b.tip = L("Claude: usage rate not readable yet", "Claude: chưa đọc được nhịp tiêu")
+                        b.tip = L("Claude: usage rate not readable yet", "Claude: chưa đọc được tốc độ sử dụng")
                     }
-                    if (q["stale"] as? Bool) == true { b.fresh = false; b.tip += L(" · stale numbers", " · số đã cũ") }
+                    if (q["stale"] as? Bool) == true { b.fresh = false; b.tip += L(" · stale numbers", " · số liệu đã cũ") }
                     if let note = q["note"] as? String, !note.isEmpty { b.tip += "\n\(note)"; b.note = note }
                 }
                 if let q = root["quota"] as? [String: Any], let wk = q["week"] as? [String: Any] {

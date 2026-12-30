@@ -53,7 +53,10 @@ struct Creature {
     /// Archi's throne, worked out once (CreatureArchi.swift).
     let kept = Kept()
     private var leash = Self.reach
-    private var wound: Float = 0, handWay = SIMD2<Float>.zero, handWas: SIMD2<Float>?
+    private(set) var wound: Float = 0
+    /// Archi strikes at a click: seconds left of that. It steps back for it, or there is no room to see the bolt.
+    private(set) var striking: Float = 0
+    private var handWay = SIMD2<Float>.zero, handWas: SIMD2<Float>?
     static let turnsToReel: Float = 3, reelTime: Float = 3.2
     /// How often it called of its own accord, which can be heard: twice when it is stroked (the hand goes quickly to and fro), once when
     /// the hand comes back after a long rest, and once in a long while. Not more than one of the last two in `quiet` seconds.
@@ -75,7 +78,7 @@ struct Creature {
 
     static let sitAfter: Float = 2.5, sleepAfter: Float = 9, goneAfter: Float = 25
     static let ball: Float = 15.5
-    static let patTime: Float = 0.42
+    static let patTime: Float = 0.42, strikeTime: Float = 0.62
     static let reach: Float = 120                    // never farther from the pointer than this
     static let side: CGFloat = 176                  // the square it is drawn in; the ground spot is at `foot`
     static let foot = SIMD2<Float>(88, 108)
@@ -109,7 +112,7 @@ struct Creature {
             if gone, sinceCall > Self.quiet, owed == 0 { owed = 1 }
             idle = 0
         } else { idle += dt }
-        if input.pressed && !was.pressed { clicks += 1; patting = Self.patTime; pressedAt = input.at }
+        if input.pressed && !was.pressed { clicks += 1; patting = Self.patTime; pressedAt = input.at; if kind == .archi, reeling == 0 { striking = Self.strikeTime } }
         if input.scrolled != 0 {
             if roll < 0.05 && spin == 0 { home = body - input.at; side = cos(head) < 0 ? -1 : 1; shift = 0 }
             rolling = 0.3; rollWay = input.scrolled < 0 ? 1 : -1; rollSpeed = min(15, 6 + abs(input.scrolled) / max(dt, 0.004) * 0.006) * (kind == .archi ? 0.5 : 1)   // the chain is heavy
@@ -128,7 +131,7 @@ struct Creature {
     private func eased(_ v: Float, _ to: Float, _ rate: Float, _ dt: Float) -> Float { v + (to - v) * (1 - exp(-rate * dt)) }
 
     private mutating func move(_ dt: Float, at: SIMD2<Float>) {
-        time += dt; patting = max(0, patting - dt); rolling = max(0, rolling - dt); calling = max(0, calling - dt)
+        time += dt; patting = max(0, patting - dt); striking = max(0, striking - dt); rolling = max(0, rolling - dt); calling = max(0, calling - dt)
 
         let commands = kind == .archi && was.pressed && was.knob != nil
         if commands || orders > 0 {
@@ -169,7 +172,8 @@ struct Creature {
         // On a leash: it goes where the pointer went, and stops so that the pointer is just before its paws, never under it.
         let to = at - body, l = max(simd_length(to), 0.01), way = to / l
         let back = kind == .archi ? max(shy, dizzy) : shy   // steps back to strike
-        let room = SIMD2<Float>(35 + 44 * back, way.y < 0 ? 33 + 21 * way.y * way.y + 24 * back : 21 + 32 * back)
+        let strikes = striking > 0 && !carries && !commands ? max(0, 1 - 2 * back) : 0
+        let room = SIMD2<Float>(35 + 44 * back + 26 * strikes, way.y < 0 ? 33 + 21 * way.y * way.y + 24 * back + 12 * strikes : 21 + 32 * back + 16 * strikes)
         let far = 1 / simd_length(way / room), clear = abs(home.x) > 18 || home.y * rollWay > 0
         shift = eased(shift, rolling > 0 && clear ? rollWay * 30 : 0, 5, dt)
         var goal = roll > 0.05 ? at + home + SIMD2(0, shift) : at - way * far + SIMD2(sin(time * 3.7), 0.4 * cos(time * 2.9)) * 9 * (kind == .archi ? 0 : dizzy)   // rolls some way up or down beside the pointer
@@ -186,7 +190,7 @@ struct Creature {
         let fast = simd_length(speed)
 
         // What it does, and how far it is into each posture.
-        doing = commands ? .rest : kind == .archi && reeling > 0 && !carries ? .dizzy : calling > 0 ? .call : carries ? .carry : reeling > 0 ? .dizzy : was.waiting ? .wait : rolling > 0 ? .roll : going && fast > 25 ? .go : was.pressed || patting > 0 ? .pat
+        doing = commands ? .rest : kind == .archi && reeling > 0 && !carries ? .dizzy : calling > 0 ? .call : carries ? .carry : reeling > 0 ? .dizzy : was.waiting ? .wait : rolling > 0 ? .roll : going && fast > 25 && !(striking > 0 && patting > 0 && simd_dot(speed, way) < 0) ? .go : was.pressed || patting > 0 ? .pat
             : idle > Self.sleepAfter ? .sleep : idle > Self.sitAfter ? .sit : .rest
         let calm = !going || fast < 60
         sit = eased(sit, calm && (doing == .sit || doing == .wait) ? 1 : 0, calm ? 7 : 16, dt)

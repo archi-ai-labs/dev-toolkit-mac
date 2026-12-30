@@ -16,7 +16,6 @@ extension TermWindow {
 
     /// Follows the pointer until the button is let go of. Esc leaves everything as it was.
     func drag(_ load: Load, _ start: NSEvent) {
-        guard attachedSheet == nil else { return }
         let (icon, name): (String, String) = switch load {
         case .tab(let t): (t.panes.count > 1 ? "square.grid.2x2" : "macwindow", Self.name(t))
         case .screen(let s): (s.kind == .local ? "laptopcomputer" : "server.rack", Self.name(s))

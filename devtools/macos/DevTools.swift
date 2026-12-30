@@ -413,7 +413,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         AppSettings.seedDefaults()
         let unknown = UserDefaults.standard.object(forKey: "start.simple") == nil
         FirstRun.look()
-        if unknown, FirstRun.simple { HotkeyPrefs.startQuiet() }   // somebody new: ⌘C and ⌘⇧V are enough to remember
+        if unknown, FirstRun.simple { HotkeyPrefs.startQuiet() }   // somebody new: ⌘C C and ⌘⇧V are enough to remember
         if !AppControl.isTestCopy { AISpend.shared.begin() }   // counting starts today, not with the first question
         buildMainMenu()
         if !AppControl.isTestCopy {
@@ -551,6 +551,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         PopupRoom.shared.start()
         FormSheet.theme = { AppSettings.load().theme }
         TermWindow.theme = { AppSettings.load().theme }
+        TermNamer.look = { m in
+            guard let who = BuddyAsk.Light(rawValue: m.rawValue) else { return TermNamingModel() }
+            let l = await BuddyAsk.light(who); return TermNamingModel(usable: l.usable, name: l.name)
+        }
+        TermNamer.ask = { m, system, ask in
+            guard let who = BuddyAsk.Light(rawValue: m.rawValue) else { return nil }
+            return await BuddyAsk.brief(who, ask, system: system, shape: TermNaming.shape)
+        }
 
         // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
         if wantsGlass { popover = GlassPopover() }
@@ -606,6 +614,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if !AppControl.isTestCopy { Tunnel.stopLeftover(); quitOnTerm() }
         Tunnel.shared.onOpen = { [weak self] in self?.sharedLinkOpened($0) }
         Tunnel.shared.ownPort = { AppSettings.gatewayPort }
+        if !AppControl.isTestCopy { startFlick() }
         if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
         if !AppControl.isTestCopy {   // off unless switched on there too
             PointerPet.shared.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
@@ -626,8 +635,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     private func quitOnTerm() {
         signal(SIGTERM) { _ in }
         let s = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-        s.setEventHandler { NSApp.terminate(nil) }
+        s.setEventHandler { [weak self] in self?.quitting = .signal; NSApp.terminate(nil) }
         s.resume(); termSource = s
+    }
+
+    /// Set by whoever ends the app from inside; nil: macOS or something unknown did.
+    var quitting: QuitReason?
+    /// "Quit Dev Buddy" in the menu.
+    @objc func quitFromMenu() { quitting = .menu; NSApp.terminate(nil) }
+    /// ⌘Q: shuts what is in front, the app stays.
+    @objc func quitKey() { QuitKey.press(panel: popover.contentViewController?.view.window) { closePopover(reason: "cmdQ") } }
+    private func whyQuitting() -> QuitReason {
+        if let quitting { return quitting }
+        guard let e = NSAppleEventManager.shared().currentAppleEvent, e.eventID == AEEventID(kAEQuitApplication) else { return .other }
+        let pid = e.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value ?? 0
+        return .asked(pid > 0 ? NSRunningApplication(processIdentifier: pid)?.localizedName : nil)
+    }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if !AppControl.isTestCopy { QuitLog.write(whyQuitting(), version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") }
+        return .terminateNow
     }
 
     func applicationWillTerminate(_ n: Notification) { PointerPet.shared.stop(); TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush(); AgentApp.stop() }
@@ -650,6 +676,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
           \(themeJS)
           window.APP_START = \(FirstRun.js);
           window.APP_HOTKEYS = \(Self.hotkeyJSON());
+          window.APP_FLICK = \(FlickSign.isOn);
           """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         installNowScripts(force: now)
     }
@@ -1708,8 +1735,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         m.addItem(withTitle: L("About Dev Buddy", "Giới thiệu Dev Buddy"), action: #selector(openAboutFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("Turn Off Completely…", "Tắt hẳn…"), action: #selector(turnOffCompletely), keyEquivalent: "")
-        m.addItem(withTitle: L("Quit Dev Buddy", "Thoát Dev Buddy"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        for i in m.items where i.action != nil && i.action != #selector(NSApplication.terminate(_:)) { i.target = self }
+        m.addItem(withTitle: L("Quit Dev Buddy", "Thoát Dev Buddy"), action: #selector(quitFromMenu), keyEquivalent: "")
+        for i in m.items where i.action != nil { i.target = self }
         item.menu = m
         item.button?.performClick(nil)
         item.menu = nil
@@ -1752,7 +1779,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if w.awdlBack { add(L("AWDL is back on. Turn It Off…", "AWDL đã bật lại. Tắt đi…"), #selector(workAwdlOff)) }
         if w.lockOnce { add("⚠︎ " + L("Lock once (⌃⌘Q) to bring automatic lock back", "Khoá máy một lần (⌃⌘Q) để tự khoá chạy lại"), nil) }
         if w.stillLocks { add(L("This Mac Still Locks by Itself…", "Máy vẫn tự khoá…"), #selector(openWorkSettings)) }
-        if w.lockStopped { add("⚠︎ " + L("No automatic lock. Lock by hand: ⌃⌘Q", "Máy không tự khoá. Khoá tay: ⌃⌘Q"), nil) }
+        if w.lockStopped { add("⚠︎ " + L("No automatic lock. Lock by hand: ⌃⌘Q", "Máy không tự khoá. Khoá bằng tay: ⌃⌘Q"), nil) }
         if w.isRemote { add("⚠︎ " + L("Do not put the Mac in a bag.", "Đừng cho máy vào túi."), nil) }
         sub.addItem(.separator())
         add(L("Settings…", "Cài đặt…"), #selector(openWorkSettings))
@@ -1828,7 +1855,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let main = NSMenu()
         let appItem = NSMenuItem(); main.addItem(appItem)
         let appMenu = NSMenu(); appItem.submenu = appMenu
-        appMenu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Close", action: #selector(quitKey), keyEquivalent: "q").target = self
         let editItem = NSMenuItem(); main.addItem(editItem)
         let edit = NSMenu(title: "Edit"); editItem.submenu = edit
         edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
@@ -2013,6 +2040,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     @objc func closePopoverFromMenu() { closePopover(reason: "cmdW") }
 
     private var terminalKey: HotKey?
+    /// ⌥⌘ touched alone, then a flick: Terminal, History or this panel. Off until switched on.
+    private let flick = FlickSign()
+    private func startFlick() {
+        flick.elsewhere = { CopyRules.viewers.contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() ?? "") }
+        flick.onPick = { [weak self] way in
+            guard let self else { return }
+            UsageLog.shared.log("hotkey.flick", ["to": way.rawValue])
+            switch way {
+            case .up: self.closePopover(reason: "terminal"); TermWindow.open()
+            case .left: self.clipController.openHistory()
+            case .right: if !self.popover.isShown { self.show(via: "hotkey", home: true) }
+            }
+        }
+        flick.apply()
+    }
 
     func registerHotKey() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -2071,6 +2113,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     private func applyHotkey(_ body: [String: Any]) -> [String: Any] {
+        if let on = body["flick"] as? Bool {
+            FlickSign.isOn = on; flick.apply()
+            return ["ok": true, "reason": "ok", "flick": on]
+        }
         let resetting = body["reset"] as? String
         let id = resetting ?? (body["id"] as? String) ?? ""
         if body["quiet"] != nil {   // the four that are easy to forget, in one press

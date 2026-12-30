@@ -102,3 +102,48 @@ fragment float4 pieceColour(Corner in [[stage_in]], constant Scene &s [[buffer(0
     float sticker = saturate(0.5 - (whole - 2) / soft), rim = 0.30 * saturate(1 - (whole - 2) / 1.3) * step(0.0, whole);
     return float4(mix(float3(0.05) * rim, colour, sticker), max(sticker, rim));
 }
+
+// A picture of Archi or its golem (ArchiAlbum.swift) with the fire round it, which burns by the clock: behind it what clings to the
+// stones, before it the small fires. Units of the model, y up. The picture lies pixel on pixel.
+
+struct Burning { float4 frame, part, spot; float t, wind, left; uint stones, vents; };   // frame: left, top, wide, high in units; part: of the sheet; spot: where the picture is, 0...1 of the square
+static float chance(float2 p) { p = fract(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+static float cloud(float2 p) { float2 i = floor(p), f = fract(p); f = f * f * (3 - 2 * f); return mix(mix(chance(i), chance(i + float2(1, 0)), f.x), mix(chance(i + float2(0, 1)), chance(i + float2(1, 1)), f.x), f.y); }
+static float4 fire(float2 p, float t, float wind, constant float4 *stone, uint count, bool vent) {
+    float3 deep = float3(0x25, 0xB8, 0x3F) / 255, mid = float3(0x86, 0xF2, 0x5A) / 255, core = float3(0xF4, 0xFF, 0xD0) / 255;
+    const float size = 0.3;
+    float nearest = 1e6; for (uint i = 0; i < count; i++) nearest = min(nearest, length(p - stone[i].xy) - stone[i].z);
+    if (nearest > 46) return float4(0);   // nothing of it here
+    // The air bends the flames as it rises.
+    float2 q = p + float2(6.4 * (cloud(float2(p.x * 0.03, p.y * 0.045 - t * 1.5)) - 0.5), 0);
+    float fine = vent ? 1.9 : 1, side = vent ? 1.6 : 4.5 * size, field = 0, near = 0;
+    for (uint i = 0; i < count; i++) {
+        float r = stone[i].z; float2 d = q - stone[i].xy; float up = max(d.y, 0.0);
+        d.x += up * wind;
+        float tall = vent ? r * 3.1 : 4 + r * 0.12 + 15 * size, x = d.x / (r + side), y = d.y > 0 ? d.y / (r + tall) : d.y / (r + 3.0 * size);
+        x *= 1 + (vent ? 0.9 : 0.12) * saturate(y);   // narrower towards the tips
+        field = 1 - (1 - field) * (1 - saturate(1.28 - sqrt(x * x + y * y)) * stone[i].w * 0.9);
+        near = max(near, saturate(1 - max(length(q - stone[i].xy) - r, 0.0) / 26) * stone[i].w);
+    }
+    float n = cloud(float2(q.x * 0.12, q.y * 0.06) * fine - float2(0, t * 2.6)) * 0.68 + cloud(float2(q.x * 0.24 + 9, q.y * 0.12) * fine - float2(0, t * 4.4)) * 0.32;
+    float v = field - (1 - n) * 0.86 + 0.12, k = smoothstep(0.02, 0.17, v) * smoothstep(0.0, 0.12, field);
+    float3 c = mix(mix(deep, mid, smoothstep(0.12, 0.34, v)), core, smoothstep(0.36, 0.62, v));
+    float a = k * mix(0.80, 0.97, smoothstep(0.1, 0.4, v)), halo = near * near * (vent ? 0.12 : 0.30);
+    float4 out = float4(c * a + deep * halo * (1 - a), a + halo * (1 - a));
+    for (uint i = 0; i < (vent ? 0u : 4u); i++) {   // embers fly off and go out
+        float whole = t * (0.42 + 0.05 * (i % 4)) + i * 0.377, u = fract(whole), life = floor(whole); uint j = uint(chance(float2(i, life)) * count) % count;
+        float2 e = stone[j].xy + float2((chance(float2(life, i + 3)) - 0.5) * stone[j].z * 1.8 + sin(u * 8 + i) * 4 - wind * 40 * u, stone[j].z * 0.7 + 30 * u);
+        float r = (0.9 + chance(float2(i, 8))) * (1 - u) * min(1.0, u * 7) * stone[j].w, m = saturate((r - length((p - e) / float2(1, 1.3))) * 1.6 + 0.5) * step(0.05, r);
+        out = out * (1 - m) + float4(mid, 1) * m;
+    }
+    return out * smoothstep(-106.0, -99.0, p.y);   // the ground is at -96: nothing burns under it
+}
+fragment float4 pictureColour(Corner in [[stage_in]], constant Scene &s [[buffer(0)]], constant Burning &b [[buffer(1)]], constant float4 *stones [[buffer(2)]], constant float4 *vents [[buffer(3)]], texture2d<float> sheet [[texture(0)]]) {
+    constexpr sampler plain(filter::nearest, address::clamp_to_edge);
+    float2 u = in.p / s.side; if (b.left > 0.5) u.x = 2 * -b.frame.x / b.frame.z - u.x;   // mirrored about the ground spot
+    float2 p = float2(b.frame.x + u.x * b.frame.z, b.frame.y - u.y * b.frame.w), at = (u - b.spot.xy) / b.spot.zw;
+    float4 out = b.stones > 0 ? fire(p, b.t, b.wind, stones, b.stones, false) : float4(0);
+    if (all(at > 0) && all(at < 1)) { float4 c = sheet.sample(plain, b.part.xy + at * b.part.zw); out = c + out * (1 - c.a); }
+    if (b.vents > 0) { float4 v = fire(p, b.t, b.wind, vents, b.vents, true); out = v + out * (1 - v.a); }
+    return out;
+}

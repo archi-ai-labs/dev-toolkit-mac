@@ -226,7 +226,7 @@ enum StatusImage {
         let parts = (look.has(.mac) ? [("CPU", r.cpuLevel), ("RAM", r.ramLevel)] : []) + [("Claude", q?.weekLevel ?? .normal)] + (look.has(.disk) ? [(L("Disk", "Ổ đĩa"), r.diskLevel)] : [])
         let bad = parts.filter { $0.1 != .normal }.map { "! \($0.0): " + ($0.1 == .hot ? L("Critical", "Nguy hiểm") : L("Needs attention", "Cần chú ý")) }
         guard let q, q.live, let used = q.weekUsed, let gone = q.weekElapsed else { return bad }
-        let dash = look.styles[.claude] == .num && q.quotaText.hasPrefix("—") ? [L("— : no number for the 5 hours yet", "— : chưa có số của khung 5 giờ")] : []
+        let dash = look.styles[.claude] == .num && q.quotaText.hasPrefix("—") ? [L("— : no number for the 5 hours yet", "— : chưa có số liệu của khung 5 giờ")] : []
         return bad + dash + [L("Claude week: \(Fmt.percent(used)) used, \(Fmt.percent(gone * 100)) of the time gone", "Tuần Claude: đã dùng \(Fmt.percent(used)), đã qua \(Fmt.percent(gone * 100)) thời gian")]
     }
 

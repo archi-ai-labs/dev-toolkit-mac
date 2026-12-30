@@ -31,7 +31,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         NSApp.activate(ignoringOtherApps: true)
         if w.isMiniaturized { w.deminiaturize(nil) }
         w.makeKeyAndOrderFront(nil)
-        w.focusScreen()
+        w.focusAgain()
     }
     /// The global shortcut: the terminal comes up ready to type, a new one with a shell on this Mac. Pressed again while it has the
     /// keyboard, it goes away and the app before it is back; its programs run on.
@@ -145,7 +145,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     // MARK: Parts
 
-    private func build() {
+    func build() {
         look = TermTheme.saved.look(Self.appLook())
         appearance = NSAppearance(named: look.dark ? .darkAqua : .aqua)
         let behind = look.behind
@@ -153,20 +153,29 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         stage?.show([], front: 0, big: false, moves: false)
         let words = findBar?.isHidden == false ? findBar.field.stringValue : nil
         stage = TermStage(look)
-        start = TermStart(look); aside = TermPanel(look)
+        // The same page and place as before, in other colours: they may have been picked on the panel itself.
+        let old = (start: start, aside: aside, root: root), held = aside.map { a in (firstResponder as? NSView)?.isDescendant(of: a) == true } ?? false
+        start = TermStart(look); aside = TermPanel(look, app: Self.appLook())
         start.onOpen = { [weak self] in self?.open($0) }
         start.onGroup = { [weak self] in self?.open(group: $0) }
         start.onServer = { [weak self] in self?.edit(server: $0) }
         start.onRemoveServer = { [weak self] in self?.remove(server: $0) }
         start.onServerWith = { [weak self] in self?.edit(server: TermServer(key: $0), new: true) }
         start.onAddCommand = { [weak self] in self?.edit(command: nil) }
-        start.deck.onCommand = { [weak self] in self?.edit(command: $0) }
-        start.deck.onRecipe = { [weak self] in self?.edit(command: $0.command, new: true) }
-        for d in [start.deck, aside.deck] {
+        start.deck.acts.keep = { [weak self] in self?.edit(command: $0) }
+        start.onLibrary = { [weak self] in self?.showLibrary($0) }
+        for d in [start.deck, aside.deck, aside.library] {
             d.onKeep = { [weak self] in self?.edit(command: $0.command, new: true) }
             d.onEdit = { [weak self] in self?.edit(command: $0) }
+            d.onName = { [weak self] in self?.edit(command: $0, naming: true) }
             d.onRemove = { [weak self] in self?.remove(command: $0) }
+            d.onAdd = { [weak self] in self?.edit(command: TermCommand(group: $0), new: true) }
+            d.onRename = { [weak self, weak d] in if let d { self?.rename(folder: $0, in: d) } }
+            d.onUngroup = { [weak self] in self?.remove(folder: $0) }
         }
+        start.onNewGroup = { [weak self] in self?.edit(group: TermGroup(places: $0), new: true) }
+        start.onEditGroup = { [weak self] in self?.edit(group: $0) }
+        start.onJoin = { [weak self] in self?.join($0, $1) }
         start.onRemoveGroup = { [weak self] in self?.remove(group: $0) }
         start.onDrag = { [weak self] kind, e in self?.drag(.place(kind), e) }
         start.onFiles = { [weak self] in self?.openFiles($0) }
@@ -179,13 +188,18 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         side.onScreen = { [weak self] i in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; if t.big { t.focus(on: t.panes[i]); self.arrange() }; self.focus(on: t.panes[i]) }
         side.onDragScreen = { [weak self] i, e in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; self.drag(.screen(t.panes[i]), e) }
         side.onSplit = { [weak self] in self?.splitMenu(under: $0) }
-        aside.onCommand = { [weak self] in self?.use($0) }
+        aside.onRun = { [weak self] in self?.use($0, runs: true) }
+        aside.onPaste = { [weak self] in self?.use($0) }
+        aside.onKeep = { [weak self] c, ready in self?.edit(command: c, new: ready) }
+        aside.settings.onTheme = { [weak self] in if $0 != TermTheme.saved { TermTheme.saved = $0; self?.build() } }
+        aside.settings.onKeep = { [weak self] in self?.keep($0) }
+        aside.settings.onKeys = { [weak self] in self?.showKeys() }
         aside.onAdd = { [weak self] in self?.edit(command: nil) }
         aside.onShut = { [weak self] in self?.root.over = false; self?.focusScreen() }
         aside.past.source = { [weak self] in self?.recall.all ?? [] }
         aside.past.isOn = TermRecall.isOn()
         aside.past.onSave = { [weak self] in self?.edit(command: TermCommand(text: $0.text), new: true) }
-        aside.past.onRemove = { [weak self] in self?.recall.remove($0); self?.aside.past.changed() }
+        aside.past.onRemove = { [weak self] in self?.forget($0) }
         aside.past.onTurn = { [weak self] in self?.record($0) }
         aside.past.onClear = { [weak self] in self?.clearPast() }
         strip = TermStrip(behind); strip.full = isFull
@@ -193,13 +207,13 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         strip.onClose = { [weak self] in self?.closeTab($0) }
         strip.onDrag = { [weak self] i, e in guard let self, self.tabs.indices.contains(i) else { return }; self.drag(.tab(self.tabs[i]), e) }
         strip.onMenu = { [weak self] in self?.tabMenu($0, under: $1) }
+        strip.onName = { [weak self] i in if let self, self.tabs.indices.contains(i) { self.rename(self.tabs[i]) } }
         strip.onNew = { [weak self] in self?.newPage() }
         strip.onSplit = { [weak self] in self?.splitMenu(under: $0) }
         strip.onTogether = { [weak self] in self?.toggleTogether() }
         strip.onSide = { [weak self] in self?.toggleSide() }
         strip.onLog = { [weak self] in self?.showLog() }
         strip.onFind = { [weak self] in self?.showFind() }
-        strip.onSettings = { [weak self] in self?.showKeep() }
         strip.onAside = { [weak self] in self?.toggleAside() }
         findBar = TermFindBar(look)
         findBar.field.delegate = self
@@ -207,18 +221,22 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         findBar.onClose = { [weak self] in self?.hideFind() }
         status = TermStatus(behind) { [weak self] in self?.run(.keys) }
         showLists()
-        root = TermRoot(side: side, aside: aside, strip: strip, stage: stage, pages: [start, files], find: findBar, status: status)
+        if let s = old.start { start.follow(s) }
+        if let a = old.aside { aside.follow(a) }
+        root = TermRoot(side: side, aside: aside, strip: strip, stage: stage, pages: [start, files], find: findBar, status: status, as: old.root)
         contentView = root
+        root.notice.onLeft = { [weak self] in self?.focusAgain() }
         arrange()
         if let words { showFind(); findBar.field.stringValue = words; search() }
-        focusScreen()
+        if let n = old.root?.notice { root.notice.follow(n) }
+        if held, root.shown { root.layoutSubtreeIfNeeded(); aside.focus() } else { focusScreen() }
         measure()
     }
     private func showLists() {
-        aside.show(store.commands)
+        aside.show(store.commands, folders: store.folders)
         showStation()
     }
-    private func showStation() { start.show(places, recent: store.recent, groups: store.groups, keys: TermServer.keys(), commands: store.commands) }
+    private func showStation() { start.show(places, recent: store.recent, groups: store.groups, keys: TermServer.keys(), commands: store.commands, folders: store.folders) }
     func focusScreen() {
         if let term { makeFirstResponder(term) } else if space?.body == .start { start.focus() } else if space?.body == .files { files.focus() }
     }
@@ -228,7 +246,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let s = space, on = s?.body == .screens
         stage.isHidden = !on; start.isHidden = s?.body != .start; files.isHidden = s?.body != .files
         files.show(s?.page as? FileDesk)
-        root.able = on
+        root.screens = on
         let hidden = s?.showsSide == false
         if hidden != root.sideHidden {   // it comes in by itself; the page is simply where it should be
             root.sideHidden = hidden
@@ -240,7 +258,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func pane(_ s: TermSession) -> TermPane {
         let p = TermPane(s, look, TermTheme.saved.terminal(look), fontSize: fontSize)
-        p.onAgain = { [weak self, weak s] in guard let self, let s else { return }; if !s.start() { NSSound.beep() }; self.refresh(); self.focus(on: s) }
+        p.onAgain = { [weak self, weak s] in guard let self, let s else { return }; self.alone { if s.start() { self.tabs.first { $0.panes.contains { $0 === s } }?.together = false } else { NSSound.beep() } }; self.refresh(); self.focus(on: s) }
         p.onClose = { [weak self, weak s] in if let s { self?.closeScreen(s) } }
         p.onBig = { [weak self, weak s] in if let s { self?.toggleBig(s) } }
         p.onApart = { [weak self, weak s] in if let s { self?.apart(s) } }
@@ -253,7 +271,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         }
         p.term.others = { [weak self, weak s] in
             guard let space = self?.space, space.together else { return [] }
-            return space.panes.filter { $0 !== s && $0.pty != nil }
+            return space.typists.filter { $0 !== s && $0.pty != nil }
         }
         return p
     }
@@ -263,15 +281,16 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func refresh() {
         let names = tabs.map(Self.name)
         strip.show(zip(tabs, names).map { t, n in
-            TermStrip.Tab(id: ObjectIdentifier(t), name: n, icon: Self.icon(t), ended: !t.panes.isEmpty && t.panes.allSatisfy { $0.ended != nil })
-        }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.together : nil, side: (space?.panes.count ?? 0) > 1)
+            TermStrip.Tab(id: ObjectIdentifier(t), name: n, icon: Self.icon(t), ended: !t.panes.isEmpty && t.panes.allSatisfy { $0.ended != nil }, alone: t.panes.count < 2)
+        }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.reach : nil, side: (space?.panes.count ?? 0) > 1)
         title = names.indices.contains(at) ? names[at] : L("Terminal", "Terminal")
         side.show(shelf: space?.body == .start ? start.shelf : nil, counts: start.counts, screens: space?.panes.map { (Self.name($0), $0.ended != nil) } ?? [], front: space?.focus ?? 0)
+        aside.checkGuest()
         guard let s = space else { return }
         root.onServer = s.current?.kind.server != nil
-        if let c = s.current { aside.show(place: c.kind.id, local: c.kind == .local) }
+        aside.show(place: current?.kind.id, local: current?.kind == .local, screens: s.body == .screens ? s.reach : 0)
         for p in stage.panes {
-            p.show(.init(title: Self.name(p.session), server: p.session.kind != .local, many: s.panes.count > 1, front: p.session === s.current, together: s.together && p.session.pty != nil, big: s.big))
+            p.show(.init(title: Self.name(p.session), server: p.session.kind != .local, many: s.panes.count > 1, front: p.session === s.current, together: s.together && p.session.ended == nil, big: s.big))
         }
     }
     static func name(_ s: TermSession) -> String {
@@ -313,7 +332,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             said.logs = all.reduce(0) { $0 + $1.with { $0.history.footprint } }
         }
         said.tabs = all.count
-        said.typing = space?.together == true ? space!.panes.filter { $0.pty != nil }.count : 0
+        said.typing = space?.reach ?? 0
         said.plain = current == nil
         guard let s = current else {
             said.lines = 0; said.bytes = 0; said.speed = 0; counted = nil
@@ -373,13 +392,10 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             if s.start() { list.append(s); if kind != .local { store.visited(kind.id) } } else { failed = launch }
         }
         if let failed {
-            let a = NSAlert()
-            a.messageText = L("The shell could not be started", "Không mở được shell")
-            a.informativeText = L("Check your login shell: \(failed.path)", "Kiểm tra lại shell đăng nhập: \(failed.path)")
-            a.runModal()
+            tell(L("The shell could not be started. Check your login shell: \(failed.path)", "Không mở được shell. Kiểm tra lại shell đăng nhập: \(failed.path)"))
         }
         guard !list.isEmpty else { if failed == nil { NSSound.beep() }; return false }
-        t.add(list, at: i)
+        alone { t.add(list, at: i) }
         showStation()
         return true
     }
@@ -404,15 +420,26 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func open(group g: TermGroup) {
         guard let t = space else { return }
-        let all = [.local] + places, kinds = g.places.compactMap { id in all.first { $0.id == id } }
-        t.name = g.name; t.saved = g.id
-        open(kinds)
-        if t.body == .start { t.name = ""; t.saved = nil }
+        let all = [.local] + places, kinds = g.found(in: all), gone = g.missing(from: all).map(g.name(ofMissing:))
+        if !kinds.isEmpty {
+            t.name = g.name; t.saved = g.id
+            open(kinds)
+            if t.body == .start { t.name = ""; t.saved = nil; return }
+        }
+        if !gone.isEmpty { tell(missing: gone, of: g, none: kinds.isEmpty) }
+    }
+    /// The others are open; this says who is not, and leads to where that is put right.
+    private func tell(missing names: [String], of g: TermGroup, none: Bool) {
+        let who = names.prefix(3).joined(separator: ", ") + (names.count > 3 ? "…" : "")
+        tell(none ? L("Not opened: “\(g.name)” has only servers that are gone (\(who)).", "Chưa mở được: các server trong nhóm “\(g.name)” không còn (\(who)).")
+            : L("“\(g.name)” opened without \(who): removed or renamed.", "Nhóm “\(g.name)” còn thiếu \(who): đã bị xoá hoặc đổi tên."),
+             TermDeed(name: L("Edit the group", "Sửa nhóm"), icon: "pencil") { [weak self] in self?.edit(group: g) })
     }
     func pick(_ i: Int) {
         guard tabs.indices.contains(i) else { return }
         if tabs[i] !== space || !findBar.isHidden { closeFind() }
         let other = tabs[i] !== space
+        if other, aside.guest is TermAsk { aside.dismiss() }   // it was about what is not in front any more
         joining = nil; start.joining = nil
         at = i
         arrange()
@@ -423,11 +450,15 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func closeTab(_ i: Int) {
         guard tabs.indices.contains(i) else { return }
         let t = tabs[i]
-        guard agreed(t.panes, copying: (t.page as? FileDesk)?.isCopying == true), let k = tabs.firstIndex(where: { $0 === t }) else { return }
-        if t.body != .start { closed = closed.suffix(9) + [Closed(kinds: t.panes.map(\.kind), files: (t.page as? FileDesk)?.kind, name: t.name, saved: t.saved, at: k)] }
-        t.panes.forEach { $0.close() }
-        (t.page as? FileDesk)?.close()
-        gone(k)
+        // The last page: the window goes with it.
+        if tabs.count == 1, t.body == .start, keepsDraft({ [weak self] in self?.closeTab(0) }) { return }
+        agree(L("Close the tab", "Đóng tab"), { [weak self, weak t] in t.map { t in self?.tabs.contains { $0 === t } == true ? t.panes : [] } ?? [] }, copying: { [weak t] in (t?.page as? FileDesk)?.isCopying == true }) { [weak self, weak t] in
+            guard let self, let t, let k = self.tabs.firstIndex(where: { $0 === t }) else { return }
+            if t.body != .start { self.closed = self.closed.suffix(9) + [Closed(kinds: t.panes.map(\.kind), files: (t.page as? FileDesk)?.kind, name: t.name, saved: t.saved, at: k)] }
+            t.panes.forEach { $0.close() }
+            (t.page as? FileDesk)?.close()
+            self.gone(k)
+        }
     }
     /// The tabs that were closed, the latest last: only where they led to, nothing of what was in them.
     private struct Closed { var kinds: [TermSession.Kind], files: TermSession.Kind?, name: String, saved: String?, at: Int }
@@ -444,12 +475,14 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         if i <= at { at += 1 }   // the one in front moved over
         pick(i)
     }
-    private func closeScreen(_ s: TermSession) { if agreed([s]) { drop(s) } }
+    private func closeScreen(_ s: TermSession) {
+        agree(L("Close the screen", "Đóng màn"), { [weak self, weak s] in s.map { s in self?.sessions.contains { $0 === s } == true ? [s] : [] } ?? [] }) { [weak self, weak s] in if let s { self?.drop(s) } }
+    }
     /// Cmd-W: the screen in front, and with the last one the tab.
     private func closeFront() { if let s = current, space!.panes.count > 1 { closeScreen(s) } else { closeTab(at) } }
     private func drop(_ s: TermSession) {
         guard let i = tabs.firstIndex(where: { $0.panes.contains { $0 === s } }) else { return }
-        let had = i == at && firstResponder is TermView
+        let had = i == at && (firstResponder is TermView || firstResponder === self)
         if i == at { closeFind() }
         s.close()
         tabs[i].take(s)
@@ -476,10 +509,22 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         t.focus(on: s); t.big.toggle()
         arrange(moves: true); measure(); focusScreen()
     }
+    /// Runs what puts a screen in or starts one again. Typing in all goes off with it, and that is said.
+    private func alone(_ change: () -> Void) {
+        let was = tabs.count(where: \.together)
+        change()
+        if tabs.count(where: \.together) < was { note(L("There is another screen, so you type in one only. To type in all again:", "Có thêm màn nên đã tắt gõ vào mọi màn. Bật lại:"), .together) }
+    }
+    /// A short line under the tabs that goes by itself.
+    private func note(_ words: String, _ act: TermAct? = nil) {
+        let r = strip.convert(strip.bounds, to: root)
+        TermHintBoard.shared.say(words, act, under: NSRect(x: r.minX, y: r.minY, width: r.width, height: r.height + 6), in: root, look)
+    }
     private func toggleTogether() {
         guard let t = space, t.panes.count > 1 else { return }
         t.together.toggle()
-        refresh(); measure(); focusScreen()
+        // From a form the keyboard stays in the form: what is typed there is never for the screens.
+        refresh(); measure(); focusAgain()
     }
     /// Out of its tab, into one of its own right after it.
     func apart(_ s: TermSession, at i: Int? = nil) {
@@ -497,7 +542,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let list = a.panes
         list.forEach(a.take)
         if b.name.isEmpty { b.name = a.name; b.saved = a.saved }
-        b.add(list, at: i)
+        alone { b.add(list, at: i) }
         tabs.removeAll { $0 === a }
         showing(b)
     }
@@ -524,7 +569,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     private func splitMenu(under v: NSView) {
-        guard let t = space, t.body == .screens, attachedSheet == nil else { return }
+        guard let t = space, t.body == .screens else { return }
         guard t.room > 0 else { return full() }
         func item(_ k: TermSession.Kind, keys: String = "", apart: Bool = false) -> TermChoiceItem {
             TermChoiceItem(title: k.server ?? L("This Mac", "Máy này"), keys: keys, icon: k == .local ? "laptopcomputer" : "server.rack", apart: apart) { [weak self] in self?.open([k]) }
@@ -545,12 +590,12 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         TermMenu.open(list, under: v, width: 240, look)
     }
     private func tabMenu(_ i: Int, under v: NSView) {
-        guard tabs.indices.contains(i), attachedSheet == nil else { return }
+        guard tabs.indices.contains(i) else { return }
         let t = tabs[i]
         var list: [TermChoiceItem] = []
         if !t.panes.isEmpty {
-            list.append(TermChoiceItem(title: L("Rename…", "Đổi tên…"), icon: "pencil") { [weak self] in self?.rename(t) })
-            list.append(TermChoiceItem(title: L("Save as a group…", "Lưu thành nhóm…"), icon: "square.grid.2x2") { [weak self] in self?.save(group: t) })
+            list.append(TermChoiceItem(title: L("Rename", "Đổi tên"), icon: "pencil") { [weak self] in self?.rename(t) })
+            if t.panes.count >= TermGroup.fewest { list.append(TermChoiceItem(title: L("Save as a group", "Lưu thành nhóm"), icon: "square.grid.2x2") { [weak self] in self?.save(group: t) }) }
             for (n, o) in tabs.filter({ $0 !== t && $0.body == .screens && $0.room >= t.panes.count }).prefix(5).enumerated() {
                 list.append(TermChoiceItem(title: L("Into “\(Self.name(o))”", "Gộp vào “\(Self.name(o))”"), icon: "arrow.right.square", apart: n == 0) { [weak self] in self?.merge(t, into: o) })
             }
@@ -558,49 +603,91 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         list.append(TermChoiceItem(title: L("Close", "Đóng"), keys: i == at && t.panes.count < 2 ? TermKeys.label(.close) : "", icon: "xmark", apart: !list.isEmpty) { [weak self] in if let k = self?.tabs.firstIndex(where: { $0 === t }) { self?.closeTab(k) } })
         TermMenu.open(list, under: v, width: 240, look)
     }
+    /// Typed in the tab itself. Left empty, the tab is called after its server.
     private func rename(_ t: TermSpace) {
-        guard attachedSheet == nil else { return }
-        present(TermNameSheet(look, L("Name of the tab", "Tên tab"), L("Left empty, the tab is called after its server.", "Để trống thì tab lấy tên server."), t.name, needed: false) { [weak self] n in
-            t.name = n; self?.refresh(); return nil
-        })
+        guard !t.panes.isEmpty, let i = tabs.firstIndex(where: { $0 === t }) else { return }
+        strip.name(i, named(t.name, says: L("Name of the tab", "Tên tab"), example: Self.name(t)) { n in
+            n.count > 60 || !TermCommand.isLine(n) ? L("The name is too long.", "Tên quá dài.") : nil
+        } keep: { [weak self] n in t.name = n; self?.refresh(); return nil })
+    }
+    /// A name to be typed where it stands.
+    private func named(_ old: String, says: String, example: String = "", check: @escaping (String) -> String?, keep: @escaping (String) -> String?) -> TermInPlace {
+        let f = TermInPlace(look, old, says: says, example: example, leaves: true, check: check) { n, then in then(keep(n)) }
+        f.onEnd = { [weak self] in if $0 { self?.focusAgain() } }
+        f.onLate = { [weak self] in self?.tell($0) }
+        return f
     }
     private func save(group t: TermSpace) {
-        guard attachedSheet == nil else { return }
-        present(TermNameSheet(look, L("Save as a group", "Lưu thành nhóm"), L("These \(t.panes.count) screens open together from the New tab page.", "\(t.panes.count) màn này sẽ mở cùng lúc từ trang Tab mới."), t.name, needed: true) { [weak self] n in
+        let old = t.saved.flatMap { id in store.groups.first { $0.id == id } }
+        edit(group: TermGroup(id: old?.id ?? UUID().uuidString, name: t.name, places: t.panes.map(\.kind.id)), new: true) { [weak self, weak t] g in
             guard let self else { return nil }
-            var g = TermGroup(name: n, places: t.panes.map(\.kind.id))
-            if let id = t.saved, self.store.groups.contains(where: { $0.id == id && $0.name == n }) { g.id = id }   // the same name again: its new screens
+            var g = g
+            if let old, old.name != g.name { g.id = UUID().uuidString }   // the same name again: its new screens; another name: another group
             if let wrong = self.saving({ try self.store.put(g) }) { return wrong }
-            t.name = n; t.saved = g.id
+            t?.name = g.name; t?.saved = g.id
             self.refresh()
             return nil
-        })
-    }
-
-    /// Asks before a program that is still running is ended.
-    private func agreed(_ list: [TermSession], copying: Bool = false) -> Bool {
-        if copying {
-            let a = NSAlert()
-            a.messageText = L("Stop copying files?", "Dừng chép file?")
-            a.informativeText = L("The file under way is dropped; those that are done stay.", "File đang chép dở bị bỏ, file đã chép xong vẫn còn.")
-            a.addButton(withTitle: L("Close and stop", "Đóng và dừng"))
-            a.addButton(withTitle: L("Keep copying", "Chép tiếp")).keyEquivalent = "\u{1b}"
-            guard a.runModal() == .alertFirstButtonReturn else { return false }
         }
-        let busy = list.compactMap(\.busyWith)
-        guard !busy.isEmpty else { return true }
-        let a = NSAlert()
-        a.alertStyle = .warning
-        let names = Array(Set(busy)).sorted().prefix(4).joined(separator: ", ")
-        a.messageText = busy.count == 1 ? L("End \(names)?", "Dừng \(names)?") : L("End \(busy.count) running programs?", "Dừng \(busy.count) chương trình đang chạy?")
-        a.informativeText = busy.count == 1 ? L("It is still running and would be stopped.", "Chương trình vẫn đang chạy, đóng thì nó dừng theo.")
-            : L("Still running: \(names).", "Đang chạy: \(names).")
-        a.addButton(withTitle: L("Close and end", "Đóng và dừng"))
-        a.addButton(withTitle: L("Keep open", "Để nguyên")).keyEquivalent = "\u{1b}"
-        return a.runModal() == .alertFirstButtonReturn
     }
 
-    func windowShouldClose(_ sender: NSWindow) -> Bool { agreed(sessions, copying: tabs.contains { ($0.page as? FileDesk)?.isCopying == true }) }
+    /// Asks before a program that is still running is ended or a copy is stopped, on the panel. With nothing to lose `then` runs at once.
+    /// A screen where something has started since is asked about too. `known`: what was agreed to already.
+    private func agree(_ head: String, _ list: @escaping () -> [TermSession], copying: @escaping () -> Bool = { false }, known: Set<String> = [], then: @escaping () -> Void) {
+        let busy = list().compactMap { s in s.busyWith.map { (id: "\(ObjectIdentifier(s))", name: $0) } }, copies = copying()
+        let now = Set(busy.map(\.id) + (copies ? ["copy"] : []))
+        guard !now.isSubset(of: known) else { return then() }
+        let names = Array(Set(busy.map(\.name))).sorted().prefix(4).joined(separator: ", ")
+        var title = L("Stop copying files?", "Dừng chép file?"), words: [String] = []
+        if !busy.isEmpty {
+            title = busy.count == 1 ? L("End \(names)?", "Dừng \(names)?") : L("End \(busy.count) running programs?", "Dừng \(busy.count) chương trình đang chạy?")
+            words.append(busy.count == 1 ? L("It is still running and would be stopped.", "Chương trình vẫn đang chạy, đóng thì nó dừng theo.") : L("Still running: \(names).", "Đang chạy: \(names)."))
+        }
+        if copies { words.append(L("The file being copied is dropped; those that are done stay.", "File đang chép dở bị bỏ, file đã chép xong vẫn còn.")) }
+        ask(TermQuestion(head: head, title: title, words: words.joined(separator: " "),
+                         acts: [.init(name: L("Close and stop", "Đóng và dừng")) { [weak self] in self?.agree(head, list, copying: copying, known: now, then: then) }],
+                         stands: { !list().isEmpty || copying() }))
+    }
+
+    // MARK: What is asked and shown on the panel
+
+    func ask(_ q: TermQuestion) { call { TermAsk($0, q) } }
+    /// The panel was opened only for what is on it now; and where the keyboard was before.
+    private var called = false, spot: (() -> Void)?
+    /// Shows it on the panel, which opens if it was shut and shuts again after. A form that is being filled in waits under it.
+    private func call(_ make: @escaping (FormLook) -> TermGuest) {
+        if aside.guest == nil { called = !root.shown; spot = whereFrom() }
+        aside.visit(make) { [weak self] stays, held in
+            guard let self else { return }
+            let shuts = self.called || self.root.held && self.aside.form == nil, back = self.spot
+            self.called = false; self.spot = nil
+            if stays { return }
+            if shuts { self.root.leave() }
+            guard held else { return }
+            if self.root.shown, self.aside.isForm { self.aside.focus() } else if let back { back() } else { self.focusScreen() }
+        }
+        if !root.shown { root.flip(visit: true) }
+        root.layoutSubtreeIfNeeded()
+        aside.guest?.focusFirst()
+    }
+    /// Said at the foot of the panel, or of the window where that is shut; it goes by itself.
+    func tell(_ words: String, _ act: TermDeed? = nil) { root.notice.say(words, act) }
+
+    /// Something is typed in a form: it is asked about on the panel, and `then` runs when it may go.
+    private func keepsDraft(_ then: @escaping () -> Void) -> Bool {
+        guard let f = aside.form, f.changed else { return false }
+        aside.dismiss()
+        if !root.shown { root.flip(visit: true); lent = true }
+        aside.showForm(); root.layoutSubtreeIfNeeded()
+        f.ask { [weak self] in self?.aside.takeForm(); then() }
+        return true
+    }
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if keepsDraft({ [weak self] in self?.performClose(nil) }) { return false }
+        var now = true, sure = false
+        agree(L("Close the window", "Đóng cửa sổ"), { [weak self] in self?.sessions ?? [] }, copying: { [weak self] in self?.tabs.contains { ($0.page as? FileDesk)?.isCopying == true } == true }) { [weak self] in if now { sure = true } else { self?.close() } }
+        now = false
+        return sure
+    }
     func windowWillClose(_ notification: Notification) {
         recall.saveNow()
         stage.show([], front: 0, big: false, moves: false)
@@ -615,8 +702,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         NSApp.setActivationPolicy(.accessory)
     }
     func windowDidBecomeKey(_ notification: Notification) { showLists(); refresh(); TermBar.show(for: self) }
-    /// A form of its own over the window leaves the menu where it is.
-    func windowDidResignKey(_ notification: Notification) { DispatchQueue.main.async { [weak self] in if self?.isKeyWindow != true, self?.attachedSheet == nil { TermBar.hide() } } }
+    func windowDidResignKey(_ notification: Notification) { DispatchQueue.main.async { [weak self] in if self?.isKeyWindow != true { TermBar.hide() } } }
 
     private func toggleSide() {
         guard let t = space, t.panes.count > 1 else { return }   // the Station is nothing without it, and one terminal has nothing to list
@@ -625,30 +711,60 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     /// `typing`: opened from the keyboard, so the search has it next.
     private func toggleAside(typing: Bool = false) {
-        guard space?.body == .screens else { return }
-        root.flip()
-        if root.shown, typing { aside.focus() } else if !root.shown || firstResponder === self { focusScreen() }
+        if aside.guest != nil {   // what is asked goes first, and the panel with it where it was there only for that
+            let only = called
+            aside.dismiss()
+            if only { return }
+        }
+        root.flip(); lent = false
+        if root.shown, typing || aside.isForm { aside.focus() } else if !root.shown || firstResponder === self { focusScreen() }
+    }
+    /// The settings, on the panel; asked for again, back to what was there.
+    private func toggleSettings() {
+        let open = root.shown
+        if !open { root.flip(visit: true) }
+        let stays = aside.turnSettings(open: open)
+        if !stays { root.leave() }
+        if aside.page == .settings || aside.isForm, stays { aside.focus() } else { focusScreen() }
+    }
+    private func showLibrary(_ words: String) {
+        if !root.shown { root.flip() }
+        aside.showLibrary(words); aside.focus()
+    }
+    /// New limits for the logs, at once; asked first where lines that are kept now would go.
+    private func keep(_ k: TermKeep) {
+        func take() {
+            k.save()
+            sessions.forEach { $0.keep(k) }
+            stage.panes.forEach { $0.term.wake() }
+            aside.settings.show(k, .saved); measure()
+        }
+        let cut = sessions.count { s in s.with { k.cuts(lines: $0.history.count, bytes: $0.history.bytes) } }
+        guard cut > 0 else { return take() }
+        aside.settings.ask(L(cut == 1 ? "1 screen has more than this in its log. What is over goes now, for good." : "\(cut) screens have more than this in their logs. What is over goes now, for good.",
+                             "\(cut) màn đang giữ log nhiều hơn mức này. Phần vượt mức sẽ mất ngay, không lấy lại được."), for: k, yes: take)
     }
 
     // MARK: The history
 
-    private lazy var recall = TermRecall(folder: store.url.deletingLastPathComponent())
+    private(set) lazy var recall = TermRecall(folder: store.url.deletingLastPathComponent())
     private func record(_ on: Bool) {
         TermRecall.turn(on: on)
         sessions.forEach { $0.records = on }
         aside.past.isOn = on
     }
     private func clearPast() {
-        guard attachedSheet == nil else { return }
-        let a = NSAlert(), n = recall.all.count
-        a.messageText = L("Clear the whole history?", "Xoá toàn bộ lịch sử?")
-        a.informativeText = L("\(n) commands of every server go, and cannot be brought back. Saved commands stay.", "\(n) lệnh của mọi server sẽ mất, không lấy lại được. Các lệnh đã lưu vẫn còn.")
-        a.addButton(withTitle: L("Clear all", "Xoá tất cả")).hasDestructiveAction = true
-        a.addButton(withTitle: L("Keep", "Giữ lại")).keyEquivalent = "\u{1b}"
-        a.beginSheetModal(for: self) { [weak self] r in
-            if r == .alertFirstButtonReturn { self?.recall.clear(); self?.aside.past.changed() }
-            self?.focusScreen()
-        }
+        let all = recall.all
+        guard !all.isEmpty else { return }
+        recall.clear(); aside.past.changed()
+        root.notice.removed(L("The whole history is cleared", "Đã xoá toàn bộ lịch sử")) { [weak self] in self?.recall.restore(all); self?.aside.past.changed() }
+        settle()
+    }
+    private func forget(_ r: TermRan) {
+        guard let r = recall.all.first(where: { $0.text == r.text && $0.place == r.place }) else { return }
+        recall.remove(r); aside.past.changed()
+        root.notice.removed(L("Removed \(Self.brief(r.text)) from the history", "Đã xoá \(Self.brief(r.text)) khỏi lịch sử")) { [weak self] in self?.recall.restore([r]); self?.aside.past.changed() }
+        settle()
     }
 
     // MARK: The whole display
@@ -663,9 +779,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     override func sendEvent(_ e: NSEvent) {
         if waits, e.type == .leftMouseDown { waits = false; makeKeyAndOrderFront(nil) }
         // A panel that lies over the terminal goes when the terminal beside it is wanted again.
-        if e.type == .leftMouseDown, attachedSheet == nil, let root, root.over, root.isPage(root.convert(e.locationInWindow, from: nil)) { root.over = false }
+        if e.type == .leftMouseDown, let root, root.over, root.isPage(root.convert(e.locationInWindow, from: nil)) { root.over = false }
         super.sendEvent(e)
-        guard e.type == .leftMouseUp, e.clickCount == 2, !isFull, attachedSheet == nil, let root, isTop(e.locationInWindow, root) else { return }
+        guard e.type == .leftMouseUp, e.clickCount == 2, !isFull, let root, isTop(e.locationInWindow, root) else { return }
         let d = UserDefaults.standard
         switch TermTopClick(action: d.string(forKey: "AppleActionOnDoubleClick"), old: d.bool(forKey: "AppleMiniaturizeOnDoubleClick")) {
         case .zoom: super.zoom(nil)
@@ -685,12 +801,18 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     /// Which key does what is in `TermKeys`.
     private func shortcut(_ e: NSEvent) -> Bool {
-        guard e.type == .keyDown, attachedSheet == nil, let s = TermKeys.stroke(e.modifierFlags, e.charactersIgnoringModifiers ?? "", e.keyCode) else { return false }
+        if e.type == .keyDown, e.modifierFlags.intersection([.command, .shift, .control, .option]) == .command, e.charactersIgnoringModifiers?.lowercased() == "z", undoes { if !e.isARepeat { root.notice.undo() }; return true }
+        guard e.type == .keyDown, let s = TermKeys.stroke(e.modifierFlags, e.charactersIgnoringModifiers ?? "", e.keyCode) else { return false }
         switch s {
         case .tab(let n): pick(n == 9 ? tabs.count - 1 : n - 1)
         case .act(let a): if !e.isARepeat || Self.repeats.contains(a) { run(a) }
         }
         return true
+    }
+    /// Cmd-Z is for what was just removed: not in the shell, and not while there is typing to be taken back in a field.
+    private var undoes: Bool {
+        guard root.notice.canUndo, !(firstResponder is TermView) else { return false }
+        return (firstResponder as? NSTextView)?.undoManager?.canUndo != true
     }
     /// Held down, these go on.
     private static let repeats: Set<TermAct> = [.nextTab, .previousTab, .left, .right, .up, .down, .moveLeft, .moveRight, .next, .previous, .larger, .smaller]
@@ -699,11 +821,11 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func can(_ a: TermAct) -> Bool {
         let screens = space?.body == .screens, several = (space?.panes.count ?? 0) > 1
         return switch a {
-        case .newTab, .settings, .keys, .full, .minimize, .shut: true
+        case .newTab, .commands, .settings, .keys, .full, .minimize, .shut: true
         case .close: !tabs.isEmpty
         case .reopen: !closed.isEmpty
         case .nextTab, .previousTab: tabs.count > 1
-        case .split, .splitChoose, .commands, .log, .next, .previous, .clear, .larger, .smaller, .usual: screens
+        case .split, .splitChoose, .save, .log, .next, .previous, .clear, .larger, .smaller, .usual: screens
         case .find: screens || space?.body == .files
         case .left, .right, .up, .down, .big, .together, .side: screens && several
         case .moveLeft, .moveRight: several || tabs.count > 1
@@ -712,7 +834,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         }
     }
     func run(_ a: TermAct) {
-        guard attachedSheet == nil else { return }
+        if a == .together, !can(a) {
+            return space?.body == .screens ? note(L("That needs two screens or more. Add one:", "Cần từ hai màn trở lên. Thêm một màn:"), .splitChoose) : note(L("That needs a tab with two screens or more", "Cần một tab có từ hai màn trở lên"))
+        }
         guard can(a) else { return NSSound.beep() }
         switch a {
         case .newTab: newPage()
@@ -731,6 +855,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         case .big: if let s = current { toggleBig(s) }
         case .together: toggleTogether()
         case .commands: toggleAside(typing: true)
+        case .save: saveLine()
         case .log: showLog()
         case .files: if let k = current?.kind { openFiles(k) }
         case .find: if space?.body == .files { files.column(files.left.table === firstResponder ? .mac : .server).flipFilter() } else { showFind() }
@@ -743,7 +868,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         case .again: (space?.page as? FileDesk)?.again(.mac); (space?.page as? FileDesk)?.again(.server)
         case .full: toggleFullScreen(nil)
         case .side: toggleSide()
-        case .settings: showKeep()
+        case .settings: toggleSettings()
         case .keys: showKeys()
         case .minimize: miniaturize(nil)
         case .shut: performClose(nil)   // the window, not Dev Buddy: it stays in the menu bar
@@ -753,8 +878,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     override func validateMenuItem(_ i: NSMenuItem) -> Bool {
         guard i.action == #selector(pickFromBar(_:)) else { return super.validateMenuItem(i) }
         guard let a = (i.representedObject as? String).flatMap(TermAct.init) else { return false }
-        i.state = (a == .commands && root.shown) || (a == .together && space?.together == true) || (a == .side && !root.sideHidden && can(.side)) ? .on : .off
-        return attachedSheet == nil && can(a)
+        i.state = (a == .commands && root.shown) || (a == .settings && root.shown && aside.page == .settings) || (a == .together && space?.together == true) || (a == .side && !root.sideHidden && can(.side)) ? .on : .off
+        return can(a)
     }
     private func zoom(_ by: CGFloat) { fontSize += by; stage.panes.forEach { $0.term.fontSize = fontSize } }
 
@@ -818,10 +943,6 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     // MARK: Forms
 
-    func present(_ sheet: TermSheet) {
-        beginSheet(sheet) { [weak self] _ in self?.focusScreen() }
-        sheet.focusFirst()
-    }
     /// Why nothing should be typed into these screens just now.
     private static func wall(_ list: [TermSession]) -> String? {
         let up = list.filter { $0.ended == nil }
@@ -829,30 +950,32 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let busy = up.compactMap(\.busyWith)
         guard let first = busy.first else { return nil }
         return up.count == 1 ? L("This screen is running \(first). Leave it first.", "Màn này đang chạy \(first). Thoát ra trước đã.")
-            : L("\(busy.count) of the screens are busy (\(first)). Leave that first, or turn “Type in all” off.", "\(busy.count) màn đang bận (\(first)). Thoát ra trước, hoặc tắt “Gõ mọi màn”.")
+            : L("\(busy.count) of the screens are busy (\(first)). Leave that first, or press \(TermKeys.label(.together)) to type in one only.", "\(busy.count) màn đang bận (\(first)). Thoát ra trước, hoặc nhấn \(TermKeys.label(.together)) để chỉ gõ vào một màn.")
     }
     private func type(_ words: String, into list: [TermSession]) {
         for s in list { s.anchor = nil; s.send(words) }
         term?.scrollToEnd()
     }
     private func showLog() {
-        guard attachedSheet == nil, let s = current else { return }
-        let list = space?.typists ?? [s]
-        let sheet = TermLogSheet(look, place: list.count == 1 ? Self.name(s) : L("\(list.count) screens", "\(list.count) màn"))
-        sheet.blocked = { Self.wall(list) }
-        sheet.onRun = { [weak self] command in self?.type(command + "\r", into: list) }
-        present(sheet)
-    }
-    private func showKeep() {
-        guard attachedSheet == nil else { return }
-        present(TermKeepSheet(look, .saved(), app: Self.appLook(), onKeys: { [weak self] in DispatchQueue.main.async { self?.showKeys() } }) { [weak self] k, theme in
-            guard let self else { return }
-            k.save()
-            self.sessions.forEach { $0.keep(k) }
-            if theme != TermTheme.saved { TermTheme.saved = theme; self.build() }
-            self.stage.panes.forEach { $0.term.wake() }
-            self.measure()
+        guard current != nil else { return }
+        fill({ [weak self] look in
+            // Into what is in front when it is pressed, which is what the person sees beside it.
+            let list: () -> [TermSession] = { self?.current == nil ? [] : self?.space?.typists ?? [] }
+            return TermLogForm(look, count: { list().count }, wall: { list().isEmpty ? L("Open a screen first.", "Hãy mở một màn trước.") : Self.wall(list()) }) { [weak self] in self?.type($0 + "\r", into: list()) }
         })
+    }
+    /// Keeps what stands at the prompt, or what is selected, or what was run here last: its form is open and the cursor at the name. From
+    /// a form it saves the form.
+    private func saveLine() {
+        if aside.isForm, let f = aside.form, f.hasKeyboard { return f.go() }
+        guard let s = current else { return }
+        let last = recall.all.first { $0.place == s.kind.id }?.text
+        edit(command: TermCommand(text: picked ?? s.waiting ?? last ?? ""), new: true)
+    }
+    /// What is selected in the terminal, when it can be a command.
+    private var picked: String? {
+        guard let s = current, let t = s.selection.map(s.text)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty, TermCommand.isLine(t), t.count <= 500 else { return nil }
+        return t
     }
 
     // MARK: Saved servers and commands
@@ -868,111 +991,275 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         refresh()
         return nil
     }
-    private func edit(server old: TermServer?, new: Bool = false) {
-        guard attachedSheet == nil else { return }
-        present(TermServerSheet(look, old, new: new || old == nil, others: store.servers) { [weak self] s in
-            guard let self else { return nil }
-            if let wrong = self.saving({ try self.store.put(s) }) { return wrong }
-            let kind = TermSession.Kind.saved(s)
-            if let l = Self.launch(kind) { for t in self.sessions where t.kind.id == kind.id { t.become(kind, l) } }
-            self.refresh()
-            return nil
-        })
-    }
-    private func edit(command old: TermCommand?, new: Bool = false) {
-        guard attachedSheet == nil else { return }
-        // What is selected in the terminal is most likely the one to keep.
-        let picked = old == nil ? current.flatMap { s in s.selection.map(s.text) }?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" : ""
-        let first = old ?? TermCommand(text: TermCommand.isLine(picked) && picked.count <= 500 ? picked : "")
-        present(TermCommandSheet(look, first, new: new || old == nil, groups: Set(store.commands.map(\.group)).subtracting([""]).sorted()) { [weak self] c in self.flatMap { me in me.saving { try me.store.put(c) } } })
-    }
-    private func remove(server s: TermServer) {
-        removing(s.name, L("The server itself and the key file are not touched.", "Server và file key vẫn còn nguyên.")) { try self.store.remove(server: s.id) }
-    }
-    private func remove(command c: TermCommand) { removing(c.title, c.text) { try self.store.remove(command: c.id) } }
-    private func remove(group g: TermGroup) { removing(g.name, L("Only the group goes; its servers stay.", "Chỉ xoá nhóm, các server trong nhóm vẫn còn.")) { try self.store.remove(group: g.id) } }
-    private func removing(_ name: String, _ more: String, _ body: @escaping () throws -> Void) {
-        guard attachedSheet == nil else { return }
-        let a = NSAlert()
-        let short = name.count > 60 ? name.prefix(60) + "…" : name
-        a.messageText = L("Remove \(short) from the list?", "Xoá \(short) khỏi danh sách?")
-        a.informativeText = String(more.prefix(300))
-        a.addButton(withTitle: L("Remove", "Xoá")).hasDestructiveAction = true
-        a.addButton(withTitle: L("Keep", "Giữ lại")).keyEquivalent = "\u{1b}"
-        a.beginSheetModal(for: self) { [weak self] r in
+    /// Opens a form on the panel, and the panel for it if it is shut. One at a time: the one that is open goes first, and only after
+    /// a question when something was typed in it.
+    private func fill(_ make: @escaping (FormLook) -> TermForm, then: @escaping () -> Void = {}) {
+        if keepsDraft({ [weak self] in self?.fill(make, then: then) }) { return }
+        aside.dismiss()
+        let shown = root.shown
+        if home == nil { home = whereFrom() }
+        if !shown { lent = true; aside.takeForm(); aside.start() }
+        aside.open(make) { [weak self] saved in
             guard let self else { return }
-            if r == .alertFirstButtonReturn, let wrong = self.saving(body) { self.tell(wrong) }
-            self.focusScreen()
+            let back = self.home, lent = self.lent || self.root.held
+            self.home = nil; self.lent = false
+            if lent { self.root.leave() }
+            if saved { then() }
+            if let back { back() } else { self.focusScreen() }
+        }
+        if shown { aside.slideForm() } else { root.flip(visit: true) }
+        root.layoutSubtreeIfNeeded()
+        aside.form?.focusFirst()
+    }
+    /// What had the keyboard went with what was removed: it goes to what is next to it.
+    private func settle(page: Bool = false) {
+        guard firstResponder === self || firstResponder == nil else { return }
+        if root.shown, !page { aside.regain() } else { focusScreen() }
+    }
+    /// The panel was opened only for a form, and shuts after it.
+    private var lent = false
+    /// Back to where the keyboard was when the form was opened.
+    private var home: (() -> Void)?
+    private func whereFrom() -> () -> Void {
+        let r = firstResponder as? NSView, v = (r as? NSTextView).flatMap { $0.isFieldEditor ? $0.delegate as? NSView : nil } ?? r
+        if aside.isFinding { return { [weak self] in if let self { if self.root.shown { self.aside.focusFinding() } else { self.focusScreen() } } } }
+        // A button that was clicked is not where the person was; one that was pressed with a key is.
+        guard let v, !(v is TermView), !v.isDescendant(of: start) || !(v is NSTextField), NSApp.currentEvent?.type == .keyDown else { return { [weak self] in self?.focusScreen() } }
+        return { [weak self, weak v] in if let self { if let v, v.window === self, !v.isHiddenOrHasHiddenAncestor { self.makeFirstResponder(v) } else { self.focusScreen() } } }
+    }
+    /// The keyboard goes to the page again, unless the person is in the middle of a form.
+    private func focusAgain() {
+        if let g = aside?.guest { return g.focusFirst() }
+        if aside?.isForm == true, aside.form!.hasKeyboard { return }
+        focusScreen()
+    }
+
+    private func edit(server old: TermServer?, new: Bool = false) {
+        var kept: String?
+        fill({ [weak self] look in
+            TermServerForm(look, old, new: new || old == nil, others: self?.store.servers ?? []) { [weak self] s in
+                guard let self else { return nil }
+                if let wrong = self.saving({ try self.store.put(s) }) { return wrong }
+                let kind = TermSession.Kind.saved(s)
+                if let l = Self.launch(kind) { for t in self.sessions where t.kind.id == kind.id { t.become(kind, l) } }
+                self.refresh()
+                kept = kind.id
+                return nil
+            }
+        }) { [weak self] in if let kept { self?.start.reveal(place: kept) } }
+    }
+    private func edit(command old: TermCommand?, new: Bool = false, naming: Bool = false) {
+        // What is selected in the terminal is most likely the one to keep.
+        let first = old ?? TermCommand(text: picked ?? "")
+        fill({ [weak self] look in
+            let s = self?.store
+            return TermCommandForm(look, first, new: new || old == nil, groups: s?.folders ?? [], all: s?.commands ?? [], closed: (s?.servers.map(\.address) ?? []) + Self.hosts(), naming: naming) { [weak self] c in
+                self.flatMap { me in me.saving { try me.store.put(c) } }
+            }
+        }) { [weak self] in
+            guard let self else { return }
+            for d in [self.aside.deck, self.start.deck] where !d.isHiddenOrHasHiddenAncestor { d.reveal(command: first.id) }
         }
     }
-    /// Types the command at the prompt of the tab in front, and presses Return only when it was saved so.
-    func use(_ c: TermCommand) {
-        guard attachedSheet == nil else { return }
+    private func edit(group old: TermGroup, new: Bool = false, keep: ((TermGroup) -> String?)? = nil) {
+        var kept: String?
+        fill({ [weak self] look in
+            TermGroupForm(look, old, new: new, all: [.local] + (self?.places ?? []), others: self?.store.groups ?? []) { [weak self] g in
+                guard let self else { return nil }
+                if let keep { return keep(g) }
+                if let wrong = self.saving({ try self.store.put(g) }) { return wrong }
+                // A tab opened from it goes by its name, unless it was given another.
+                for t in self.tabs where t.saved == g.id && t.name == old.name { t.name = g.name }
+                self.refresh()
+                kept = g.id
+                return nil
+            }
+        }) { [weak self] in if let kept { self?.start.reveal(group: kept) } }
+    }
+    private func join(_ k: TermSession.Kind, _ g: TermGroup) {
+        var g = g
+        guard g.places.contains(k.id) || g.turn(k.id) else { return full() }
+        if let wrong = saving({ try store.put(g) }) { tell(wrong) } else { start.reveal(group: g.id) }
+    }
+    private static func brief(_ s: String) -> String { "“" + (s.count > 40 ? s.prefix(40) + "…" : s) + "”" }
+    /// Goes at once, with the way back at the foot. `also`: what is kept elsewhere about it, and how that comes back.
+    private func remove(_ words: String, page: Bool = false, also: (() -> Void)? = nil, back: @escaping () -> Void = {}, _ body: @escaping () throws -> TermGone?) {
+        var gone: TermGone?
+        if let wrong = saving({ gone = try body(); if gone != nil { also?() } }) { return tell(wrong) }
+        guard let gone else { return }
+        root.notice.removed(words) { [weak self] in
+            guard let self else { return }
+            if let wrong = self.saving({ try self.store.restore(gone); back() }) { self.tell(wrong) }
+        }
+        settle(page: page)
+    }
+    private func remove(server s: TermServer) {
+        let groups = store.groups.filter { $0.places.contains("saved:" + s.id) }.map(\.name), who = groups.map(Self.brief).joined(separator: ", ")
+        remove(L("Removed \(Self.brief(s.name))", "Đã xoá \(Self.brief(s.name))") + (groups.isEmpty ? "" : L(". The group \(who) is without it now", ". Nhóm \(who) giờ thiếu server này")), page: true) { try self.store.remove(server: s.id) }
+    }
+    /// Typed in the heading itself. A new group is made by naming it in the form of a command.
+    private func rename(folder old: String, in d: TermDeck) {
+        let f = named(old, says: L("Group name", "Tên nhóm")) { [weak self] n in
+            switch TermFolder.problem(n, among: self?.store.folders ?? [], old: old) {
+            case nil: nil
+            case .empty: L("The name is missing.", "Còn thiếu tên nhóm.")
+            case .long: L("The name is too long.", "Tên nhóm quá dài.")
+            case .control: L("The name has characters that cannot be used.", "Tên có ký tự không dùng được.")
+            case .taken: L("There is a group with this name already.", "Đã có nhóm tên này.")
+            }
+        } keep: { [weak self] name in
+            guard let self else { return nil }
+            var folds = TermFolds.saved()
+            folds.rename("commands/" + old, to: "commands/" + name)
+            let wrong = self.saving { try self.store.rename(folder: old, to: name); folds.save() }
+            if wrong == nil { for d in [self.start.deck, self.aside.deck] { d.reveal(folder: name) } }
+            return wrong
+        }
+        _ = d.name(folder: old, f)
+    }
+    private func remove(folder name: String) {
+        let key = "commands/" + name, shut = !TermFolds.saved().isOpen(key), n = store.commands.count { $0.group == name }
+        func folds(_ change: (inout TermFolds) -> Void) { var f = TermFolds.saved(); change(&f); f.save() }
+        remove(L("Removed the group \(Self.brief(name))", "Đã xoá nhóm \(Self.brief(name))") + (n == 0 ? "" : L(", its commands stay", ", các lệnh vẫn còn")),
+               also: { folds { $0.forget(key) } }, back: { if shut { folds { if $0.isOpen(key) { $0.turn(key) } } } }) { try self.store.remove(folder: name) }
+    }
+    private func remove(command c: TermCommand) { remove(L("Removed \(Self.brief(c.title))", "Đã xoá \(Self.brief(c.title))")) { try self.store.remove(command: c.id) } }
+    private func remove(group g: TermGroup) { remove(L("Removed the group \(Self.brief(g.name)), its servers stay", "Đã xoá nhóm \(Self.brief(g.name)), các server vẫn còn"), page: true) { try self.store.remove(group: g.id) } }
+    /// Typed at the prompt; `runs`: and run there, only ever by its Run button.
+    func use(_ c: TermCommand, runs: Bool = false) {
         guard let list = space?.typists, current != nil else { return tell(L("Open a screen first.", "Hãy mở một màn trước.")) }
         if let wall = Self.wall(list) { return tell(wall) }
-        type(c.text + (c.runs ? "\r" : ""), into: list)
+        guard let words = runs ? c.run : c.typed else { return }
+        type(words, into: list)
         root.over = false
         focusScreen()
     }
-    private func showKeys() { if attachedSheet == nil { present(TermKeysSheet(look)) } }
-    func tell(_ words: String) {
-        let a = NSAlert()
-        a.messageText = words
-        a.beginSheetModal(for: self) { [weak self] _ in self?.focusScreen() }
-    }
+    private func showKeys() { if aside.guest is TermKeysPage { aside.dismiss() } else { call { TermKeysPage($0) } } }
 }
 
 /// Where the parts go: tabs along the top, the list on the left, the page, and the panel at its right. Plain frames, so a drag of the
 /// window's edge does no more work than it has to.
 final class TermRoot: NSView {
-    private let side: NSView, aside: TermPanel, strip: TermStrip, stage: NSView, pages: [NSView], find: NSView, status: NSView
+    private let side: NSView, aside: TermPanel, strip: TermStrip, stage: TermStage, pages: [NSView], find: NSView, status: NSView
+    private let edge: TermEdge
     static let sideWidth: CGFloat = 188, top: CGFloat = 40, rim: CGFloat = 8, endHeight: CGFloat = 44
-    /// The terminal keeps at least this much beside the panel; with less the panel lies over it.
-    private static let least: CGFloat = 480
     var sideHidden = false { didSet { strip.sideHidden = sideHidden; needsLayout = true } }
-    /// Screens are in front: only then is there a panel.
-    var able = false { didSet { if able != oldValue { over = false; needsLayout = true } } }
+    /// Screens are in front.
+    var screens: Bool { get { stand.screens } set { 
+        guard newValue != stand.screens else { return }
+        // A form that is being filled in stays beside whatever is in front.
+        let stays = shown && aside.isTaken
+        if !stays { over = false }
+        stand.screens = newValue
+        if stays, docks, !stand.open { stand.visit = true; held = true }
+        needsLayout = true
+    } }
+    /// The panel is open only because a form was open on it when another kind of page came to the front.
+    private(set) var held = false
     /// The screen in front is on a server.
-    var onServer = false { didSet { if onServer != oldValue { needsLayout = true } } }
-    /// Open beside the terminal, as the person left it.
-    private var chosen = TermAside.isOpen
-    private var beside: Bool { chosen ?? onServer }
-    /// Open over the terminal, for the moment.
+    var onServer: Bool { get { stand.onServer } set { if newValue != stand.onServer { stand.onServer = newValue; needsLayout = true } } }
+    /// Open beside the page.
+    private var stand = TermAsideStand(chosen: TermAside.isOpen)
+    /// Open over the page, for the moment.
     var over = false {
         didSet {
             guard over != oldValue else { return }
             needsLayout = true
-            let away = TermPanel.width + 40
-            guard over else { if !docks { strip.aside = false; TermMotion.leave(aside, by: away) }; return }
+            let away = aside.frame.width + 40
+            guard over else { if !docks { up = false; strip.aside = false; TermMotion.leave(aside, by: away) }; return }
             layoutSubtreeIfNeeded()
-            TermMotion.glide(aside, from: aside.frame.offsetBy(dx: away, dy: 0), scales: false)
+            TermMotion.glide(aside, from: aside.frame.offsetBy(dx: aside.frame.width + 40, dy: 0), scales: false)
         }
     }
-    private var docks: Bool { bounds.width - (sideHidden ? Self.rim : Self.sideWidth) - Self.rim * 2 - TermPanel.width >= Self.least }
-    var shown: Bool { able && (docks ? beside : over) }
-    /// The button: opens or shuts it, in the way there is room for.
-    func flip() {
+    /// What was just done or went wrong, at the foot.
+    let notice: TermNotice
+    /// It was there when things were last laid out.
+    private var up = false
+    /// The width the person chose, for every window; while the edge is dragged, the one under the pointer.
+    private var chosen = TermAsideWidth.saved()
+    private var width: TermAsideWidth { TermAsideWidth(chosen: chosen, room: bounds.width - (sideHidden ? Self.rim : Self.sideWidth) - Self.rim * 2) }
+    private var docks: Bool { width.docks }
+    var shown: Bool { docks ? stand.open : over }
+    /// The button: opens or shuts it, in the way there is room for. `visit`: only for now, and not remembered.
+    func flip(visit: Bool = false) {
         guard docks else { over.toggle(); return }
-        TermAside.isOpen = !beside
-        if beside {
-            let was = aside.frame
-            slide { chosen = false }
-            aside.isHidden = false; aside.frame = was; strip.aside = false
-            TermMotion.leave(aside, by: TermPanel.width + 40)
-        } else {
-            slide { chosen = true }
-            TermMotion.glide(aside, from: aside.frame.offsetBy(dx: TermPanel.width + 40, dy: 0), scales: false)
-        }
+        var next = stand
+        let tell = next.flip(visit: visit)
+        if tell { TermAside.isOpen = next.chosen }
+        move(next)
     }
+    /// The visit is over. Where the panel is open anyway it stays, at its own page.
+    func leave() {
+        held = false
+        guard shown else { return }
+        guard docks else { over = false; return }
+        var next = stand; next.visit = false
+        if next.open { stand = next; aside.start() } else { move(next) }
+    }
+    private func move(_ next: TermAsideStand) {
+        let was = aside.frame
+        slide { stand = next }
+        let far = aside.frame.width + 40
+        if next.open { return TermMotion.glide(aside, from: aside.frame.offsetBy(dx: far, dy: 0), scales: false) }
+        aside.isHidden = false; aside.frame = was; strip.aside = false
+        TermMotion.leave(aside, by: far)
+    }
+
+    // MARK: How wide the panel is
+
+    private static let changed = Notification.Name("TermAsideWidth")
+    private var start: CGFloat = 0, pause: DispatchWorkItem?
+    /// The edge went `dx` to the left since it was taken hold of. The text stands still until the hand rests; only then are the
+    /// programs told of a new size.
+    private func drag(_ dx: CGFloat) {
+        let next = width.dragged(from: start, by: dx)
+        pause?.cancel()
+        let rest = DispatchWorkItem { [weak self] in self?.hold(false) }
+        pause = rest
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: rest)
+        guard next != aside.frame.width else { return }
+        hold(true)
+        chosen = next
+        needsLayout = true; layoutSubtreeIfNeeded()
+    }
+    private func hold(_ on: Bool) { for p in stage.panes { p.term.holds = on } }
+    /// Chosen: remembered, and the other windows follow.
+    private func settle(_ w: CGFloat) {
+        pause?.cancel(); pause = nil
+        TermAsideWidth.save(w)
+        NotificationCenter.default.post(name: Self.changed, object: nil)
+        layoutSubtreeIfNeeded()
+        hold(false)
+    }
+    private func watchWidth() {
+        edge.onTake = { [weak self] in if let self { self.start = self.aside.frame.width } }
+        edge.onMove = { [weak self] in self?.drag($0) }
+        edge.onDrop = { [weak self] in if let self { self.settle(self.chosen) } }
+        edge.onStep = { [weak self] n in
+            guard let self else { return }
+            // From what is seen: in a narrow window that is less than what was chosen, and pressing for more must not lose the rest.
+            let now = self.aside.frame.width, next = self.width.dragged(from: now, by: CGFloat(n) * TermAsideWidth.step)
+            if next != now { self.settle(next) }
+        }
+        edge.onUsual = { [weak self] in self?.settle(TermAsideWidth.usual) }
+        NotificationCenter.default.addObserver(self, selector: #selector(widthChanged), name: Self.changed, object: nil)
+    }
+    @objc private func widthChanged() { chosen = TermAsideWidth.saved(); needsLayout = true }
+
     /// On the page, and not on the panel over it.
     func isPage(_ p: NSPoint) -> Bool { stage.frame.contains(p) && !aside.frame.contains(p) }
 
-    /// `pages`: what can be there in place of the screens.
-    init(side: TermSide, aside: TermPanel, strip: TermStrip, stage: TermStage, pages: [NSView], find: TermFindBar, status: TermStatus) {
+    /// `pages`: what can be there in place of the screens. `old`: the one it takes the place of, open or shut as that was.
+    init(side: TermSide, aside: TermPanel, strip: TermStrip, stage: TermStage, pages: [NSView], find: TermFindBar, status: TermStatus, as old: TermRoot? = nil) {
         self.side = side; self.aside = aside; self.strip = strip; self.stage = stage; self.pages = pages; self.find = find; self.status = status
+        edge = TermEdge(aside.look); notice = TermNotice(aside.look)
         super.init(frame: NSRect(x: 0, y: 0, width: 1040, height: 640))
-        ([stage] + pages + [find, aside, side, strip, status]).forEach(addSubview)
-        find.isHidden = true; aside.isHidden = true
+        ([stage] + pages + [find, aside, edge, side, strip, status, notice] as [NSView]).forEach(addSubview)
+        find.isHidden = true; aside.isHidden = true; edge.isHidden = true
+        watchWidth()
+        guard let old else { return }
+        frame = old.frame; sideHidden = old.sideHidden
+        stand = old.stand; over = old.over; up = old.up; held = old.held
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
@@ -990,6 +1277,11 @@ final class TermRoot: NSView {
     override func layout() {
         super.layout()
         let w = bounds.width, h = bounds.height - TermStatus.height, shown = shown
+        if shown != up {
+            up = shown
+            // Shut with a question on it: that is no answer, so nothing is done.
+            if shown { aside.start() } else if aside.guest != nil { DispatchQueue.main.async { [weak self] in if let self, !self.shown { self.aside.dismiss() } } }
+        }
         status.frame = NSRect(x: 0, y: h, width: w, height: TermStatus.height)
         side.isHidden = sideHidden
         side.frame = NSRect(x: 0, y: Self.top, width: Self.sideWidth, height: max(0, h - Self.top))
@@ -997,14 +1289,24 @@ final class TermRoot: NSView {
         // The page never touches the window's own edge.
         let x = sideHidden ? Self.rim : Self.sideWidth, all = NSRect(x: x, y: Self.top, width: max(0, w - Self.rim - x), height: max(0, h - Self.top))
         var t = all
-        if shown, docks { t.size.width -= TermPanel.width + Self.rim }
+        let wide = width
+        if shown, docks { t.size.width -= wide.width + Self.rim }
         if stage.frame != t { stage.frame = t }
-        for v in pages where v.frame != all { v.frame = all }
-        let d = min(TermPanel.width, max(0, all.width - 48)), p = NSRect(x: all.maxX - d, y: all.minY, width: d, height: all.height)
+        for v in pages where v.frame != t { v.frame = t }
+        let d = wide.width, p = NSRect(x: all.maxX - d, y: all.minY, width: d, height: all.height)
         if shown || aside.layer?.animation(forKey: "leave") == nil {
             if shown { aside.layer?.removeAnimation(forKey: "leave") }
             aside.isHidden = !shown; aside.floats = !docks; strip.aside = shown
             if aside.frame != p { aside.frame = p }
+        }
+        edge.isHidden = !shown; edge.width = d; edge.limit = wide.limit
+        // Over the gap and a little of the panel, where nothing is to be pressed.
+        let e = NSRect(x: p.minX - Self.rim, y: p.minY, width: TermEdge.width, height: p.height)
+        if edge.frame != e { edge.frame = e }
+        notice.slim = !shown || aside.isTaken
+        if notice.slim { notice.frame = status.frame } else {
+            let n = notice.height(in: p.width - 16)
+            notice.frame = NSRect(x: p.minX + 8, y: p.maxY - 8 - n, width: p.width - 16, height: n)
         }
         let f = min(360, t.width - 24)
         find.frame = NSRect(x: t.maxX - f - 10, y: Self.top + 10, width: f, height: 40)

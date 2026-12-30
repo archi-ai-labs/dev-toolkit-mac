@@ -9,6 +9,89 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.37.0] — 2026-12-30
+
+### Added
+
+- **The Archi beside the pointer is the real one.** It is now drawn from the same solid figure as the big Archi: it runs, stands guard,
+  strikes with a new bolt where you click, hauls a chain, sleeps on its throne and calls a golem of burning green rock to your sliders.
+- **Copy an IP address or a link and see what it is.** The card on `⌘C C` says whether an address is public, private, this Mac's own or one of the
+  other special kinds, and names the main domain of a link (`kb.example.co.uk` is `example.co.uk`). The rest follows a moment later: who runs the
+  address, the country it is registered in and its name; for a domain, when it was registered and expires, with whom, and its IP address. A
+  click on a value copies it, and a spinner turns while an answer or a translation is on its way. It warns about a link without encryption, a name that only looks like another, and a domain a few days old.
+  The first part is worked out on this Mac. For the rest it asks the DNS this Mac uses and the public registry (RDAP), free and without an account, and
+  sends only the address or the main domain, never the link. Nothing is asked about private addresses, local names or a copy with a
+  secret in it. Some endings, `.vn` among them, do not publish who registered. A switch in
+  Settings makes it wait for a press on Look up.
+- **⌥⌘ and a flick of the pointer.** Touch ⌥ and ⌘ together once and three names stand around the pointer: flick up for the terminal,
+  left for History, right for Dev Buddy, down for nothing. Arrow keys work too, and holding ⌥⌘ while you flick opens it at once. Off
+  until you switch it on in Settings › Shortcuts. It needs no permission and never knows which key you press; password fields are
+  left alone.
+- **Groups of servers that open together.** “New group” on the Station's Servers page: a name, and the servers to tick, This Mac too. The
+  groups stand over the servers, and one click opens all of a group in one tab. A right click edits or removes a group, or adds a server
+  to one; several servers picked with ⌘ can be saved as a group. When a server of a group was removed or renamed, the others still open
+  and you are told which one is missing. Typing in all screens stays off until you turn it on.
+- **Type in every screen at once, easier to find.** With two screens or more in a tab, “Type in all” stands among the tabs, and `⌘B` turns it
+  on and off (`⇧⌘I` still does). While it is on, the button says how many screens get what you type, and each of them has a coloured
+  head. The Run button of a command says it too: “Run in 3 screens”. It is never on by itself: opening a group, adding a screen or
+  starting one again leaves you typing in one screen. Pressed with a single screen, `⌘B` tells you that it needs two.
+- **Names suggested in the terminal.** Save a command, a server or a group of servers and its name is already there: leave it, type your own, or
+  click one of up to two others under it. The names follow the ones the group has (“Log api”, “Log worker”, so `docker logs -f web` is
+  “Log web”), in their language. A command no rule knows gets a plain name out of its own words (`ffmpeg -i a.mov a.mp4` is “ffmpeg a.mov”),
+  never with a password, an address or a key's file in it. A right click on a command without a name suggests one. All by rules on this
+  Mac, and nothing is sent.
+  In the panel's Settings you can let a quick model help when the rules are not sure: Claude Haiku, with the key the buddy has, or a small
+  model that Ollama or oMLX already has loaded on this Mac (none is ever loaded for it). It gets the command and a few commands named like
+  it, never one that looks as if it had a password or a server's address in it, and has six seconds to answer with exactly three names;
+  it is asked only once you leave the command's field, never while you type;
+  when it can not, the name from this Mac stays. The buddy's own model is no longer asked. Servers are always named on this Mac. Or switch
+  the suggestions off.
+- **The terminal's buttons say their shortcut.** Rest the pointer on one and its name comes up at once, with the key that does the same.
+- **Groups of commands in the terminal.** Type a new name in the Group field when you save a command and the group is made. A right click on a
+  group adds a command to it, renames it or removes it; its commands stay when it goes, and an empty group stays until you remove it. In the form, the groups drop
+  down as soon as you are in the field, typing searches them (“du an” finds “Dự án”), and a name that is not there can be made on the spot.
+- **The terminal's right panel can be made wider or narrower.** Drag its left edge; a double click puts the usual width back, and the
+  arrow keys work too. The width is remembered for every window. The terminal's text stands still while you drag.
+
+### Changed
+
+- **The card shows only when you press `⌘C` twice.** Hold ⌘ and press C twice, or press `⌘C` again within half a second. `⌘C` once copies as
+  always, into `⌘⇧V` too, and shows nothing: no translation, no hidden secret, no warning about a dangerous command. Holding C down is one press.
+  It needs no permission and never holds a key back. Since you ask for the card, it always comes, also where you often close it. It can still be
+  switched off, for one app or everywhere.
+- **Plainer Vietnamese across the app.** Clipped and word-by-word labels are written out in full (for example "Cỡ" is now "Kích thước", "Pill" is now "Nút giải mã").
+- **Adding and editing in the terminal happens on the panel.** A command, a server or a group of servers no longer opens a box over the
+  window: the panel at the right turns to the form, and Save or back brings you to where you were, with what you were searching for. The
+  terminal beside it stays usable, and what you type in the form never reaches it, also with “Type in all” on. Look at another page or
+  tab and your draft waits; you are asked once before it goes. The name of a field is inside it and moves onto its outline when you click.
+- **No more boxes over the terminal.** Removing a command, a server, a group or a line of the history happens at once, with a line at the
+  foot of the panel to undo it; `⌘Z` does the same while it stands there, and it comes back in its place and its group. The whole
+  history can be cleared and brought back the same way. The name of a tab (double-click it), of a group of commands, of a file, a new
+  folder and the folder to go to are typed right where they are. What went wrong is said in a line, not in a window with OK. The
+  shortcuts (`⌘/`) and “View log” are pages of the panel.
+- **What would be lost for good is still asked about, on the panel:** closing something with a program running or files being copied,
+  removing files, replacing files. The safe answer has the keyboard, so Return never removes anything. The panel opens for the question
+  and shuts again, and a form you were filling in waits under it.
+- **Fewer steps.** `⌘S` saves the command at the prompt, or the one you ran last, with the cursor already at its name; the star on a line of
+  the history does the same. A server's port, key file and note are folded into one line until you need them. The panel slides faster.
+- **Everything about the terminal is in its right panel: commands, history, the library and the settings.** The page you are on shows
+  its name beside its icon. Settings hold as soon as you pick them, with the terminal beside them to see; `⌘,` opens them, and pressed
+  again goes back to what was there. It asks first when a lower limit would drop log lines you have. The settings window and the gear in
+  the top bar are gone.
+- **The library shows only when you press its tab.** The panel always opens at the commands or the history. A search in the commands
+  finds your own, and says how many more the library has. The panel opens at the Station and beside files too, so the library can be
+  reached with no terminal open: an opened command there is saved instead of typed.
+- **Clicking a command in the terminal's panel never runs it.** It opens in its place with the whole command and two buttons: Run, and
+  Paste, which types it and leaves Return to you. Run runs that line alone, whatever was begun at the prompt. A command with a part
+  still to type has only Paste. The same goes for the history and the library. The choice “Run at once when clicked” is gone; commands
+  saved with it are kept.
+- **Edit and Remove are in a right click on a command**, and under “…” on the opened one, instead of buttons that came with the pointer.
+
+### Fixed
+
+- **⌘Q no longer makes Dev Buddy disappear.** It shuts the window or panel in front and the app stays in the menu bar. To quit, choose
+  “Quit Dev Buddy” in the menu of the menu bar icon or in Settings. Why the app ended is kept in `quit.log` in its data folder.
+
 ## [1.36.0] — 2026-12-29
 
 One card after a copy when you work on another Mac through Screen Sharing, and less work for the processor.

@@ -26,6 +26,10 @@ check(["claude-sonnet-5-5-20261101", "claude-sonnet-5-9", "claude-sonnet-7"].all
       && AIPrices.of(AIUse(model: "claude-opus-6"))?.output == 20, "a version that is not in the table borrows its tier's price")
 check(["gpt-9", "claude-new-9", "my-opus-5", ""].allSatisfy { AIPrices.of(AIUse(model: $0)) == nil }, "another company or an unknown tier has no price")
 
+do {
+    let m = AIMeter.of(Data(#"{"model":"small:4b","message":{"content":"x"},"done":true,"prompt_eval_count":300,"eval_count":20}"#.utf8))
+    check(m.done && m.uses == [AIUse(model: "small:4b", input: 300, output: 20)], "Ollama's own form")
+}
 let two = AIMeter.of(Data(#"{"model":"claude-opus-5-6","content":[],"usage":{"input_tokens":400,"output_tokens":200,"iterations":[{"type":"message","model":"claude-fable-5-2","input_tokens":500,"output_tokens":100},{"type":"fallback_message","model":"claude-opus-5-6","input_tokens":400,"output_tokens":200}]}}"#.utf8))
 let twoRow = AIRow.of(two.uses, source: "claude")
 check(two.uses.count == 2 && twoRow.tokens == 1200 && near(twoRow.estimate, (500 * 8 + 100 * 40 + 400 * 4 + 200 * 20) / 1e6) && twoRow.answers == 1, "a second try is billed at its own model's price")

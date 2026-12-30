@@ -59,7 +59,8 @@ final class TermSpace {
     private(set) var focus = 0
     /// One screen over all the others.
     var big = false
-    /// What is typed goes to every screen of the tab.
+    /// What is typed goes to every screen of the tab. Only the person turns it on, for the screens that are there: one that comes later or
+    /// is started again turns it off, so nothing is typed into a server nobody had in mind.
     var together = false { didSet { if panes.count < 2 { together = false } } }
     /// The name of the saved group it was opened from.
     var name = "", saved: String?
@@ -71,8 +72,14 @@ final class TermSpace {
     var showsSide: Bool { body == .start || (panes.count > 1 && side != false) }
     var current: TermSession? { panes.indices.contains(focus) ? panes[focus] : nil }
     var room: Int { body == .files ? 0 : TermTiling.most - panes.count }
-    /// Who gets what is typed: the screen in front first.
-    var typists: [TermSession] { guard let c = current else { return [] }; return together ? [c] + panes.filter { $0 !== c } : [c] }
+    /// Who gets what is typed: the screen in front first. With all of them typed in, those whose program has ended are left out.
+    var typists: [TermSession] {
+        guard let c = current else { return [] }
+        let up = together ? ([c] + panes.filter { $0 !== c }).filter { $0.ended == nil } : []
+        return up.isEmpty ? [c] : up
+    }
+    /// So many screens get what is typed; 0 while each has its own.
+    var reach: Int { together ? panes.count { $0.ended == nil } : 0 }
 
     func focus(on s: TermSession) { if let i = panes.firstIndex(where: { $0 === s }) { focus = i } }
     /// Puts them in at that place; the first of them gets the keyboard. False when there is no room.
@@ -81,7 +88,7 @@ final class TermSpace {
         guard !list.isEmpty, list.count <= room else { return false }
         let to = min(max(i ?? panes.count, 0), panes.count)
         panes.insert(contentsOf: list, at: to)
-        body = .screens; focus = to; big = false
+        body = .screens; focus = to; big = false; together = false
         return true
     }
     /// The screen itself goes on running.

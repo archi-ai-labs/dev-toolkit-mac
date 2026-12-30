@@ -14,10 +14,18 @@ import QuartzCore
     var sounds = false
     private let voice = CreatureVoice()
     private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
-    private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), snores: [CALayer] = [], stars: [CALayer] = [], link: CADisplayLink?, later: Timer?, monitors: [Any] = []
+    private var window: NSPanel?, animal = CALayer(), live = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), snores: [CALayer] = [], stars: [CALayer] = [], link: CADisplayLink?, later: Timer?, monitors: [Any] = []
     private var strike: BoltStrike?, muzzle = CGPoint.zero   // Archi's lightning, and the hand it leaves from, on the screen
     /// The golem at the slider that is dragged, on a layer of its own: Archi stays where it is.
     private var golem = Golem(), worker = CAMetalLayer()
+    /// Archi as pictures of the solid one (ArchiAlbum.swift): which of them shows, on a layer that costs nothing while it stays the same.
+    /// Where they are kept; none of it for the cat and the robot, and the live drawing until the pictures are there.
+    private var archi = ArchiActor(), album: ArchiAlbum?, picture = CALayer(), zap: ArchiZapLayer?, wind: Float = 0, burnt: CFTimeInterval = 0, worked: CFTimeInterval = 0
+    private var shown: ArchiActor.Picture?, working: ArchiActor.Picture?
+    var pictures: URL? = SupportFolder.url.appendingPathComponent("Pointer/Archi", isDirectory: true)
+    /// Whether the pictures show now, and how much memory they take.
+    var usesPictures: Bool { kind == .archi && album?.here(.always) == true }
+    var pictureSize: Int { album?.size ?? 0 }
     /// Where the button went down, until it is asked what is there; the slider that is there, and where its knob is.
     private var downAt: CGPoint?, startedAt = CGPoint.zero, handle: SliderWatch.Handle?, slides = false, upright = false, knob: CGPoint?, asks = false, drags = 0
     private var scrolled: Float = 0, louder = false
@@ -56,7 +64,7 @@ import QuartzCore
         if let screens { NotificationCenter.default.removeObserver(screens) }; screens = nil; on = nil
         close(); creature = nil; mark = nil; calls = []; turns = 0
     }
-    private func close() { strike?.close(); strike = nil; later?.invalidate(); later = nil; link?.invalidate(); link = nil; window?.orderOut(nil); window = nil }
+    private func close() { album = nil; zap = nil; shown = nil; working = nil; picture.contents = nil; strike?.close(); strike = nil; later?.invalidate(); later = nil; link?.invalidate(); link = nil; window?.orderOut(nil); window = nil }
 
     /// Shows for some seconds what happens while the Mac is busy.
     func pretendWaiting(_ seconds: Double) { pretend = CACurrentMediaTime() + seconds; felt() }
@@ -94,9 +102,19 @@ import QuartzCore
             l.presentsWithTransaction = true; l.contentsScale = scale; l.colorspace = CGColorSpace(name: CGColorSpace.sRGB); l.opacity = 0
             l.bounds = CGRect(x: 0, y: 0, width: Creature.side, height: Creature.side); l.drawableSize = CGSize(width: (Creature.side * scale).rounded(), height: (Creature.side * scale).rounded())
             l.anchorPoint = CGPoint(x: CGFloat(Creature.foot.x) / Creature.side, y: 1 - CGFloat(Creature.foot.y) / Creature.side)
-            view.layer?.addSublayer(l); return l
+            return l
         }
-        animal = figure(); worker = figure(); golem = Golem()
+        live = figure(); worker = figure(); golem = Golem(); archi = ArchiActor(); view.layer?.addSublayer(worker)
+        animal = CALayer(); animal.bounds = live.bounds; animal.anchorPoint = live.anchorPoint; animal.opacity = 0; view.layer?.insertSublayer(animal, below: worker)
+        live.position = CGPoint(x: CGFloat(Creature.foot.x), y: Creature.side - CGFloat(Creature.foot.y)); live.opacity = 1; animal.addSublayer(live)
+        picture = CALayer(); picture.position = live.position; picture.isHidden = true; picture.magnificationFilter = .nearest; animal.addSublayer(picture)
+        if kind == .archi, let pictures {
+            let z = ArchiZapLayer(size: screen.frame.size, scale: scale); view.layer?.addSublayer(z.layer); zap = z
+            ArchiAlbum.open(scale: max(1, min(3, Int(scale.rounded(.up)))), in: pictures, device: painter.device) { [weak self, weak w] a in
+                guard let self, let w, self.window === w else { return }
+                self.album = a; a.want([.always], CACurrentMediaTime())
+            }
+        }
         snore = CALayer(); snores = [CALayer(), CALayer(), CALayer()]; let z = CreatureArt.snore(scale: scale)
         for (l, p) in [(bubble, nil)] + snores.map({ ($0, z) }) {
             l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = scale; l.contents = p; l.opacity = 0; (p == nil ? animal : snore).addSublayer(l)
@@ -166,43 +184,39 @@ import QuartzCore
         last = now
         lookAtPointer(now)
         let at = place(on: screen)
-        let hand = stays != nil ? (pressed: false, scrolled: 0) : pretendHand?() ?? (pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled)
+        let fingers = stays != nil ? (pressed: false, scrolled: 0) : pretendHand?() ?? (pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled)
         // A drag that changes the volume is one at a slider, even where the app does not say so.
-        if louder, kind == .archi, hand.pressed, c.carries, !slides { slides = true; knob = nil }
-        if !hand.pressed, slides { letGo() }
+        if louder, kind == .archi, fingers.pressed, c.carries, !slides { slides = true; knob = nil }
+        if !fingers.pressed, slides { letGo() }
         let held = kind == .archi ? lookAtKnob().map { SIMD2(Float($0.x - screen.frame.minX), Float(screen.frame.maxY - $0.y)) } : nil
         if held != nil { louder = false }   // it has its hands full, and does not call out as well
-        c.step(Float(dt), .init(at: at, pressed: hand.pressed, knob: held, scrolled: hand.scrolled, louder: louder && stays == nil, waiting: stays == nil && waiting || now < pretend, text: text, link: overLink))
+        c.step(Float(dt), .init(at: at, pressed: fingers.pressed, knob: held, scrolled: fingers.scrolled, louder: louder && stays == nil, waiting: stays == nil && waiting || now < pretend, text: text, link: overLink))
         golem.step(Float(dt), knob: held, upright: upright, room: Float(screen.frame.width))
         scrolled = 0; louder = false
         creature = c
-        let shape = c.shape(), scale = screen.backingScaleFactor
+        let scale = screen.backingScaleFactor
         func whole(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
-        let spot = CGPoint(x: whole(CGFloat(c.body.x)), y: whole(screen.frame.height - CGFloat(c.body.y)))
-        // Not while something beside its body is to be seen, or in its sleep: the breath is small and slow, and shows every picture left out.
-        let plain = c.lie < 0.02 && c.call == 0 && c.dizzy == 0 && snore.opacity == 0 && bubble.opacity == 0 && stars.allSatisfy { $0.opacity == 0 }
-        let same = plain && spot == animal.position && drawn.map { !Creature.differs(shape, $0, strength: c.strength, scale: Float(scale)) } ?? false
-        if !same, painter.draw(shape, on: animal, place: {
-            animal.position = spot
-            let top = CGPoint(x: CGFloat(shape.top.x), y: Creature.side - CGFloat(shape.top.y))
-            // The z's stand beside its head. They do not rise, and do not go up and down with its breath either.
-            if c.lie >= 0.02, c.lie < 0.99 { snore.position = CGPoint(x: top.x + 11, y: top.y - 3) }
-            let z = c.lie < 0.02 ? 0 : c.lie
-            if snore.opacity != z { snore.opacity = z }
-            for (i, l) in stars.enumerated() where c.dizzy > 0 || l.opacity > 0 {   // round the head, smaller behind it; none for Archi, which is angry, not dizzy
-                let a = now * 4.4 + Double(i) * 2.094, near = 0.85 + 0.2 * sin(a)
-                l.position = CGPoint(x: top.x + cos(a) * 19, y: top.y - 5 - sin(a) * 5); l.setAffineTransform(.init(scaleX: near, y: near)); l.opacity = kind == .archi ? 0 : c.dizzy * (sin(a) < -0.3 ? 0.55 : 1)
-            }
-            guard c.call > 0 || bubble.opacity > 0 else { return }
-            bubble.position = CGPoint(x: top.x - 6, y: top.y + 17)
-            bubble.contents = calls[c.call > 0.75 ? 1 : 0]; bubble.opacity = min(1, c.call * 3); bubble.setAffineTransform(.init(scaleX: CGFloat(0.5 + 0.5 * c.call), y: CGFloat(0.5 + 0.5 * c.call)))
-        }) { drawn = shape; turns += 1 }
-        if golem.here {
-            painter.draw(golem.shape(), on: worker) { worker.position = CGPoint(x: whole(CGFloat(golem.ground.x)), y: whole(screen.frame.height - CGFloat(golem.ground.y))); worker.opacity = 1 }
-        } else if worker.opacity != 0 { CATransaction.begin(); CATransaction.setDisableActions(true); worker.opacity = 0; CATransaction.commit() }
+        func onScreen(_ p: SIMD2<Float>) -> CGPoint { CGPoint(x: whole(CGFloat(p.x)), y: whole(screen.frame.height - CGFloat(p.y))) }
+        let spot = onScreen(c.body), hand: SIMD2<Float>
+        if usesPictures, let album {
+            archi.step(Float(dt), c, here: album.here)
+            var wants = archi.wants(c); if golem.here || held != nil { wants.insert(.golem) }
+            album.want(wants, now)
+            showPicture(c, album, at: spot, now); work(album, now, dt, onScreen)
+            hand = archi.muzzle
+            if archi.bolt { let from = c.body + hand; draws { zap?.show(archi.hit, from: CGPoint(x: CGFloat(from.x), y: CGFloat(from.y)), to: CGPoint(x: CGFloat(at.x), y: CGFloat(at.y)), seed: archi.shots) } } else { draws { zap?.hide() } }
+        } else {
+            let shape = c.shape(); hand = shape.muzzle - Creature.foot
+            // Not while something beside its body is to be seen, or in its sleep: the breath is small and slow, and shows every picture left out.
+            let plain = c.lie < 0.02 && c.call == 0 && c.dizzy == 0 && snore.opacity == 0 && bubble.opacity == 0 && stars.allSatisfy { $0.opacity == 0 }
+            let same = plain && spot == animal.position && drawn.map { !Creature.differs(shape, $0, strength: c.strength, scale: Float(scale)) } ?? false
+            if !same, painter.draw(shape, on: live, place: { animal.position = spot; beside(c, CGPoint(x: CGFloat(shape.top.x), y: Creature.side - CGFloat(shape.top.y)), now) }) { drawn = shape; turns += 1 }
+            if golem.here { painter.draw(golem.shape(), on: worker) { worker.position = onScreen(golem.ground); worker.opacity = 1 } }
+        }
+        if !golem.here, worker.opacity != 0 { draws { worker.opacity = 0 }; working = nil }
         if animal.opacity != c.strength { animal.opacity = c.strength }                                   // fades by itself
         if c.clicks != clicks { leaveMark(CGPoint(x: CGFloat(at.x), y: screen.frame.height - CGFloat(at.y))) }
-        muzzle = CGPoint(x: screen.frame.minX + CGFloat(c.body.x + shape.muzzle.x - Creature.foot.x), y: screen.frame.maxY - CGFloat(c.body.y + shape.muzzle.y - Creature.foot.y))
+        muzzle = CGPoint(x: screen.frame.minX + CGFloat(c.body.x + hand.x), y: screen.frame.maxY - CGFloat(c.body.y + hand.y))
         if strike?.done == true { strike = nil }
         if c.strikes != struck {
             strike?.close()
@@ -213,7 +227,9 @@ import QuartzCore
         // In trouble: 30 pictures while it does something, and else it holds quite still: a few pictures a second only look like a Mac that
         // stutters. It looks again when it is time to sit down, to sleep or to go. 30 is a whole part of both 60 and 120; at 40 a
         // screen with 60 a second stays at 60.
-        let still = Ease.now > .full && c.holds && !golem.here, pace = still ? 0 : Ease.now == .full ? max(c.pace, golem.here ? 120 : 0) : min(golem.here ? 30 : c.pace, 30)
+        let own = usesPictures ? archi.pace(c) : c.pace, works: Float = golem.here ? (usesPictures && golem.settled ? 30 : 120) : 0
+        let still = Ease.now > .full && c.holds && !golem.here && (!usesPictures || archi.settled), pace = still ? 0 : Ease.now == .full ? max(own, works) : min(golem.here ? 30 : own, 30)
+        if pace == 0, !still { album?.rest() }
         link.isPaused = pace == 0
         later?.invalidate(); later = nil
         if still, let wait = c.changesIn {
@@ -221,6 +237,57 @@ import QuartzCore
             RunLoop.main.add(t, forMode: .common); later = t
         }
         if pace > 0 { link.preferredFrameRateRange = pace > 60 ? CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) : CAFrameRateRange(minimum: pace * 0.8, maximum: pace * 1.2, preferred: pace) }
+    }
+
+    private func draws(_ work: () -> Void) { CATransaction.begin(); CATransaction.setDisableActions(true); work(); CATransaction.commit() }
+
+    /// What floats beside its head: the z's of its sleep, the stars, its call. `top`: the top of the head on its square, y up.
+    private func beside(_ c: Creature, _ top: CGPoint, _ now: CFTimeInterval) {
+        // The z's stand beside its head. They do not rise, and do not go up and down with its breath either.
+        if c.lie >= 0.02, c.lie < 0.99 || usesPictures { snore.position = CGPoint(x: top.x + (usesPictures ? 18 : 11), y: top.y - 3) }
+        let z = c.lie < 0.02 ? 0 : c.lie
+        if snore.opacity != z { snore.opacity = z }
+        for (i, l) in stars.enumerated() where c.dizzy > 0 || l.opacity > 0 {   // round the head, smaller behind it; none for Archi, which is angry, not dizzy
+            let a = now * 4.4 + Double(i) * 2.094, near = 0.85 + 0.2 * sin(a)
+            l.position = CGPoint(x: top.x + cos(a) * 19, y: top.y - 5 - sin(a) * 5); l.setAffineTransform(.init(scaleX: near, y: near)); l.opacity = kind == .archi ? 0 : c.dizzy * (sin(a) < -0.3 ? 0.55 : 1)
+        }
+        guard c.call > 0 || bubble.opacity > 0 else { return }
+        bubble.position = CGPoint(x: top.x - 6, y: top.y + 17)
+        bubble.contents = calls[c.call > 0.75 ? 1 : 0]; bubble.opacity = min(1, c.call * 3); bubble.setAffineTransform(.init(scaleX: CGFloat(0.5 + 0.5 * c.call), y: CGFloat(0.5 + 0.5 * c.call)))
+    }
+
+    /// Archi from the album. What does not burn is only a part of a sheet that the window server already has.
+    private func showPicture(_ c: Creature, _ album: ArchiAlbum, at spot: CGPoint, _ now: CFTimeInterval) {
+        let p = archi.now; guard let page = album[p.act] else { return }
+        let sheet = page.sheet, top = CGPoint(x: CGFloat(Creature.foot.x), y: Creature.side - CGFloat(Creature.foot.y) + CGFloat(archi.top))
+        if sheet.vents.indices.contains(p.index), !sheet.vents[p.index].isEmpty {
+            // Thirty pictures a second are enough for a fire.
+            guard p != shown || now - burnt > 0.03 else { if spot != animal.position { draws { animal.position = spot } }; return }
+            if painter.draw(.init(page: page, picture: p, time: Float(now.truncatingRemainder(dividingBy: 900))), on: live, place: { animal.position = spot; picture.isHidden = true; live.isHidden = false; beside(c, top, now) }) { burnt = now; shown = p; turns += 1 }
+            return
+        }
+        draws {
+            if animal.position != spot { animal.position = spot }
+            beside(c, top, now)
+            guard p != shown || picture.isHidden else { return }
+            if picture.isHidden || shown?.act != p.act {
+                picture.contents = page.surface; picture.bounds = CGRect(x: 0, y: 0, width: sheet.width, height: sheet.height)
+                picture.anchorPoint = CGPoint(x: sheet.footX / sheet.width, y: 1 - sheet.footY / sheet.height)
+            }
+            if picture.isHidden || shown?.left != p.left { picture.setAffineTransform(p.left ? CGAffineTransform(scaleX: -1, y: 1) : .identity) }
+            let part = sheet.part(p.index); picture.contentsRect = CGRect(x: part.minX, y: 1 - part.maxY, width: part.width, height: part.height)
+            picture.isHidden = false; live.isHidden = true; shown = p; turns += 1
+        }
+    }
+
+    /// The golem from the album, in the fire that holds it together.
+    private func work(_ album: ArchiAlbum, _ now: CFTimeInterval, _ dt: Double, _ onScreen: (SIMD2<Float>) -> CGPoint) {
+        guard golem.here else { wind = 0; return }
+        let (p, off) = golem.picture(Float(now.truncatingRemainder(dividingBy: 900))), spot = onScreen(golem.ground + off)
+        wind += (0.24 * golem.toil - wind) * Float(min(1, dt * 8))
+        guard let page = album[p.act] else { return }
+        if working != nil, worker.opacity == 1, now - worked < 0.03 { if spot != worker.position { draws { worker.position = spot } }; return }
+        if painter.draw(.init(page: page, picture: p, time: Float(now.truncatingRemainder(dividingBy: 900)), wind: wind), on: worker, place: { worker.position = spot; worker.opacity = 1 }) { worked = now; working = p }
     }
 
     /// Spreads and fades by itself, then is taken away.

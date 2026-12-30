@@ -368,11 +368,13 @@ final class TermView: NSView, NSTextInputClient {
     override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); fit(); redrawAll() }
 
     private var sizing: DispatchWorkItem?
+    /// While an edge beside it is dragged the text stands as it is; the rows and columns follow when this is let go.
+    var holds = false { didSet { if !holds, oldValue { fit(); redrawAll() } } }
     /// Rows and columns that fit. The program is told a moment after the last change, not at every step of a drag.
     private func fit() {
         let c = min(max(Int((bounds.width - Self.pad * 2) / cell.width), 2), TermCore.colsRange.upperBound)
         let r = min(max(Int((bounds.height - Self.pad * 1.5) / cell.height), 1), TermCore.rowsRange.upperBound)
-        guard bounds.width > 40, bounds.height > 20 else { return }
+        guard !holds, bounds.width > 40, bounds.height > 20 else { return }
         if c != cols || r != rows {
             shown.deallocate(); scratch.deallocate()
             cols = c; rows = r
@@ -574,7 +576,9 @@ final class TermView: NSView, NSTextInputClient {
         letGo()
     }
     @objc func paste(_ sender: Any?) {
-        guard let text = NSPasteboard.general.string(forType: .string) else { return }
+        if let text = NSPasteboard.general.string(forType: .string) { paste(words: text) }
+    }
+    func paste(words text: String) {
         unmark()
         scrollToEnd()
         session?.paste(text)
@@ -590,7 +594,7 @@ final class TermView: NSView, NSTextInputClient {
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { session?.pty == nil ? [] : .copy }
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         guard let files = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !files.isEmpty else { return false }
-        session?.paste(files.map { LogCommand.quote($0.path) }.joined(separator: " ") + " ")
+        paste(words: files.map { LogCommand.quote($0.path) }.joined(separator: " ") + " ")
         return true
     }
 

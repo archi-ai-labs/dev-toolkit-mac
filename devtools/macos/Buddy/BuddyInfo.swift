@@ -113,7 +113,7 @@ enum InfoDraw: String, CaseIterable {
     }
     var about: String {
         switch self {
-        case .blocks: L("CPU as a line, the rest in blocks", "CPU là đường nhịp, còn lại là các nấc")
+        case .blocks: L("CPU as a line, the rest in blocks", "CPU vẽ thành đường, còn lại thành các nấc")
         case .plain: L("continuous bars", "thanh liền")
         case .columns: L("side by side, filled from the bottom", "đứng cạnh nhau, đầy từ dưới lên")
         }

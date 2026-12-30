@@ -431,7 +431,7 @@ struct PermissionCardView: View {
         case .on: L("Allowed", "Đã cho phép")
         case .ask: L("Not allowed yet", "Chưa cho phép")
         case .settings: L("Off in System Settings", "Đang tắt trong Cài đặt hệ thống")
-        case .stale: L("Was for an earlier version", "Đang tính cho bản cũ")
+        case .stale: L("Was for an earlier version", "Đang áp dụng cho bản cũ")
         }
     }
 

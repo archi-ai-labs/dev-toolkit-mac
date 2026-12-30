@@ -1,12 +1,12 @@
 import AppKit
 
-// How commands are shown: subjects as tiles, and in each its commands as cards. In the Station it is a page; beside a terminal it is on the panel (TermPanel).
+// How commands are shown: the person's own in their folders, at the Station and on the panel; the library by subject, on the panel only (TermPanel).
 
-/// A subject of the library.
+/// A subject of the library: a line of a list, all of it the button.
 final class TermTile: NSButton {
     private let look: FormLook, icon: String, count: Int, run: () -> Void
     private var hovering = false { didSet { needsDisplay = true } }
-    static let height: CGFloat = 92
+    static let height: CGFloat = 44
 
     init(_ name: String, icon: String, count: Int, _ look: FormLook, run: @escaping () -> Void) {
         self.look = look; self.icon = icon; self.count = count; self.run = run
@@ -29,91 +29,248 @@ final class TermTile: NSButton {
     override func mouseExited(with event: NSEvent) { hovering = false }
 
     override func draw(_ dirtyRect: NSRect) {
-        look.card(bounds, lit: hovering || isHighlighted, focused: window?.firstResponder === self)
-        let plate = NSRect(x: 12, y: 12, width: 32, height: 32), r = min(look.small, 8)
+        let r = min(look.small, 8), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r)
+        if hovering || isHighlighted { look.shade(isHighlighted ? 0.13 : 0.08).setFill(); box.fill() }
+        if window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
+        let plate = NSRect(x: 8, y: 7, width: 30, height: 30)
         FormLook.mix(look.accent, into: look.ground, 0.2).setFill()
         NSBezierPath(roundedRect: plate, xRadius: r, yRadius: r).fill()
         look.put(icon, 15, look.dark ? FormLook.mix(look.ink, into: look.accent, 0.25) : look.accent, in: plate)
         let n = look.words("\(count)", 12, .regular, look.quiet)
-        n.draw(at: NSPoint(x: bounds.width - 14 - n.size().width, y: 20))
-        look.words(title, 13.5, .semibold, look.ink).draw(in: NSRect(x: 12, y: 56, width: bounds.width - 24, height: 20))
+        look.put("chevron.right", 10, look.quiet, in: NSRect(x: bounds.width - 24, y: 0, width: 16, height: bounds.height))
+        let x = bounds.width - 30 - n.size().width, t = look.words(title, 13.5, .medium, look.ink), h = t.size().height
+        n.draw(at: NSPoint(x: x, y: ((bounds.height - n.size().height) / 2).rounded()))
+        t.draw(in: NSRect(x: 48, y: ((bounds.height - h) / 2).rounded(), width: max(0, x - 56), height: h))
     }
 }
 
-/// One command: what it is for, and under it the command as it is typed, with a mark where a name is still to come.
-final class TermCard: NSButton {
-    private let look: FormLook, code: String, asks: String, mark: String?, under: String?, run: () -> Void
-    private let offers: [(icon: String, name: String, run: () -> Void)]
-    /// Made when they are first wanted: a long list has many lines, and only one is pointed at.
-    private var tools: [FormButton] = []
-    private var hovering = false { didSet { needsDisplay = true; showTools() } }
-    /// Without a name the command is all there is to show.
-    private var isBare: Bool { title == code && under == nil }
-    static let height: CGFloat = 42, bareHeight: CGFloat = 30
+/// A button on an opened card, or a line of its menu.
+struct TermDeed {
+    var name: String, icon: String, says = "", apart = false
+    var run: () -> Void
+}
 
-    /// `mark`: a small sign after the name. `under`: the command comes first, and this below it.
-    init(_ name: String, code: String, asks: String, mark: String?, says: String, under: String? = nil, tools: [(icon: String, name: String, run: () -> Void)], _ look: FormLook, run: @escaping () -> Void) {
-        self.look = look; self.code = code; self.asks = asks; self.mark = mark; self.under = under; self.run = run; offers = tools
+/// What a card shows and offers. Two are the same when they look the same.
+struct TermCardFace {
+    var name: String, code: String
+    /// What is still to be typed after it, in a word.
+    var asks = ""
+    /// A small sign after the name.
+    var mark: String?
+    /// The command comes first, and this below it.
+    var under: String?
+    /// Said under the command once it is open.
+    var note: String?
+    /// One press on the line itself, while it is pointed at.
+    var quick: TermDeed?
+    /// On the opened card, the main one first; and what a right click has.
+    var acts: [TermDeed] = [], menu: [TermDeed] = []
+}
+
+/// One command: what it is for, and under it the command as it is typed, with a mark where a name is still to come. A click opens it in
+/// its place, with the whole command and its buttons; it never runs or types anything by itself. A right click has the rest.
+final class TermCard: NSButton {
+    let face: TermCardFace
+    private let look: FormLook
+    var onTurn: () -> Void = {}
+    private var buttons: [FormButton] = []
+    private var hovering = false { didSet { needsDisplay = true; showQuick() } }
+    private var quick: FormButton?
+    private func showQuick() {
+        guard let q = face.quick else { return }
+        let here = window?.firstResponder, on = !isOpen && (hovering || here === self || quick != nil && here === quick)
+        if on, quick == nil {
+            let b = FormButton("", .link, look, icon: q.icon, run: q.run)
+            b.hint(q.name, look); b.setAccessibilityLabel(q.name + ", " + face.name)
+            addSubview(b); quick = b; needsLayout = true
+        }
+        quick?.isHidden = !on
+        needsDisplay = true
+    }
+    /// After the keyboard has moved on.
+    private func showQuickSoon() { if face.quick != nil { DispatchQueue.main.async { [weak self] in self?.showQuick() } } }
+    /// Without a name the command is all there is to show.
+    private var isBare: Bool { face.name == face.code && face.under == nil }
+    static let height: CGFloat = 42, bareHeight: CGFloat = 30
+    private static let inset: CGFloat = 12, foot: CGFloat = 32
+    var isOpen = false { didSet { if isOpen != oldValue { turned() } } }
+
+    init(_ face: TermCardFace, _ look: FormLook) {
+        self.look = look; self.face = face
         super.init(frame: .zero)
-        title = name; isBordered = false; focusRingType = .none; wantsLayer = true
+        title = face.name; isBordered = false; focusRingType = .none; wantsLayer = true
         target = self; action = #selector(pressed)
-        toolTip = code + (asks.isEmpty ? "" : "‹\(asks)›") + "\n" + says
-        setAccessibilityLabel([name, under ?? code + asks, says].joined(separator: ", "))
-        setAccessibilityCustomActions(tools.map { t in NSAccessibilityCustomAction(name: t.name) { t.run(); return true } })
+        hint(L("Click to see all of it", "Bấm để xem đầy đủ"), look)
+        setAccessibilityLabel([face.name, face.under ?? face.code + face.asks, face.note ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+        setAccessibilityExpanded(false)
+        setAccessibilityCustomActions((face.acts + face.menu).map { t in NSAccessibilityCustomAction(name: t.name) { t.run(); return true } })
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
     }
     required init?(coder: NSCoder) { nil }
-    @objc private func pressed() { TermMotion.tap(self); run() }
+    @objc private func pressed() { onTurn() }
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { !isHiddenOrHasHiddenAncestor }
     override var mouseDownCanMoveWindow: Bool { false }
-    override func keyDown(with e: NSEvent) { if [36, 76].contains(e.keyCode) { performClick(nil) } else { super.keyDown(with: e) } }
-    override func becomeFirstResponder() -> Bool { needsDisplay = true; showToolsSoon(); scrollToVisible(bounds); return true }
-    override func resignFirstResponder() -> Bool { needsDisplay = true; showToolsSoon(); return true }
+    override func keyDown(with e: NSEvent) {
+        switch e.keyCode {
+        case 36 where e.modifierFlags.contains(.control): openMenu()
+        case 36, 76: performClick(nil)
+        case 53 where isOpen: window?.makeFirstResponder(self); onTurn()
+        default: super.keyDown(with: e)
+        }
+    }
+    override func becomeFirstResponder() -> Bool { needsDisplay = true; showQuickSoon(); scrollToVisible(bounds); return true }
+    override func resignFirstResponder() -> Bool { needsDisplay = true; showQuickSoon(); return true }
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
-    private func showTools() {
-        let here = window?.firstResponder as? NSView
-        let on = hovering || here === self || tools.contains { $0 === here }
-        if on, tools.isEmpty, !offers.isEmpty {
-            tools = offers.map { t in
-                let b = FormButton("", .link, look, icon: t.icon, run: t.run)
-                b.toolTip = t.name; b.setAccessibilityLabel(t.name + ", " + title)
-                addSubview(b)
+    override func mouseDown(with e: NSEvent) { if e.modifierFlags.contains(.control) { rightMouseDown(with: e) } else { super.mouseDown(with: e) } }
+    override func rightMouseDown(with e: NSEvent) { openMenu(at: convert(e.locationInWindow, from: nil)) }
+    private func openMenu(at p: NSPoint? = nil) {
+        TermMenu.open(face.menu.map { a in TermChoiceItem(title: a.name, icon: a.icon, apart: a.apart, run: a.run) }, under: p == nil ? buttons.last ?? self : self, at: p, look)
+    }
+    override func accessibilityPerformShowMenu() -> Bool { openMenu(); return true }
+    override func accessibilityChildren() -> [Any]? { isOpen ? buttons : [] }
+
+    private func turned() {
+        hint(isOpen ? "" : L("Click to see all of it", "Bấm để xem đầy đủ"), look)
+        setAccessibilityExpanded(isOpen); showQuick()
+        if isOpen, buttons.isEmpty {
+            buttons = face.acts.enumerated().map { i, a in
+                let b = FormButton(a.name, i == 0 ? .primary : .plain, look, run: a.run)
+                b.hint(a.says, look)
                 return b
             }
-            needsLayout = true
+            if !face.menu.isEmpty {
+                let more = FormButton("", .link, look, icon: "ellipsis") { [weak self] in self?.openMenu() }
+                more.hint(L("More", "Thêm lựa chọn"), look); more.setAccessibilityLabel(L("More", "Thêm lựa chọn"))
+                buttons.append(more)
+            }
+            buttons.forEach(addSubview)
         }
-        for b in tools { b.isHidden = !on }
-        needsDisplay = true
+        for b in buttons { b.isHidden = !isOpen }
+        needsLayout = true; needsDisplay = true
     }
-    /// After the keyboard has moved on.
-    private func showToolsSoon() { DispatchQueue.main.async { [weak self] in self?.showTools() } }
-    override func layout() { super.layout(); for (i, b) in tools.enumerated() { b.frame = NSRect(x: bounds.width - 36 - CGFloat(i) * 28, y: ((bounds.height - 24) / 2).rounded(), width: 28, height: 24) } }
+    /// The keyboard goes to the button that only types it, never to the one that runs.
+    func focusSafe() { window?.makeFirstResponder(face.acts.count > 1 ? buttons[1] : buttons.first ?? self) }
+
+    // MARK: Its size and its looks
+
+    /// All of the command, as it is typed, on as many lines as it takes.
+    private var whole: NSAttributedString {
+        let st = NSMutableParagraphStyle(); st.lineBreakMode = .byWordWrapping; st.lineSpacing = 2
+        let mono = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
+        let s = NSMutableAttributedString(string: face.code, attributes: [.font: mono, .foregroundColor: look.ink, .paragraphStyle: st])
+        if !face.asks.isEmpty { s.append(NSAttributedString(string: face.asks == "…" ? "…" : "‹\(face.asks)›", attributes: [.font: mono, .foregroundColor: look.quiet, .paragraphStyle: st])) }
+        return s
+    }
+    private func tall(_ s: NSAttributedString, _ w: CGFloat) -> CGFloat { s.boundingRect(with: NSSize(width: max(40, w), height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading]).height.rounded(.up) }
+    private func notes(_ s: String) -> NSAttributedString {
+        let st = NSMutableParagraphStyle(); st.lineBreakMode = .byWordWrapping
+        return NSAttributedString(string: s, attributes: [.font: look.font(12), .foregroundColor: look.quiet, .paragraphStyle: st])
+    }
+    private func parts(_ w: CGFloat) -> (name: NSRect, under: NSRect, well: NSRect, note: NSRect, foot: CGFloat, all: CGFloat) {
+        let m = Self.inset, inner = w - m * 2
+        var y: CGFloat = 10
+        func row(_ h: CGFloat, _ gap: CGFloat) -> NSRect { let r = NSRect(x: m, y: y, width: inner, height: h); if h > 0 { y += h + gap }; return r }
+        let name = row(face.name == face.code ? 0 : 18, 3), under = row(face.under == nil ? 0 : 16, 5)
+        let well = row(tall(whole, inner - 20) + 16, 8), note = row(face.note.map { tall(notes($0), inner) } ?? 0, 8)
+        return (name, under, well, note, y + 2, y + 2 + Self.foot + m)
+    }
+    /// So tall in this width. `flat`: while it is shut.
+    func height(in w: CGFloat, flat: CGFloat) -> CGFloat { isOpen ? parts(w).all : flat }
+
+    override func layout() {
+        super.layout()
+        quick?.frame = NSRect(x: bounds.width - 34, y: 8, width: 28, height: 26)
+        guard isOpen else { return }
+        let y = parts(bounds.width).foot
+        var x = Self.inset
+        // A long name on the first one takes its room from the next, never from the menu's place.
+        let end = bounds.width - Self.inset - (buttons.last?.title.isEmpty == true ? 40 : 0)
+        for b in buttons {
+            let menu = b.title.isEmpty, w = menu ? 32 : min(b.intrinsicContentSize.width, max(48, end - x))
+            b.frame = NSRect(x: menu ? bounds.width - Self.inset - w : x, y: y, width: w, height: Self.foot)
+            x += w + 8
+        }
+    }
 
     /// The name with the command under it, on no ground of its own until it is pointed at: a list, not a wall of boxes.
     override func draw(_ dirtyRect: NSRect) {
-        let r = min(look.small, 7), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r), focused = window?.firstResponder === self
-        if hovering || isHighlighted { look.shade(isHighlighted ? 0.13 : 0.08).setFill(); box.fill() }
-        if focused { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
-        let side = tools.first.map { !$0.isHidden } ?? false ? CGFloat(tools.count) * 28 : 0, room = bounds.width - 22 - side
+        let r = min(look.small, isOpen ? 10 : 7), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r), focused = window?.firstResponder === self
+        if isOpen { look.shade(0.06).setFill(); box.fill() } else if hovering || isHighlighted { look.shade(isHighlighted ? 0.13 : 0.08).setFill(); box.fill() }
+        if focused { look.accent.setStroke(); box.lineWidth = 2; box.stroke() } else if isOpen { look.shade(0.16).setStroke(); box.lineWidth = 1; box.stroke() }
+        isOpen ? drawOpen() : drawLine()
+    }
+    private func drawOpen() {
+        let p = parts(bounds.width)
+        if p.name.height > 0 { look.words(face.name, 13.5, .semibold, look.ink).draw(in: p.name) }
+        if let under = face.under { look.words(under, 11.5, .regular, look.quiet).draw(in: p.under) }
+        look.well.setFill(); NSBezierPath(roundedRect: p.well, xRadius: min(look.small, 7), yRadius: min(look.small, 7)).fill()
+        whole.draw(with: p.well.insetBy(dx: 10, dy: 8), options: [.usesLineFragmentOrigin, .usesFontLeading])
+        if let note = face.note { notes(note).draw(with: p.note, options: [.usesLineFragmentOrigin, .usesFontLeading]) }
+    }
+    private func drawLine() {
+        let room = bounds.width - 22 - (quick?.isHidden == false ? 28 : 0)
         let st = NSMutableParagraphStyle(); st.lineBreakMode = .byTruncatingTail
         if !isBare {
-            let name = under == nil ? look.words(title, 13, .medium, look.ink) : NSAttributedString(string: code, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular), .foregroundColor: look.ink, .paragraphStyle: st]), wide = min(name.size().width + 1, max(0, room - (mark == nil ? 0 : 20)))
+            let name = face.under == nil ? look.words(title, 13, .medium, look.ink) : NSAttributedString(string: face.code, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular), .foregroundColor: look.ink, .paragraphStyle: st]), wide = min(name.size().width + 1, max(0, room - (face.mark == nil ? 0 : 20)))
             name.draw(in: NSRect(x: 11, y: 4, width: wide, height: 18))
-            if let mark { look.put(mark, 10, look.quiet, in: NSRect(x: 11 + wide + 5, y: 4, width: 14, height: 17)) }
+            if let mark = face.mark { look.put(mark, 10, look.quiet, in: NSRect(x: 11 + wide + 5, y: 4, width: 14, height: 17)) }
         }
-        if let under { return look.words(under, 11.5, .regular, look.quiet).draw(in: NSRect(x: 11, y: 22, width: room, height: 16)) }
+        if let under = face.under { return look.words(under, 11.5, .regular, look.quiet).draw(in: NSRect(x: 11, y: 22, width: room, height: 16)) }
         let mid: CGFloat = isBare ? bounds.midY : 30
-        let c = NSAttributedString(string: code.trimmingCharacters(in: .whitespaces), attributes: [.font: NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular), .foregroundColor: isBare ? look.ink : look.quiet, .paragraphStyle: st]), s = c.size()
-        let ask = look.words(asks, 10.5, .medium, look.quiet), pill = asks.isEmpty ? 0 : min(ask.size().width + 12, room * 0.5), long = min(s.width + 1, room - (pill > 0 ? pill + 6 : 0))
+        let c = NSAttributedString(string: face.code.trimmingCharacters(in: .whitespaces), attributes: [.font: NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular), .foregroundColor: isBare ? look.ink : look.quiet, .paragraphStyle: st]), s = c.size()
+        let ask = look.words(face.asks, 10.5, .medium, look.quiet), pill = face.asks.isEmpty ? 0 : min(ask.size().width + 12, room * 0.5), long = min(s.width + 1, room - (pill > 0 ? pill + 6 : 0))
         c.draw(in: NSRect(x: 11, y: (mid - s.height / 2).rounded(), width: long, height: s.height))
         guard pill > 0 else { return }
         let p = NSRect(x: 11 + long + 6, y: mid - 7.5, width: pill, height: 15), edge = NSBezierPath(roundedRect: p.insetBy(dx: 0.5, dy: 0.5), xRadius: min(look.small, 4), yRadius: min(look.small, 4))
         edge.setLineDash([3, 2], count: 2, phase: 0); look.edge.setStroke(); edge.stroke()
         ask.draw(in: NSRect(x: p.minX + 6, y: (p.midY - ask.size().height / 2).rounded(), width: p.width - 10, height: ask.size().height))
     }
+
+    /// One of the cards in `list` opens and the one before it shuts; the lines below move over. `opened` is the one that is open after it.
+    static func turn(_ c: TermCard, in list: NSView, _ opened: inout NSUserInterfaceItemIdentifier?, _ lay: () -> Void) {
+        opened = opened == c.identifier ? nil : c.identifier
+        let now = opened
+        TermFoldHead.fold(in: list) {
+            for v in list.subviews { if let v = v as? TermCard { v.isOpen = v.identifier == now } }
+            lay()
+        }
+        if now != nil { c.scrollToVisible(c.bounds) }
+    }
+}
+
+/// What can be done with a command from a card.
+@MainActor
+struct TermCardActs {
+    var run: (TermCommand) -> Void = { _ in }, paste: (TermCommand) -> Void = { _ in }
+    /// Where there is no terminal: opens it to edit, or keeps it.
+    var keep: (TermCommand) -> Void = { _ in }
+    /// `mine`: one of the person's own. `types`: there is a terminal to type into. `screens`: so many get it at once, said before the click.
+    func face(_ c: TermCommand, name: String, asks: String = "", mine: Bool, types: Bool, screens: Int = 0) -> TermCardFace {
+        var f = TermCardFace(name: name, code: c.text, asks: asks)
+        let changes = TermRecipe.all.contains { $0.changes && $0.text == c.text } ? L("Changes something on that machine.", "Lệnh này có thay đổi trên máy đó.") : nil
+        guard types else {
+            f.acts = [mine ? TermDeed(name: L("Edit", "Sửa"), icon: "pencil") { keep(c) } : TermDeed(name: L("Save", "Lưu"), icon: "star") { keep(c) }]
+            f.note = changes
+            return f
+        }
+        let many = screens > 1
+        let put = TermDeed(name: L("Paste", "Dán"), icon: "text.insert", says: many ? L("Typed at the prompt of \(screens) screens; you press Return", "Gõ sẵn vào dòng lệnh của \(screens) màn, bạn nhấn Return") : L("Typed at the prompt; you press Return", "Gõ sẵn vào dòng lệnh, bạn nhấn Return")) { paste(c) }
+        if c.isWhole {
+            f.acts = [TermDeed(name: many ? L("Run in \(screens) screens", "Chạy trên \(screens) màn") : L("Run", "Chạy"), icon: "play", says: many ? L("Runs it in all \(screens) screens now", "Chạy ngay trên cả \(screens) màn") : L("Runs it in the terminal now", "Chạy ngay trong terminal")) { run(c) }, put]
+            f.note = changes
+        } else {
+            f.acts = [put]
+            f.note = [changes, L("Paste it, then type the rest.", "Dán rồi gõ tiếp phần còn thiếu.")].compactMap { $0 }.joined(separator: " ")
+        }
+        return f
+    }
+}
+
+extension TermDeed {
+    static func copy(_ s: String) -> TermDeed { TermDeed(name: L("Copy", "Chép"), icon: "doc.on.doc") { let p = NSPasteboard.general; p.clearContents(); p.setString(s, forType: .string) } }
 }
 
 extension FormLook {
@@ -127,30 +284,29 @@ extension FormLook {
     }
     /// Where a command is written: a little deeper than what is round it.
     var well: NSColor { dark ? Self.mix(.black.usingColorSpace(.sRGB)!, into: ground, 0.28) : shade(0.07) }
-    func card(_ b: NSRect, lit: Bool, focused: Bool) {
-        let r = min(small + 2, 10), p = NSBezierPath(roundedRect: b.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r)
-        shade(lit ? 0.11 : 0.05).setFill(); p.fill()
-        (focused ? accent : shade(lit ? 0.3 : 0.13)).setStroke(); p.lineWidth = focused ? 2 : 1; p.stroke()
-    }
 }
 
 /// The heading of a group that folds: the whole line is the button, its name on the left, how many are in it and an arrow on the right.
 final class TermFoldHead: NSButton {
     private let look: FormLook, says: String, run: () -> Void
     let key: String, open: Bool
-    private var hovering = false { didSet { needsDisplay = true } }
+    /// What can be done with the group: `add` and the menu's button stand on the line while it is pointed at, and a right click has the menu.
+    private let add: TermDeed?, offers: [TermDeed]
+    private var tools: [FormButton] = []
+    private var hovering = false { didSet { needsDisplay = true; showTools() } }
     static let height: CGFloat = 34
 
     /// `says`: how many, e.g. "3 commands".
-    init(_ name: String, key: String, says: String, open: Bool, _ look: FormLook, run: @escaping () -> Void) {
-        self.look = look; self.key = key; self.says = says; self.open = open; self.run = run
+    init(_ name: String, key: String, says: String, open: Bool, add: TermDeed? = nil, menu: [TermDeed] = [], _ look: FormLook, run: @escaping () -> Void) {
+        self.look = look; self.key = key; self.says = says; self.open = open; self.add = add; offers = menu; self.run = run
         super.init(frame: .zero)
         title = name; isBordered = false; focusRingType = .none; wantsLayer = true
         target = self; action = #selector(pressed)
-        toolTip = open ? L("Fold", "Gập lại") : L("Unfold", "Mở ra")
+        hint(open ? L("Fold", "Gập lại") : L("Unfold", "Mở ra"), look)
         setAccessibilityRole(.disclosureTriangle)
         setAccessibilityLabel(name + ", " + says)
         setAccessibilityExpanded(open); setAccessibilityValue(open ? 1 : 0)
+        setAccessibilityCustomActions(([add].compactMap { $0 } + menu).map { t in NSAccessibilityCustomAction(name: t.name) { t.run(); return true } })
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
     }
     required init?(coder: NSCoder) { nil }
@@ -162,13 +318,39 @@ final class TermFoldHead: NSButton {
     /// Return presses it (Space does by itself); the arrows close and open it as in any outline.
     override func keyDown(with e: NSEvent) {
         switch e.keyCode {
+        case 36 where e.modifierFlags.contains(.control) && !offers.isEmpty: openMenu()
         case 36, 76: performClick(nil)
         case 123 where open, 124 where !open: performClick(nil)
         default: super.keyDown(with: e)
         }
     }
-    override func becomeFirstResponder() -> Bool { needsDisplay = true; scrollToVisible(bounds); return true }
-    override func resignFirstResponder() -> Bool { needsDisplay = true; return true }
+    override func becomeFirstResponder() -> Bool { needsDisplay = true; showToolsSoon(); scrollToVisible(bounds); return true }
+    override func resignFirstResponder() -> Bool { needsDisplay = true; showToolsSoon(); return true }
+    override func mouseDown(with e: NSEvent) { if e.modifierFlags.contains(.control), !offers.isEmpty { rightMouseDown(with: e) } else { super.mouseDown(with: e) } }
+    override func rightMouseDown(with e: NSEvent) { if offers.isEmpty { super.rightMouseDown(with: e) } else { openMenu(at: convert(e.locationInWindow, from: nil)) } }
+    private func openMenu(at p: NSPoint? = nil) {
+        TermMenu.open(offers.map { a in TermChoiceItem(title: a.name, icon: a.icon, apart: a.apart, run: a.run) }, under: p == nil ? tools.last ?? self : self, at: p, look)
+    }
+    override func accessibilityPerformShowMenu() -> Bool { guard !offers.isEmpty else { return false }; openMenu(); return true }
+    private func showTools() {
+        guard !offers.isEmpty else { return }
+        let here = window?.firstResponder as? NSView, on = hovering || here === self || tools.contains { $0 === here }
+        if on, tools.isEmpty {
+            let more = TermDeed(name: L("More", "Thêm lựa chọn"), icon: "ellipsis") { [weak self] in self?.openMenu() }
+            tools = [add, more].compactMap { $0 }.map { t in
+                let b = FormButton("", .link, look, icon: t.icon, run: t.run)
+                b.hint(t.name, look); b.setAccessibilityLabel(t.name + ", " + title)
+                addSubview(b)
+                return b
+            }
+            needsLayout = true
+        }
+        for b in tools { b.isHidden = !on }
+        needsDisplay = true
+    }
+    /// After the keyboard has moved on.
+    private func showToolsSoon() { DispatchQueue.main.async { [weak self] in self?.showTools() } }
+    override func layout() { super.layout(); for (i, b) in tools.enumerated() { b.frame = NSRect(x: bounds.width - 30 - CGFloat(tools.count - i) * 28, y: 4, width: 28, height: 26) } }
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
 
@@ -178,8 +360,8 @@ final class TermFoldHead: NSButton {
         if window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
         look.put(open ? "chevron.down" : "chevron.right", 10, look.quiet, in: NSRect(x: bounds.width - 24, y: 0, width: 16, height: bounds.height))
         let n = look.words(says, 12, .regular, look.quiet), t = look.words(title, 13, .semibold, look.ink), h = t.size().height
-        let x = bounds.width - 30 - n.size().width
-        n.draw(at: NSPoint(x: x, y: ((bounds.height - n.size().height) / 2).rounded()))
+        let busy = tools.first.map { !$0.isHidden } ?? false, x = bounds.width - 30 - (busy ? CGFloat(tools.count) * 28 : n.size().width)
+        if !busy { n.draw(at: NSPoint(x: x, y: ((bounds.height - n.size().height) / 2).rounded())) }
         t.draw(in: NSRect(x: 9, y: ((bounds.height - h) / 2).rounded(), width: max(0, x - 18), height: h))
     }
 
@@ -193,20 +375,29 @@ final class TermFoldHead: NSButton {
     }
 }
 
-/// The person's commands or the library, with what was searched for.
+/// The person's commands, or the library; one or the other for good.
 final class TermDeck: NSView {
-    var onCommand: (TermCommand) -> Void = { _ in }, onRecipe: (TermRecipe) -> Void = { _ in }
-    var onKeep: (TermRecipe) -> Void = { _ in }, onEdit: (TermCommand) -> Void = { _ in }, onRemove: (TermCommand) -> Void = { _ in }
-    private enum Block { case head(NSView), tiles([NSView]), cards([NSView], CGFloat, CGFloat) }
-    private let look: FormLook, says: (mine: String, ready: String), aside: Bool, scroll = NSScrollView(), list = TermList(), none = NSTextField(wrappingLabelWithString: "")
+    var acts = TermCardActs()
+    var onKeep: (TermRecipe) -> Void = { _ in }, onEdit: (TermCommand) -> Void = { _ in }, onName: (TermCommand) -> Void = { _ in }, onRemove: (TermCommand) -> Void = { _ in }
+    /// The library has some of what was searched for among the person's own: to it, with the same words.
+    var onLibrary: (String) -> Void = { _ in }
+    /// A new command in this group; another name for the group; the group goes.
+    var onAdd: (String) -> Void = { _ in }, onRename: (String) -> Void = { _ in }, onUngroup: (String) -> Void = { _ in }
+    /// There is a terminal to type into.
+    var types: Bool { didSet { if types != oldValue { fill() } } }
+    /// So many screens get a command that is run or pasted; under 2: only the one in front.
+    var screens = 0 { didSet { if screens != oldValue { fill() } } }
+    private enum Block { case empty(NSView), head(NSView), tiles([NSView]), cards([NSView], CGFloat, CGFloat) }
+    private let look: FormLook, library: Bool, aside: Bool, scroll = NSScrollView(), list = TermList(), none = NSTextField(wrappingLabelWithString: "")
     private var blocks: [Block] = [], cards: [TermCard] = []
-    private(set) var library = false, group: String?, words = ""
-    private var saved: [TermCommand] = [], folds = TermFolds()
+    private(set) var group: String?, words = ""
+    private var saved: [TermCommand] = [], folders: [String] = [], folds = TermFolds()
+    /// The card that shows all of its command.
+    private var opened: NSUserInterfaceItemIdentifier?
 
-    /// `says`: what a click does, with a command of the person's own and with a ready one.
-    /// `aside`: on the panel, which has the person's own commands only; the library turns up there when something is searched for.
-    init(_ look: FormLook, says: (mine: String, ready: String), aside: Bool = false) {
-        self.look = look; self.says = says; self.aside = aside
+    /// `aside`: on the panel.
+    init(_ look: FormLook, types: Bool, library: Bool = false, aside: Bool = false) {
+        self.look = look; self.types = types; self.library = library; self.aside = aside
         super.init(frame: .zero)
         wantsLayer = true
         scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.scrollerStyle = .overlay; scroll.autohidesScrollers = true
@@ -218,51 +409,100 @@ final class TermDeck: NSView {
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
 
-    func show(_ commands: [TermCommand]) { let list = TermCommand.inOrder(commands), now = TermFolds.saved(); if list != saved || now != folds { folds = now; saved = list; fill() } }
+    func show(_ commands: [TermCommand], folders all: [String]) {
+        let list = TermCommand.inOrder(commands), now = TermFolds.saved()
+        if list != saved || now != folds || all != folders { folds = now; saved = list; folders = all; fill() }
+    }
     func sorted() { fill(); TermMotion.turn(scroll) }
     func find(_ s: String) { let w = s.trimmingCharacters(in: .whitespaces); if w != words { words = w; fill(); scroll.contentView.scroll(to: .zero) } }
-    func turn(library on: Bool) { if on != library || group != nil { go(on, nil, forward: on) } }
+    /// At the subjects again, whatever it was left at.
+    func start() { if group != nil { group = nil; fill(); scroll.contentView.scroll(to: .zero) } }
+    /// As another one was: the same page, drawn anew.
+    func follow(_ other: TermDeck) { group = other.group; words = other.words; opened = other.opened; fill() }
     /// Out of a subject. False when there is nowhere to go back to.
     func back() -> Bool {
         guard group != nil, words.isEmpty else { return false }
-        go(true, nil, forward: false)
+        go(nil, forward: false)
         return true
     }
-    private func go(_ on: Bool, _ g: String?, forward: Bool) {
-        library = on; group = g
+    private func go(_ g: String?, forward: Bool) {
+        let held = window?.firstResponder is TermTile || (window?.firstResponder as? NSView)?.isDescendant(of: list) == true
+        group = g; opened = nil
         fill(); layoutSubtreeIfNeeded()
         scroll.contentView.scroll(to: .zero)
+        if held { focusFirst() }
         TermMotion.push(scroll, forward: forward)
     }
-    func pressFirst() { cards.first?.performClick(nil) }
-    func focusFirst() { if let v = list.subviews.first(where: { $0 is TermCard || $0 is TermTile || $0 is TermFoldHead }) { window?.makeFirstResponder(v) } }
+    /// Return in the field: the first one opens, and the keyboard is on Paste, so Return once more types it.
+    func pressFirst() {
+        guard let c = cards.first else { link?.performClick(nil); return }
+        if !c.isOpen { turn(c) }
+        c.focusSafe()
+    }
+    private func turn(_ c: TermCard) { TermCard.turn(c, in: list, &opened) { needsLayout = true; layoutSubtreeIfNeeded() } }
+    /// The name of a group is typed in its heading. False: the heading is not there.
+    func name(folder g: String, _ field: TermInPlace) -> Bool {
+        guard let h = list.subviews.first(where: { ($0 as? TermFoldHead)?.key == "commands/" + g }), !isHiddenOrHasHiddenAncestor else { return false }
+        layoutSubtreeIfNeeded(); h.scrollToVisible(h.bounds)
+        field.frame = NSRect(x: 2, y: h.frame.minY + 2, width: h.frame.width - 4, height: h.frame.height - 4); field.autoresizingMask = .width
+        list.addSubview(field); field.begin()
+        return true
+    }
+    /// It is seen: out of its fold, and in sight.
+    func reveal(folder g: String) {
+        guard !library, let h = list.subviews.first(where: { ($0 as? TermFoldHead)?.key == "commands/" + g }) else { return }
+        layoutSubtreeIfNeeded(); h.scrollToVisible(h.bounds)
+    }
+    /// A command that was just saved: out of its fold, and in sight. What is searched for stays.
+    func reveal(command id: String) {
+        guard !library, !aside || isLive, let c = saved.first(where: { $0.id == id }) else { return }
+        if words.isEmpty, !c.group.isEmpty { var f = TermFolds.saved(); f.forget("commands/" + c.group); if f != folds { f.save(); folds = f; fill() } }
+        layoutSubtreeIfNeeded()
+        if let v = cards.first(where: { $0.identifier?.rawValue == "card " + id }) { v.scrollToVisible(v.bounds.insetBy(dx: 0, dy: -24)); TermMotion.tap(v) }
+    }
+    func focusFirst() { if let v = list.subviews.first(where: { $0 is TermCard || $0 is TermTile || $0 is TermFoldHead }) ?? link { window?.makeFirstResponder(v) } }
 
     /// On the panel nothing is drawn up until the panel is opened.
     var isLive = false { didSet { if isLive, stale { fill() } } }
-    private var stale = false
+    private var stale = false, link: FormButton?
     private func fill() {
         guard !aside || isLive else { stale = true; return }
         stale = false
         list.subviews.forEach { $0.removeFromSuperview() }
-        blocks = []; cards = []
+        blocks = []; cards = []; link = nil
         let mine = saved.filter { c in [c.name, c.text, c.group].contains { TermRecipe.found(words, in: $0) } }, searching = !words.isEmpty
-        if searching || !library {
-            if searching, !mine.isEmpty { head(TermShelf.commands.name, "star") }
+        if !library {
             let newest = aside && TermAside.newestFirst
             func order(_ l: [TermCommand]) -> [TermCommand] { newest ? l.reversed() : l.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
-            for g in Set(mine.map(\.group)).sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
+            let shown = searching ? Set(mine.map(\.group)) : Set(mine.map(\.group) + folders)
+            for g in shown.sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
                 if !searching, !g.isEmpty {
                     let key = "commands/" + g, open = TermFolds.saved().isOpen(key)
-                    let h = TermFoldHead(g, key: key, says: Self.count(mine.count { $0.group == g }), open: open, look) { [weak self] in self?.fold(key) }
+                    let h = TermFoldHead(g, key: key, says: Self.count(mine.count { $0.group == g }), open: open,
+                                         add: TermDeed(name: L("Add a command to this group", "Thêm lệnh vào nhóm này"), icon: "plus") { [weak self] in self?.onAdd(g) }, menu: menu(folder: g), look) { [weak self] in self?.fold(key) }
                     h.identifier = .init("head " + key)
                     blocks.append(.head(h)); list.addSubview(h)
                     if !open { continue }
+                    if !mine.contains(where: { $0.group == g }) {
+                        let b = FormButton(L("Add a command", "Thêm lệnh"), .link, look, icon: "plus") { [weak self] in self?.onAdd(g) }
+                        b.setAccessibilityLabel(b.title + ", " + g)
+                        blocks.append(.empty(b)); list.addSubview(b)
+                        continue
+                    }
                 }
                 put(order(mine.filter { $0.group == g && $0.name.isEmpty }).map(card), TermCard.bareHeight, inset: g.isEmpty || searching ? 0 : 12)
                 put(order(mine.filter { $0.group == g && !$0.name.isEmpty }).map(card), inset: g.isEmpty || searching ? 0 : 12)
             }
         }
-        if searching {
+        let nothing = library ? searching && TermRecipe.groups(words).isEmpty : mine.isEmpty && (searching || folders.isEmpty)
+        if searching, !library {
+            let n = TermRecipe.groups(words).reduce(0) { $0 + $1.list.count }
+            if n > 0 {
+                let b = FormButton(L("\(n) in the library", "\(n) lệnh trong Thư viện"), .link, look, icon: "books.vertical") { [weak self] in if let self { self.onLibrary(self.words) } }
+                b.frame.size = b.intrinsicContentSize
+                blocks.append(.head(b)); list.addSubview(b); link = b
+            }
+        } else if searching {
             for g in TermRecipe.groups(words) { head(g.name, TermRecipe.icon(g.name)); put(g.list.map(card)) }
         } else if library {
             let all = TermRecipe.groups()
@@ -272,15 +512,20 @@ final class TermDeck: NSView {
                 blocks.append(.head(b)); list.addSubview(b)
                 head(g.name, TermRecipe.icon(g.name)); put(g.list.map(card))
             } else {
-                let tiles = all.map { g in TermTile(g.name, icon: TermRecipe.icon(g.name), count: g.list.count, look) { [weak self] in self?.go(true, g.name, forward: true) } }
+                let tiles = all.map { g in TermTile(g.name, icon: TermRecipe.icon(g.name), count: g.list.count, look) { [weak self] in self?.go(g.name, forward: true) } }
                 blocks.append(.tiles(tiles)); tiles.forEach(list.addSubview)
             }
         }
-        none.isHidden = !blocks.isEmpty
+        none.isHidden = !nothing
         none.stringValue = searching ? L("No command like that.", "Không có lệnh nào như vậy.") :
-            aside ? L("Nothing saved yet. Add a command, or save one from the history.", "Chưa lưu lệnh nào. Thêm lệnh mới, hoặc lưu từ lịch sử.")
-                : L("Nothing saved yet. Add a command, or take some from the library with ☆.", "Chưa lưu lệnh nào. Thêm mới, hoặc bấm ☆ ở lệnh trong thư viện.")
+            L("Nothing saved yet. Add a command, or save one from the history or the library.", "Chưa lưu lệnh nào. Thêm lệnh mới, hoặc lưu từ lịch sử hay thư viện.")
+        for c in cards { c.isOpen = c.identifier == opened; c.onTurn = { [weak self, weak c] in if let c { self?.turn(c) } } }
         needsLayout = true
+    }
+    private func menu(folder g: String) -> [TermDeed] {
+        [TermDeed(name: L("Add a command", "Thêm lệnh vào nhóm"), icon: "plus") { [weak self] in self?.onAdd(g) },
+         TermDeed(name: L("Rename", "Đổi tên nhóm"), icon: "pencil") { [weak self] in self?.onRename(g) },
+         TermDeed(name: L("Remove the group", "Xoá nhóm"), icon: "trash", apart: true) { [weak self] in self?.onUngroup(g) }]
     }
     private static func count(_ n: Int) -> String { L(n == 1 ? "1 command" : "\(n) commands", "\(n) lệnh") }
     /// The Station and the panel show the same folders; the other one follows when it is next filled.
@@ -297,35 +542,49 @@ final class TermDeck: NSView {
     }
     private func put(_ some: [TermCard], _ height: CGFloat = TermCard.height, inset: CGFloat = 0) { guard !some.isEmpty else { return }; blocks.append(.cards(some, height, inset)); cards += some; some.forEach(list.addSubview) }
     private func card(_ c: TermCommand) -> TermCard {
-        let card = TermCard(c.title, code: c.text, asks: c.text.hasSuffix(" ") ? "…" : "", mark: c.runs ? "play.fill" : nil, says: c.runs ? L("Runs at once", "Chạy ngay") : says.mine,
-                 tools: [("trash", L("Remove…", "Xoá…"), { [weak self] in self?.onRemove(c) }), ("pencil", L("Edit…", "Sửa…"), { [weak self] in self?.onEdit(c) })], look) { [weak self] in self?.onCommand(c) }
+        var f = acts.face(c, name: c.title, asks: c.text.hasSuffix(" ") ? "…" : "", mine: true, types: types, screens: screens)
+        f.menu = (c.name.isEmpty && TermNamingMode.saved() != .off ? [TermDeed(name: L("Suggest a name", "Gợi ý tên"), icon: "character.cursor.ibeam") { [weak self] in self?.onName(c) }] : [])
+            + [TermDeed(name: L("Edit", "Sửa"), icon: "pencil") { [weak self] in self?.onEdit(c) },
+                  TermDeed(name: L("Remove", "Xoá"), icon: "trash", apart: true) { [weak self] in self?.onRemove(c) }]
+        let card = TermCard(f, look)
         card.identifier = .init("card " + c.id)
         return card
     }
     private func card(_ r: TermRecipe) -> TermCard {
         let kept = saved.contains { $0.text == r.text }
-        return TermCard(r.name, code: r.text, asks: r.asks, mark: r.changes ? "exclamationmark.triangle" : kept ? "star.fill" : nil,
-                        says: (r.changes ? L("Changes something on that machine", "Lệnh này có thay đổi trên máy đó") + ". " : "") + says.ready,
-                        tools: kept ? [] : [("star", L("Save to my commands…", "Lưu vào lệnh của tôi…"), { [weak self] in self?.onKeep(r) })], look) { [weak self] in self?.onRecipe(r) }
+        var f = acts.face(r.command, name: r.name, asks: r.asks, mine: false, types: types, screens: screens)
+        f.mark = r.changes ? "exclamationmark.triangle" : kept ? "star.fill" : nil
+        f.menu = (kept ? [] : [TermDeed(name: L("Save to my commands", "Lưu vào lệnh của tôi"), icon: "star") { [weak self] in self?.onKeep(r) }]) + [.copy(r.text)]
+        let card = TermCard(f, look)
+        card.identifier = .init("recipe " + r.text)
+        return card
     }
 
     override func layout() {
         super.layout()
         scroll.frame = bounds
-        none.frame = NSRect(x: 4, y: 10, width: bounds.width - 8, height: 60)
+        none.frame = NSRect(x: 10, y: 8, width: max(0, bounds.width - 20), height: none.isHidden ? 0 : none.sizeThatFits(NSSize(width: max(0, bounds.width - 20), height: 400)).height)
         let w = bounds.width, gap: CGFloat = 8
-        var y: CGFloat = 0
+        var y: CGFloat = none.isHidden ? 0 : none.frame.maxY
         /// `inset`: what is in a folder stands a little in from its heading. `down`: between two lines.
         func grid(_ v: [NSView], least: CGFloat, height: CGFloat, inset: CGFloat = 0, down: CGFloat) {
             let w = w - inset, n = max(1, Int((w + gap) / (least + gap))), each = ((w - gap * CGFloat(n - 1)) / CGFloat(n)).rounded(.down)
-            for (i, x) in v.enumerated() { x.frame = NSRect(x: inset + CGFloat(i % n) * (each + gap), y: y + CGFloat(i / n) * (height + down), width: each, height: height) }
-            y += CGFloat((v.count + n - 1) / n) * (height + down)
+            for row in stride(from: 0, to: v.count, by: n) {
+                var most = height
+                for (i, x) in v[row..<min(row + n, v.count)].enumerated() {
+                    let h = (x as? TermCard)?.height(in: each, flat: height) ?? height
+                    x.frame = NSRect(x: inset + CGFloat(i) * (each + gap), y: y, width: each, height: h)
+                    most = max(most, h)
+                }
+                y += most + down
+            }
         }
         for b in blocks {
             switch b {
             case .head(let v as TermFoldHead): v.frame = NSRect(x: 0, y: y, width: w, height: TermFoldHead.height); y += TermFoldHead.height + 2
+            case .empty(let v): v.frame = NSRect(x: 12, y: y, width: v.intrinsicContentSize.width, height: 28); y += 34
             case .head(let v): y += y == 0 ? 0 : 14; v.setFrameOrigin(NSPoint(x: v is FormButton ? 0 : 9, y: y)); y += max(24, v.frame.height) + 4
-            case .tiles(let v): grid(v, least: 136, height: TermTile.height, down: gap)
+            case .tiles(let v): grid(v, least: 240, height: TermTile.height, down: 2)
             case .cards(let v, let h, let x): grid(v, least: 270, height: h, inset: x, down: 2)
             }
         }
@@ -357,6 +616,8 @@ final class TermSwitch: NSView {
     }
     required init?(coder: NSCoder) { nil }
     func name(_ i: Int, _ s: String) { if parts[i].title != s { parts[i].title = s; parts[i].setAccessibilityLabel(s); parts[i].needsDisplay = true } }
+    /// One that can not be used now stays in its place, grey. `says`: what it is, or why not, when the pointer rests on it.
+    func allow(_ i: Int, _ yes: Bool, says: String, _ look: FormLook) { parts[i].isEnabled = yes; parts[i].alphaValue = yes ? 1 : 0.4; parts[i].hint(says, look) }
     func pick(_ i: Int) {
         at = i
         for (k, p) in parts.enumerated() { p.setAccessibilityValue(k == i ? 1 : 0) }
@@ -366,8 +627,15 @@ final class TermSwitch: NSView {
     }
     override func layout() {
         super.layout()
-        let w = bounds.width / CGFloat(parts.count)
-        for (i, p) in parts.enumerated() { p.frame = NSRect(x: CGFloat(i) * w + 2, y: 2, width: w - 4, height: bounds.height - 4) }
+        // As wide as one another, unless one has too long a name for that: then what is left over is shared.
+        let even = bounds.width / CGFloat(parts.count), own = parts.map(\.intrinsicContentSize.width), roomy = own.reduce(0, +) + 12 * CGFloat(parts.count) <= bounds.width
+        let need = own.map { $0 + (roomy ? 12 : 4) }, over = need.contains { $0 > even }
+        let spare = (bounds.width - need.reduce(0, +)) / CGFloat(parts.count)
+        var x: CGFloat = 0
+        for (i, p) in parts.enumerated() {
+            let w = over && spare > 0 ? need[i] + spare : even
+            p.frame = NSRect(x: x + 2, y: 2, width: w - 4, height: bounds.height - 4); x += w
+        }
         thumb.frame = parts[at].frame
     }
 }

@@ -37,7 +37,7 @@ final class CommandBridge: NSObject, WKScriptMessageHandlerWithReply {
         guard let body = m.body as? [String: Any], let text = body["check"] as? String else { return replyHandler(nil, "unknown message") }
         let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return replyHandler(["empty": true], nil) }
-        guard s.utf8.count <= 20_000 else { return replyHandler(["error": L("The text is too long to check.", "Đoạn text quá dài để kiểm.")], nil) }
+        guard s.utf8.count <= 20_000 else { return replyHandler(["error": L("The text is too long to check.", "Đoạn text quá dài để kiểm tra.")], nil) }
         let r = CommandRisk.classify(s)
         replyHandler([
             "tier": r.tier, "label": CommandCheck.label(r.tier), "reason": r.reason,

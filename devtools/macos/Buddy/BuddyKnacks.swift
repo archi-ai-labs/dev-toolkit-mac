@@ -377,7 +377,7 @@ enum DropAction: String, Equatable {
         case .decode: L("Decode", "Giải mã")
         case .translate: L("Translate", "Dịch")
         case .readText: L("Read the text in it", "Lấy chữ trong ảnh")
-        case .hash: L("Size and SHA-256", "Cỡ và SHA-256")
+        case .hash: L("Size and SHA-256", "Dung lượng và SHA-256")
         case .ask: L("Ask the chat…", "Hỏi chat…")
         case .send: L("Send to another buddy…", "Gửi sang buddy khác…")
         }

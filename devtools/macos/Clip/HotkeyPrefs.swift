@@ -42,7 +42,7 @@ enum HotkeyPrefs {
 
     /// Tests put their own store here.
     nonisolated(unsafe) static var defaults = UserDefaults.standard
-    /// The ones that can be switched off. Off for somebody new: the button after ⌘C does their work, and nobody remembers four
+    /// The ones that can be switched off. Off for somebody new: the card on ⌘C C does their work, and nobody remembers four
     /// chords. For somebody who had Dev Buddy before, they stay on until switched off.
     static let optional = [open, translate, speak, send]
     /// All with a switch. The terminal has nothing to do with the card, so "switch off four" leaves it alone.

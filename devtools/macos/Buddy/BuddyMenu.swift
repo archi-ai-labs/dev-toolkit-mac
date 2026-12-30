@@ -341,7 +341,7 @@ struct BuddyMenuView: View {
         }
         .padding(2)
         .background(theme == .warm ? .clear : Tone.body, in: RoundedRectangle(cornerRadius: theme.button * 0.6 + 2, style: .continuous))
-        .accessibilityElement(children: .contain).accessibilityLabel(L("Size", "Cỡ"))
+        .accessibilityElement(children: .contain).accessibilityLabel(L("Size", "Kích thước"))
     }
     private func segmentFill(_ picked: Bool) -> Color {
         guard picked else { return .clear }

@@ -190,7 +190,7 @@ enum OfflineAnswer {
             return L("Claude quota used (5 hours · 7 days): \(q).", "Hạn mức Claude đã dùng (5 giờ · 7 ngày): \(q).") + (r.quotaShort ? L(" At this pace the week runs out early.", " Cứ đà này sẽ hết trước cuối tuần.") : "")
         case .devtools:
             return L("Dev Buddy keeps these in one place.", "Dev Buddy gom những việc này vào một chỗ.")
-        case .size: return L("Right-click me, then Size.", "Bấm chuột phải vào mình, chọn Cỡ.")
+        case .size: return L("Right-click me, then Size.", "Bấm chuột phải vào mình, chọn Kích thước.")
         case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + (InfoAlarm.level(.cpu, r) > .normal ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
         case .ram:
             guard let m = r.ram else { return unknown }

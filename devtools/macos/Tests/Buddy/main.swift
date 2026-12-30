@@ -482,6 +482,62 @@ for p in ChatProviders.all {
     check(p.problem(status: 401, body: Data()).contains("khoá"), "\(p.id) báo khoá sai")
 }
 let claude = ClaudeProvider(), router = OpenRouterProvider()
+// Vài chữ theo khuôn (BuddyShape), chỉ Haiku hoặc model nhẹ trên máy: đúng khuôn, bị từ chối, bị cắt, trống, chỉ có suy nghĩ, chữ bao quanh. Mọi câu trả lời đều là giả.
+do {
+    let mould: [String: Any] = ["type": "object", "properties": ["best": ["type": "string"]], "required": ["best"], "additionalProperties": false]
+    func obj(_ a: Any?) -> [String: Any] { a as? [String: Any] ?? [:] }
+    func made(_ p: ChatProvider, _ shaped: Bool) throws -> URLRequest { ChatBrief.request(try p.chatRequest(talk, key: key, system: "s"), shape: shaped ? mould : nil) }
+    let near = LocalAI.Loaded(engine: .ollama, name: "small:4b", bytes: 3, context: 8192)
+    func json(_ j: [String: Any]) -> String { String(decoding: try! JSONSerialization.data(withJSONObject: j), as: UTF8.self) }
+    let three: [(who: String, make: (Bool) throws -> URLRequest, says: (_ text: String, _ cut: Bool, _ thought: String) -> String, form: ([String: Any]) -> [String: Any], limit: ([String: Any]) -> Int?)] = [
+        ("Haiku", { try made(ClaudeProvider(model: .haiku), $0) },
+         { t, cut, thought in json(["content": [["type": "thinking", "thinking": thought], ["type": "text", "text": t]], "stop_reason": cut ? "max_tokens" : "end_turn"]) },
+         { obj(obj(obj($0["output_config"])["format"])["schema"]) }, { $0["max_tokens"] as? Int }),
+        ("oMLX", { try made(LocalProvider(engine: .omlx, model: "small"), $0) },
+         { t, cut, thought in json(["choices": [["message": ["content": t, "reasoning_content": thought], "finish_reason": cut ? "length" : "stop"]]]) },
+         { obj(obj(obj($0["response_format"])["json_schema"])["schema"]) }, { $0["max_tokens"] as? Int }),
+        ("Ollama", { try ChatBrief.ollama(near, home: LocalAI.ollamaHome, ask: "a", system: "s", shape: $0 ? mould : nil) },
+         { t, cut, thought in json(["message": ["content": t, "thinking": thought], "done": true, "done_reason": cut ? "length" : "stop", "prompt_eval_count": 300, "eval_count": 20]) },
+         { obj($0["format"]) }, { obj($0["options"])["num_predict"] as? Int }),
+    ]
+    for (who, make, says, form, limit) in three {
+        var sent: [URLRequest] = []
+        func go(_ answers: [(Int, String)], plain: Bool = false) async -> (text: String?, plain: Bool) {
+            sent = []
+            return try! await ChatBrief.ask(plain: plain, make) { r in sent.append(r); let a = answers[min(sent.count, answers.count) - 1]; return (Data(a.1.utf8), a.0) }
+        }
+        let good = #"{"best":"Log web"}"#, ok = await go([(200, says(good, false, "hmm"))]), b = body(sent[0])
+        check(ok.text == good && !ok.plain && sent.count == 1 && obj(form(b)["properties"])["best"] != nil, "\(who): khuôn được gửi, hỏi một lần, phần suy nghĩ không lẫn vào")
+        check(limit(b) == 48 && b["stream"] as? Bool == false && sent[0].timeoutInterval <= 6, "\(who): 48 token, chờ ngắn")
+        for s in [400, 422] {
+            let no = await go([(s, "schema"), (200, says("Log web", false, ""))])
+            check(no.text == "Log web" && no.plain && sent.count == 2 && form(body(sent[1])).isEmpty && limit(body(sent[1])) == 48, "\(who): từ chối khuôn (\(s)) thì hỏi lại một lần không khuôn")
+        }
+        let next = await go([(200, says("Log web", false, ""))], plain: true); check(next.plain && sent.count == 1 && form(body(sent[0])).isEmpty, "\(who): lần sau nhớ là không gửi khuôn")
+        let never = await go([(400, "a"), (400, "b"), (200, says(good, false, ""))]); check(never.text == nil && !never.plain && sent.count == 2, "\(who): từ chối hai lần thì thôi")
+        for (what, a) in [("trống", says("", false, "")), ("bị cắt", says("{\"be", true, "")), ("chỉ có suy nghĩ", says("", true, "Log web")), ("chữ bao quanh", says("Sure! " + good, false, "")), ("không phải JSON", "<html>")] {
+            let r = await go([(200, a)]); check(sent.count == 1 && r.text != nil && !r.text!.hasPrefix("Log"), "\(who): \(what) thì không hỏi lại")
+        }
+        for s in [401, 402, 403, 429, 500, 529, 0] { let r = await go([(s, "schema")]); check(r.text == nil && sent.count == 1, "\(who): lỗi \(s) thì không hỏi lại") }
+    }
+    let h = body(try! made(ClaudeProvider(model: .haiku), true)), m = body(try! made(LocalProvider(engine: .omlx, model: "small"), true))
+    check(h["model"] as? String == ClaudeModel.haiku.rawValue && obj(h["thinking"])["type"] as? String == "disabled" && obj(h["output_config"])["effort"] as? String == "low" && h["fallbacks"] == nil, "Haiku không suy nghĩ trước")
+    check(m["reasoning_effort"] as? String == "none", "oMLX không suy nghĩ trước")
+    let o = try! ChatBrief.ollama(near, home: LocalAI.ollamaHome, ask: "a", system: "s", shape: mould), ob = body(o)
+    check(o.url?.path == "/api/chat" && ob["think"] as? Bool == false && obj(ob["options"])["num_ctx"] as? Int == 8192 && ob["keep_alive"] == nil, "Ollama: đúng độ dài ngữ cảnh đang nạp nên không nạp lại, không đổi thời gian giữ")
+
+    // Model nào đang nạp. Không gửi gì để nạp.
+    let now = ISO8601DateFormatter().date(from: "2026-12-29T10:00:00Z")!
+    func ps(_ name: String, _ size: Int, _ until: String, _ context: String = #","context_length":4096"#) -> String { #"{"name":"\#(name)","size":\#(size),"expires_at":"\#(until)"\#(context)}"# }
+    func ol(_ rows: [String], _ chat: [String]) -> [String] { LocalAI.ollamaLoaded(in: Data((#"{"models":["# + rows.joined(separator: ",") + "]}").utf8), chat: chat, now: now).map(\.name) }
+    let later = "2026-12-29T17:30:00.232848+07:00"
+    check(ol([ps("a", 5, later), ps("bge-m3:latest", 5, later)], ["a"]) == ["a"], "chỉ model trò chuyện")
+    check(ol([ps("a", 5, "2026-12-29T17:00:10.5+07:00"), ps("b", 5, later, "")], ["a", "b"]) == [], "sắp bị gỡ, hay không rõ ngữ cảnh, thì không hỏi")
+    func mlx(_ s: String) -> [LocalAI.Loaded] { LocalAI.omlxLoaded(in: Data((#"{"models":["# + s + "]}").utf8), chat: ["a", "b"]) }
+    check(mlx(#"{"id":"a","loaded":true,"actual_size":7,"estimated_size":9},{"id":"b","loaded":false,"estimated_size":9},{"id":"c","loaded":true,"estimated_size":9}"#) == [.init(engine: .omlx, name: "a", bytes: 7)], "oMLX: chỉ model đang nạp")
+    check(mlx(#"{"id":"a","loaded":true,"actual_size":null,"estimated_size":9},{"id":"b","loaded":true,"is_loading":true,"estimated_size":9}"#).map(\.bytes) == [9] && mlx("").isEmpty && LocalAI.omlxLoaded(in: Data("x".utf8), chat: []).isEmpty, "đang nạp dở, trống, hỏng")
+    check(LocalAI.light < 30_000_000_000, "model lớn không được dùng để đặt tên")
+}
 let cr = try! claude.chatRequest(talk, key: key, tasks: true)
 check(cr.value(forHTTPHeaderField: "x-api-key") == key && body(cr)["model"] as? String == "claude-opus-5-5", "Claude đúng header và model")
 check(body(cr)["thinking"] == nil && body(cr)["temperature"] == nil && (body(cr)["output_config"] as? [String: Any])?["effort"] != nil, "Claude: không gửi tham số bị từ chối")

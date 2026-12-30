@@ -240,13 +240,13 @@ enum BuddyChange: Equatable {
     /// What the button says.
     var title: String {
         switch self {
-        case .size(let s): L("Make the buddy \(s.name.lowercased())", "Đổi cỡ nhân vật thành \(s.name)")
+        case .size(let s): L("Make the buddy \(s.name.lowercased())", "Đổi kích thước thành \(s.name)")
         case .character(let c): L("Change the character to \(c.name)", "Đổi nhân vật thành \(c.name)")
         case .theme(let t): L("Change the look to \(t.name)", "Đổi giao diện thành \(t.name)")
         case .strip(let on): on ? L("Show the strip of numbers", "Bật dải số liệu") : L("Hide the strip of numbers", "Tắt dải số liệu")
-        case .stripStyle(let s): L("Show the strip as \(s.name.lowercased())", "Đổi kiểu dải số thành \(s.name)")
-        case .stripDraw(let d): L("Show the strip as a small table: \(d.name.lowercased())", "Hiện dải số kiểu Bảng nhỏ, \(d.name.lowercased())")
-        case .stripItem(let i, let on): on ? L("Add \(i.name) to the strip", "Thêm \(i.name) vào dải số") : L("Take \(i.name) off the strip", "Bỏ \(i.name) khỏi dải số")
+        case .stripStyle(let s): L("Show the strip as \(s.name.lowercased())", "Đổi kiểu dải số liệu thành \(s.name)")
+        case .stripDraw(let d): L("Show the strip as a small table: \(d.name.lowercased())", "Hiện dải số liệu kiểu Bảng nhỏ, \(d.name.lowercased())")
+        case .stripItem(let i, let on): on ? L("Add \(i.name) to the strip", "Thêm \(i.name) vào dải số liệu") : L("Take \(i.name) off the strip", "Bỏ \(i.name) khỏi dải số liệu")
         case .reminders(let on): on ? L("Switch reminders on", "Bật lời nhắc") : L("Switch reminders off", "Tắt lời nhắc")
         case .reminder(let t, let on): on ? L("Remind me: \(t.name)", "Bật lời nhắc: \(t.name)") : L("No more reminders: \(t.name)", "Tắt lời nhắc: \(t.name)")
         case .remember(let f): L("Remember: “\(f)”", "Nhớ: “\(f)”")

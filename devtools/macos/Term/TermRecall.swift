@@ -46,6 +46,19 @@ final class TermRecall {
     }
     func remove(_ r: TermRan) { all.removeAll { $0.text == r.text && $0.place == r.place }; save() }
     func clear() { all = []; save() }
+    /// Those that were removed, in their places by date. One that was run again since is one line, with every time counted.
+    func restore(_ old: [TermRan], now: Date = Date()) {
+        guard !isLocked else { return }
+        struct Key: Hashable { var text: String, place: String }
+        var at: [Key: Int] = [:], list = all
+        for (i, r) in list.enumerated() { at[Key(text: r.text, place: r.place)] = i }
+        for r in old {
+            if let i = at[Key(text: r.text, place: r.place)] { list[i].times += r.times; if r.at > list[i].at { list[i].at = r.at } }
+            else { at[Key(text: r.text, place: r.place)] = list.count; list.append(r) }
+        }
+        all = list.enumerated().sorted { ($1.element.at, $0.offset) < ($0.element.at, $1.offset) }.map(\.element)
+        trim(now); save()
+    }
     @discardableResult
     private func trim(_ now: Date) -> Bool {
         let n = all.count, oldest = now.addingTimeInterval(-Self.days * 86_400)

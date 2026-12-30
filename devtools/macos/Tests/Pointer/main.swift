@@ -389,6 +389,76 @@ do {
     }
 }
 
+// Archi as pictures: which one shows for what the figure does (ArchiActor.swift), without loading any.
+do {
+    /// Lets it live for some seconds, `rate` pictures a second, and writes down what showed.
+    func watch(_ c: inout Creature, _ a: inout ArchiActor, _ seconds: Float, _ to: (Float) -> Creature.Input) -> [ArchiActor.Picture] {
+        var t: Float = 0, out: [ArchiActor.Picture] = []
+        while t < seconds { t += 1 / 60; c.step(1 / 60, to(t)); a.step(1 / 60, c); out.append(a.now) }
+        return out
+    }
+    func acts(_ l: [ArchiActor.Picture]) -> [ArchiAct] { l.reduce(into: []) { if $0.last != $1.act { $0.append($1.act) } } }
+    var c = Creature(at: .zero, kind: .archi), a = ArchiActor()
+    var seen = watch(&c, &a, 1) { t in .init(at: SIMD2(t * 500, 0)) }
+    check(acts(seen).contains(.run) && !seen.last!.left, "it runs to the right"); seen = watch(&c, &a, 1) { t in .init(at: SIMD2(500 - t * 500, 0)) }; check(seen.last!.left && seen.last!.act == .run, "and to the left, mirrored")
+    seen = watch(&c, &a, 13) { _ in .init(at: .zero) }
+    check(acts(seen) == [.run, .stand, .cross, .watch, .rise, .throne], "at rest: stands, crosses its arms, keeps watch, sits down on its throne (\(acts(seen)))")
+    let steps = zip(seen, seen.dropFirst()).filter { $0.act == $1.act && [.cross, .rise].contains($0.act) }.map { $1.index - $0.index }
+    check(steps.allSatisfy { 0...1 ~= $0 }, "picture after picture, none left out")
+    for (x, y) in zip(seen, seen.dropFirst()) where x.act != y.act { switch y.act { case .cross, .watch, .rise, .throne, .stand: check(y.index == 0, "\(x.act) goes over into the first picture of \(y.act)"); default: break } }
+    seen = watch(&c, &a, 0.6) { t in .init(at: SIMD2(t * 700, 0)) }; check(seen.last!.act == .run, "and runs again when the hand does")
+    seen = watch(&c, &a, 1) { _ in .init(at: SIMD2(420, 0)) }
+    seen = watch(&c, &a, 1) { t in .init(at: SIMD2(420, 0), pressed: t < 0.08) }
+    check(seen.first!.act == .strike && seen.last!.act == .stand && a.shots == 1, "a click: it strikes, then stands (\(acts(seen)))")
+    check(seen.allSatisfy { !$0.left }, "and looks at the pointer all the while, also as it steps back")
+    seen = watch(&c, &a, 1) { _ in .init(at: SIMD2(420, 0), scrolled: -14) }; let down = zip(seen, seen.dropFirst()).filter { $0.act == .chain && $1.act == .chain }.map { ($1.index - $0.index + 36) % 24 - 12 }
+    check(seen.last!.act == .chain && down.allSatisfy { $0 >= 0 }, "hauls the chain"); _ = watch(&c, &a, 2) { _ in .init(at: SIMD2(420, 0)) }
+    seen = watch(&c, &a, 1) { _ in .init(at: SIMD2(420, 0), scrolled: 14) }; let up = zip(seen, seen.dropFirst()).filter { $0.act == .chain && $1.act == .chain }.map { ($1.index - $0.index + 36) % 24 - 12 }
+    check(!up.isEmpty && up.allSatisfy { $0 <= 0 }, "and backwards when the page goes the other way"); _ = watch(&c, &a, 2) { _ in .init(at: SIMD2(420, 0)) }
+    seen = watch(&c, &a, 1.2) { t in .init(at: SIMD2(420 + t * 60, 0), pressed: true) }; check(seen.last!.act == .carry || seen.last!.act == .hold, "carries what is dragged (\(acts(seen)))")
+    _ = watch(&c, &a, 1.5) { _ in .init(at: SIMD2(492, 0)) }
+    seen = watch(&c, &a, 1.5) { t in .init(at: SIMD2(492 + t * 90, 0), pressed: true, knob: SIMD2(492 + t * 90, 0)) }; check(seen.last!.act == .play && c.orders == 1, "gives orders at a slider (\(acts(seen)))")
+    // Until an act is loaded it goes on with what it did.
+    c = Creature(at: .zero, kind: .archi); a = ArchiActor(); for _ in 0..<800 { c.step(1 / 60, .init(at: .zero)); a.step(1 / 60, c) { $0 == .always } }; check(c.doing == .sleep && a.now.act == .watch, "no throne yet: it keeps watch")
+    // In a rage.
+    c = Creature(at: SIMD2(70, 0), kind: .archi); a = ArchiActor(); var struck: Int?
+    for i in 0..<400 { let w = min(Float(i) / 60, 2.4) * 10; c.step(1 / 60, .init(at: SIMD2(cos(w), sin(w)) * 70)); let n = c.strikes; a.step(1 / 60, c); if n == 1, struck == nil { struck = a.now.act == .rage ? a.now.index : -1 } }
+    check(struck.map { (34...40).contains($0) } ?? false, "its finger points when the lightning comes (\(struck ?? -2))")
+    // The feet stand still while it does not go anywhere, and it needs few pictures then.
+    c = Creature(at: .zero, kind: .archi); a = ArchiActor(); _ = watch(&c, &a, 2) { _ in .init(at: .zero) }; let stood = c.body; _ = watch(&c, &a, 5) { _ in .init(at: .zero) }
+    check(simd_distance(stood, c.body) < 0.1 && a.pace(c) == 20 && a.settled, "at rest it stays where it is (\(simd_distance(stood, c.body)), \(a.pace(c)))")
+}
+
+// The bolt for a click starts at the hand and ends at the pointer, at every moment and wherever that is; the figure steps back for it.
+do {
+    for i in 0..<12 {
+        let w = Double(i) * .pi / 6, a = CGPoint(x: 300, y: 300), b = CGPoint(x: 300 + cos(w) * 70, y: 300 + sin(w) * 70); var wrong = 0, shapes = Set<String>()
+        for k in 0..<38 {
+            let t = Float(k) / 60, z = ArchiZap(t, from: a, to: b, seed: i)
+            if t < ArchiZap.jump { if !z.main.isEmpty || z.hand <= 0, k > 0 { wrong += 1 }; continue }
+            if z.main.first != a { wrong += 1 }; if t > ArchiZap.jump + 0.05, z.main.last.map({ hypot($0.x - b.x, $0.y - b.y) > 0.01 }) ?? true { wrong += 1 }
+            if z.main.contains(where: { hypot($0.x - a.x, $0.y - a.y) > 110 }) { wrong += 1 }
+            shapes.insert("\(z.main)")
+        }
+        check(wrong == 0 && shapes.count > 8, "the bolt goes from the hand to the pointer (\(wrong) wrong, \(shapes.count) shapes)")
+    }
+    let end = ArchiZap(ArchiZap.long, from: .zero, to: CGPoint(x: 60, y: 0), seed: 1); check(end.light == 0 && end.spark == 0 && end.endLight == 0, "and is gone at the end")
+    for kind in Creature.Kind.allCases {
+        var c = Creature(at: SIMD2(-200, 0), kind: kind); run(&c, 1.5) { t in .init(at: SIMD2(min(0, -200 + t * 300), 0)) }
+        let near = simd_length(c.body); var far = near, leap: Float = 0, was = c.body
+        for k in 0..<72 { c.step(1 / 120, .init(at: .zero, pressed: k < 8)); far = max(far, simd_length(c.body)); leap = max(leap, simd_distance(c.body, was)); was = c.body }
+        run(&c, 1) { _ in .init(at: .zero) }
+        if kind == .archi { check(far > near + 20 && far < near + 34 && leap < 5 && abs(simd_length(c.body) - near) < 10, "it steps back to strike, then comes back (\(near), \(far), \(simd_length(c.body)))") } else { check(far - near < 2, "the \(kind) stays") }
+    }
+}
+
+// The golem in pictures: its fists on the knob whichever way it pushes.
+for way: Float in [1, -1] {
+    var g = Golem(), x: Float = 500; for _ in 0..<200 { x += way * 1.5; g.step(1 / 120, knob: SIMD2(x, 300)) }
+    let (p, off) = g.picture(0), foot = g.ground + off
+    check(p.act == .golempush && p.left == (way < 0) && abs((x - foot.x) * way - 28) < 7, "the golem pushes (\((x - foot.x) * way) before its feet)")
+}
+
 try? FileManager.default.removeItem(at: root)
 print("Pointer: \(passed) passed, \(failed) wrong")
 exit(failed == 0 ? 0 : 1)

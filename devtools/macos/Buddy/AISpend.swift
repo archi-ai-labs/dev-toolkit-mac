@@ -28,6 +28,10 @@ struct AIMeter {
     /// A whole answer, or one event.
     mutating func take(_ body: Data) {
         guard let j = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else { return }
+        if j["done"] as? Bool == true, let out = Self.int(j, "eval_count") {   // Ollama's own form
+            uses = [AIUse(model: j["model"] as? String ?? "", input: Self.int(j, "prompt_eval_count") ?? 0, output: out)]; done = true
+            return
+        }
         let message = j["message"] as? [String: Any], groq = j["x_groq"] as? [String: Any]
         guard let u = j["usage"] as? [String: Any] ?? message?["usage"] as? [String: Any] ?? groq?["usage"] as? [String: Any] else { return }
         let model = (j["model"] ?? message?["model"]) as? String

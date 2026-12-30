@@ -13,7 +13,7 @@
 - **Icon thanh menu:** xem nhanh CPU, RAM và hạn mức Claude; chuột phải để mở bảng điều khiển.
 - **Trang công cụ**: JSON, timestamp, mã hoá/giải mã (Base64, URL, JWT), sinh dữ liệu, cổng đang mở, thông tin máy, bảng lệnh ⌘K và két cục bộ.
 - **Kho bộ nhớ tạm** (⌘⇧V): giữ ⌘⇧ rồi bấm V để lùi về những gì đã chép, thả tay để dán.
-- **Sau ⌘C**: một thẻ nhỏ cạnh con trỏ hiện thứ vừa chép, bản dịch hoặc giải mã ngay bên dưới. Bấm vào chữ để sửa trước khi dán. Bí mật chỉ hiện đầu, cuối và độ dài. Không cần quyền nào.
+- **⌘C hai lần**: giữ ⌘ và bấm C hai lần, một thẻ nhỏ cạnh con trỏ hiện thứ vừa chép, bản dịch hoặc giải mã ngay bên dưới. Bấm vào chữ để sửa trước khi dán. Bí mật chỉ hiện đầu, cuối và độ dài. Với địa chỉ IP hoặc link, thẻ nói đó là gì và của ai. Bấm ⌘C một lần thì chỉ chép. Không cần quyền nào.
 - **Bảng vùng chọn** (⌃⇧T T, ban đầu tắt): bôi đen chữ ở bất kỳ đâu rồi dịch (Apple Translation chạy offline, hoặc Claude Haiku) hay giải mã.
 - **Bộ gõ và secret** (Kho › Cài đặt): mở app nào thì về bộ gõ bạn dùng ở đó, tắt sẵn cho tới khi bạn bật. Dán key hay mật khẩu từ ⌘⇧V vào khung chat thì dán bản che; bấm `M` để lấy bản thật. ⌘V thường không tự che.
 - **Tab NOW:** các bảng NOW, phiên Claude đang mở, hạn mức Claude, Cursor và Antigravity, lấy từ server NOW chạy trên máy trong [`now/`](now/README.vi.md).
@@ -99,7 +99,7 @@ Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
 | ⌃⌥T | Mở Dev Buddy (ban đầu tắt: Cài đặt › Phím tắt) |
 | ⌘K | Bảng lệnh (trong Dev Buddy) |
 | ⌘⇧V | Kho bộ nhớ tạm: giữ ⌘⇧, bấm V để lùi, thả tay để dán |
-| ⌘C | Chép; một thẻ nhỏ cạnh con trỏ hiện thứ vừa chép, kèm bản dịch hoặc giải mã |
+| ⌘C C | Chép, và một thẻ nhỏ cạnh con trỏ hiện thứ vừa chép, kèm bản dịch hoặc giải mã |
 | ⌃⇧T T | Dịch hoặc giải mã đoạn chữ đang bôi đen (ban đầu tắt: Cài đặt › Phím tắt) |
 
 ## Cập nhật

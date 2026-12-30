@@ -4,7 +4,7 @@ import AppKit
 enum TermAct: String, CaseIterable {
     case newTab, close, reopen, nextTab, previousTab
     case split, splitChoose, left, right, up, down, moveLeft, moveRight, big, together
-    case commands, log, files
+    case commands, save, log, files
     case find, next, previous, clear, larger, smaller, usual, again
     case full, side, settings, keys, minimize, shut
 }
@@ -24,6 +24,10 @@ enum TermKeys {
         var sign: String { ["\t": "⇥", "\r": "↩", "\u{F700}": "↑", "\u{F701}": "↓", "\u{F702}": "←", "\u{F703}": "→", "-": "−"][char] ?? char.uppercased() }
         var label: String { signs + sign }
     }
+    /// The sign of typing in all screens, wherever it shows.
+    static let broadcast = "dot.radiowaves.left.and.right"
+    /// The sign of a tab's place: the first nine have one, and 9 is the last.
+    static func tab(_ i: Int, of n: Int) -> String { i < 8 ? "⌘\(i + 1)" : i == n - 1 ? "⌘9" : "" }
     enum Stroke: Equatable { case act(TermAct), tab(Int) }
 
     static func key(_ a: TermAct) -> Key {
@@ -45,8 +49,9 @@ enum TermKeys {
         case .moveLeft: arrow("\u{F702}", 123, .shift)
         case .moveRight: arrow("\u{F703}", 124, .shift)
         case .big: Key(mods: [.command, .shift], char: "\r", code: 36)
-        case .together: sc("i")
+        case .together: c("b")
         case .commands: c("j")
+        case .save: c("s")
         case .log: sc("l")
         case .files: sc("s")
         case .find: c("f")
@@ -69,6 +74,7 @@ enum TermKeys {
     private static let second: [(TermAct, Key)] = [
         (.nextTab, Key(mods: [.command, .shift], char: "]", also: ["}"])), (.previousTab, Key(mods: [.command, .shift], char: "[", also: ["{"])),
         (.commands, Key(mods: [.command, .shift], char: "\\", also: ["|"])), (.larger, Key(mods: [.command, .shift], char: "+", also: ["="])),
+        (.together, Key(mods: [.command, .shift], char: "i")),
     ]
     static func label(_ a: TermAct) -> String { key(a).label }
 
@@ -96,8 +102,9 @@ enum TermKeys {
         case .moveLeft: L("Move the screen left", "Dời màn sang trái")
         case .moveRight: L("Move the screen right", "Dời màn sang phải")
         case .big: L("One over the whole tab", "Phóng to một màn")
-        case .together: L("Type in all", "Gõ mọi màn")
+        case .together: L("Type in all (broadcast)", "Gõ vào mọi màn (broadcast)")
         case .commands: L("Commands and history", "Lệnh và lịch sử")
+        case .save: L("Save as a command", "Lưu thành lệnh")
         case .log: L("View log", "Xem log")
         case .files: L("Files of this server", "File của server này")
         case .find: L("Find", "Tìm")
@@ -134,7 +141,7 @@ enum TermKeys {
                 l(.split), l(.splitChoose), l(.left, .right, .up, .down, says: L("Go to another screen", "Sang màn khác")),
                 l(.moveLeft, .moveRight, says: L("Move the screen", "Đổi chỗ màn")), l(.big), l(.together)]),
             Part(name: L("Commands and servers", "Lệnh và server"), icon: "star", lines: [
-                l(.commands), l(.log), l(.files, more: [.again])]),
+                l(.commands), l(.save), l(.log), l(.files, more: [.again])]),
             Part(name: L("In a screen", "Trong màn"), icon: "text.alignleft", lines: [
                 l(.find), l(.next, .previous, says: L("Next, previous", "Kết quả sau, trước")), l(.clear),
                 l(.larger, .smaller, says: L("Larger, smaller", "Chữ to, nhỏ")), l(.usual)]),
