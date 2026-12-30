@@ -114,6 +114,10 @@ function rowOf(id, name, src, now, t) {
         used: 100 - left,
         level,
         again: w.resetsAt == null ? null : t('aq.again', { in: t('dt.span', spanOf(w.resetsAt - now)) }),
+        // For the picture: equal parts (days, hours) and how much of the window's time is left.
+        parts: partsOf(w.windowMs),
+        time: w.resetsAt == null || !w.windowMs ? null : Math.max(0, Math.min(100, Math.round(((w.resetsAt - now) / w.windowMs) * 100))),
+        in: w.resetsAt == null ? null : t('dt.span', roughly(w.resetsAt - now)),
         soon: w.resetsAt == null ? null : t('aq.soon', { in: t('dt.span', roughly(w.resetsAt - now)) }),
         out: level !== 'ok' && left > 0 && w.windowMs >= DAY && w.forecast?.exhaustInMs != null ? t('aq.out', { in: t('dt.span', roughly(w.forecast.exhaustInMs)) }) : null,
       };
@@ -132,6 +136,11 @@ function rowOf(id, name, src, now, t) {
     old: windows.length && age > OLD_MS ? t('aq.old', { ago: t('dt.span', roughly(age)) }) : null,
   };
 }
+
+const partsOf = (ms) => {
+  const n = ms / (ms >= DAY ? DAY : 60 * MIN);
+  return Number.isInteger(n) && n <= 12 ? n : 1;
+};
 
 const spanOf = (ms) => {
   const m = Math.max(1, Math.floor(ms / MIN));

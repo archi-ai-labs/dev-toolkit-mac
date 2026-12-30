@@ -378,7 +378,12 @@ function quotaGroup(name, rows, o, src, note = '') {
  * What is left and when it refreshes, or why there is no number. The words come from the server
  * (src/collect/aiquota.js), so this page and Dev Buddy's Overview say the same thing.
  * The mark is a neutral stand-in: a maker's own mark goes in its place once its use is settled. */
-const aiWin = (w, lead) => html`${w.name}${lead ? '' : html` ${t('aq.left')} <b data-lv="${w.level}">${w.left}%</b>`}${w.again ? `, ${w.again}` : ''}${w.out ? html`<span class="aq-out" data-lv="${w.level}">${w.out.charAt(0).toUpperCase() + w.out.slice(1)}</span>` : ''}`;
+/** The bar holds what is left, cut into the window's days or hours; the line is how much of its time is left.
+ * Colour that stops short of the line: spent faster than the time goes by. */
+const aiBar = (w, lead) => html`<span class="aq-bar${lead ? ' lead' : ''}" data-lv="${w.level}" title="${w.time == null ? '' : t('aq.time', { p: w.time })}" aria-hidden="true">
+  ${Array.from({ length: w.parts || 1 }, (_, i) => html`<i><b style="width:${Math.max(0, Math.min(1, (w.left / 100) * (w.parts || 1) - i)) * 100}%"></b></i>`)}
+  ${w.time == null ? '' : html`<u style="left:${w.time}%"></u>`}</span>`;
+const aiWin = (w, lead) => html`<div class="aq-w">${aiBar(w, lead)}<span class="aq-say"><span>${w.name}${lead ? '' : html` ${t('aq.left')} <b data-lv="${w.level}">${w.left}%</b>`}${w.again ? `, ${w.again}` : ''}</span>${w.out ? html`<span class="aq-out" data-lv="${w.level}">${w.out}</span>` : ''}</span></div>`;
 
 function aiRow(r, login) {
   const [lead, ...rest] = r.windows;
@@ -387,12 +392,11 @@ function aiRow(r, login) {
     <span class="aq-mark" aria-hidden="true">${r.name.slice(0, 1)}</span>
     <div class="aq-b">
       <span class="aq-name">${r.name}${r.reading && lead ? html`<i class="aq-spin" role="img" aria-label="${t('aq.reading')}"></i>` : ''}</span>
-      ${lead ? html`<span class="aq-say">${aiWin(lead, true)}</span>` : ''}
-      ${rest.map((w) => html`<span class="aq-say">${aiWin(w, false)}</span>`)}
       ${r.state === 'loading' ? html`<span class="aq-say"><i class="aq-spin" aria-hidden="true"></i>${t('aq.reading')}</span>` : note ? html`<span class="aq-say">${note}</span>` : ''}
       ${login && r.id === 'claude' ? login : ''}
     </div>
     ${lead ? html`<span class="aq-n" data-lv="${lead.level}" title="${t('dt.qBarUsed')} ${lead.used}%"><small>${t('aq.left')}</small>${lead.level === 'ok' ? '' : html`<i aria-hidden="true">!</i>`}${lead.left}%</span>` : ''}
+    ${lead ? html`<div class="aq-ws">${aiWin(lead, true)}${rest.map((w) => aiWin(w, false))}</div>` : ''}
   </li>`;
 }
 

@@ -132,6 +132,8 @@ const rows = (o) => rowsOf({ state: null, gemini: none, codex: none, now: NOW, .
 test('a row leads with the tighter window and says when it refreshes', () => {
   const [claude, gemini, codex] = rows({ state: { quota: { ok: true, at: NOW, fiveHour: win(38, 5 * H, 3 * H), sevenDay: win(86, 7 * DAY, 10 * H) } }, codex: { at: NOW, windows: [win(0, 5 * H, 5 * H)], reason: null } });
   assert.deepEqual(claude.windows.map((w) => [w.name, w.left, w.used, w.again]), [['Tuần', 14, 86, 'làm mới sau 10 giờ'], ['5 giờ', 62, 38, 'làm mới sau 3 giờ']]);
+  assert.deepEqual(claude.windows.map((w) => [w.parts, w.in]), [[7, '10 giờ'], [5, claude.windows[1].in]], 'the bar has a part a day, or an hour');
+  assert.ok(claude.windows.every((w) => w.time >= 0 && w.time <= 100));
   assert.deepEqual([gemini.state, gemini.why], ['none', 'Chưa có Antigravity trên máy này']);
   assert.deepEqual([codex.windows[0].left, codex.why, codex.old], [100, null, null]);
   assert.equal(rows({ lang: 'en' })[2].why, 'Codex is not on this Mac');

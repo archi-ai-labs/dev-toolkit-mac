@@ -11,7 +11,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
-- **Quota left for Claude, Gemini and Codex, one row each** on the overview, from `GET /api/quotas`. A quota that cannot be read
+- **Quota left for Claude, Gemini and Codex, one row each, with a bar** on the overview, from `GET /api/quotas`. A quota that cannot be read
   says why. **Details** brings back the bars with the pace.
 - **MCP: seven tools for the Dev Buddy app** (goals and habits, health, ports, AI usage, news, follows, characters), for callers
   with the app's key. The app itself makes every change.

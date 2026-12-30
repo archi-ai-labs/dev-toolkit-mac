@@ -90,8 +90,10 @@ and for the Token screen: there the lead number is what is spent. Wherever a num
 stands beside it.
 
 - The large number is the **tighter window**; the other one is a small line under it.
+- Each window has a **bar of what is left**, cut into its days or hours. The line is how much of its time is left: color that
+  stops short of the line means spending faster than the time goes by. The first draft had words only, and the user objected.
 - Color comes from the same pace rule as the rest of the page: red or amber only when the window will run out before it
-  refreshes. "14% left" with ten hours to go can be fine, and then it has no color. A window shorter than a day goes by
+  refreshes. "14% left" with ten hours to go can be fine, and then it keeps the normal color. A window shorter than a day goes by
   its percent alone, as its pace jumps.
 - A quota that cannot be read **says why** in plain words (not on this Mac, not signed in, no network, answer changed)
   instead of being hidden. An older number stays, with its age.

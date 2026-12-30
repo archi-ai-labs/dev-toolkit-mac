@@ -75,8 +75,10 @@ nào?", và "còn" trả lời ngay mà không phải làm phép trừ. Mọi đ
 **Chi tiết**, và với màn Token: ở đó số dẫn vẫn là đã tiêu. Số nào của phần này cũng có chữ "còn" đứng cạnh.
 
 - Số lớn là của **khung giờ chật hơn**; khung còn lại là một dòng nhỏ bên dưới.
+- Mỗi khung giờ có một **thanh số còn lại**, chia theo ngày hoặc giờ. Vạch là thời gian còn lại: màu ngắn hơn vạch nghĩa là
+  đang tiêu nhanh hơn thời gian trôi. Bản đầu chỉ có chữ và người dùng đã phản đối.
 - Màu theo đúng luật nhịp tiêu của cả trang: chỉ đỏ hay cam khi khung sẽ hết trước lúc làm mới. "Còn 14%" mà mười giờ nữa
-  làm mới thì có thể vẫn ổn, và khi đó không có màu. Khung ngắn hơn một ngày chỉ xét phần trăm, vì nhịp của nó nhảy nhiều.
+  làm mới thì có thể vẫn ổn, và khi đó giữ màu thường. Khung ngắn hơn một ngày chỉ xét phần trăm, vì nhịp của nó nhảy nhiều.
 - Không đọc được thì **nói vì sao** bằng lời thường (chưa có trên máy, chưa đăng nhập, không có mạng, cách trả lời đã
   đổi), không ẩn đi. Số cũ vẫn giữ lại, kèm tuổi của nó.
 - Không khuyên nên dùng AI nào: người dùng đã bỏ ý này.

@@ -656,6 +656,10 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 .hm-b .aq{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;min-height:0;margin:2px 0 -4px;padding:0;list-style:none}
 .aq li{display:flex;align-items:center;gap:8px;min-width:0;font:13px/20px var(--sans);white-space:nowrap}.aq b{font-weight:600}
 .aq-mark{flex:none;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;background:var(--chip);color:var(--mute);font:600 11px/1 var(--sans)}
+.aq-bar{--tone:var(--c1);position:relative;flex:1;display:flex;gap:2px;height:12px;min-width:0}.aq-bar[data-lv=warn]{--tone:var(--warn)}.aq-bar[data-lv=bad]{--tone:var(--bad)}
+.aq-bar i{flex:1;overflow:hidden;border-radius:3px;background:var(--chip)}.aq-bar i i{display:block;height:100%;border-radius:0;background:var(--tone)}
+.aq-bar u{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);box-shadow:0 0 0 1.5px var(--surface)}
+.aq-in{flex:none;display:flex;align-items:center;gap:4px;width:64px;color:var(--mute);font-size:12px}.aq.old .aq-in{width:114px}.aq-in svg{width:12px;height:12px}[data-size=w] .aq b{min-width:50px}
 .aq-s{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right;color:var(--mute)}
 .aq strong{margin-left:auto;min-width:58px;text-align:right;font:600 18px/20px var(--sans);letter-spacing:-.01em;font-variant-numeric:tabular-nums}.aq strong[data-lv=warn]{color:var(--warn)}.aq strong[data-lv=bad]{color:var(--bad)}
 .aq-spin{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--mute) 35%,transparent);border-top-color:var(--mute);animation:aq-spin .8s linear infinite}
@@ -12089,15 +12093,16 @@ async function aqLoad() {
   aqDown = !r?.rows; if (r?.rows) aqRows = r.rows; homePaint();
   clearTimeout(aqTimer); aqTimer = setTimeout(aqLoad, aqRows?.some(x => x.reading) && !aqDown ? 1500 : 3e4);
 }
+/* What is left, cut into the window's days or hours; the line is how much of its time is left. */
+const aqBar = w => { const n = w.parts || 1; return `<span class="aq-bar" data-lv="${w.level}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i><i style="width:${Math.max(0, Math.min(1, w.left / 100 * n - i)) * 100}%"></i></i>`).join('')}${w.time == null ? '' : `<u style="left:${w.time}%"></u>`}</span>` };
 const HOME = {
   today: { name: () => L('Today', 'Hôm nay'), icon: 'i-check', sizes: 'bfw', go: 'habittoday', here: () => !!habitsBridge(), html: hmScene },
   quota: { name: () => L('Quota left', 'Quota còn lại'), icon: 'i-ai', sizes: 'sw', go: 'now', here: () => !!nowBridge(), html: size => {
     if (serverOff() || aqDown) return hmNum('–', '', HOME_AI_OFF());
     if (!aqRows) return `<p class="hm-none"><i class="aq-spin" aria-hidden="true"></i>${esc(L('Reading…', 'Đang đọc…'))}</p>`;
-    return `<ul class="aq">${aqRows.map(r => { const w = r.windows[0], mark = `<i class="aq-mark" aria-hidden="true">${esc(r.name[0])}</i><b>${esc(r.name)}</b>`;
+    return `<ul class="aq${aqRows.some(r => r.old) ? ' old' : ''}">${aqRows.map(r => { const w = r.windows[0], mark = `${size === 's' ? '' : `<i class="aq-mark" aria-hidden="true">${esc(r.name[0])}</i>`}<b>${esc(r.name)}</b>`;
       if (!w) return `<li>${mark}<span class="aq-s" title="${esc(r.why || '')}">${r.state === 'loading' ? `<i class="aq-spin" aria-hidden="true"></i>${esc(L('Reading…', 'Đang đọc…'))}` : esc(size === 's' ? '–' : r.why)}</span></li>`;
-      const say = r.old || w.out || w.soon || '';
-      return `<li title="${esc([`${w.name}: ${L('left', 'còn')} ${w.left}%, ${L('used', 'đã dùng')} ${w.used}%`, w.again, w.out, r.old, r.why].filter(Boolean).join('\n'))}">${mark}${size === 's' ? '' : `<span class="aq-s">${r.reading ? '<i class="aq-spin" aria-hidden="true"></i>' : ''}${esc(say)}</span>`}<strong data-lv="${w.level}">${w.level === 'ok' ? '' : '! '}${w.left}%</strong></li>` }).join('')}</ul>` } },
+      return `<li title="${esc([`${w.name}: ${L('left', 'còn')} ${w.left}%, ${L('used', 'đã dùng')} ${w.used}%`, w.again, w.out, w.time == null ? '' : L(`The line: ${w.time}% of the time is left`, `Vạch: thời gian còn ${w.time}%`), r.old, r.why].filter(Boolean).join('\n'))}">${mark}${aqBar(w)}${size === 's' ? '' : `<span class="aq-in" aria-label="${esc(w.soon || '')}">${r.reading ? '<i class="aq-spin" aria-hidden="true"></i>' : w.in && !r.old ? hmIcon('i-refresh') : ''}${esc(r.old || w.in || '')}</span>`}<strong data-lv="${w.level}">${w.level === 'ok' ? '' : '! '}${w.left}%</strong></li>` }).join('')}</ul>` } },
   sess: { name: () => L('Sessions', 'Phiên Claude'), icon: 'i-term', sizes: 'sw', go: 'nowsess', here: () => !!nowBridge(), html: size => {
     const a = AI_LAST; if (!a && !serverOff()) return hmWait();
     if (!a?.live) return hmNum('–', '', HOME_AI_OFF());
