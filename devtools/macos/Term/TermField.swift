@@ -7,14 +7,22 @@ import AppKit
 protocol TermPart: NSView { func lay(_ w: CGFloat) -> CGFloat }
 
 /// The text itself. It tells when the keyboard comes and goes.
-final class TermInput: NSTextField {
+protocol TermTyping: NSTextField { var onFocus: (Bool) -> Void { get set } }
+final class TermInput: NSTextField, TermTyping {
     var onFocus: (Bool) -> Void = { _ in }
     override func becomeFirstResponder() -> Bool { let ok = super.becomeFirstResponder(); if ok { onFocus(true) }; return ok }
-    override func textDidEndEditing(_ n: Notification) {
-        super.textDidEndEditing(n)
-        // It may come right back to the same field.
-        DispatchQueue.main.async { [weak self] in if let self, !self.isActive { self.onFocus(false) } }
-    }
+    override func textDidEndEditing(_ n: Notification) { super.textDidEndEditing(n); left() }
+}
+/// Dots in place of the letters, and macOS keeps other programs from reading the keys meanwhile. It takes a field of this class for that:
+/// a plain one with the same cell ends the app at the first click.
+final class TermSecretInput: NSSecureTextField, TermTyping {
+    var onFocus: (Bool) -> Void = { _ in }
+    override func becomeFirstResponder() -> Bool { let ok = super.becomeFirstResponder(); if ok { onFocus(true) }; return ok }
+    override func textDidEndEditing(_ n: Notification) { super.textDidEndEditing(n); left() }
+}
+extension TermTyping {
+    /// It may come right back to the same field.
+    fileprivate func left() { DispatchQueue.main.async { [weak self] in if let self, !self.isActive { self.onFocus(false) } } }
     var isActive: Bool { currentEditor() != nil }
     /// Also what an input method has under way.
     var isBlank: Bool { (currentEditor()?.string ?? stringValue).isEmpty }
@@ -44,7 +52,8 @@ final class TermFieldSign: NSView {
 final class TermField: NSView {
     /// With the room over the line for the upper half of the name.
     static let height: CGFloat = 50, head: CGFloat = 7, inset: CGFloat = 12, time = 0.15
-    let input = TermInput(), sign: TermFieldSign
+    private(set) var input: any TermTyping
+    let sign: TermFieldSign
     private let look: FormLook, ghost = NSTextField(labelWithString: "")
     /// Seen while the field is empty and its name is up. `stand`: a name on offer in its place, which is kept if nothing is typed.
     var example: String { didSet { show() } }
@@ -54,25 +63,52 @@ final class TermField: NSView {
     /// The form is open. Before that a name is simply where it belongs.
     var moves = false
     private(set) var isUp = false
+    /// Of a field for a password: the button that shows what was typed.
+    private(set) var eye: FormButton?
+    private let code: Bool
 
-    init(_ look: FormLook, _ name: String, _ text: String, example: String, code: Bool = false, needed: Bool = false) {
-        self.look = look; self.example = example
+    init(_ look: FormLook, _ name: String, _ text: String, example: String, code: Bool = false, needed: Bool = false, secret: Bool = false) {
+        self.look = look; self.example = example; self.code = code
         sign = TermFieldSign(needed ? name + " *" : name, look)
+        input = secret ? TermSecretInput() : TermInput()
         super.init(frame: .zero)
-        input.isBordered = false; input.drawsBackground = false; input.focusRingType = .none
-        input.font = code ? .monospacedSystemFont(ofSize: 13, weight: .regular) : look.font(13); input.textColor = look.ink
-        input.cell?.isScrollable = true; input.cell?.wraps = false; input.cell?.usesSingleLineMode = true
-        input.isAutomaticTextCompletionEnabled = false
+        dress()
         input.stringValue = text
         input.setAccessibilityLabel(name); input.setAccessibilityRequired(needed)
-        input.onFocus = { [weak self] on in self?.show(); self?.onFocus(on) }
         ghost.font = input.font; ghost.lineBreakMode = .byTruncatingTail; ghost.setAccessibilityElement(false)
         for v in [ghost, input, sign] as [NSView] { addSubview(v) }
+        if secret {
+            let b = FormButton("", .link, look, icon: "eye") { [weak self] in self?.turnEye() }
+            eye = b; addSubview(b)
+        }
         show()
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
+
+    private func dress() {
+        input.isBordered = false; input.drawsBackground = false; input.focusRingType = .none
+        input.font = code ? .monospacedSystemFont(ofSize: 13, weight: .regular) : look.font(13); input.textColor = look.ink
+        input.cell?.isScrollable = true; input.cell?.wraps = false; input.cell?.usesSingleLineMode = true
+        input.isAutomaticTextCompletionEnabled = false
+        input.onFocus = { [weak self] on in self?.show(); self?.onFocus(on) }
+    }
+    var isHiddenText: Bool { input is TermSecretInput }
+    /// The other kind of field in its place, with what was typed and the keyboard.
+    private func turnEye() {
+        let old = input
+        if old.isActive { window?.makeFirstResponder(nil) }
+        old.onFocus = { _ in }
+        input = isHiddenText ? TermInput() : TermSecretInput()
+        dress()
+        input.stringValue = old.stringValue; old.stringValue = ""
+        input.delegate = old.delegate; input.setAccessibilityLabel(old.accessibilityLabel()); input.setAccessibilityHelp(old.accessibilityHelp())
+        input.nextKeyView = old.nextKeyView; old.previousKeyView?.nextKeyView = input
+        replaceSubview(old, with: input)
+        needsLayout = true; layoutSubtreeIfNeeded()
+        show(); focus()
+    }
 
     /// Another name: what is asked for depends on something else in the form.
     func name(_ s: String, needed: Bool) { sign.name = needed ? s + " *" : s; input.setAccessibilityLabel(s) }
@@ -80,7 +116,12 @@ final class TermField: NSView {
     func show() {
         let up = input.isActive || !input.isBlank || stand != nil
         edge()
-        input.setAccessibilityPlaceholderValue(stand.map { L("Suggested: \($0)", "Gợi ý: \($0)") } ?? example)
+        input.setAccessibilityPlaceholderValue(stand.map { eye == nil ? L("Suggested: \($0)", "Gợi ý: \($0)") : L("Saved", "Đã lưu") } ?? example)
+        if let eye {
+            let tip = isHiddenText ? L("Show what is typed", "Hiện chữ đã nhập") : L("Hide it", "Ẩn chữ")
+            eye.image = look.icon(isHiddenText ? "eye" : "eye.slash", 12, look.quiet); eye.hint(tip, look); eye.setAccessibilityLabel(tip)
+            eye.isHidden = input.isBlank
+        }
         ghost.stringValue = stand ?? example
         ghost.textColor = stand == nil ? look.quiet : FormLook.mix(look.quiet, into: look.ink, 0.45)
         let bare = { [weak self] in if let self { self.ghost.isHidden = !(self.isUp && self.input.isBlank) } }
@@ -101,10 +142,11 @@ final class TermField: NSView {
     }
     override func layout() {
         super.layout()
-        let w = max(0, bounds.width - Self.inset * 2), h = input.intrinsicContentSize.height
+        let w = max(0, bounds.width - Self.inset * 2 - (eye == nil ? 0 : 26)), h = input.intrinsicContentSize.height
         // A text field keeps 2 pt at each side for itself.
         for v in [input, ghost] { v.frame = NSRect(x: Self.inset - 2, y: ((Self.height + Self.head - h) / 2).rounded(), width: w + 4, height: h) }
         sign.frame = NSRect(x: 0, y: 0, width: bounds.width, height: Self.height)
+        eye?.frame = NSRect(x: bounds.width - 36, y: Self.head + ((Self.height - Self.head - 24) / 2).rounded(), width: 28, height: 24)
     }
     /// Anywhere in the box, the name too.
     override func hitTest(_ point: NSPoint) -> NSView? { let v = super.hitTest(point); return v === ghost ? self : v }
@@ -145,6 +187,8 @@ class TermFieldRow: NSView, TermPart {
     static let gap: CGFloat = 14
     let look: FormLook
     private let parts: [(view: NSView, width: CGFloat?)], under = NSTextField(wrappingLabelWithString: "")
+    /// Stands at the end of the line under the field.
+    private(set) var link: FormButton?
     init(_ look: FormLook, _ parts: [(view: NSView, width: CGFloat?)]) {
         self.look = look; self.parts = parts
         super.init(frame: .zero)
@@ -161,15 +205,19 @@ class TermFieldRow: NSView, TermPart {
         under.textColor = warns ? look.warn : look.quiet
         superview?.superview?.needsLayout = true
     }
+    func link(_ b: FormButton?) { link?.removeFromSuperview(); link = b; if let b { b.font = look.font(11.5, .medium); addSubview(b) } }
     func lay(_ w: CGFloat) -> CGFloat {
         let gap: CGFloat = 8, fixed = parts.compactMap(\.width).reduce(0, +), n = parts.count { $0.width == nil }
         let share = (w - fixed - gap * CGFloat(parts.count - 1)) / CGFloat(max(1, n))
         var x: CGFloat = 0
         for p in parts { let d = p.width ?? share; p.view.frame = NSRect(x: x, y: 0, width: d, height: TermField.height); x += d + gap }
         guard !under.isHidden else { return TermField.height + Self.gap }
-        let h = under.sizeThatFits(NSSize(width: w - TermField.inset * 2 + 4, height: 400)).height
-        under.frame = NSRect(x: TermField.inset - 2, y: TermField.height + 3, width: w - TermField.inset * 2 + 4, height: h)
-        return TermField.height + max(Self.gap, h + 5)
+        let side = link.map { $0.isHidden ? 0 : $0.intrinsicContentSize.width } ?? 0, room = w - TermField.inset * 2 + 4 - (side > 0 ? side - 2 : 0)
+        let h = under.sizeThatFits(NSSize(width: room, height: 400)).height
+        under.frame = NSRect(x: TermField.inset - 2, y: TermField.height + 3, width: room, height: h)
+        // Its letters end where the text of the field does; its height is no more than the line has room for.
+        link?.frame = NSRect(x: w - TermField.inset - side + 6, y: TermField.height, width: side, height: 21)
+        return TermField.height + max(Self.gap, h + (link == nil ? 5 : 11))
     }
 }
 

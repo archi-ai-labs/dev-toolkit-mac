@@ -53,7 +53,6 @@ enum KeychainTrust {
         return status
     }
 
-    private static let lock = NSLock()
     private static func id(_ item: [String: Any]) -> String {
         "\(item[kSecAttrService as String] ?? "")|\(item[kSecAttrAccount as String] ?? "")"
     }
@@ -72,12 +71,8 @@ enum KeychainTrust {
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
-        let status: OSStatus = lock.withLock {
-            // The login keychain ignores kSecUseAuthenticationUISkip; this switch is the one it follows.
-            SecKeychainSetUserInteractionAllowed(asking)
-            defer { SecKeychainSetUserInteractionAllowed(true) }
-            return SecItemCopyMatching(q as CFDictionary, &result)
-        }
+        // The login keychain ignores kSecUseAuthenticationUISkip; the switch behind this is the one it follows.
+        let status = KeychainQuiet.run(asking: asking) { SecItemCopyMatching(q as CFDictionary, &result) }
         guard status == errSecSuccess, let data = result as? Data else { return (nil, status == errSecSuccess ? errSecDecode : status) }
         return (String(data: data, encoding: .utf8), status)
     }
@@ -124,7 +119,7 @@ enum SealedKeys {
         }
     }
 
-    static func open(_ id: String, stamp: Int) -> Opened {
+    static func open(_ id: String, stamp: Int, for reason: String = SealedKeys.reason) -> Opened {
         lock.withLock {
             guard let book = load(), let record = book.items[id], record.stamp == stamp else { return .none }
             if Date().timeIntervalSince(refusedAt) < sameAnswer { return .refused }
@@ -170,7 +165,7 @@ enum SealedKeys {
         lock.withLock { if var book = load(), book.items.removeValue(forKey: id) != nil { try? save(book) } }
     }
 
-    private static var reason: String { L("use the API keys you saved", "dùng các khoá API bạn đã lưu") }
+    static var reason: String { L("use the API keys you saved", "dùng các khoá API bạn đã lưu") }
     private static func rule() -> SecAccessControl? {
         SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, asksPerson ? [.privateKeyUsage, .userPresence] : [.privateKeyUsage], nil)
     }

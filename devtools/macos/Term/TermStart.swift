@@ -10,6 +10,8 @@ final class TermStart: NSView, NSTextFieldDelegate {
     var onNewGroup: ([String]) -> Void = { _ in }, onEditGroup: (TermGroup) -> Void = { _ in }, onJoin: (TermSession.Kind, TermGroup) -> Void = { _, _ in }
     var onRemoveGroup: (TermGroup) -> Void = { _ in }, onDrag: (TermSession.Kind, NSEvent) -> Void = { _, _ in }
     var onServer: (TermServer?) -> Void = { _ in }, onRemoveServer: (TermServer) -> Void = { _ in }, onServerWith: (String) -> Void = { _ in }
+    /// Whether a password is kept for a name of ~/.ssh/config, which has no form of its own; and to forget it.
+    var hasPass: (TermSession.Kind) -> Bool = { _ in false }, onForget: (TermSession.Kind) -> Void = { _ in }
     var onAddCommand: () -> Void = {}
     /// To the library on the panel, with what was searched for here.
     var onLibrary: (String) -> Void = { _ in }
@@ -24,6 +26,9 @@ final class TermStart: NSView, NSTextFieldDelegate {
     private let look: FormLook, field = NSTextField(), box: FormBox, scroll = NSScrollView(), list = TermList(), none = NSTextField(labelWithString: "")
     private let foot = NSView(), count = NSTextField(labelWithString: ""), hint: NSTextField
     private var go: FormButton!, clear: FormButton!, keep: FormButton!, add: FormButton!, gather: FormButton!, more: FormButton!
+    /// Servers that a tab is on its way to.
+    var connecting: Set<String> = [] { didSet { if connecting != oldValue { rows.forEach(busy) } } }
+    private func busy(_ r: TermStartRow) { if case .place(let k)? = r.goal { r.busy = connecting.contains(k.id) } }
     private var places: [TermSession.Kind] = [], recent: [String] = [], groups: [TermGroup] = []
     private var lines: [(head: NSView?, row: TermStartRow?)] = [], picked: [TermSession.Kind] = [], at = 0
     private var rows: [TermStartRow] { lines.compactMap(\.row) }
@@ -118,7 +123,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
         }
         func row(_ goal: Goal, _ title: String, _ detail: String, _ icon: String, tools: [(String, String, () -> Void)] = [], missing: String = "", says: String? = nil, menu: [TermDeed] = []) {
             let r = TermStartRow(title, detail: detail, icon: icon, tools: tools, missing: missing, says: says, menu: menu, look)
-            r.goal = goal
+            r.goal = goal; busy(r)
             switch goal { case .place(let k): r.identifier = .init("place " + k.id); case .group(let g): r.identifier = .init("group " + g.id); case .key(let k): r.identifier = .init("key " + k) }
             r.onPress = { [weak self, weak r] flags in
                 guard let self, let r else { return }
@@ -187,6 +192,8 @@ final class TermStart: NSView, NSTextFieldDelegate {
         if case .saved(let s) = k {
             all.append(TermDeed(name: L("Edit", "Sửa server"), icon: "pencil") { [weak self] in self?.onServer(s) })
             all.append(TermDeed(name: L("Remove", "Xoá server"), icon: "trash", apart: true) { [weak self] in self?.onRemoveServer(s) })
+        } else if hasPass(k) {
+            all.append(TermDeed(name: L("Forget the password", "Quên mật khẩu"), icon: "key.slash", apart: true) { [weak self] in self?.onForget(k) })
         }
         return all
     }
@@ -344,7 +351,10 @@ final class TermStartRow: NSView {
     var onPress: (NSEvent.ModifierFlags) -> Void = { _ in }, onDrag: ((NSEvent) -> Void)?
     var lit = false { didSet { if lit != oldValue { needsDisplay = true; showTools() } } }
     var on = false { didSet { if on != oldValue { needsDisplay = true }; setAccessibilitySelected(on) } }
-    private let look: FormLook, title: String, detail: String, icon: String, missing: String, says: Bool, offers: [TermDeed]
+    /// A tab is connecting to it.
+    var busy = false { didSet { if busy != oldValue { spin.turns = busy; if busy { addSubview(spin); spin.frame = NSRect(x: 20, y: 20, width: 16, height: 16) }; setAccessibilityValue(busy ? L("connecting", "đang kết nối") : ""); needsDisplay = true } } }
+    private let spin = TermSpin()
+    private let look: FormLook, title: String, about: String, icon: String, missing: String, says: Bool, offers: [TermDeed]
     /// Where the menu was asked for; nil: from the keyboard.
     private(set) var asked: NSPoint?
     private var tools: [FormButton] = []
@@ -352,7 +362,7 @@ final class TermStartRow: NSView {
 
     init(_ title: String, detail: String, icon: String, tools: [(String, String, () -> Void)], missing: String = "", says: String? = nil, menu: [TermDeed] = [], _ look: FormLook) {
         self.missing = missing; self.says = says != nil; offers = menu
-        self.title = title; self.detail = detail; self.icon = icon; self.look = look
+        self.title = title; about = detail; self.icon = icon; self.look = look
         super.init(frame: .zero)
         wantsLayer = true
         self.tools = tools.map { name, help, run in
@@ -395,7 +405,8 @@ final class TermStartRow: NSView {
         let hue: FormLook.Hue = switch goal { case .place(let k): k == .local ? .plain : .server; case .group: .group; case .key: .key; case nil: .plain }
         let tile = NSRect(x: 11, y: 11, width: 34, height: 34)
         (on ? look.accent : look.tile(hue)).setFill(); NSBezierPath(roundedRect: tile, xRadius: min(look.small, 9), yRadius: min(look.small, 9)).fill()
-        look.put(on ? "checkmark" : icon, 14, on ? look.onAccent : look.hue(hue), in: tile)
+        let detail = busy ? L("Connecting…", "Đang kết nối…") : about
+        if !busy || on { look.put(on ? "checkmark" : icon, 14, on ? look.onAccent : look.hue(hue), in: tile) }
         func text(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ c: NSColor, _ cut: NSLineBreakMode = .byTruncatingMiddle) -> NSAttributedString {
             let st = NSMutableParagraphStyle(); st.lineBreakMode = cut
             return NSAttributedString(string: s, attributes: [.font: look.font(size, weight), .foregroundColor: c, .paragraphStyle: st])

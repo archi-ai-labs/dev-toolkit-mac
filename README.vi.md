@@ -13,7 +13,7 @@
 - **Icon thanh menu:** xem nhanh CPU, RAM và hạn mức Claude; chuột phải để mở bảng điều khiển.
 - **Trang công cụ**: JSON, timestamp, mã hoá/giải mã (Base64, URL, JWT), sinh dữ liệu, cổng đang mở, thông tin máy, bảng lệnh ⌘K và két cục bộ.
 - **Kho bộ nhớ tạm** (⌘⇧V): giữ ⌘⇧ rồi bấm V để lùi về những gì đã chép, thả tay để dán.
-- **⌘C hai lần**: giữ ⌘ và bấm C hai lần, một thẻ nhỏ cạnh con trỏ hiện thứ vừa chép, bản dịch hoặc giải mã ngay bên dưới. Bấm vào chữ để sửa trước khi dán. Bí mật chỉ hiện đầu, cuối và độ dài. Với địa chỉ IP hoặc link, thẻ nói đó là gì và của ai. Bấm ⌘C một lần thì chỉ chép. Không cần quyền nào.
+- **⌘C hai lần**: giữ ⌘ và bấm C hai lần, một thẻ nhỏ cạnh con trỏ hiện thứ vừa chép, bản dịch hoặc giải mã ngay bên dưới. Bấm vào chữ để sửa trước khi dán. Bí mật chỉ hiện đầu, cuối và độ dài. Với địa chỉ IP hoặc link, thẻ nói đó là gì, của ai và đáng tin tới đâu, kèm lý do. Bấm ⌘C một lần thì chỉ chép. Không cần quyền nào.
 - **Bảng vùng chọn** (⌃⇧T T, ban đầu tắt): bôi đen chữ ở bất kỳ đâu rồi dịch (Apple Translation chạy offline, hoặc Claude Haiku) hay giải mã.
 - **Bộ gõ và secret** (Kho › Cài đặt): mở app nào thì về bộ gõ bạn dùng ở đó, tắt sẵn cho tới khi bạn bật. Dán key hay mật khẩu từ ⌘⇧V vào khung chat thì dán bản che; bấm `M` để lấy bản thật. ⌘V thường không tự che.
 - **Tab NOW:** các bảng NOW, phiên Claude đang mở, hạn mức Claude, Cursor và Antigravity, lấy từ server NOW chạy trên máy trong [`now/`](now/README.vi.md).
@@ -268,6 +268,21 @@ Nếu đã tạo chứng chỉ ký, xoá "dev-toolkit-mac local signing" trong K
 - **Build dừng ở bước test:** có test hỏng, output ghi rõ ca nào. App đang cài chưa bị đụng tới.
 - **Tab NOW trống:** kiểm tra server bằng `curl -s localhost:4400 >/dev/null && echo up`. Server không chạy thì bật ở Cài đặt › Chung. Vẫn không lên thì gõ `now/bin/install-service`; script này tự tìm Node của nvm.
 - **Tự dán ngừng chạy sau khi build lại:** bạn đang build không có chứng chỉ ký. Chạy `make-cert.sh`, build lại, rồi cấp quyền Trợ năng lần cuối.
+
+## Thẻ của link vừa chép hỏi những đâu
+
+Khi bạn bấm `⌘C C` trên địa chỉ IP hoặc link, Dev Buddy chỉ gửi địa chỉ đó hoặc tên miền chính, không bao giờ gửi cả link, và chỉ tự hỏi khi bật **Tự tra cứu địa chỉ IP và link** trong Cài đặt; tắt thì chờ bạn bấm. Quad9 và những nơi được hỏi qua Quad9 chỉ được hỏi khi bạn đã bật **Hỏi Quad9 về trang bị báo xấu** ở đó. Không cần tài khoản hay khoá; câu trả lời chỉ nằm trong bộ nhớ.
+
+| Hỏi ai | Họ nhận được | Để biết |
+|---|---|---|
+| DNS máy đang dùng | tên miền chính, hoặc địa chỉ IP | địa chỉ, tên máy, máy chủ DNS và email |
+| Sổ đăng ký công khai (RDAP), tìm qua danh sách của IANA | tên miền chính, hoặc địa chỉ IP | của ai, từ khi nào, tới khi nào, có bị đình chỉ không |
+| [Quad9](https://quad9.net), có mã hoá, ban đầu tắt | tên miền chính | có bị báo lừa đảo hoặc mã độc không |
+| [Team Cymru](https://team-cymru.com/ip-asn-mapping), qua Quad9 | địa chỉ IP, cả địa chỉ của trang | nhà mạng nào vận hành |
+| [DroneBL](https://dronebl.org) và [Tor Project](https://www.torproject.org), qua Quad9 | địa chỉ IP | nguồn tấn công, proxy mở, cổng ra của mạng Tor |
+| Chính trang đó, chỉ khi bạn bấm **Kiểm tra trang** | trang chủ được mở một lần; trang thấy địa chỉ IP của bạn | tiêu đề, còn chạy không, chứng chỉ |
+
+Địa chỉ trong mạng riêng, tên nội bộ và nội dung có bí mật thì không bao giờ được hỏi. Thẻ không bao giờ nói một trang là an toàn: chỉ nói dấu hiệu xấu, hoặc chưa thấy dấu hiệu xấu, và phần nào chưa hỏi được. Danh sách 100.000 website nổi tiếng nhất nằm sẵn trong app, lấy từ [Majestic Million](https://majestic.com/reports/majestic-million) của Majestic ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), rút gọn còn tên miền chính.
 
 ## Cấu trúc repo
 

@@ -133,13 +133,13 @@ final class TermSide: NSView {
     override var isFlipped: Bool { true }
 
     /// `shelf`: in the Station, at that page; nil beside screens.
-    func show(shelf: TermShelf?, counts: [TermShelf: Int], screens list: [(name: String, ended: Bool)], front: Int) {
+    func show(shelf: TermShelf?, counts: [TermShelf: Int], screens list: [(name: String, ended: Bool, connecting: Bool)], front: Int) {
         for (p, b) in pages {
             b.isHidden = shelf == nil; b.on = p == shelf; b.count = counts[p]; b.needsDisplay = true
             b.setAccessibilitySelected(p == shelf); b.setAccessibilityLabel("\(p.name), \(counts[p] ?? 0)")
         }
         screens.isHidden = shelf != nil || list.count < 2
-        let now = list.map { $0.ended ? L("\($0.name) (ended)", "\($0.name) (đã dừng)") : $0.name }
+        let now = list.map { $0.connecting ? L("\($0.name) (connecting)", "\($0.name) (đang kết nối)") : $0.ended ? L("\($0.name) (ended)", "\($0.name) (đã dừng)") : $0.name }
         if now != names {
             names = now
             screens.rows = now.enumerated().map { i, n in
@@ -164,7 +164,7 @@ final class TermList: NSView { override var isFlipped: Bool { true } }
 
 /// The tabs. They share the width there is; the names shorten before anything is cut off.
 final class TermStrip: NSView {
-    struct Tab { var id: ObjectIdentifier, name: String, icon: String, ended = false, alone = true }
+    struct Tab { var id: ObjectIdentifier, name: String, icon: String, ended = false, busy = false, alone = true }
     var onPick: (Int) -> Void = { _ in }, onClose: (Int) -> Void = { _ in }, onDrag: (Int, NSEvent) -> Void = { _, _ in }, onMenu: (Int, NSView) -> Void = { _, _ in }, onName: (Int) -> Void = { _ in }
     var onNew: () -> Void = {}, onSide: () -> Void = {}, onLog: () -> Void = {}, onFind: () -> Void = {}, onAside: () -> Void = {}
     var onSplit: (NSView) -> Void = { _ in }, onTogether: () -> Void = {}
@@ -227,7 +227,7 @@ final class TermStrip: NSView {
             if let f = naming?.field, f.superview === self { addSubview(v, positioned: .below, relativeTo: f) } else { addSubview(v) }
             return (l.id, v)
         }
-        for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, ended: list[k].ended, on: k == at, keys: TermKeys.tab(k, of: list.count), alone: list[k].alone) }
+        for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, ended: list[k].ended, busy: list[k].busy, on: k == at, keys: TermKeys.tab(k, of: list.count), alone: list[k].alone) }
         for b in [split, log, find] as [FormButton] { b.isHidden = !screens }
         side.isHidden = !showsSide
         together.isHidden = all == nil
@@ -240,6 +240,9 @@ final class TermStrip: NSView {
         layoutSubtreeIfNeeded()
         for t in tabs { TermMotion.glide(t.view, from: was[t.id], scales: false) }
     }
+
+    /// Which tabs show that they are connecting.
+    var busyTabs: [Bool] { tabs.map(\.view.isBusy) }
 
     /// The name of a tab is typed in the tab itself, which gets the room for it.
     private var naming: (id: ObjectIdentifier, field: TermInPlace)?
@@ -306,8 +309,10 @@ final class TermTab: NSButton {
     private let look: FormLook
     private var icon = "", on = false
     var isFront: Bool { on }
+    var isBusy: Bool { spin.turns }
     private var hovering = false { didSet { needsDisplay = true; showClose() } }
     private var x: FormButton!
+    private let spin = TermSpin()
 
     init(_ look: FormLook) {
         self.look = look
@@ -317,7 +322,7 @@ final class TermTab: NSButton {
         target = self; action = #selector(pressed)
         x = FormButton("", .link, look, icon: "xmark") { [weak self] in self?.onClose() }
         x.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
-        addSubview(x)
+        addSubview(x); addSubview(spin)
         setAccessibilityRole(.radioButton)
         setAccessibilitySubrole(.tabButtonSubrole)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
@@ -337,17 +342,17 @@ final class TermTab: NSButton {
     override func mouseExited(with event: NSEvent) { hovering = false }
 
     /// `keys`: the ones that lead here. `alone`: there is no other screen in it, so the key that closes the screen in front closes the tab.
-    func show(_ name: String, icon: String, ended: Bool, on: Bool, keys: String, alone: Bool) {
-        title = name; self.icon = ended ? "stop.circle" : icon; self.on = on
+    func show(_ name: String, icon: String, ended: Bool, busy: Bool, on: Bool, keys: String, alone: Bool) {
+        title = name; spin.turns = busy; self.icon = ended ? "stop.circle" : icon; self.on = on
         hint(name, keys: keys, look)
         x.hint(L("Close tab", "Đóng tab"), on && alone ? .close : nil, look)
         x.setAccessibilityLabel(L("Close \(name)", "Đóng \(name)"))
-        setAccessibilityLabel(name + (ended ? ", " + L("ended", "đã dừng") : ""))
+        setAccessibilityLabel(name + (busy ? ", " + L("connecting", "đang kết nối") : ended ? ", " + L("ended", "đã dừng") : ""))
         setAccessibilityValue(on ? 1 : 0)
         showClose(); needsDisplay = true
     }
     private func showClose() { x.isHidden = !(hovering || (on && bounds.width > 100)) || bounds.width < 64 }
-    override func layout() { super.layout(); x.frame = NSRect(x: bounds.width - 26, y: 2, width: 24, height: 24); showClose() }
+    override func layout() { super.layout(); x.frame = NSRect(x: bounds.width - 26, y: 2, width: 24, height: 24); spin.frame = NSRect(x: 9, y: (bounds.height - 16) / 2, width: 16, height: 16); showClose() }
 
     override func draw(_ dirtyRect: NSRect) {
         let r = min(look.small, 8), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r)
@@ -355,7 +360,7 @@ final class TermTab: NSButton {
         if lit { look.accent.withAlphaComponent(0.2).setFill(); box.fill() }
         if lit || window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
         let colour = on ? look.ink : look.quiet
-        if let i = look.icon(icon, 11, colour) {
+        if !spin.turns, let i = look.icon(icon, 11, colour) {
             i.draw(in: NSRect(x: 9 + (16 - i.size.width) / 2, y: (bounds.height - i.size.height) / 2, width: i.size.width, height: i.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
         let room = bounds.width - 30 - (x.isHidden ? 8 : 28)
@@ -370,9 +375,9 @@ private extension NSAccessibility.Subrole { static let tabButtonSubrole = NSAcce
 
 /// Shown when a tab's program is gone: what happened, and what to do about it.
 final class TermEndBar: NSView {
-    var onAgain: () -> Void = {}, onClose: () -> Void = {}
+    var onAgain: () -> Void = {}, onClose: () -> Void = {}, onEdit: () -> Void = {}
     private let look: FormLook, words = NSTextField(labelWithString: ""), icon = NSImageView()
-    private var again: FormButton!, shut: FormButton!
+    private var again: FormButton!, shut: FormButton!, edit: FormButton!, edits = false, connect = false
 
     init(_ look: FormLook) {
         self.look = look
@@ -382,20 +387,27 @@ final class TermEndBar: NSView {
         words.font = look.font(13); words.textColor = look.ink; words.lineBreakMode = .byTruncatingTail
         again = FormButton(L("Start again", "Chạy lại"), .primary, look) { [weak self] in self?.onAgain() }
         shut = FormButton(L("Close", "Đóng"), .plain, look) { [weak self] in self?.onClose() }
-        for v in [icon, words, again, shut] as [NSView] { addSubview(v) }
+        edit = FormButton(L("Edit server", "Sửa server"), .plain, look) { [weak self] in self?.onEdit() }
+        for v in [icon, words, again, shut, edit] as [NSView] { addSubview(v) }
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
 
-    func say(_ kind: TermSession.Kind, _ code: Int32) {
+    func say(_ kind: TermSession.Kind, _ code: Int32, _ connect: TermConnect? = nil) {
         var server = false
-        if let h = kind.server {
+        edits = false; self.connect = connect?.end != nil
+        if case .failed(let f)? = connect?.end {
+            server = true; words.stringValue = f.words
+            if case .saved = kind { edits = true }
+        } else if connect?.end == .stopped {
+            server = true; words.stringValue = L("Connecting was cancelled.", "Đã huỷ kết nối.")
+        } else if let h = kind.server {
             server = true
             words.stringValue = code == 0 ? L("Signed out of \(h)", "Đã thoát khỏi \(h)") : L("The connection to \(h) ended", "Mất kết nối tới \(h)")
         } else { words.stringValue = L("The shell ended, code \(code)", "Shell đã dừng, mã \(code)") }
-        words.toolTip = words.stringValue
+        words.toolTip = [words.stringValue, connect?.line ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
         icon.image = look.icon(code == 0 ? "checkmark.circle" : "exclamationmark.triangle", 13, code == 0 ? look.quiet : look.warn)
-        again.title = server ? L("Connect again", "Kết nối lại") : L("Start again", "Chạy lại")
+        again.title = connect?.end != nil ? L("Try again", "Thử lại") : server ? L("Connect again", "Kết nối lại") : L("Start again", "Chạy lại")
         again.setAccessibilityLabel(again.title)
         again.invalidateIntrinsicContentSize()
         needsLayout = true
@@ -406,9 +418,14 @@ final class TermEndBar: NSView {
         guard h > 0 else { return }
         again.frame = NSRect(x: bounds.width - a.width - 10, y: (h - 32) / 2, width: a.width, height: 32)
         shut.frame = NSRect(x: again.frame.minX - s.width - 8, y: (h - 32) / 2, width: s.width, height: 32)
+        let e = edit.intrinsicContentSize.width
         icon.frame = NSRect(x: 12, y: (h - 18) / 2, width: 18, height: 18)
-        shut.isHidden = again.frame.minX - s.width < 90   // a narrow screen: starting again comes first, closing is in its bar
-        words.frame = NSRect(x: 38, y: (h - 18) / 2, width: max(0, (shut.isHidden ? again : shut).frame.minX - 50), height: 18)
+        let tight = connect && shut.frame.minX - 50 < words.intrinsicContentSize.width   // why it did not work comes before closing
+        shut.isHidden = tight || again.frame.minX - s.width < 90   // a narrow screen: starting again comes first, closing is in its bar
+        var left = (shut.isHidden ? again : shut).frame.minX
+        edit.isHidden = !edits || left - e - 58 < words.intrinsicContentSize.width
+        if !edit.isHidden { left -= e + 8; edit.frame = NSRect(x: left, y: (h - 32) / 2, width: e, height: 32) }
+        words.frame = NSRect(x: 38, y: (h - 18) / 2, width: max(0, left - 50), height: 18)
         words.isHidden = words.frame.width < min(100, words.intrinsicContentSize.width)   // the sign says it, and the screen above it
         icon.toolTip = words.stringValue
     }

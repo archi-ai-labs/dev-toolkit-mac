@@ -1,11 +1,19 @@
 import Darwin
 import Foundation
 
-/// What a tab runs. Nothing here holds or asks for a key or a password: `ssh` does its own talking, in the terminal.
+/// What a tab runs. Nothing here holds a key or a password, on the command line or in the environment: `ssh` does its own talking, in the
+/// terminal, and a password that is kept is typed there (TermPass.swift).
 struct TermLaunch: Equatable {
     var path: String, arguments: [String]
     var environment: [String: String]
     var folder = NSHomeDirectory()
+    /// `ssh` and what follows it, when that is what is started.
+    private var ssh: [String]?
+    var isServer: Bool { ssh != nil }
+
+    init(path: String, arguments: [String], environment: [String: String], folder: String = NSHomeDirectory()) {
+        self.path = path; self.arguments = arguments; self.environment = environment; self.folder = folder
+    }
 
     /// The person's own login shell, started as Terminal starts it.
     static func shell() -> TermLaunch {
@@ -23,10 +31,28 @@ struct TermLaunch: Equatable {
 
     static func server(words: [String], ssh: String) -> TermLaunch {
         let path = loginShell, name = (path as NSString).lastPathComponent
-        guard ["zsh", "bash", "fish", "sh"].contains(name) else {
-            return TermLaunch(path: ssh, arguments: ["ssh"] + words, environment: environment())
-        }
-        return TermLaunch(path: path, arguments: [name, "-l", "-c", "exec " + ([ssh] + words).map(LogCommand.quote).joined(separator: " ")], environment: environment())
+        var l: TermLaunch
+        if ["zsh", "bash", "fish", "sh"].contains(name) {
+            l = TermLaunch(path: path, arguments: [name, "-l", "-c", "exec " + ([ssh] + words).map(LogCommand.quote).joined(separator: " ")], environment: environment())
+        } else { l = TermLaunch(path: ssh, arguments: ["ssh"] + words, environment: environment()) }
+        l.ssh = [ssh] + words
+        return l
+    }
+    /// The same with some words changed. nil: it is not ssh, or none of them is there.
+    func with(_ change: (String) -> [String]) -> TermLaunch? {
+        guard let ssh else { return nil }
+        let words = ssh.dropFirst().flatMap(change)
+        guard words != Array(ssh.dropFirst()) else { return nil }
+        var l = Self.server(words: words, ssh: ssh[0])
+        l.environment = environment; l.folder = folder
+        return l
+    }
+    /// The same connection, with ssh telling how it comes along: into that file with all else it logs, or where it always writes.
+    func traced(to log: String?) -> TermLaunch {
+        guard let ssh else { return self }
+        var l = Self.server(words: (log.map { ["-E", $0] } ?? []) + ["-o", TermTraceReader.asks] + ssh.dropFirst(), ssh: ssh[0])
+        l.environment = environment; l.folder = folder
+        return l
     }
 
     static var loginShell: String {
@@ -63,9 +89,17 @@ final class TermPty {
     var onEnd: (Int32) -> Void = { _ in }
 
     static let mostWaiting = 16 << 20
+    /// 0: not to be collected yet. A test answers late.
+    static var ask: (pid_t, UnsafeMutablePointer<Int32>) -> pid_t = { waitpid($0, $1, WNOHANG) }
     private static let chunk = 64 * 1024
 
-    init?(_ launch: TermLaunch, cols: Int, rows: Int, queue: DispatchQueue) {
+    /// Our own end of the terminal, for a program that has other files than the terminal: it is only asked for a password there, and the
+    /// terminal would be gone before the program has opened it.
+    private var hold: Int32 = -1
+
+    /// `files`: what the program reads, writes and complains to, in place of the terminal. They are closed here.
+    init?(_ launch: TermLaunch, cols: Int, rows: Int, queue: DispatchQueue, files: (Int32, Int32, Int32)? = nil) {
+        defer { if let files { for f in [files.0, files.1, files.2] { Darwin.close(f) } } }
         self.queue = queue
         writing = DispatchQueue(label: "term.write", qos: .userInteractive)
         guard FileManager.default.isExecutableFile(atPath: launch.path) else { return nil }
@@ -75,7 +109,7 @@ final class TermPty {
         var actions: posix_spawn_file_actions_t?, attr: posix_spawnattr_t?
         posix_spawn_file_actions_init(&actions); posix_spawnattr_init(&attr)
         defer { posix_spawn_file_actions_destroy(&actions); posix_spawnattr_destroy(&attr) }
-        for fd: Int32 in 0...2 { posix_spawn_file_actions_addinherit_np(&actions, fd) }
+        for fd: Int32 in 0...(files == nil ? 2 : 3) { posix_spawn_file_actions_addinherit_np(&actions, fd) }
         if FileManager.default.fileExists(atPath: launch.folder) { posix_spawn_file_actions_addchdir(&actions, launch.folder) }
         var none = sigset_t(), all = sigset_t()
         sigemptyset(&none); sigfillset(&all)
@@ -94,7 +128,8 @@ final class TermPty {
         var t = termios(), side: Int32 = -1, name = [CChar](repeating: 0, count: 1024)
         let child = forkpty(&side, &name, nil, &size)
         if child == 0 {
-            if tcgetattr(0, &t) == 0 { t.c_iflag |= tcflag_t(IUTF8); tcsetattr(0, TCSANOW, &t) }   // Backspace takes a whole letter
+            if let files { dup2(0, 3); dup2(files.0, 0); dup2(files.1, 1); dup2(files.2, 2) }
+            if files == nil, tcgetattr(0, &t) == 0 { t.c_iflag |= tcflag_t(IUTF8); tcsetattr(0, TCSANOW, &t) }   // Backspace takes a whole letter
             posix_spawn(nil, path, &actions, &attr, argv, envp)
             _exit(127)
         }
@@ -103,6 +138,7 @@ final class TermPty {
         pid = child
         var info = stat()
         device = stat(name, &info) == 0 ? info.st_rdev : 0
+        if files != nil { hold = Darwin.open(name, O_RDWR | O_NOCTTY | O_CLOEXEC) }
         _ = fcntl(master, F_SETFD, FD_CLOEXEC)
         _ = fcntl(master, F_SETFL, O_NONBLOCK)
     }
@@ -122,19 +158,26 @@ final class TermPty {
         }
         reader = r
         let e = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: queue)
-        e.setEventHandler { [self] in   // the source holds this until the program has been collected
-            var status: Int32 = 0
-            guard waitpid(pid, &status, WNOHANG) == pid else { return }
-            exit?.cancel(); exit = nil
-            if reader != nil {
-                let last = UnsafeMutablePointer<UInt8>.allocate(capacity: Self.chunk)
-                drain(last, most: 4096)
-                last.deallocate()
-            }
-            finish(status & 0x7F == 0 ? status >> 8 & 0xFF : 128 + (status & 0x7F))
-        }
+        e.setEventHandler { [self] in collect() }   // the source holds this until the program has been collected
         exit = e
         r.resume(); e.resume()
+    }
+
+    /// macOS tells of the end once, and now and then a moment before the program can be collected. Then it is asked again, or the tab
+    /// would never know.
+    private func collect() {
+        guard exit != nil else { return }
+        var status: Int32 = 0
+        let got = Self.ask(pid, &status)
+        if got == 0 { return queue.asyncAfter(deadline: .now() + 0.01) { [self] in collect() } }
+        guard got == pid else { return }
+        exit?.cancel(); exit = nil
+        if reader != nil {
+            let last = UnsafeMutablePointer<UInt8>.allocate(capacity: Self.chunk)
+            drain(last, most: 4096)
+            last.deallocate()
+        }
+        finish(status & 0x7F == 0 ? status >> 8 & 0xFF : 128 + (status & 0x7F))
     }
 
     private func drain(_ buffer: UnsafeMutablePointer<UInt8>, most: Int) {
@@ -152,6 +195,7 @@ final class TermPty {
     private func finish(_ code: Int32) {
         guard !ended else { return }
         ended = true
+        if hold >= 0 { Darwin.close(hold); hold = -1 }
         stopReading()
         onEnd(code)
     }
@@ -166,6 +210,19 @@ final class TermPty {
             guard waiting.count - waitingFrom + bytes.count <= Self.mostWaiting else { return }
             waiting += bytes
             push()
+        }
+    }
+    /// Nothing that is typed is shown: a program asks for a secret.
+    var isHiding: Bool { writing.sync { hides } }
+    private var hides: Bool { var t = termios(); return !closed && tcgetattr(master, &t) == 0 && t.c_lflag & tcflag_t(ECHO) == 0 && t.c_lflag & tcflag_t(ICANON) != 0 }
+    /// Types a password and Return for the program the tab started, if it still asks that way. Looked at and written in one go, ahead of nothing
+    /// and after nothing, so that it cannot end up where it would be shown.
+    func fill(_ password: [UInt8]) -> Bool {
+        writing.sync {
+            guard hides, waitingFrom == waiting.count, tcgetpgrp(master) == pid else { return false }
+            var b = password + [10]
+            defer { b.withUnsafeMutableBytes { _ = memset_s($0.baseAddress!, $0.count, 0, $0.count) } }
+            return Darwin.write(master, b, b.count) == b.count
         }
     }
     /// A short answer to a program's question. Dropped when the program is not reading, so it cannot ask without end.

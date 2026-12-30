@@ -9,6 +9,49 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.38.0] — 2026-12-30
+
+### Added
+
+- **The card of a copied link or IP address says how far it can be trusted, and why.** One line: Danger (reported for phishing or malware, or
+  suspended by the registry), Be careful (a few weeks old, a name that looks like a known one, no encryption, a source of attacks, a Tor exit), or
+  No bad signs found, with what speaks for it. It never says safe, and it says what could not be asked. There are more facts too: who runs the
+  server, whose DNS and e-mail, the transfer lock, the network, when an address was given out and where to report abuse.
+  **Check the page** opens the site's home page, only on a press: title, speed, where it sends on to, certificate. The list of reported sites is Quad9's, which also
+  asks Team Cymru, DroneBL and the Tor Project about an address. It is off until you switch on **Check for reported sites with Quad9** in Settings › Shortcuts;
+  until then the card says that it was not asked. The list of well-known sites is in the app (Majestic Million, CC BY 3.0).
+- **The terminal remembers a server's password.** Type it in the server's form, or sign in once and say Remember on the panel; next time it is
+  filled in when that server asks. It is kept in this Mac's Keychain only, sealed for this Mac, and never on a command line, in the environment,
+  a file, the history or a log. It is sent once, and only when `ssh` itself says that the server's key is the known one and that it is signing in
+  to the very address, user and port it was kept for. A new key, a machine in between, a code, or a question that a server merely prints is yours to answer.
+  The page of files uses it too. Forget it in the form; removing the server removes it, and Undo brings it back. After an update of the app
+  one Touch ID, or the Mac's password, opens all of them.
+- **When a server asks for a password although a key was chosen, the terminal says why**: the server did not take that key for that user,
+  the file can be read by others, it is no key, its own password was wrong, or the server takes no keys.
+- **The terminal says how a connection comes along.** No more black screen while a server has not answered: its name and address, a line
+  that fills as each step is done, the step in plain words (finding the address, reaching the server, checking its key, signing in,
+  opening the shell), the seconds, and Cancel. After 8 seconds it says what is probably wrong, with Try again. When it fails: why, in one
+  sentence, ssh's own line, Try again and Edit server.
+  All that ssh said is one click away. It goes the moment there is something to read or answer, such as a new key or a password. The tab,
+  the server's card and each screen of a group turn a small wheel meanwhile, and the page of files tells the same steps. How ssh connects
+  and signs in is unchanged, no time limit was added, and what it tells is kept in memory only.
+
+### Changed
+
+- **A lighter app.** The app is 18 MB on disk instead of 28: the names of its functions, needed only to read a crash report, are kept packed
+  (`devtools/macos/crash-names.sh REPORT.ips` puts them back). The translation panel and the pictures of the buddy for the NOW page are made when
+  they are first needed, not at every start: about 2 MB less memory at rest. With no page open, the NOW server counts tokens again at most every
+  five minutes instead of at each look, less than half the processor time; an open page is as fresh as before.
+
+### Fixed
+
+- **A tab in the terminal always notices that its program is gone.** About once in a thousand times the end was missed: the tab of a server
+  that had refused the connection went on waiting without a word, and a shell that was over looked as if it were still there.
+- **`⌘C C` shows its card without a permission, as promised.** macOS hides from an app without Accessibility or Input Monitoring that C is
+  down, so in 1.37.0 the card came only for people who had allowed Dev Buddy one of them. Without it, the two presses are now told from
+  the clipboard changing twice while ⌘ is down, and from how many keys went down. macOS gives that number every half second, so the card may come
+  up to half a second later than with the permission.
+
 ## [1.37.0] — 2026-12-30
 
 ### Added

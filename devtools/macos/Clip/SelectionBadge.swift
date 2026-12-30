@@ -154,6 +154,12 @@ struct BadgeNote {
     var result: Result = .none
     /// Facts, not decoded text: larger, all of them, and a click on a value copies it.
     var facts = false
+    /// How far it can be trusted, above the facts. With `busy` and no verdict yet, a spinner holds its place.
+    var verdict: NetVerdict?
+    /// The same width whatever comes, so that nothing moves.
+    var steady = false
+    /// What was asked for on the card, under the facts.
+    var below: Result = .none
     /// A quiet line under the result.
     var aside: String?
     /// More is on its way: something turns before that line.
@@ -215,8 +221,8 @@ final class SelectionBadge {
             layer?.cornerRadius = min(bounds.height / 2, 14)
             layer?.masksToBounds = true
             layer?.backgroundColor = TranslatePanel.Palette.card.cgColor
-            layer?.borderColor = TranslatePanel.Palette.cardLine.cgColor
-            layer?.borderWidth = 1
+            layer?.borderColor = (BadgePlace.below ? .systemPurple : TranslatePanel.Palette.cardLine).cgColor
+            layer?.borderWidth = BadgePlace.below ? 3 : 1   // told apart from the installed app's card at a glance
         }
         override func updateTrackingAreas() {
             trackingAreas.forEach(removeTrackingArea)
@@ -464,6 +470,7 @@ final class SelectionBadge {
     private let panel = BadgePanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     private let card = CardView()
     private let column = NSStackView()
+    private lazy var steadyWidth = column.widthAnchor.constraint(equalToConstant: Self.width)
     private var hovering = false, pointer = NSPoint.zero, menu: (() -> NSMenu?)?
     /// It is a card about a copy, not the pill after a selection.
     private(set) var note: BadgeNote?
@@ -580,7 +587,7 @@ final class SelectionBadge {
         guard shownAt != nil, !isEditing else { return }
         let place = panel.frame
         lay(parts, note)
-        put(hovering ? place : nil)
+        put(hovering || note.steady ? place : nil)
         hovering = hovering && panel.frame.contains(NSEvent.mouseLocation)   // smaller now, it may have left the pointer
         if leaving { leaving = false; fade(to: 1, 0.1) }
         wait(NSWorkspace.shared.isVoiceOverEnabled ? Self.voiceOverLifetime : note.stay)
@@ -739,7 +746,8 @@ final class SelectionBadge {
         icon.contentTintColor = TranslatePanel.Palette.quiet
         icon.symbolConfiguration = .init(pointSize: 13, weight: .medium)
         icon.widthAnchor.constraint(equalToConstant: 20).isActive = true
-        let about = Self.words(note.copies?.resultIsOn == true ? note.what.original : note.what.line, .systemFont(ofSize: 13), TranslatePanel.Palette.quiet, lines: 1, width: Self.width - 86)
+        let about = Self.words((BadgePlace.below ? L("NEW, TRIAL · ", "THẺ MỚI, BẢN THỬ · ") : "") + (note.copies?.resultIsOn == true ? note.what.original : note.what.line), .systemFont(ofSize: 13, weight: BadgePlace.below ? .bold : .regular),
+                               BadgePlace.below ? .systemPurple : TranslatePanel.Palette.quiet, lines: 1, width: Self.width - 86)
         about.identifier = .init("what")
         let close = PartView(BadgePart(icon: BadgePart.symbol("xmark"), title: "", look: .quiet, about: L("Close", "Đóng"), outcome: "closed", act: {}), big: true)
         close.onClick = { [weak self] in self?.finish("closed") }
@@ -778,19 +786,7 @@ final class SelectionBadge {
         case .loading(let s): under = [Self.turning(s)]
         case .text(let s): under = [FlowText(NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: TranslatePanel.Palette.soft]), lines: 12, width: Self.width - 32,
                                        buttons: note.copies.map { [copyButton(.result, $0)] } ?? [])]
-        case .rows(let rows) where note.facts:
-            let small = NSFont.systemFont(ofSize: 13)
-            let side = min(170, rows.map { ceil(($0.label as NSString).size(withAttributes: [.font: small]).width) + 5 }.max() ?? 0)
-            under = rows.map { r in
-                let label = Self.words(r.label, small, TranslatePanel.Palette.quiet, lines: 1, width: side)
-                label.widthAnchor.constraint(equalToConstant: side).isActive = true
-                let value = Self.words(r.value, .systemFont(ofSize: 15), TranslatePanel.Palette.soft, lines: 3, width: Self.width - 72 - side)
-                let line = NSStackView(views: [label, ValueView(value, done: note.copies?.takenValue == r.value) { [weak self] in
-                    self?.pressed = true; note.copies?.takeValue?(r.value)
-                }])
-                line.orientation = .horizontal; line.spacing = 12; line.alignment = .firstBaseline
-                return line
-            }
+        case .rows(let rows) where note.facts: under = factLines(rows, beside: note.below, note)
         case .rows(let rows):
             // "Your time, Asia/Ho_Chi_Minh": the panel has the whole label.
             let small = NSFont.systemFont(ofSize: 13), rows = rows.prefix(4).map { Decoded.Row(label: String($0.label.prefix { $0 != "," }), value: $0.value) }
@@ -808,7 +804,8 @@ final class SelectionBadge {
                 return line
             }
         }
-        if let aside = note.aside { under.append(note.busy ? Self.turning(aside) : Self.words(aside, .systemFont(ofSize: 13), TranslatePanel.Palette.quiet, lines: 2, width: Self.width - 32)) }
+        if note.verdict != nil || note.busy && note.facts { under.insert(Self.verdict(note.verdict), at: 0) }
+        if let aside = note.aside { under.append(note.busy && !note.facts ? Self.turning(aside) : Self.words(aside, .systemFont(ofSize: 13), TranslatePanel.Palette.quiet, lines: 2, width: Self.width - 32)) }
         guard !under.isEmpty else { return }
         addEdge(to: column)
         let box = NSStackView(views: under)
@@ -816,6 +813,66 @@ final class SelectionBadge {
         box.edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 11, right: 16)
         column.addArrangedSubview(box)
         under.forEach { $0.trailingAnchor.constraint(lessThanOrEqualTo: box.trailingAnchor, constant: -16).isActive = true }
+        if note.verdict != nil || note.busy, note.facts, let first = under.first { box.setCustomSpacing(12, after: first) }
+        steadyWidth.isActive = note.steady
+        let extra: [NSView] = switch note.below {
+        case .loading(let s): [Self.turning(s)]
+        case .rows(let rows): factLines(rows, beside: note.result, note)
+        case .none, .text: []
+        }
+        guard !extra.isEmpty else { return }
+        addEdge(to: column)
+        let more = NSStackView(views: extra)
+        more.orientation = .vertical; more.alignment = .leading; more.spacing = 8
+        more.edgeInsets = box.edgeInsets
+        column.addArrangedSubview(more)
+        extra.forEach { $0.trailingAnchor.constraint(lessThanOrEqualTo: more.trailingAnchor, constant: -16).isActive = true }
+    }
+
+    /// Facts by name, one under the other; `beside`: the other list on the card, whose names are as wide.
+    private func factLines(_ rows: [Decoded.Row], beside: BadgeNote.Result, _ note: BadgeNote) -> [NSView] {
+        let small = NSFont.systemFont(ofSize: 13)
+        var all = rows
+        if case .rows(let others) = beside { all += others }
+        let side = min(170, all.map { ceil(($0.label as NSString).size(withAttributes: [.font: small]).width) + 5 }.max() ?? 0)
+        // Judged already while the rest is on its way: the spinner stands where the first answer will.
+        let first = note.busy && note.verdict != nil ? rows.firstIndex { $0.value == NetCard.later } : nil
+        return rows.enumerated().map { i, r in
+            let label = Self.words(r.label, small, TranslatePanel.Palette.quiet, lines: 1, width: side)
+            label.widthAnchor.constraint(equalToConstant: side).isActive = true
+            let value = Self.words(r.value, .systemFont(ofSize: 15), r.words ? TranslatePanel.Palette.quiet : TranslatePanel.Palette.soft, lines: note.steady && !r.words ? 2 : 3, width: Self.width - 72 - side)
+            let shown: NSView = i == first ? Self.turning(L("Looking up…", "Đang tra cứu…"))
+                : r.words ? value : ValueView(value, done: note.copies?.takenValue == r.value) { [weak self] in self?.pressed = true; note.copies?.takeValue?(r.value) }
+            let line = NSStackView(views: [label, shown])
+            line.orientation = .horizontal; line.spacing = 12; line.alignment = i == first ? .centerY : .firstBaseline
+            return line
+        }
+    }
+
+    /// A sign, a few words and the reasons under them. Colour only for danger and caution, and never colour alone.
+    private static func verdict(_ v: NetVerdict?) -> NSView {
+        let (symbol, color) = switch v?.level {
+        case .danger: ("xmark.octagon.fill", TranslatePanel.Palette.danger)
+        case .caution: ("exclamationmark.triangle.fill", TranslatePanel.Palette.warn)
+        case .fine: ("checkmark.circle", TranslatePanel.Palette.quiet)
+        case .unsure, nil: ("questionmark.circle", TranslatePanel.Palette.quiet)
+        }
+        let title: NSView
+        if let v {
+            let sign = NSImageView(image: BadgePart.symbol(symbol) ?? NSImage())
+            sign.contentTintColor = color; sign.symbolConfiguration = .init(pointSize: 15, weight: .semibold)
+            sign.widthAnchor.constraint(equalToConstant: 20).isActive = true
+            let line = NSStackView(views: [sign, words(v.title, .systemFont(ofSize: 15, weight: .semibold), v.level == .danger || v.level == .caution ? color : TranslatePanel.Palette.ink, lines: 1, width: width - 62)])
+            line.spacing = 8; line.alignment = .centerY
+            title = line
+        } else { title = turning(L("Looking up…", "Đang tra cứu…")) }
+        title.heightAnchor.constraint(equalToConstant: 20).isActive = true
+        // The line of reasons is there from the start, empty until they come.
+        let why = words(v?.line ?? " ", .systemFont(ofSize: 13), TranslatePanel.Palette.soft, lines: 3, width: width - 60)
+        let box = NSStackView(views: [title, inset(why, left: 28, bottom: 0)])
+        box.orientation = .vertical; box.alignment = .leading; box.spacing = 3
+        if let v { box.setAccessibilityElement(true); box.setAccessibilityRole(.staticText); box.setAccessibilityLabel(v.title + ". " + v.line) }
+        return box
     }
 
     /// Copies one of the two. Pressed it says so and the card stays, so that the other can be taken after it.
@@ -851,6 +908,7 @@ final class SelectionBadge {
 
     private func lay(_ parts: [BadgePart], _ note: BadgeNote?) {
         self.note = note
+        steadyWidth.isActive = false
         column.arrangedSubviews.forEach { $0.removeFromSuperview() }
         if let note { lay(note) }
         for line in Set(parts.map(\.line)).sorted() {

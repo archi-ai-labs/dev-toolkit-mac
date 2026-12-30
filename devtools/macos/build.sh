@@ -10,8 +10,8 @@
 # Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.37.0
-build=72
+version=1.38.0
+build=73
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -132,7 +132,7 @@ suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.
 # Typing (Typing/): secrets in a text and where they are masked, the keyboard language per app, the counts; made-up secrets, no live system.
 suite "$tmp/run-typing-tests" -- -target $app_target "$here"/Lang.swift "$here"/Typing/SecretScan.swift "$here"/Typing/PasteMask.swift "$here"/Typing/AppLanguage.swift "$here"/Typing/TypingNumbers.swift "$here"/Typing/VietEngine.swift "$here"/Tests/Typing/*.swift
 # The button after a plain ⌘C (Clip/CopyOffer.swift): when it shows, how it gets rarer, where it stands, which shortcuts are on; made-up text.
-suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here"/Clip/CopyKeys.swift "$here"/Clip/NetInfo.swift "$here"/Clip/NetLookup.swift "$here"/Buddy/ReadFetch.swift "$here"/Tests/Copy/net.swift "$here/Tests/Copy/main.swift"
+suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here"/Clip/CopyKeys.swift "$here"/Clip/NetInfo.swift "$here"/Clip/NetLookup.swift "$here"/Clip/NetLists.swift "$here"/Clip/NetTrust.swift "$here"/Clip/NetPage.swift "$here"/Buddy/ReadFetch.swift "$here"/Tests/Copy/net.swift "$here"/Tests/Copy/trust.swift "$here"/Tests/Copy/page.swift "$here/Tests/Copy/main.swift"
 
 # ⌥⌘ touched alone and a flick of the pointer (Clip/FlickCode.swift, FlickSign.swift): what counts and where the names stand; shows nothing.
 suite "$tmp/run-flick-tests" -- -target $app_target "$here"/Lang.swift "$here"/Clip/HotKey.swift "$here"/Clip/FlickCode.swift "$here"/Clip/FlickSign.swift "$here/Tests/Flick/main.swift"
@@ -183,14 +183,16 @@ suite "$tmp/run-pointerpictures-tests" "$here/Pointer/Creature.metal" -- -target
 
 # The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved, the log commands, whole and cut
 #    at random places; the keys and what is folded.
-term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift "$here"/Term/TermSpace.swift "$here"/Term/TermLibrary.swift "$here"/Term/TermWatch.swift "$here"/Term/TermRecall.swift "$here"/Term/TermFolder.swift "$here"/Term/TermNaming.swift "$here"/Term/TermGroup.swift)
+term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermTrace.swift "$here"/Term/TermPass.swift "$here"/Term/TermSafe.swift "$here"/Tools/KeychainQuiet.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift "$here"/Term/TermSpace.swift "$here"/Term/TermLibrary.swift "$here"/Term/TermWatch.swift "$here"/Term/TermRecall.swift "$here"/Term/TermFolder.swift "$here"/Term/TermNaming.swift "$here"/Term/TermGroup.swift)
 sftp_core=("${term_core[@]}" "$here"/Term/TermSftp.swift "$here"/Term/TermFiles.swift)
 suite "$tmp/run-term-tests" -- -target $app_target "${term_core[@]}" "$here"/Term/TermKeys.swift "$here"/Term/TermAside.swift "$here/Tests/Term/main.swift"
 # The same with real programs on a pseudo-terminal (a shell, vim, less, top, a pretend ssh); no network. Always runs.
-suite live env SECRET_X=1 "$tmp/run-termpty-tests" -- -target $app_target "${term_core[@]}" "$here/Tests/TermPty/main.swift"
+suite live env SECRET_X=1 "$tmp/run-termpty-tests" "$here/Tests/TermPty/fake-ssh.sh" -- -target $app_target "${term_core[@]}" "$here/Tests/TermPty/main.swift"
+# Passwords of servers: a keychain file of its own, made-up passwords, the same pretend ssh.
+suite live "$tmp/run-termpass-tests" "$here/Tests/TermPty/fake-ssh.sh" -- -target $app_target "${term_core[@]}" "$here/Tests/TermPass/main.swift"
 # Its window, never shown: who gets what is typed in several screens, and the words and keys on the buttons.
-suite live "$tmp/run-termwindow-tests" -- -target $app_target "$here/Lang.swift" "$here"/Term/*.swift "$here"/Clip/{VaultName,FormRules,FormSheet}.swift "$here"/Tools/{PopupRoom,GlassPanel,SupportFolder}.swift "$here/Buddy/BuddyTheme.swift" "$here/Tests/TermWindow/main.swift"
-suite live "$tmp/run-termsftp-tests" -- -target $app_target "${sftp_core[@]}" "$here/Tests/TermSftp/main.swift"
+suite live "$tmp/run-termwindow-tests" "$here/Tests/TermPty/fake-ssh.sh" -- -target $app_target "$here/Lang.swift" "$here"/Term/*.swift "$here"/Clip/{VaultName,FormRules,FormSheet}.swift "$here"/Tools/{PopupRoom,GlassPanel,SupportFolder,KeychainQuiet}.swift "$here/Buddy/BuddyTheme.swift" "$here/Tests/TermWindow/main.swift"
+suite live "$tmp/run-termsftp-tests" "$here/Tests/TermPty/fake-ssh.sh" -- -target $app_target "${sftp_core[@]}" "$here/Tests/TermSftp/main.swift"
 suites_done
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
@@ -243,12 +245,19 @@ rm -rf "$app"
 # Same bundle id and signature, so permissions and keys carry over; the app re-points Mac Health at itself on launch.
 if [[ -z "$package$into" ]]; then rm -rf "$out/Dev Tools.app"; fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS" "$appex/Contents/Resources"
+# The names of the functions are half of the program and are read only when a crash report is: they go in packed, 1 MB
+# instead of 13 (crash-names.sh puts them back into a report). Looked at before packing, for package.sh cannot see inside.
+dsymutil "$tmp/DevTools" -o "$tmp/DevTools.dSYM" 2>/dev/null
+if [[ -n "$package" ]] && grep -rqF "$HOME" "$tmp/DevTools.dSYM"; then echo "The function names contain a path from this Mac" >&2; exit 1; fi
+aa archive -a lzma -d "$tmp/DevTools.dSYM" -o "$app/Contents/Resources/DevTools.dSYM.aar"
+strip -x "$tmp/DevTools"
 mv "$tmp/DevTools" "$app/Contents/MacOS/DevTools"
 mv "$tmp/PointerGuard" "$app/Contents/MacOS/PointerGuard"
 cp "$here/Pointer/Creature.metal" "$app/Contents/Resources/Creature.metal"   # compiled when it runs (Pointer/CreaturePainter.swift)
 cp "$here/../index.html" "$app/Contents/Resources/index.html"
 cp "$here/Habits/habit-core.js" "$app/Contents/Resources/habit-core.js"   # the habit rules, run by Habits/HabitCore.swift
 cp "$here/Buddy/DayView.metal" "$app/Contents/Resources/DayView.metal"   # the view on the card of today, compiled when it runs (Buddy/BuddyDayPainter.swift)
+cp "$here/Clip/popular-sites.xz" "$app/Contents/Resources/popular-sites.xz"   # the best-known sites, for the card of a copied link (Clip/NetTrust.swift)
 cp -R "$here/Habits/ui" "$app/Contents/Resources/habit-ui"               # the habit screens, the Habits tab (Habits/HabitTab.swift)
 [[ -f "$here/AppIcon.icns" ]] && cp "$here/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 mv "$tmp/DevToolsWidget" "$appex/Contents/MacOS/DevToolsWidget"

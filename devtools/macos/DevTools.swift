@@ -551,6 +551,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         PopupRoom.shared.start()
         FormSheet.theme = { AppSettings.load().theme }
         TermWindow.theme = { AppSettings.load().theme }
+        // After an update the keychain does not let this build read what the last one kept: one Touch ID opens the sealed copies.
+        TermSafe.second = .init(seal: { SealedKeys.seal("terminal|" + $0, $1, stamp: $2) }, open: { id, stamp in
+            if case .value(let v) = SealedKeys.open("terminal|" + id, stamp: stamp, for: L("use the server passwords you saved", "dùng mật khẩu server bạn đã lưu")) { v } else { nil }
+        }, forget: { SealedKeys.forget("terminal|" + $0) })
         TermNamer.look = { m in
             guard let who = BuddyAsk.Light(rawValue: m.rawValue) else { return TermNamingModel() }
             let l = await BuddyAsk.light(who); return TermNamingModel(usable: l.usable, name: l.name)
@@ -678,7 +682,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
           window.APP_HOTKEYS = \(Self.hotkeyJSON());
           window.APP_FLICK = \(FlickSign.isOn);
           """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        installNowScripts(force: now)
+        // The NOW page's own are put in when it opens (openNowView): drawing the buddy for them takes memory and time.
+        if nowWeb != nil { installNowScripts(force: now) } else if now { nowArtLook = nil }
     }
 
     /// The buddy the NOW overview shows, as drawn for its last install (nil: not drawn yet).
@@ -1132,7 +1137,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func restylePanel() {
         guard AppSettings.load().theme != dressedFor else { return }
         installPageScripts()   // a page loaded later starts in the new theme
-        installNowScripts(force: true)
         TermWindow.restyle()
         guard let vc = popover.contentViewController else { return }
         if wantsGlass != (popover is GlassPopover) {

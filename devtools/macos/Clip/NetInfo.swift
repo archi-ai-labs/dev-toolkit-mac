@@ -119,6 +119,10 @@ struct NetSite: Equatable {
     var plain: Bool     // http, without encryption
     /// The name it can be taken for, letter by letter.
     var twin: String?
+    /// A well-known site whose name it borrows (NetTrust.swift).
+    var like: String?
+    /// Where anybody can put a page, or a short link, on a well-known domain: that domain's good name says nothing about it.
+    var open: String?
 
     /// One that looks like another is shown as the network writes it: in the usual letters nobody could tell.
     var domainShown: String { twin == nil ? NetNames.shown(domain) : domain }
@@ -157,7 +161,8 @@ enum NetCopy: Equatable {
             return .address(IPAddress(value: UInt128(UInt32(bigEndian: a.s_addr)), v6: false, prefix: nil, port: nil), link: true, plain: plain)
         }
         let shown = NetNames.shown(host), domain = NetNames.main(labels)
-        func made(_ place: NetSite.Place, _ domain: String) -> NetCopy { .site(NetSite(host: host, shown: shown, domain: domain, place: place, plain: plain, twin: place == .open ? NetNames.twin(domain) : nil)) }
+        func made(_ place: NetSite.Place, _ domain: String) -> NetCopy { .site(NetSite(host: host, shown: shown, domain: domain, place: place, plain: plain, twin: place == .open ? NetNames.twin(domain) : nil,
+                                                                                                          like: place == .open ? NetLikes.of(host: host, domain: domain) : nil, open: place == .open ? NetNames.open(host) : nil)) }
         if last == "localhost" { return made(.mac, host) }
         if labels.count == 1 || NetNames.home.contains(String(last)) { return made(.home, host) }
         if let service = NetNames.rented.first(where: { host == $0 || host.hasSuffix("." + $0) }) { return made(host == service ? .open : .rented, service) }
@@ -172,6 +177,14 @@ enum NetNames {
     static let rented = ["github.io", "gitlab.io", "pages.dev", "workers.dev", "r2.dev", "vercel.app", "netlify.app", "web.app", "firebaseapp.com", "herokuapp.com", "onrender.com", "fly.dev",
                          "railway.app", "replit.app", "lovable.app", "streamlit.app", "surge.sh", "glitch.me", "blogspot.com", "wordpress.com", "weebly.com", "wixsite.com", "webflow.io", "framer.app",
                          "notion.site", "myshopify.com", "azurewebsites.net", "cloudfront.net", "amazonaws.com", "trycloudflare.com", "ngrok.io", "ngrok.app", "ngrok-free.app", "ts.net", "duckdns.org"]
+
+    private static let short: Set<String> = ["bit.ly", "goo.gl", "tinyurl.com", "t.co", "ow.ly", "is.gd", "cutt.ly", "rebrand.ly", "s.id", "rb.gy", "shorturl.at", "t.ly", "lnkd.in", "bom.so", "s.shopee.vn", "maps.app.goo.gl", "tiny.cc"]
+    private static let shared = ["docs.google.com", "sites.google.com", "drive.google.com", "script.google.com", "forms.gle", "storage.googleapis.com", "forms.office.com", "sharepoint.com", "1drv.ms", "dropbox.com",
+                                 "notion.so", "canva.com", "linktr.ee", "typeform.com", "jotform.com", "telegra.ph", "t.me", "zalo.me", "pastebin.com", "raw.githubusercontent.com", "gist.github.com", "medium.com", "translate.goog", "ipfs.io", "mediafire.com", "mega.nz"]
+    static func open(_ host: String) -> String? {
+        if short.contains(host.hasPrefix("www.") ? String(host.dropFirst(4)) : host) { return L("A short link: where it leads is not known", "Link rút gọn, chưa rõ dẫn tới đâu") }
+        return shared.contains { host == $0 || host.hasSuffix("." + $0) } ? L("Anybody can put a page there", "Ai cũng đăng được trang ở đây") : nil
+    }
 
     // Where names are registered one level further down. The full public suffix list has some ten thousand lines and is not in the app:
     // these are the countries with such levels that matter most, and the usual four for every other country.
@@ -234,7 +247,7 @@ enum NetNames {
     }
 
     // Letters that cannot be told from Latin ones in the usual fonts.
-    private static let alike: [Character: Character] = [
+    static let alike: [Character: Character] = [
         "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s", "ԁ": "d", "ԛ": "q", "ԝ": "w", "һ": "h", "ӏ": "l", "ο": "o", "ν": "v", "ɡ": "g", "ı": "i", "ɑ": "a",
     ]
     /// The Latin name it looks exactly like; only when every other letter in it has such a double, and the ending is a Latin one.
@@ -257,44 +270,68 @@ struct NetFacts: Equatable, Sendable {
     var registrar: String?, since: Date?, until: Date?, address: String?
     /// The DNS answered, be it that there is nothing.
     var dns = false
+    /// `registry`: suspended there. `registrar`: switched off by whom it was bought from, often for an unpaid bill. `ended`: run out.
+    enum Hold: Equatable, Sendable { case registry, registrar, ended }
+    var hold: Hold?, locked: Bool?
+    /// Whose DNS and whose e-mail; `noMail`: it says that it takes none.
+    var dnsBy: String?, mailBy: String?, noMail = false
+    /// Who runs the network the address, or the site's address, is in; what kind of network.
+    var runBy: String?, kindOf: NetKind?
+    /// When the address was given out, and where to report abuse.
+    var given: Date?, abuse: String?
+    /// `absent`: there is no such name. `quiet`: not known, which is never taken for a good sign. `off`: Quad9 was not asked (NetLookup.quad9).
+    enum Filter: Equatable, Sendable { case clean, blocked, absent, quiet, off }
+    var filter = Filter.quiet
+    enum Listed: Equatable, Sendable { case clean, attacks, proxy, quiet, off }
+    var listed = Listed.quiet
+    var tor: Bool?
+    /// Among so many best-known sites (PopularSites).
+    var popular: Int?
+    /// The well-known site it looks like, when it belongs to it (NetLikes.own).
+    var own: String?
 }
 
 /// The lines under the copied thing.
 struct NetCard: Equatable {
     var rows: [Decoded.Row], more: [Decoded.Row] = []
-    var aside: String?, warn: String?
     /// Something did not answer: worth asking again.
     var again = false
 
-    static func make(_ copy: NetCopy, _ facts: NetFacts?, now: Date = Date(), zone: TimeZone = .current) -> NetCard {
+    static func make(_ copy: NetCopy, _ facts: NetFacts?, waiting: Bool = false, now: Date = Date(), zone: TimeZone = .current) -> NetCard {
         switch copy {
-        case .address(let a, let link, let plain): address(a, link, plain && a.kind == .open, facts)
-        case .site(let s): site(s, facts, SelectionDecode.Formats(now: now, zone: zone))
+        case .address(let a, let link, _): address(a, link, facts, waiting)
+        case .site(let s): site(s, facts, waiting, SelectionDecode.Formats(now: now, zone: zone))
         }
     }
+    /// The first three stand there from the start, so that nothing moves when the answers come; what is missing is said in its place.
     private static let shownFirst = 3
-    private static func made(_ all: [(String, String?)], _ warn: [String?], _ aside: String?, _ facts: NetFacts?) -> NetCard {
-        let rows = all.compactMap { l, v in v.map { Decoded.Row(label: l, value: $0) } }, warn = warn.compactMap { $0 }
-        return NetCard(rows: Array(rows.prefix(shownFirst)), more: Array(rows.dropFirst(shownFirst)), aside: aside, warn: warn.isEmpty ? nil : warn.prefix(2).joined(separator: "\n"),
-                       again: facts.map { $0.registry == .quiet || !$0.dns } ?? false)
+    private static func said(_ label: String, _ value: String?, _ missing: String? = nil) -> Decoded.Row? {
+        value.map { .init(label: label, value: $0) } ?? missing.map { .init(label: label, value: $0, words: true) }
     }
-    private static var unsafe: String { L("Not encrypted (http)", "Không mã hoá (http)") }
-    private static var silent: String { L("No answer just now", "Chưa tra được lúc này") }
+    static let later = "…"
+    private static func made(_ all: [Decoded.Row?], again: Bool = false) -> NetCard {
+        let rows = all.compactMap { $0 }
+        return NetCard(rows: Array(rows.prefix(shownFirst)), more: Array(rows.dropFirst(shownFirst)), again: again)
+    }
+    static var off: String { L("Quad9 is off in Settings", "Quad9 đang tắt trong Cài đặt") }
+    private static var silent: String { L("No answer just now", "Chưa trả lời") }
 
-    private static func address(_ a: IPAddress, _ link: Bool, _ plain: Bool, _ f: NetFacts?) -> NetCard {
+    private static func address(_ a: IPAddress, _ link: Bool, _ f: NetFacts?, _ waiting: Bool) -> NetCard {
         let whole = a.prefix.map { $0 < a.bits } ?? false
-        var rows: [(String, String?)] = []
-        if let f { rows = [(L("Run by", "Của"), f.owner), (L("Registered in", "Nước đăng ký"), f.country), (L("Name", "Tên máy"), f.name)] }
-        if whole { rows.append((L("Range", "Dải"), "\(IPAddress.text(a.first, a.v6)) – \(IPAddress.text(a.last, a.v6))")) }
-        if link { rows.append((L("Address", "Địa chỉ"), a.text)) }
-        rows.append((L("Kind", "Loại"), word(a.kind)))
-        if let f { rows += [(L("Network", "Mạng"), f.network), (L("Network range", "Dải mạng"), f.range)] }
-        let aside: String? = switch f?.registry {
-        case nil, .said: nil
-        case .unknown, .closed: L("The registry has nothing on it", "Sổ đăng ký không có địa chỉ này")
-        case .quiet: f?.name == nil ? silent : L("The registry did not answer", "Sổ đăng ký chưa trả lời")
+        let known = [whole ? said(L("Range", "Dải"), "\(IPAddress.text(a.first, a.v6)) – \(IPAddress.text(a.last, a.v6))") : nil, link ? said(L("Address", "Địa chỉ"), a.text) : nil, said(L("Kind", "Loại"), word(a.kind))]
+        guard a.ask != nil, f != nil || waiting else { return made(known) }
+        let none: String? = switch f?.registry {
+        case nil: later
+        case .said: L("Not published", "Không công bố")
+        case .unknown, .closed: L("Not in the registry", "Không có trong sổ đăng ký")
+        case .quiet: silent
         }
-        return made(rows, [plain ? unsafe : nil], aside, f)
+        let given = f?.given.map(date)
+        return made([said(L("Registered to", "Đăng ký cho"), f?.owner, none), said(L("Network by", "Nhà mạng"), f?.runBy, f == nil ? later : f?.listed == .quiet ? silent : f?.listed == .off ? off : L("Not on the Internet now", "Hiện không ai dùng")),
+                     said(L("Registered in", "Nước đăng ký"), f?.country, none),
+                     said(L("Kind of network", "Loại mạng"), f?.kindOf?.word), said(L("Name", "Tên máy"), f?.name), said(L("Given out", "Cấp từ"), given), said(L("Report abuse", "Báo lạm dụng"), f?.abuse),
+                     said(L("Network", "Mạng"), f?.network), said(L("Network range", "Dải mạng"), f?.range)] + known,
+                    again: f.map { $0.registry == .quiet || !$0.dns || $0.listed == .quiet } ?? false)
     }
     static func word(_ k: IPAddress.Kind) -> String {
         switch k {
@@ -314,26 +351,29 @@ struct NetCard: Equatable {
         }
     }
 
-    private static func site(_ s: NetSite, _ f: NetFacts?, _ t: SelectionDecode.Formats) -> NetCard {
-        if s.place == .mac { return made([(L("Kind", "Loại"), L("This Mac itself", "Chính máy này"))], [], nil, nil) }
-        if s.place == .home { return made([(L("Kind", "Loại"), L("A name inside a network", "Tên trong mạng nội bộ"))], [], nil, nil) }
-        let warn = [s.twin.map { L("Looks like \($0), but is not", "Trông giống \($0) nhưng không phải") }, s.plain ? unsafe : nil]
-        let name = (L("Main domain", "Tên miền chính"), Optional(s.domainShown)), full = (L("Full name", "Tên đầy đủ"), s.host == s.domain || s.host == "www." + s.domain ? nil : s.shown)
-        if s.place == .rented { return made([name, full], warn, L("Anybody can open a page there", "Ai cũng mở được trang ở đây"), nil) }
-        guard let f else { return made([name, full], warn, nil, nil) }
+    private static func site(_ s: NetSite, _ f: NetFacts?, _ waiting: Bool, _ t: SelectionDecode.Formats) -> NetCard {
+        if s.place == .mac { return made([said(L("Kind", "Loại"), L("This Mac itself", "Chính máy này"))]) }
+        if s.place == .home { return made([said(L("Kind", "Loại"), L("A name inside a network", "Tên trong mạng nội bộ"))]) }
+        let name = said(L("Main domain", "Tên miền chính"), s.domainShown), full = s.host == s.domain || s.host == "www." + s.domain ? nil : said(L("Full name", "Tên đầy đủ"), s.shown)
+        guard s.place == .open, f != nil || waiting else { return made([name, full]) }
         func day(_ d: Date) -> String { "\(date(d)), \(t.relative(d))" }
-        let ends = (L("Expires", "Hết hạn"), f.until.map(day)), soon = f.until.map { $0.timeIntervalSince(t.now) < 30 * 86_400 } ?? false
-        let age = f.since.map { t.now.timeIntervalSince($0) / 86_400 }, new = age.map { (0..<30).contains($0) } ?? false
-        let rows = [name] + (soon ? [ends] : []) + [(L("Registered", "Đăng ký"), f.since.map(day)), (L("Registered with", "Nhà đăng ký"), f.registrar)] + (soon ? [] : [ends])
-            + [(full.1 == nil ? L("IP address", "Địa chỉ IP") : L("Its IP address", "IP tên miền chính"), f.address), full]
         let ending = s.domainShown.split(separator: ".").last ?? ""
-        let aside: String? = switch f.registry {
-        case .said: nil
-        case .unknown: L("The registry does not know this name", "Sổ đăng ký không có tên miền này")
-        case .closed: L(".\(ending) does not publish who registered", "Đuôi .\(ending) không công bố thông tin đăng ký")
-        case .quiet: f.address == nil ? silent : L("The registry did not answer", "Sổ đăng ký chưa trả lời")
+        let none: String? = switch f?.registry {
+        case nil: later
+        case .said: L("Not published", "Không công bố")
+        case .unknown: L("Not in the registry", "Không có trong sổ đăng ký")
+        case .closed: L(".\(ending) does not publish it", "Đuôi .\(ending) không công bố")
+        case .quiet: L("The registry did not answer", "Sổ đăng ký chưa trả lời")
         }
-        return made(rows, [warn[0], new ? L("A very new domain", "Tên miền rất mới") : nil, warn[1]], aside, f)
+        let soon = f?.until.map { $0.timeIntervalSince(t.now) < 30 * 86_400 } ?? false
+        let since = said(L("Registered", "Đăng ký"), f?.since.map(day), none), ends = said(L("Expires", "Hết hạn"), f?.until.map(day))
+        let server = said(L("Served by", "Máy chủ của"), f?.runBy, f == nil ? later : f?.address == nil && f?.dns == true ? L("It has no server", "Không có máy chủ") : f?.filter == .off ? off : silent)
+        let place = f?.popular.map { L("Among the \($0.formatted(.number.locale(Locale(identifier: "en_US")))) best known", "Trong \($0.formatted(.number.locale(Locale(identifier: "vi_VN")))) website nổi tiếng nhất") }
+        return made([name, soon ? ends : since, server, soon ? since : nil, said(L("Registered with", "Nhà đăng ký"), f?.registrar), soon ? nil : ends, said(L("How well known", "Độ phổ biến"), place),
+                     said(L("DNS by", "DNS của"), f?.dnsBy), said(L("E-mail by", "Email của"), f?.mailBy, f?.noMail == true ? L("It takes no e-mail", "Không nhận email") : nil),
+                     said(L("Transfer lock", "Khoá chuyển nhượng"), nil, f?.locked.map { $0 ? L("On", "Đang bật") : L("Off", "Đang tắt") }),
+                     said(full == nil ? L("IP address", "Địa chỉ IP") : L("Its IP address", "IP tên miền chính"), f?.address), full],
+                    again: f.map { $0.registry == .quiet || !$0.dns || $0.filter == .quiet } ?? false)
     }
     /// The registries write days in UTC.
     private static func date(_ d: Date) -> String {
@@ -348,7 +388,7 @@ struct NetCard: Equatable {
 enum NetAnswer {
     private static func object(_ d: Data) -> [String: Any]? { try? JSONSerialization.jsonObject(with: d) as? [String: Any] }
     /// One line of plain text from outside.
-    private static func clean(_ any: Any?) -> String? {
+    static func clean(_ any: Any?) -> String? {
         guard let s = any as? String else { return nil }
         let line = String(String.UnicodeScalarView(s.unicodeScalars.map { $0.properties.generalCategory == .control || $0.properties.generalCategory == .format ? " " : $0 }))
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -387,6 +427,15 @@ enum NetAnswer {
             return (name, line("kind")?[3] as? String ?? "", label?.split(separator: "\n").last.map(String.init))
         }
     }
+    /// The address for complaints, two levels down at most.
+    private static func abuse(_ j: [String: Any], _ depth: Int = 0) -> String? {
+        for e in (j["entities"] as? [[String: Any]] ?? []).prefix(20) {
+            if (e["roles"] as? [String])?.contains("abuse") == true, let card = e["vcardArray"] as? [Any], card.count == 2, let lines = card[1] as? [[Any]],
+               let mail = clean(lines.first { $0.count >= 4 && $0[0] as? String == "email" }?[3]), mail.utf8.count < 80, mail.range(of: #"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$"#, options: .regularExpression) != nil { return mail }
+            if depth < 2, let found = abuse(e, depth + 1) { return found }
+        }
+        return nil
+    }
     private static func day(_ j: [String: Any], _ what: String) -> Date? {
         guard let e = (j["events"] as? [[String: Any]])?.first(where: { $0["eventAction"] as? String == what }), let s = e["eventDate"] as? String, s.count >= 10 else { return nil }
         let f = ISO8601DateFormatter()
@@ -408,6 +457,10 @@ enum NetAnswer {
             guard (j["ldhName"] as? String)?.lowercased().trimmingCharacters(in: ["."]) == name else { return false }
             f.since = day(j, "registration"); f.until = day(j, "expiration")
             f.registrar = people(j, "registrar").first?.name
+            // The words of RFC 8056; some registries write them joined, as in EPP.
+            let marks = Set((j["status"] as? [String] ?? []).prefix(40).map { $0.lowercased().filter(\.isLetter) })
+            if j["status"] is [String] { f.locked = !marks.isDisjoint(with: ["clienttransferprohibited", "servertransferprohibited", "transferprohibited"]) }
+            f.hold = marks.contains("serverhold") ? .registry : !marks.isDisjoint(with: ["redemptionperiod", "pendingdelete"]) ? .ended : marks.contains("clienthold") ? .registrar : nil
         case .address(let a):
             guard let one = IPAddress.parse(a), let from = (j["startAddress"] as? String).flatMap(IPAddress.parse), let to = (j["endAddress"] as? String).flatMap(IPAddress.parse),
                   from.v6 == one.v6, to.v6 == one.v6, from.value <= one.value, one.value <= to.value else { return false }
@@ -418,6 +471,8 @@ enum NetAnswer {
             if f.owner == f.network { f.network = nil }
             f.country = country(j["country"] as? String) ?? country(org?.place)
             f.range = "\(from.text) – \(to.text)"
+            f.given = day(j, "registration")
+            f.abuse = abuse(j)
         }
         f.registry = .said
         return true

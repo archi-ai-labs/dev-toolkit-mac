@@ -5,6 +5,8 @@ struct Decoded: Equatable {
     struct Row: Equatable {
         var label: String
         var value: String
+        /// Words in place of a value (nobody publishes it, still on its way): paler, and nothing to copy.
+        var words = false
     }
     var kind: String      // shown in the panel header, e.g. "Timestamp (seconds)"
     var rows: [Row]

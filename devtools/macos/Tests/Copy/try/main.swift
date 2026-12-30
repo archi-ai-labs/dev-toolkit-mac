@@ -91,19 +91,27 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         ]
         /// Addresses and links, with made-up answers.
         let day = 86_400.0, now = Date()
-        func net(_ t: String, _ f: NetFacts? = nil, wait: Bool = false, all: Bool = false, value: String? = nil) -> ([BadgePart], BadgeNote) {
-            var (parts, n) = ClipController.netCard(.init(text: t, note: note(t, .none), copy: NetCopy.read(t)!, decoded: SelectionDecode.decode(t, disabled: [])?.copy, facts: f, waiting: wait, all: all), now: now) { _ in }
+        func net(_ t: String, _ f: NetFacts? = nil, wait: Bool = false, all: Bool = false, value: String? = nil, page: NetPage? = nil, opening: Bool = false) -> ([BadgePart], BadgeNote) {
+            var (parts, n) = ClipController.netCard(.init(text: t, note: note(t, .none), copy: NetCopy.read(t)!, decoded: SelectionDecode.decode(t, disabled: [])?.copy, facts: f, waiting: wait, all: all, page: page, opening: opening), now: now) { _ in }
             n.copies = .init(resultIsOn: value != nil, takenValue: value) { _ in }
             return (parts, n)
         }
-        let owned = NetFacts(registry: .said, owner: "Example Networks Ltd", country: NetAnswer.country("NL"), network: "EXAMPLE-NET", range: "203.0.113.0 – 203.0.113.255", name: "web1.example.net", dns: true)
-        let site = NetFacts(registry: .said, registrar: "Example Registrar, Inc.", since: now.addingTimeInterval(-11_400 * day), until: now.addingTimeInterval(226 * day), address: "203.0.113.7", dns: true)
-        var young = site
-        young.since = now.addingTimeInterval(-5 * day)
-        let nets = [net("8.8.4.4"), net("203.0.113.7:8080", owned), net("203.0.113.7", owned, all: true, value: "EXAMPLE-NET"), net("192.168.1.20"), net("10.0.0.0/8"), net("fe80::1%en0"),
-                    net("https://docs.example.com/guides/install?from=mail"), net("https://docs.example.com/guides/install?from=mail", wait: true), net("https://docs.example.com/guides/install?from=mail", site),
-                    net("https://docs.example.com/guides/install?from=mail", site, all: true), net("https://docs.example.com/guides/install", NetFacts()), net("https://docs.example.vn/", NetFacts(registry: .closed, address: "203.0.113.7", dns: true)),
-                    net("https://exаmple.com/login", young), net("http://example.com/tin%20t%E1%BB%A9c"), net("https://my-page.github.io/"), net("http://localhost:3000/admin")]
+        let link = "https://docs.example.com/guides/install?from=mail"
+        let owned = NetFacts(registry: .said, owner: "Example Networks Ltd", country: NetAnswer.country("NL"), network: "EXAMPLE-NET", range: "8.8.4.0 – 8.8.4.255", name: "web1.example.net", dns: true, runBy: "Example Hosting B.V.", kindOf: .cloud,
+                             given: now.addingTimeInterval(-3_000 * day), abuse: "abuse@example.net", listed: .clean, tor: false)
+        var exit = owned
+        exit.tor = true; exit.listed = .attacks
+        let site = NetFacts(registry: .said, registrar: "Example Registrar, Inc.", since: now.addingTimeInterval(-11_400 * day), until: now.addingTimeInterval(226 * day), address: "203.0.113.7", dns: true, locked: true, dnsBy: "Cloudflare", mailBy: "Google",
+                            runBy: "Example Hosting B.V.", filter: .clean, popular: 1_000)
+        var young = site, bad = site, half = site
+        young.since = now.addingTimeInterval(-5 * day); young.popular = nil; bad.filter = .blocked; bad.since = now.addingTimeInterval(-40 * day); bad.popular = nil
+        half.filter = .quiet; half.registry = .quiet; half.since = nil; half.registrar = nil; half.until = nil; half.popular = nil
+        let vn = NetFacts(registry: .closed, address: "203.0.113.7", dns: true, runBy: "Example Telecom Corp", filter: .clean, popular: 100_000)
+        let page = NetPage(state: .open(200), title: "Example Domain", seconds: 0.42, host: "www.example.net", issuer: "Let's Encrypt", until: now.addingTimeInterval(62.5 * day))
+        let nets = [net(link, wait: true), net(link, site), net(link, bad), net("https://vietcombank-login.example/x".replacingOccurrences(of: ".example/", with: ".xyz/"), wait: true), net("https://vietcombank-login.xyz/x", young), net(link, half), net("https://docs.example.vn/", vn),
+                    net(link, site, opening: true), net(link, site, page: page), net(link, site, all: true, value: "203.0.113.7"), net(link, site, page: NetPage(state: .badCertificate, host: "docs.example.com", issuer: "Example CA", until: now.addingTimeInterval(-3 * day))),
+                    net("8.8.4.4", wait: true), net("8.8.4.4:8080", owned), net("8.8.4.4", exit), net("8.8.4.4", owned, all: true), net("8.8.4.4", NetFacts()), net("https://docs.google.com/forms/d/x", site), net("https://my-page.github.io/"),
+                    net("http://example.com/tin%20t%E1%BB%A9c"), net(link), net("192.168.1.20"), net("http://localhost:3000/admin")]
         let two = [BadgePart(icon: BadgePart.symbol("return"), title: L("Save", "Lưu"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Cancel", "Huỷ"), about: "", outcome: "", act: nothing)]
         let ask = [BadgePart(title: L("Use my text", "Dùng bản sửa"), look: .accent, about: "", outcome: "", act: nothing), BadgePart(title: L("Keep the new copy", "Giữ thứ mới"), about: "", outcome: "", act: nothing)]
         let cards: [(SelectionBadge) -> NSView] = all.map { parts, note in { $0.picture(parts, note: note) } }
@@ -295,6 +303,27 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
     was = nil; clip.copiedTwice(since: now()); await wait(0.15); copy("The app in front is slow to copy this one.", times: 1); check(await comes() != nil && says().first?.hasPrefix("The app in front") == true, "written only after the second press: it still shows")
     _ = close(); await wait(0.3)
 
+    // From the keys to the card, on a Mac that gives no permission: macOS tells how many keys went down only every half second.
+    var downs = [Double](), under = false
+    CopyKeys.made = {
+        let t = (ProcessInfo.processInfo.systemUptime * 2).rounded(.down) / 2
+        return .init(command: under, downs: UInt32(1_000 + downs.count { $0 <= t }), board: NSPasteboard.general.changeCount)
+    }
+    @MainActor func hit(_ s: String?) async { downs.append(now()); await wait(0.05); if let s { copy(s, times: 1) } }
+    await wait(5.3)   // it looks for the permission every five seconds
+    for i in 0..<4 {   // at another moment of the half second each time
+        await wait(0.13 * Double(i)); under = true; await wait(0.1)
+        let s = "Pressed twice without a permission, number \(i)."
+        await hit(s); await wait(0.14); await hit(s); under = false
+        check(await comes() != nil && says().first == s, "without a permission: ⌘C C shows the card (\(i + 1))"); _ = close(); await wait(0.7)
+        under = true; await wait(0.1); await hit("Once only, number \(i)."); under = false
+        check(await comes() == nil, "and ⌘C once shows none (\(i + 1))")
+        under = true; await wait(0.1); await hit("Held down, number \(i).")
+        await wait(0.45); for _ in 0..<6 { copy("Held down, number \(i).", times: 1); await wait(0.09) }
+        under = false; check(await comes() == nil, "nor does C held down (\(i + 1))")
+    }
+    CopyKeys.made = nil
+
     copy("A second sentence that some other app writes twice for one copy.")
     check(await comes() != nil, "English again: it shows")
     for _ in 0..<60 where words().isEmpty { await wait(0.1) }   // translated
@@ -375,31 +404,44 @@ extension NSPasteboard { @objc class func ownBoard() -> NSPasteboard { NSPastebo
         if u.host == "data.iana.org" { return .ok(Data(#"{"services":[[["com"],["https://registry.example/"]]]}"#.utf8)) }
         try? await Task.sleep(for: .seconds(0.4))
         return .ok(Data(#"{"ldhName":"example.com","events":[{"eventAction":"registration","eventDate":"1995-08-14T00:00:00Z"},{"eventAction":"expiration","eventDate":"2099-08-14T00:00:00Z"}]}"#.utf8))
-    }, dns: { q in asked.add("dns " + q.name); return ["203.0.113.7"] })
+    }, dns: { q in asked.add("dns \(q.kind) \(q.name)"); return q.kind == .a ? ["203.0.113.7"] : [] }, quad: { q, _ in
+        asked.add("quad \(q.name)")
+        return q.name.hasSuffix("example.com") ? NetReplyDNS(code: 0, recursion: true, authority: 0, records: ["8.8.4.4"]) : NetReplyDNS(code: 0, recursion: true, authority: 0, records: [q.name.hasPrefix("AS") ? "64500 | US | x | x | X - Made Up Hosting, US" : "64500 | 8.8.4.0/24 | US | x | x"])
+    })
+    let everyone: Set<String> = ["https://data.iana.org/rdap/dns.json", "https://registry.example/domain/example.com", "dns a example.com", "dns ns example.com", "dns mx example.com", "quad example.com", "quad 4.4.8.8.origin.asn.cymru.com", "quad AS64500.asn.cymru.com"]
+    let opened = Asked()
+    clip.netPage = { host in opened.add(host); try? await Task.sleep(for: .seconds(0.3)); return NetPage(state: .open(200), title: "Made Up Page", seconds: 0.3, host: host) }
     clip.netLookup = NetLookup(wires: wires); clip.handle(["copyLookup": false])
     copy("192.168.1.20:3190"); check(await comes() == [] && says() == ["192.168.1.20:3190", "Kind", "Private, at home or at work"] && what() == "Copied · IP address · IPv4", "a private address: what it is, nothing to press \(says())")
     let link = "https://docs.example.com/hidden/path?token=1"
-    copy(link); check(await comes() == ["Look up"] && says().dropFirst() == ["Main domain", "example.com", "Full name", "docs.example.com"], "a link: its main domain \(says())")
+    copy(link); check(await comes() == ["Check the page", "Look up"] && says().dropFirst() == ["Main domain", "example.com", "Full name", "docs.example.com", "Checking opens its home page, which then sees your IP"], "a link: its main domain \(says())")
     await wait(0.5); check(asked.all.isEmpty, "nobody was asked yet")
     check(press("Look up"), "pressed"); await wait(0.1)
     @MainActor func turning() -> Bool {
         func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
         return badge()?.contentView.map(all)?.contains { $0 is NSProgressIndicator } ?? false
     }
-    check(says().last == "Looking up…" && words() == [] && turning(), "it says that it is looking, and something turns")
+    let still = badge()?.frame
+    check(says().contains("Looking up…") && words() == ["Check the page", "More"] && turning(), "it says that it is looking, and something turns")
     check(press(value: "example.com") && board.string(forType: .string) == "example.com", "a click on a value copies it, also meanwhile")
-    for _ in 0..<30 where words().isEmpty { await wait(0.1) }
+    for _ in 0..<30 where turning() { await wait(0.1) }
+    check(badge()?.frame == still, "nothing moved when the answers came: \(still ?? .zero), \(badge()?.frame ?? .zero)")
+    check(says().contains("No bad signs found") && says().contains("Made Up Hosting"), "judged \(says())")
     check(says().contains("14 Aug 1995, 31 years ago") || says().contains { $0.hasPrefix("14 Aug 1995") }, "the answer is on the card \(says())")
-    check(what() == "Original · Link" && Set(asked.all) == ["https://data.iana.org/rdap/dns.json", "https://registry.example/domain/example.com", "dns example.com"], "asked about the main domain only: \(asked.all)")
-    check(words() == ["More"] && press("More") && says().contains("203.0.113.7") && words() == [], "the rest, in the same card")
+    check(what() == "Original · Link" && Set(asked.all) == everyone, "asked about the main domain only: \(asked.all)")
+    check(words() == ["Check the page", "More"] && press("More") && says().contains("8.8.4.4") && words() == ["Check the page"], "the rest, in the same card")
     check(!turning(), "nothing turns any more")
+    check(opened.all.isEmpty && press("Check the page"), "the page is opened only on a press"); await wait(0.1)
+    check(turning() && says().contains("Opening the home page…"), "and that is waited for")
+    for _ in 0..<30 where turning() { await wait(0.1) }
+    check(opened.all == ["docs.example.com"] && says().contains("Made Up Page") && says().contains("8.8.4.4") && words() == [], "its host, never the path \(opened.all)")
     check(icon("Copy the original") && board.string(forType: .string) == link && what() == "Copied · Link", "the link is back on the clipboard")
     let sofar = asked.all.count
-    copy("https://www.example.com/other"); check(await comes() == ["More"] && asked.all.count == sofar, "known already: at once, and nobody is asked again")
+    copy("https://www.example.com/other"); check(await comes() == ["Check the page", "More"] && asked.all.count == sofar, "known already: at once, and nobody is asked again")
     clip.handle(["copyLookup": true]); clip.netLookup = NetLookup(wires: wires)
     copy("https://example.com/by-itself"); check(await comes() != nil, "switched on"); await wait(0.9)
-    check(asked.all.count == sofar + 3 && says().contains { $0.hasPrefix("14 Aug 1995") }, "it looks up by itself, on the second ⌘C")
-    copy("https://admin:Fak3Passw0rd@example.com/x"); check(await comes() == ["Mask"] && !says().contains("Main domain") && asked.all.count == sofar + 3, "a password in a link: as before, and nobody is asked")
+    check(asked.all.count == sofar + everyone.count && says().contains { $0.hasPrefix("14 Aug 1995") }, "it looks up by itself, on the second ⌘C")
+    copy("https://admin:Fak3Passw0rd@example.com/x"); check(await comes() == ["Mask"] && !says().contains("Main domain") && asked.all.count == sofar + everyone.count, "a password in a link: as before, and nobody is asked")
     clip.handle(["copyLookup": false])
 
     copy("Fake!Pass2026"); check(await comes() == [] && says() == ["Fa\(CopySecret.dots)26"] && what() == "Copied · Could be a password · 13 characters", "a password alone: a guess, with its ends")
@@ -575,5 +617,37 @@ if args.contains("--offscreen") {
 }
 let delegate = AppDelegate()
 app.delegate = delegate
+/// By hand: while ⌘ is down and a second more, what CopyKeys has to go by, into keys.log in the trial's own folder. Numbers only: no key, no text.
+@MainActor enum KeyLog {
+    static var last = "", lines = 0, timer: Timer?, command = -10.0
+    static func start() {
+        let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("keys.log"), s = CGEventSourceStateID.combinedSessionState
+        FileManager.default.createFile(atPath: file.path, contents: Data("accessibility \(AXIsProcessTrusted()), input monitoring \(CGPreflightListenEventAccess())\n".utf8))
+        guard let out = try? FileHandle(forWritingTo: file) else { return }
+        _ = try? out.seekToEnd()
+        let t = Timer(timeInterval: 0.02, repeats: true) { _ in MainActor.assumeIsolated {
+            let up = ProcessInfo.processInfo.systemUptime, held = CGEventSource.flagsState(s).contains(.maskCommand)
+            if held { command = up }
+            guard up - command < 1, lines < 5_000 else { return }
+            let now = "⌘ \(held) down \(CGEventSource.counterForEventType(s, eventType: .keyDown)) up \(CGEventSource.counterForEventType(s, eventType: .keyUp)) clipboard \(NSPasteboard.general.changeCount) active \(NSApp.isActive) key window \(NSApp.keyWindow != nil)"
+            guard now != last else { return }
+            last = now; lines += 1
+            out.write(Data((String(format: "%.2f ", ProcessInfo.processInfo.systemUptime) + now + "\n").utf8))
+        } }
+        RunLoop.main.add(t, forMode: .common); timer = t
+    }
+}
+if BadgePlace.below { MainActor.assumeIsolated { KeyLog.start() } }
+if BadgePlace.below { MainActor.assumeIsolated {   // by hand: the real network, and made-up answers about example.org (five days old) and example.net (nobody answers)
+    let real = NetWires.real
+    func made(_ s: String) -> Bool { s.hasSuffix("example.org") || s.hasSuffix("example.net") }
+    delegate.clipController.netLookup = NetLookup(wires: NetWires(get: { u in
+        guard made(u.path) else { return await real.get(u) }
+        try? await Task.sleep(for: .seconds(1.2))
+        let f = ISO8601DateFormatter()
+        return u.path.hasSuffix("net") ? .silent : .ok(Data(#"{"ldhName":"example.org","events":[{"eventAction":"registration","eventDate":"\#(f.string(from: Date().addingTimeInterval(-5 * 86_400)))"}],"entities":[{"roles":["registrar"],"vcardArray":["vcard",[["fn",{},"text","Made Up Registrar"]]]}]}"#.utf8))
+    }, dns: { q in q.name.hasSuffix("example.net") ? nil : await real.dns(q) }, quad: { q, filtered in q.name.hasSuffix("example.net") ? nil : await real.quad(q, filtered) }),
+    popular: { made($0) ? nil : PopularSites.shared.among($0) })
+} }
 if args.contains("--live") { Task { @MainActor in await live(delegate, delegate.clipController) } }
 app.run()

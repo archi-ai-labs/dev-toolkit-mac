@@ -3,7 +3,8 @@ import Foundation
 import Synchronization
 
 // Files of a server, over SFTP (version 3, as OpenSSH speaks it). macOS's own `ssh` makes the connection and signs in; this
-// only talks to it through two pipes. It cannot ask for a password: that belongs in a terminal.
+// only talks to it through two pipes. It never asks the person for a password. Where one is kept for the server, ssh gets a terminal of its
+// own that nobody sees, and is answered there (TermPass.swift); any other question ends the attempt.
 
 /// One file or folder, on either side.
 struct FileItem: Equatable {
@@ -40,11 +41,17 @@ final class SftpLink {
     private var early: [UInt32: Packet] = [:]
     private var extensions: Set<String> = []
     private let dead = Atomic<Bool>(false)
-    private let said = Mutex<[UInt8]>([])
+    private let said = Mutex<[UInt8]>([]), trace = Mutex(TermTraceReader())
+    /// How the connection comes along, until it is there. From any thread.
+    var onStep: ((TermConnect) -> Void)?
     static let mostPacket = 1 << 20, mostItems = 100_000
     static let patience = 45.0
 
-    init(_ launch: TermLaunch) { self.launch = launch }
+    /// Whose password may be filled in, and the program and the terminal then.
+    private let key: TermPassKey?, asking = DispatchQueue(label: "term.files.ask", qos: .userInitiated)
+    private var pty: TermPty?
+
+    init(_ launch: TermLaunch, key: TermPassKey? = nil) { self.launch = launch; self.key = key }
     deinit { stop() }
 
     /// What `ssh` is started with for this. Nothing is asked, and nothing of the person's forwards is opened twice.
@@ -58,8 +65,46 @@ final class SftpLink {
         }
     }
 
+    /// The same start for a server whose password is kept: it may ask, once. A server whose key is not known is still turned down.
+    static func asks(_ l: TermLaunch) -> TermLaunch? { l.with { $0 == "BatchMode=yes" ? ["StrictHostKeyChecking=yes", "-o", "NumberOfPasswordPrompts=1"] : [$0] } }
+
     func open() throws {
+        if let key, TermSafe.has(key.id), !TermSafe.isRefused(key.id), let l = Self.asks(launch) { try answering(key, l) } else { try quietly() }
+        _ = fcntl(input, F_SETNOSIGPIPE, 1)
+        _ = fcntl(input, F_SETFL, O_NONBLOCK); _ = fcntl(output, F_SETFL, O_NONBLOCK)
+        try greet()
+    }
+    private func hear(_ words: Data) { said.withLock { $0 = Array(($0 + words).suffix(4096)) } }
+    private func answering(_ key: TermPassKey, _ launch: TermLaunch) throws {
+        guard let d = TermDial(queue: asking) else { return try quietly() }
         let a = Pipe(), b = Pipe()
+        pipes = [a, b]
+        // Each end is somebody's alone: ours stay here, the others are closed once the program has them.
+        func own(_ h: FileHandle) -> Int32 { fcntl(h.fileDescriptor, F_DUPFD_CLOEXEC, 10) }
+        let theirs = (own(a.fileHandleForReading), own(b.fileHandleForWriting), own(stderr.fileHandleForWriting))
+        for h in [a.fileHandleForReading, b.fileHandleForWriting, stderr.fileHandleForWriting] { try? h.close() }
+        guard let p = TermPty(d.launch(launch), cols: 80, rows: 24, queue: asking, files: theirs) else { throw FileTrouble.gone("") }
+        let w = TermPass(key, asking), told = onStep
+        w.onStuck = { [weak self, weak p] in self?.hear(Data("Permission denied (password).\n".utf8)); p?.close() }
+        d.answer(with: w, on: p)
+        told?(d.first)
+        d.onChange = { c in if let c, c.end == nil, c.step != .shell { told?(c) } }
+        d.onText = { [weak self] b in self?.hear(Data(b)) }
+        p.onData = { x, n in d.drain(); d.heard(x, n) }
+        p.onEnd = { c in _ = d.finish(c) }
+        stderr.fileHandleForReading.readabilityHandler = { [weak self] h in
+            let x = h.availableData
+            if x.isEmpty { h.readabilityHandler = nil } else { self?.hear(x) }
+        }
+        input = a.fileHandleForWriting.fileDescriptor; output = b.fileHandleForReading.fileDescriptor
+        pty = p
+        d.start(); p.start()
+        if isDead { p.close() }
+    }
+    private func quietly() throws {
+        let a = Pipe(), b = Pipe(), traced = launch.isServer, launch = launch.traced(to: nil), told = onStep
+        var way = TermConnect()
+        if traced { told?(way) }
         pipes = [a, b]
         process.executableURL = URL(fileURLWithPath: launch.path)
         process.arguments = Array(launch.arguments.dropFirst())
@@ -68,12 +113,23 @@ final class SftpLink {
         stderr.fileHandleForReading.readabilityHandler = { [weak self] h in
             let d = h.availableData
             guard !d.isEmpty else { h.readabilityHandler = nil; return }
-            self?.said.withLock { $0 = Array(($0 + d).suffix(4096)) }
+            guard let self else { return }
+            // Of what ssh was asked to tell about its steps only the warnings and errors are its last words.
+            var words = d
+            if traced {
+                let old = way
+                self.trace.withLock { t in
+                    words = Data(t.read(d).map { $0 + "\n" }.joined().utf8)
+                    way.step = t.step; way.through = t.through
+                }
+                if way != old, way.step != .shell { told?(way) }
+            }
+            self.hear(words)
         }
         do { try process.run() } catch { throw FileTrouble.gone("") }
         input = a.fileHandleForWriting.fileDescriptor; output = b.fileHandleForReading.fileDescriptor
-        _ = fcntl(input, F_SETNOSIGPIPE, 1)
-        _ = fcntl(input, F_SETFL, O_NONBLOCK); _ = fcntl(output, F_SETFL, O_NONBLOCK)
+    }
+    private func greet() throws {
         try write([0, 0, 0, 5, 1, 0, 0, 0, 3])
         // A login file that prints something would come before the answer; it is passed over.
         var passed = 0
@@ -92,7 +148,7 @@ final class SftpLink {
     func stop() {
         guard !dead.exchange(true, ordering: .acquiringAndReleasing) else { return }
         stderr.fileHandleForReading.readabilityHandler = nil
-        if process.isRunning { process.terminate() }
+        if let pty { pty.close() } else if process.isRunning { process.terminate() }
     }
     var isDead: Bool { dead.load(ordering: .acquiring) }
 

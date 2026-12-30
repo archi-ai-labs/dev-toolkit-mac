@@ -62,7 +62,14 @@ final class ClipController: NSObject {
     private let openRouterClient = PortClient(provider: AiProxyAPI.openRouterProvider, model: OpenRouterAPI.model)
     /// One result per model for this sentence and this language pair. Switching back does not translate again.
     private var tabCache: [TranslateEngine: (source: String, pair: String, text: String, terms: [HaikuAPI.Term])] = [:]
-    private let translatePanel = TranslatePanel()
+    /// The panel with a translation or a decoded value, made when it is first shown: most days nobody asks for it, and it held 2 MB.
+    private var translatePanel: TranslatePanel {
+        if let madePanel { return madePanel }
+        let p = TranslatePanel()
+        prepare(p); madePanel = p
+        return p
+    }
+    private var madePanel: TranslatePanel?
     private let defaults = UserDefaults.standard
 
     private var autoPaste: Bool {
@@ -134,28 +141,9 @@ final class ClipController: NSObject {
 
         watchCopies()
         bindClipHotkeys()
-        translatePanel.onCopy = { [weak self] translation in
-            self?.store.push(translation)
-            self?.watcher.write(translation)
-        }
-        // The panel's model row is the same set as Settings. Turning one on translates it; a cached one is shown again.
-        translatePanel.onEngines = { [weak self] chosen, source in
-            guard let self else { return }
-            let turningOnHaiku = chosen.contains(.haiku) && !self.engines.contains(.haiku)
-            self.engines = chosen
-            if turningOnHaiku, VaultKeyChoice.name(for: .haiku) == nil, KeyStore.sessionRead() == nil {
-                self.enterAPIKey()
-            }
-            Task { await self.translate(source) }
-        }
-        translatePanel.canOpen = { Self.tool(for: $0.kind) != nil }
-        translatePanel.onOpen = { [weak self] decoded, source in
-            guard let tool = Self.tool(for: decoded.kind) else { return }
-            self?.onOpenTool?(tool, source)
-        }
         observeLockAndSleep()
         selectionWatcher.onActivity = { [weak self] in self?.badge.activity() }
-        selectionWatcher.onMouseDown = { [weak self] in self?.translatePanel.closeIfPassive() }
+        selectionWatcher.onMouseDown = { [weak self] in self?.madePanel?.closeIfPassive() }
         selectionWatcher.onSelection = { [weak self] text in self?.selectionChanged(text) }
         selectionWatcher.readByCopy = { [weak self] in
             guard let self, !self.isTranslating else { return nil }
@@ -167,6 +155,28 @@ final class ClipController: NSObject {
         // No Vault preload here: the AI port usually still holds the key, and a read after a rebuild
         // can bring up the Keychain dialog. The key is read only when the port answers 401.
 
+    }
+
+    private func prepare(_ p: TranslatePanel) {
+        p.onCopy = { [weak self] translation in
+            self?.store.push(translation)
+            self?.watcher.write(translation)
+        }
+        // The panel's model row is the same set as Settings. Turning one on translates it; a cached one is shown again.
+        p.onEngines = { [weak self] chosen, source in
+            guard let self else { return }
+            let turningOnHaiku = chosen.contains(.haiku) && !self.engines.contains(.haiku)
+            self.engines = chosen
+            if turningOnHaiku, VaultKeyChoice.name(for: .haiku) == nil, KeyStore.sessionRead() == nil {
+                self.enterAPIKey()
+            }
+            Task { await self.translate(source) }
+        }
+        p.canOpen = { Self.tool(for: $0.kind) != nil }
+        p.onOpen = { [weak self] decoded, source in
+            guard let tool = Self.tool(for: decoded.kind) else { return }
+            self?.onOpenTool?(tool, source)
+        }
     }
 
     /// The history and the card on ⌘C C; no shortcut and no window yet.
@@ -304,6 +314,7 @@ final class ClipController: NSObject {
         }
         else if let on = body["copyButton"] as? Bool { copyMemory.on = on; listenForDouble(); if !on { badge.hide() } }
         else if let on = body["copyLookup"] as? Bool { lookUp = on }
+        else if let on = body["copyQuad9"] as? Bool { quad9 = on }
         else if let app = body["copyApp"] as? String, app.count < 200, let on = body["on"] as? Bool { copyMemory.set(app, on: on) }
         else if let id = body["copyLang"] as? String, let lang = TranslateLang(rawValue: id), Self.copyLangOrder.contains(lang), let on = body["on"] as? Bool {
             copyLangs = copyLangs.filter { $0 != lang } + (on ? [lang] : [])
@@ -686,7 +697,7 @@ final class ClipController: NSObject {
     private func showCopy(_ wanted: CopyKind, _ text: String, _ files: [URL], _ note: BadgeNote, _ decoded: Decoded?, _ fact: CopyFact, app: String) {
         guard !badge.isEditing else { return }
         // Said already by the panel that opened on it.
-        if !text.isEmpty, translatePanel.isShowing, translatePanel.currentSource == text { return }
+        if !text.isEmpty, let madePanel, madePanel.isShowing, madePanel.currentSource == text { return }
         let kind = wanted == .reverse && copyLangs.isEmpty ? .plain : wanted
 
         cardCount = fact.count; cardOriginal = nil
@@ -727,6 +738,7 @@ final class ClipController: NSObject {
         case .net:
             guard let copy = NetCopy.read(text) else { break }
             net = NetShown(text: text, note: note, copy: copy, decoded: decoded?.copy)
+            net?.quad9 = quad9
             net?.facts = copy.ask.flatMap(netLookup.remembered)
             if let ask = copy.ask, net?.facts == nil, lookUp, netLookup.mayByItself(saving: ProcessInfo.processInfo.isLowPowerModeEnabled) { net?.waiting = true; netAsk = ask }
             if let net { (parts, note) = netCard(net) }
@@ -752,48 +764,76 @@ final class ClipController: NSObject {
     // MARK: What an address or a link is (Clip/NetInfo.swift, NetLookup.swift)
 
     /// Made-up answers in Tests/Copy/try.
-    var netLookup = NetLookup()
+    lazy var netLookup: NetLookup = {
+        let look = NetLookup()
+        look.quad9 = { [weak self] in self?.quad9 ?? false }
+        return look
+    }()
+    var netPage: @Sendable (String) async -> NetPage = { await NetPageCheck.open($0) }
+    /// The card as it is now: the page and the lookup can be on their way together, and each adds to what the other brought.
+    private var netNow: NetShown?
     /// Look up as soon as the card shows: the second ⌘C asked for it. Off: only on a press, since every lookup tells the DNS and a
     /// registry what somebody works with.
     private var lookUp: Bool {
         get { defaults.object(forKey: "copy.lookup") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "copy.lookup") }
     }
+    /// Off until switched on (NetLookup.quad9).
+    private var quad9: Bool {
+        get { defaults.bool(forKey: "copy.quad9") }
+        set { defaults.set(newValue, forKey: "copy.quad9"); netLookup.forget() }
+    }
     struct NetShown {
         var text: String, note: BadgeNote, copy: NetCopy
         /// The link in readable letters, when it was percent-encoded.
         var decoded: String?
-        var facts: NetFacts?, waiting = false, all = false
+        var facts: NetFacts?, waiting = false, all = false, quad9 = false
+        /// The page, once somebody pressed for it (NetPage.swift).
+        var page: NetPage?, opening = false
         var side: BadgeNote.Side?, value: String?
     }
 
     private func look(up ask: NetAsk, _ shown: NetShown) {
         cardTurn += 1
+        netChange(shown) { $0.waiting = true }
         let mine = copySeen, turn = cardTurn
-        var shown = shown
-        shown.waiting = true
-        netUpdate(shown)
         Task { [weak self] in
             guard let facts = await self?.netLookup.look(ask), let self else { return }
-            guard mine == self.copySeen, turn == self.cardTurn, self.badge.note != nil, self.badge.shownText == shown.text else { return }
-            shown.waiting = false; shown.facts = facts
-            // A value may have been copied while it was on its way.
-            shown.side = self.badge.note?.copies?.taken; shown.value = self.badge.note?.copies?.takenValue
-            self.netUpdate(shown)
+            self.netCame(shown, mine, turn) { $0.waiting = false; $0.facts = facts }
         }
+    }
+    private func open(_ site: NetSite, _ shown: NetShown) {
+        netChange(shown) { $0.opening = true; $0.page = nil }
+        let mine = copySeen, turn = cardTurn, page = netPage
+        Task { [weak self] in
+            let found = await page(site.host)
+            self?.netCame(shown, mine, turn) { $0.opening = false; $0.page = found }
+        }
+    }
+    /// An answer, if its card is still there.
+    private func netCame(_ shown: NetShown, _ mine: Int, _ turn: Int, _ change: (inout NetShown) -> Void) {
+        guard mine == copySeen, turn == cardTurn, badge.note != nil, badge.shownText == shown.text else { return }
+        netChange(shown, change)
+    }
+    private func netChange(_ shown: NetShown, _ change: (inout NetShown) -> Void) {
+        var now = netNow?.text == shown.text ? netNow! : shown
+        // A value may have been copied meanwhile.
+        now.side = badge.note?.copies?.taken; now.value = badge.note?.copies?.takenValue
+        change(&now)
+        netUpdate(now)
     }
     private func netUpdate(_ shown: NetShown) {
         let (parts, note) = netCard(shown)
         badge.update(parts, note: note)
     }
     private func netCard(_ shown: NetShown) -> ([BadgePart], BadgeNote) {
+        netNow = shown
         var (parts, note) = Self.netCard(shown) { [weak self] press in
             guard let self else { return }
-            var shown = shown
-            shown.side = self.badge.note?.copies?.taken; shown.value = self.badge.note?.copies?.takenValue
             switch press {
             case .ask(let ask): self.look(up: ask, shown)
-            case .more: shown.all = true; self.netUpdate(shown)
+            case .page(let site): self.open(site, shown)
+            case .more: self.netChange(shown) { $0.all = true }
             case .open: self.badge.hide(); self.openDecoded(shown.text)
             }
         }
@@ -811,28 +851,38 @@ final class ClipController: NSObject {
         return (parts, note)
     }
     private func netTaken(_ shown: NetShown, _ change: (inout NetShown) -> Void) {
-        var shown = shown
-        change(&shown)
-        netUpdate(shown)
+        netChange(shown, change)
     }
 
-    enum NetPress { case ask(NetAsk), more, open }
+    enum NetPress { case ask(NetAsk), page(NetSite), more, open }
     /// The card for it, without anything that needs the clipboard (also for the pictures).
     static func netCard(_ s: NetShown, now: Date = Date(), press: @escaping (NetPress) -> Void) -> ([BadgePart], BadgeNote) {
-        let card = NetCard.make(s.copy, s.facts, now: now)
+        let card = NetCard.make(s.copy, s.facts, waiting: s.waiting, now: now)
         var note = s.note, parts: [BadgePart] = []
         note.facts = true
+        note.steady = s.copy.ask != nil
         note.result = .rows(card.rows + (s.all ? card.more : []) + (s.decoded.map { [.init(label: L("Decoded", "Đã giải mã"), value: $0)] } ?? []))
-        note.warn = card.warn
         note.busy = s.waiting
-        note.aside = s.waiting ? L("Looking up…", "Đang tra cứu…") : card.aside
+        note.verdict = NetVerdict.of(s.copy, s.facts, page: s.page, now: now)
+        if case .site(let site) = s.copy, site.place == .open || site.place == .rented, site.open == nil {
+            if s.opening { note.below = .loading(L("Opening the home page…", "Đang mở trang chủ…")) }
+            else if let page = s.page { note.below = .rows(page.rows(site, now: now)) }
+            // Not for a site that is reported: it would learn who is looking.
+            else if note.verdict?.level != .danger {
+                parts.append(BadgePart(icon: BadgePart.symbol("globe"), title: L("Check the page", "Kiểm tra trang"),
+                                       about: L("Open the home page of \(site.shown) once: its title, whether it runs, its certificate. The site sees your IP address", "Mở trang chủ của \(site.shown) một lần để xem tiêu đề, tình trạng và chứng chỉ. Trang đó sẽ thấy địa chỉ IP của bạn"),
+                                       outcome: "used", stays: true) { press(.page(site)) })
+                note.aside = L("Checking opens its home page, which then sees your IP", "Kiểm tra sẽ mở trang chủ, trang đó thấy IP của bạn")
+            }
+        }
+        if !s.all, !card.more.isEmpty || s.waiting {
+            parts.append(BadgePart(icon: BadgePart.symbol("chevron.down"), title: L("More", "Xem thêm"), about: L("Show the rest", "Hiện phần còn lại"), outcome: "used", stays: true) { press(.more) })
+        }
         if let ask = s.copy.ask, !s.waiting, s.facts == nil || card.again {
             let of = switch ask { case .address(let a): a; case .domain(let d): NetNames.shown(d) }
             parts.append(BadgePart(icon: BadgePart.symbol(s.facts == nil ? CopyKind.net.symbol : "arrow.clockwise"), title: s.facts == nil ? CopyKind.net.title : L("Try again", "Thử lại"),
-                                   about: L("Ask the DNS and the registry about \(of), and nothing else", "Hỏi DNS và sổ đăng ký về \(of), không gửi gì khác"), outcome: "used", stays: true) { press(.ask(ask)) })
-        }
-        if !s.all, !card.more.isEmpty {
-            parts.append(BadgePart(icon: BadgePart.symbol("chevron.down"), title: L("More", "Xem thêm"), about: L("Show the rest", "Hiện phần còn lại"), outcome: "used", stays: true) { press(.more) })
+                                   about: s.quad9 ? L("Ask the DNS, the registry and Quad9 about \(of), and nothing else", "Hỏi DNS, sổ đăng ký và Quad9 về \(of), không gửi gì khác")
+                                       : L("Ask the DNS and the registry about \(of), and nothing else", "Hỏi DNS và sổ đăng ký về \(of), không gửi gì khác"), outcome: "used", stays: true) { press(.ask(ask)) })
         }
         if s.decoded != nil {
             parts.append(BadgePart(icon: BadgePart.symbol(CopyKind.decode.symbol), title: CopyKind.decode.title, about: CopyKind.decode.about, outcome: "used", stays: true) { press(.open) })
@@ -1063,7 +1113,7 @@ final class ClipController: NSObject {
 
     /// For Clip › Settings.
     private func copyState() -> [String: Any] {
-        ["on": copyMemory.on, "lookup": lookUp,
+        ["on": copyMemory.on, "lookup": lookUp, "quad9": quad9,
          "langs": targetLang == .en ? [] : Self.copyLangOrder.filter { $0 != targetLang }.map { ["id": $0.rawValue, "name": $0.shortName, "on": copyLangs.contains($0)] as [String: Any] },
          "apps": copyMemory.offApps.sorted().prefix(12).map { ["id": $0, "name": Self.appName($0)] }]
     }
@@ -1160,8 +1210,8 @@ final class ClipController: NSObject {
 
     /// Settings changed while the panel is open: refill it for the same sentence. Cached models are not requested again.
     private func refreshOpenTranslation() {
-        guard translatePanel.isShowing, !translatePanel.currentSource.isEmpty else { return }
-        let source = translatePanel.currentSource
+        guard let madePanel, madePanel.isShowing, !madePanel.currentSource.isEmpty else { return }
+        let source = madePanel.currentSource
         Task { await translate(source) }
     }
 
