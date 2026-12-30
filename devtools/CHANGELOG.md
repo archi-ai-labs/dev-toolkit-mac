@@ -18,6 +18,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   **Check the page** opens the site's home page, only on a press: title, speed, where it sends on to, certificate. New places that are asked, under the same switch:
   Quad9 and, through it, Team Cymru, DroneBL and the Tor Project. The list of well-known sites is in the app (Majestic Million, CC BY 3.0).
 
+### Fixed
+
+- **`⌘C C` shows its card without a permission, as promised.** macOS hides from an app without Accessibility or Input Monitoring that C is
+  down, so in 1.37.0 the card came only for people who had allowed Dev Buddy one of them. Without it, the two presses are now told from how
+  many keys went down and whether the clipboard changed after each.
+
 ## [1.37.0] — 2026-12-30
 
 ### Added
