@@ -11,6 +11,8 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **The quota card also holds Gemini and Codex**, with the same bars, colors and "used" percent as Claude, from `GET /api/quotas`, and a small
+  picture beside each AI's name. From three tools on, the rows stand closer together. One quiet line names an AI without a number and says why.
 - **MCP: seven tools for the Dev Buddy app** (goals and habits, health, ports, AI usage, news, follows, characters), for callers
   with the app's key. The app itself makes every change.
 - The whole port (dashboard, API, AI port, MCP) refuses a request that came through a proxy or a tunnel.

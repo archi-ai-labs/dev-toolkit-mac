@@ -113,6 +113,11 @@ src/collect/agturns.js từng lượt gọi model của Antigravity — mốc th
 src/collect/cursor.js  hạn mức gói Cursor + nhịp trong editor (dòng nhận, tỉ lệ Tab)
 src/collect/cursorevents.js  sổ từng lượt gọi Cursor — trục thời gian; kéo ở NỀN, ghi đè
                        hai ngày cuối mỗi lượt, chốt vào ~/.now-dashboard/cursor-events.json
+src/collect/agycli.js  hạn mức Gemini, hỏi công cụ `agy` (`agy usage --json`)
+src/collect/codex.js   hạn mức Codex, hỏi `codex app-server`
+src/collect/aiquota.js Gemini và Codex cho thẻ hạn mức, GET /api/quotas; hỏi ở NỀN,
+                       chỉ khi đang có người xem
+src/lib/tool.js        tìm một công cụ dòng lệnh, hỏi có giới hạn giờ, nói vì sao không được
 src/collect/editors.js thư mục Cursor/VS Code đang mở
 src/collect/git.js     nhánh, độ lệch, file bẩn, worktree phụ
 src/collect/tasks.js   todo của từng phiên

@@ -11,6 +11,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **AI › Overview: the quota card also holds Gemini and Codex**, with the same bars as Claude, and a small picture beside each name: the icon of
+  the maker's own app when it is on this Mac, else one drawn by Dev Buddy. Gemini is asked through the `agy` tool, only while the page is open.
+  An AI without a number gets one quiet line that says why. Codex has not been tried with a real account yet.
 - **⌥⌘ and a flick down goes back.** With the terminal, History or Dev Buddy in front, it closes that one and you are in the app before it.
   With none of them open, down still does nothing.
 

@@ -56,7 +56,7 @@ function loadMain() {
   }
 }
 
-const ui = { idx: 0, draft: '', done: loadDone(), flash: null, main: loadMain() };
+const ui = { idx: 0, draft: '', done: loadDone(), flash: null, main: loadMain(), quotas: null };
 
 /** Thẻ còn nội dung bên dưới chỗ đang thấy thì mép dưới mờ dần (.more trong popover.css). */
 function markMore(card) {
@@ -268,9 +268,29 @@ async function load() {
   }
 }
 
+/** Gemini and Codex, from their own question: their tools take seconds and must not hold up the rest of the page. */
+let quotaTimer = 0;
+async function loadQuotas() {
+  clearTimeout(quotaTimer);
+  try {
+    const res = await fetch('/api/quotas');
+    if (!res.ok) return;
+    ui.quotas = (await res.json()).providers;
+    if (state) render();
+    if (ui.quotas.some((p) => p.reading)) quotaTimer = setTimeout(loadQuotas, 1500);
+  } catch {
+    /* the server is away: `load` says so, and the next round asks again */
+  }
+}
+
 load();
 loadPet();
-setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+if (VIEW === 'overview') loadQuotas();
+setInterval(() => {
+  if (document.hidden) return;
+  load();
+  if (VIEW === 'overview') loadQuotas();
+}, REFRESH_MS);
 
 /* ── Thẻ hover của hạn mức ─────────────────────────────────────────────────────────────
    Theo hiệu ứng tooltip-delay của dm-web: chuột phải DỪNG 500ms mới mở (lướt qua thì
