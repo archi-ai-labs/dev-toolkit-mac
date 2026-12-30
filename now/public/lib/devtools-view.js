@@ -329,9 +329,10 @@ const GO_ICON = html`<svg viewBox="0 0 24 24" width="11" height="11" fill="none"
 function claudeNote(q) {
   const note = quotaNote(q);
   if (!note || !['token-expired', 'no-auth'].includes(q?.degraded)) return note;
-  return html`${note}<button type="button" class="dt-termbtn" data-claude-login title="${t('dt.claudeLoginTitle')}">
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5"/><path d="M12 19h8"/></svg>${t('dt.claudeLogin')}</button>`;
+  return html`${note}${loginBtn()}`;
 }
+const loginBtn = () => html`<button type="button" class="dt-termbtn" data-claude-login title="${t('dt.claudeLoginTitle')}">
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5"/><path d="M12 19h8"/></svg>${t('dt.claudeLogin')}</button>`;
 
 /** Số của nguồn này là ảnh chụp cũ (vd. Antigravity đang tắt nên không hỏi được): nói rõ
  * số từ bao giờ và cách làm mới, không thì phần trăm cũ trông y như số của bây giờ. */
@@ -371,6 +372,33 @@ function quotaGroup(name, rows, o, src, note = '') {
     ${rows.length ? rows.map((r) => quotaWin(r, o)) : html`<div class="mb-none mb-none-sm">${t('mb.noSource', { name })}</div>`}
     ${note}
   </div>`;
+}
+
+/* ── One row per AI ─────────────────────────────────────────────────────────────────────
+ * What is left and when it refreshes, or why there is no number. The words come from the server
+ * (src/collect/aiquota.js), so this page and Dev Buddy's Overview say the same thing.
+ * The mark is a neutral stand-in: a maker's own mark goes in its place once its use is settled. */
+const aiWin = (w, lead) => html`${w.name}${lead ? '' : html` ${t('aq.left')} <b data-lv="${w.level}">${w.left}%</b>`}${w.again ? `, ${w.again}` : ''}${w.out ? html`<span class="aq-out" data-lv="${w.level}">${w.out.charAt(0).toUpperCase() + w.out.slice(1)}</span>` : ''}`;
+
+function aiRow(r, login) {
+  const [lead, ...rest] = r.windows;
+  const note = [r.old, r.why].filter(Boolean).join('. ');
+  return html`<li class="aq-row" data-ai="${r.id}">
+    <span class="aq-mark" aria-hidden="true">${r.name.slice(0, 1)}</span>
+    <div class="aq-b">
+      <span class="aq-name">${r.name}${r.reading && lead ? html`<i class="aq-spin" role="img" aria-label="${t('aq.reading')}"></i>` : ''}</span>
+      ${lead ? html`<span class="aq-say">${aiWin(lead, true)}</span>` : ''}
+      ${rest.map((w) => html`<span class="aq-say">${aiWin(w, false)}</span>`)}
+      ${r.state === 'loading' ? html`<span class="aq-say"><i class="aq-spin" aria-hidden="true"></i>${t('aq.reading')}</span>` : note ? html`<span class="aq-say">${note}</span>` : ''}
+      ${login && r.id === 'claude' ? login : ''}
+    </div>
+    ${lead ? html`<span class="aq-n" data-lv="${lead.level}" title="${t('dt.qBarUsed')} ${lead.used}%"><small>${t('aq.left')}</small>${lead.level === 'ok' ? '' : html`<i aria-hidden="true">!</i>`}${lead.left}%</span>` : ''}
+  </li>`;
+}
+
+export function aiRows(rows, login = '') {
+  const list = rows ?? ['Claude', 'Gemini', 'Codex'].map((name) => ({ id: name.toLowerCase(), name, state: 'loading', windows: [], reading: true }));
+  return html`<ul class="aq">${list.map((r) => aiRow(r, login))}</ul>`;
 }
 
 /* ── Trang Phiên (mục "Phiên" trong nhóm AI của Dev Tools) ───────────────────────────────
@@ -491,14 +519,21 @@ export function devtoolsView(s, opts = {}) {
   const ag = ext.filter((r) => r.key.startsWith('ag-'));
 
   const mainKey = ui.main === 'task' ? 'task' : 'quota';
+  const detail = !!ui.detail;
+  const login = ['token-expired', 'no-auth', 'login-expired'].includes(s?.quota?.degraded) ? loginBtn() : '';
   const quotaCard = (swap) => card(
     t('dt.quota'),
-    html`<div class="mb-wrap dt-flat dt-quota">
+    detail
+      ? html`<div class="mb-wrap dt-flat dt-quota">
       ${quotaGroup('Claude', claude, o, null, claudeNote(s?.quota))}
       ${cursor.length ? quotaGroup('Cursor', cursor, o, s?.cursor) : ''}
       ${ag.length ? quotaGroup('Antigravity', ag, o, s?.agQuota) : ''}
-    </div>`,
-    { cls: 'dt-fill', tools: swap ? html`<span class="dt-tools">${swapBtn('quota')}</span>` : '' },
+    </div>`
+      : aiRows(ui.quotas, login),
+    {
+      cls: 'dt-fill dt-limits',
+      tools: html`<span class="dt-tools"><button type="button" class="aq-more" data-detail aria-expanded="${detail ? 'true' : 'false'}">${t(detail ? 'aq.less' : 'aq.more')}</button>${swap ? swapBtn('quota') : ''}</span>`,
+    },
   );
   const leads = allLeads(b, s);
   const cardOf = (k, swap) => (k === 'task' ? taskCard(leads, ui, swap) : quotaCard(swap));

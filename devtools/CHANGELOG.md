@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Quota left for Claude, Gemini and Codex, one row each**, on Overview and in AI › Overview: what is left of the tighter window, when it
+  refreshes, and red only when it will run out before that. When a quota cannot be read, the row says why, for example that Codex is not on this Mac.
+  Gemini is asked through the `agy` tool, only while the page is open. **Details** brings back the bars with the pace.
+  Codex has not been tried with a real account yet.
+
 ## [1.38.0] — 2026-12-30
 
 ### Added

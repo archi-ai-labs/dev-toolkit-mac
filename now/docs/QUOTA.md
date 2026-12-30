@@ -81,6 +81,27 @@ that second question is the only one comparable across windows of different leng
 Hidden behind a hover, it becomes a number for someone auditing, not for someone glancing
 once and deciding where the next session should run.
 
+## One view leads with what is left
+
+The overview's quota card and the app's Overview tile show one row per AI (Claude, Gemini, Codex) and lead with what is
+**left**. That is the user's own wish of 2026-12-30: three AIs side by side answer "which one can I still use?", and
+"left" answers it without a subtraction. Everything above still holds for the pace view, one press away under **Details**,
+and for the Token screen: there the lead number is what is spent. Wherever a number of this view stands, the word "left"
+stands beside it.
+
+- The large number is the **tighter window**; the other one is a small line under it.
+- Color comes from the same pace rule as the rest of the page: red or amber only when the window will run out before it
+  refreshes. "14% left" with ten hours to go can be fine, and then it has no color. A window shorter than a day goes by
+  its percent alone, as its pace jumps.
+- A quota that cannot be read **says why** in plain words (not on this Mac, not signed in, no network, answer changed)
+  instead of being hidden. An older number stays, with its age.
+- No advice on which AI to use: the user left that out.
+
+`GET /api/quotas` ([`src/collect/aiquota.js`](../src/collect/aiquota.js)) composes the rows. It never waits for a reader:
+Gemini is asked through `agy usage --json` and Codex through `codex app-server`, only while the view is open, at most once
+in five minutes and never twice at the same time. Neither the tools' sign-in files nor their error texts are kept. The
+Codex reader follows the published protocol and has not been tried with a real account yet.
+
 ## Where `≈$` comes from, and why it can diverge from the percentage
 
 Window start = `resets_at − length`, both already present in the quota response. The

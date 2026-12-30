@@ -67,6 +67,25 @@ và câu thứ hai là câu duy nhất so được giữa hai cửa sổ dài ng
 thấy thì nó thành số của người đi soát, không phải số của người liếc một cái rồi quyết phiên
 tới chạy ở đâu.
 
+## Một chỗ dẫn bằng số còn lại
+
+Thẻ hạn mức ở trang tổng quan và ô "Quota còn lại" ở trang Tổng quan của app hiện mỗi AI một hàng (Claude, Gemini, Codex)
+và dẫn bằng số **còn lại**. Đây là ý của người dùng ngày 2026-12-30: ba AI đứng cạnh nhau trả lời câu "còn dùng được cái
+nào?", và "còn" trả lời ngay mà không phải làm phép trừ. Mọi điều ở trên vẫn đúng với phần xem nhịp tiêu, mở bằng nút
+**Chi tiết**, và với màn Token: ở đó số dẫn vẫn là đã tiêu. Số nào của phần này cũng có chữ "còn" đứng cạnh.
+
+- Số lớn là của **khung giờ chật hơn**; khung còn lại là một dòng nhỏ bên dưới.
+- Màu theo đúng luật nhịp tiêu của cả trang: chỉ đỏ hay cam khi khung sẽ hết trước lúc làm mới. "Còn 14%" mà mười giờ nữa
+  làm mới thì có thể vẫn ổn, và khi đó không có màu. Khung ngắn hơn một ngày chỉ xét phần trăm, vì nhịp của nó nhảy nhiều.
+- Không đọc được thì **nói vì sao** bằng lời thường (chưa có trên máy, chưa đăng nhập, không có mạng, cách trả lời đã
+  đổi), không ẩn đi. Số cũ vẫn giữ lại, kèm tuổi của nó.
+- Không khuyên nên dùng AI nào: người dùng đã bỏ ý này.
+
+`GET /api/quotas` ([`src/collect/aiquota.js`](../src/collect/aiquota.js)) ghép các hàng và không bao giờ đứng chờ: Gemini
+được hỏi qua `agy usage --json`, Codex qua `codex app-server`, chỉ khi đang có người xem, nhiều nhất năm phút một lần và
+không bao giờ hai lần cùng lúc. Không giữ file đăng nhập hay câu báo lỗi của các công cụ đó. Phần đọc Codex làm theo tài
+liệu đã công bố và chưa được thử với tài khoản thật.
+
 ## `≈$` lấy ở đâu, và vì sao nó lệch được với phần trăm
 
 Mốc mở cửa sổ = `resets_at − độ dài`, cả hai đã có sẵn trong phản hồi hạn mức. Transcript

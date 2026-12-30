@@ -47,7 +47,7 @@ test('Claude’s week is judged by pace, the same on the page as in the menu bar
   const day = 864e5, at = (used, exhaustInMs, known, elapsed) => ({ used, exhaustInMs, known, elapsed });
   const cases = [at(85, null, true, .95), at(60, 2 * day, true, .4), at(80, .7 * day, true, .4), at(97, .2 * day, true, .95), at(100, 0, true, .99), at(100, null, false, null), at(80, null, false, null), at(79, null, false, .01)];
   assert.deepEqual(run(`${cut('function quotaLv(', '/* AI: both tabs')} return JSON.stringify(${JSON.stringify(cases)}.map(quotaLv))`), ['ok', 'warn', 'bad', 'warn', 'bad', 'bad', 'warn', 'ok']);
-  assert.equal(page.match(/quotaLv\(w\)/g).length, 3);
+  assert.equal(page.match(/quotaLv\(w\)/g).length, 2);   // the rule and the AI page's header; the rows are judged in NOW (aiquota.test.js)
 });
 test('the memory tile, the drawing, the card and Health all ask for that verdict', () => {
   for (const [from, to] of [["const ram = load('RAM'", '\n'], ['function xrUpdate(', '// the machine'], ["const ram = $('#cRam')", '\n'], ["const now = SYS.last, ramLv", '\n']]) assert.match(cut(from, to), /memLv\(|memKeys\(|lv: ml/, from);

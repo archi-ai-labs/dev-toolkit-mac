@@ -653,6 +653,13 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 .hm-side[data-lv=warn]{color:var(--warn)}.hm-side[data-lv=bad]{color:var(--bad)}
 .hm-io{flex:1;display:flex;flex-direction:column;min-width:0;font-variant-numeric:tabular-nums}
 .hm-io b{margin-top:2px;font:600 22px/26px var(--sans);letter-spacing:-.02em;white-space:nowrap}
+.hm-b .aq{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;min-height:0;margin:2px 0 -4px;padding:0;list-style:none}
+.aq li{display:flex;align-items:center;gap:8px;min-width:0;font:13px/20px var(--sans);white-space:nowrap}.aq b{font-weight:600}
+.aq-mark{flex:none;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;background:var(--chip);color:var(--mute);font:600 11px/1 var(--sans)}
+.aq-s{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right;color:var(--mute)}
+.aq strong{margin-left:auto;min-width:58px;text-align:right;font:600 18px/20px var(--sans);letter-spacing:-.01em;font-variant-numeric:tabular-nums}.aq strong[data-lv=warn]{color:var(--warn)}.aq strong[data-lv=bad]{color:var(--bad)}
+.aq-spin{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--mute) 35%,transparent);border-top-color:var(--mute);animation:aq-spin .8s linear infinite}
+@keyframes aq-spin{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.aq-spin{animation-duration:3s}}
 .hm-bar{display:block;height:5px;margin-top:3px;border-radius:3px;background:var(--chip);overflow:hidden}
 .hm-bar i{display:block;height:100%;border-radius:3px;background:var(--c1)}
 .hm-bar [data-lv=warn]{background:var(--warn)}.hm-bar [data-lv=bad]{background:var(--bad)}
@@ -4337,13 +4344,13 @@ function heroAi() {
   const a = AI_LAST, sess = document.body.dataset.tab === 'nowsess';
   const h = document.getElementById('h-now'); if (!h) return;
   if (serverOff()) return heroSet('now', { title: sess ? L('Sessions', 'Phiên') : L('Overview', 'Tổng quan'), label: 'NOW', empty: L('NOW is off', 'NOW đang tắt'), subs: [] });
-  if (!a || !a.live) return heroSet('now', { title: sess ? L('Sessions', 'Phiên') : L('Overview', 'Tổng quan'), label: sess ? L('Awake', 'Đang thức') : L('Quota, 7 days', 'Quota 7 ngày'), empty: L("NOW isn't responding", 'NOW chưa trả lời'), ctx: L('the NOW server runs separately and usually comes back within a few seconds', 'server NOW chạy riêng, thường lên lại sau vài giây') });
+  if (!a || !a.live) return heroSet('now', { title: sess ? L('Sessions', 'Phiên') : L('Overview', 'Tổng quan'), label: sess ? L('Awake', 'Đang thức') : L('Claude quota, 7 days', 'Quota Claude 7 ngày'), empty: L("NOW isn't responding", 'NOW chưa trả lời'), ctx: L('the NOW server runs separately and usually comes back within a few seconds', 'server NOW chạy riêng, thường lên lại sau vài giây') });
   if (sess) return heroSet('now', { title: L('Sessions', 'Phiên'), label: L('Awake', 'Đang thức'), big: a.awake | 0, unit: L(plural(a.awake | 0, 'session'), 'phiên'), subs: [], ctx: 'Claude Code' });
   const w = a.week;
-  if (!w) return heroSet('now', { title: L('Overview', 'Tổng quan'), label: L('Quota, 7 days', 'Quota 7 ngày'), empty: L("Can't read quota yet", 'Chưa đọc được quota'), subs: [[L('Awake sessions', 'Phiên thức'), a.awake | 0]], ctx: a.note || '' });
+  if (!w) return heroSet('now', { title: L('Overview', 'Tổng quan'), label: L('Claude quota, 7 days', 'Quota Claude 7 ngày'), empty: L("Can't read quota yet", 'Chưa đọc được quota'), subs: [[L('Awake sessions', 'Phiên thức'), a.awake | 0]], ctx: a.note || '' });
   const ms = w.exhaustInMs, hrs = ms / 3.6e6;
   const left = ms == null ? null : hrs < 1 ? L(`${Math.max(1, Math.round(ms / 6e4))} min`, `${Math.max(1, Math.round(ms / 6e4))} phút`) : hrs < 48 ? L(`~${Math.round(hrs)} h`, `~${Math.round(hrs)} giờ`) : L(`~${Math.round(hrs / 24)} days`, `~${Math.round(hrs / 24)} ngày`);
-  heroSet('now', { title: L('Overview', 'Tổng quan'), label: L('Quota, 7 days', 'Quota 7 ngày'), big: Math.round(w.used), unit: L('% used', '% đã dùng'),
+  heroSet('now', { title: L('Overview', 'Tổng quan'), label: L('Claude quota, 7 days', 'Quota Claude 7 ngày'), big: Math.round(w.used), unit: L('% used', '% đã dùng'),
     tone: quotaLv(w).replace('ok', ''),
     subs: [w.known && [L('Runs out in', 'Cạn sau'), left || L('lasts until reset', 'không cạn trước reset'), '', left && hrs < 24 ? 'warn' : ''], [L('Awake sessions', 'Phiên thức'), a.awake | 0]],
     ctx: a.note || '' });
@@ -11982,10 +11989,6 @@ const hmSvg = (w, inner) => `<svg viewBox="0 0 ${w} 36" preserveAspectRatio="xMi
 const hmBox = (x, y, w, h, r, fill) => `<rect x="${+x.toFixed(1)}" y="${+y.toFixed(1)}" width="${+Math.max(0, w).toFixed(1)}" height="${+Math.max(0, h).toFixed(1)}" rx="${r}" fill="${fill}"/>`;
 const hmPart = (v, n, i) => Math.max(0, Math.min(1, v / 100 * n - i));   // how full the i-th of n equal parts is
 const HM_PIC = {
-  /* Seven days of quota; the line is today. Colour past the line: spent faster than the week goes by. */
-  quota: (w, v, at, lv) => { const d = (w + 3) / 7, x = at == null ? 0 : Math.max(1, Math.min(w - 1, at * w)), say = L('today', 'hôm nay');
-    return hmSvg(w, Array.from({ length: 7 }, (_, i) => { const f = hmPart(v, 7, i); return hmBox(i * d, 5, d - 3, 14, 3, 'var(--chip)') + (f ? hmBox(i * d, 5, (d - 3) * f, 14, 3, hmTone(lv)) : '') }).join('')
-      + (at == null ? '' : `<path d="M${x.toFixed(1)} 1v22" stroke="var(--ink)" stroke-width="1.8"/><text x="${Math.max(20, Math.min(w - 21, x)).toFixed(1)}" y="34" text-anchor="middle">${esc(say)}</text>`)) },
   /* One small window a session; "!" waits for you. More than fit: the last place says how many. */
   sess: (w, n, wait) => { const per = Math.floor((w + 4) / 32), rows = n > per ? 2 : 1, room = per * rows, show = n > room ? room - 1 : n;
     return hmSvg(w, Array.from({ length: show }, (_, i) => { const x = i % per * 32, y = rows > 1 ? (i / per | 0) * 19 : 10, c = i < wait ? 'var(--warn)' : 'var(--c1)';
@@ -12077,15 +12080,24 @@ function hmScene(size) {
       + (rest ? `<li class="hm-rest"><button type="button" data-hm-go="habittoday" aria-label="${esc(L(`${rest} more habits today`, `Còn ${rest} thói quen nữa hôm nay`))}">+${rest}</button></li>` : '') + '</ul>' : '') + '</div>';
 }
 const HOME_AI_OFF = () => serverOff() ? L('NOW is off', 'NOW đang tắt') : L('NOW isn’t responding', 'NOW chưa trả lời');
+/* One row per AI: what is left, from NOW (now/src/collect/aiquota.js), which also writes the words. Asked only while this page
+   is on screen, because a tool has to be started for some of them; NOW keeps an answer for five minutes. */
+let aqRows = null, aqDown = false, aqTimer = 0;
+async function aqLoad() {
+  clearTimeout(aqTimer); if (!nowBridge() || !cnShown() || !cnHas('quota')) return;
+  let r; try { r = await nowBridge().postMessage({ quotas: true, lang: LANG }) } catch {}
+  aqDown = !r?.rows; if (r?.rows) aqRows = r.rows; homePaint();
+  clearTimeout(aqTimer); aqTimer = setTimeout(aqLoad, aqRows?.some(x => x.reading) && !aqDown ? 1500 : 3e4);
+}
 const HOME = {
   today: { name: () => L('Today', 'Hôm nay'), icon: 'i-check', sizes: 'bfw', go: 'habittoday', here: () => !!habitsBridge(), html: hmScene },
-  quota: { name: () => L('Quota, 7 days', 'Quota tuần'), icon: 'i-ai', sizes: 'sw', go: 'now', here: () => !!nowBridge(), html: size => {
-    const a = AI_LAST, w = a?.week; if (!a && !serverOff()) return hmWait();
-    if (!a?.live || !w) return hmNum('–', '', a?.live ? L('Can’t read quota yet', 'Chưa đọc được quota') : HOME_AI_OFF());
-    const h = w.exhaustInMs == null ? null : w.exhaustInMs / 3.6e6, lv = quotaLv(w);
-    const n = h == null ? '' : h < 48 ? L(`~${Math.max(1, Math.round(h))} h`, `~${Math.max(1, Math.round(h))} giờ`) : L(`~${Math.round(h / 24)} days`, `~${Math.round(h / 24)} ngày`);
-    const line = (!w.known ? L('used', 'đã dùng') : h == null ? L('lasts until reset', 'đủ tới lúc reset') : L(`runs out in ${n}`, `cạn sau ${n}`)) + (w.elapsed == null ? '' : L(`, ${Math.round(w.elapsed * 100)}% of the week has passed`, `, tuần đã qua ${Math.round(w.elapsed * 100)}%`));
-    return hmNum(Math.round(w.used), '%', line, { lv, side: !w.known ? '' : h == null ? L('lasts', 'đủ dùng') : n, sl: h == null ? 'ok' : lv === 'ok' ? 'warn' : lv, pic: HM_PIC.quota(hmW(size), w.used, w.elapsed, lv) }) } },
+  quota: { name: () => L('Quota left', 'Quota còn lại'), icon: 'i-ai', sizes: 'sw', go: 'now', here: () => !!nowBridge(), html: size => {
+    if (serverOff() || aqDown) return hmNum('–', '', HOME_AI_OFF());
+    if (!aqRows) return `<p class="hm-none"><i class="aq-spin" aria-hidden="true"></i>${esc(L('Reading…', 'Đang đọc…'))}</p>`;
+    return `<ul class="aq">${aqRows.map(r => { const w = r.windows[0], mark = `<i class="aq-mark" aria-hidden="true">${esc(r.name[0])}</i><b>${esc(r.name)}</b>`;
+      if (!w) return `<li>${mark}<span class="aq-s" title="${esc(r.why || '')}">${r.state === 'loading' ? `<i class="aq-spin" aria-hidden="true"></i>${esc(L('Reading…', 'Đang đọc…'))}` : esc(size === 's' ? '–' : r.why)}</span></li>`;
+      const say = r.old || w.out || w.soon || '';
+      return `<li title="${esc([`${w.name}: ${L('left', 'còn')} ${w.left}%, ${L('used', 'đã dùng')} ${w.used}%`, w.again, w.out, r.old, r.why].filter(Boolean).join('\n'))}">${mark}${size === 's' ? '' : `<span class="aq-s">${r.reading ? '<i class="aq-spin" aria-hidden="true"></i>' : ''}${esc(say)}</span>`}<strong data-lv="${w.level}">${w.level === 'ok' ? '' : '! '}${w.left}%</strong></li>` }).join('')}</ul>` } },
   sess: { name: () => L('Sessions', 'Phiên Claude'), icon: 'i-term', sizes: 'sw', go: 'nowsess', here: () => !!nowBridge(), html: size => {
     const a = AI_LAST; if (!a && !serverOff()) return hmWait();
     if (!a?.live) return hmNum('–', '', HOME_AI_OFF());
@@ -12209,6 +12221,7 @@ function homeLoad() {
   if (has('today')) ntLoad();
   if (has('buddy')) { if (!appState) appLoad().then(homePaint); cnUseLoad() }
   if (cnAsks()) cnPageLoad();
+  aqLoad();
   if (has('clips')) clipLoad();
   if (has('ports')) portsLoad();
   if (has('health') && (!HEALTH || Date.now() - homeHealthAt > 6e5)) { homeHealthAt = Date.now(); healthLoad() }   // a reading takes a moment: at most every 10 minutes from here

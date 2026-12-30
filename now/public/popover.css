@@ -159,6 +159,45 @@ button.dt-btn { margin-left: 0; cursor: pointer; font-family: var(--sans); }
 .dt-flash { margin: 0 0 0 18px; min-height: 0; color: var(--ok); font-size: 12.5px; }
 .dt-flash:empty { display: none; }
 
+/* ── One row per AI: mark, name and refresh, what is left. Colour only when it warns ─────── */
+.aq { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.aq-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 14px; align-items: center; padding: 18px 0; }
+.aq-row + .aq-row { border-top: 1px solid var(--rule); }
+.aq-mark {
+  width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--mute); font-size: 15px; font-weight: 600;
+}
+.aq-b { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.aq-name { font-size: 15px; line-height: 20px; font-weight: 600; }
+.aq-say { font-size: 13px; line-height: 18px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.aq-say b { font-weight: 600; color: var(--text); }
+.aq-n { font-size: 32px; line-height: 38px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aq-n small { margin-right: 7px; font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--mute); }
+.aq-n i { margin-right: 3px; font-style: normal; font-size: 22px; }
+.aq :is(.aq-n, .aq-out, .aq-say b)[data-lv=warn] { color: var(--warn); }
+.aq :is(.aq-n, .aq-out, .aq-say b)[data-lv=bad] { color: var(--crit); }
+.aq-out { display: block; }
+.aq .dt-termbtn { align-self: flex-start; margin-top: 5px; }
+.aq-spin {
+  display: inline-block; width: 11px; height: 11px; margin: 0 7px 0 0; vertical-align: -1px; border-radius: 50%;
+  border: 1.6px solid color-mix(in srgb, var(--mute) 35%, transparent); border-top-color: var(--mute); animation: aq-spin .8s linear infinite;
+}
+.aq-name .aq-spin { margin: 0 0 0 8px; }
+@keyframes aq-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .aq-spin { animation-duration: 3s; } }
+.aq-more { position: relative; padding: 0; border: 0; background: none; color: var(--mute); font: 500 12.5px/18px var(--sans); cursor: pointer; }
+.aq-more::after { content: ""; position: absolute; inset: -6px -8px; }
+.aq-more:hover { color: var(--text); }
+.aq-more:focus-visible { outline: 2px solid var(--acc); outline-offset: 4px; border-radius: 4px; }
+/* The narrow place beside the task: the same rows, closer together. */
+@container (max-width: 340px) {
+  .aq-row { padding: 11px 0; column-gap: 11px; grid-template-columns: 26px minmax(0, 1fr) auto; }
+  .aq-mark { width: 26px; height: 26px; border-radius: 7px; font-size: 13px; }
+  .aq-n { font-size: 24px; line-height: 30px; }
+  .aq-n i { font-size: 17px; }
+}
+.dt-limits { container-type: inline-size; }
+
 /* ── Hạn mức: tên+% | thanh hết bề ngang | reset+nhãn; khung lớn thành ba cột ─────────── */
 /* Container là cả thẻ chứ không phải .dt-quota: khung lớn cần .dt-quota thành lưới cha cho subgrid. */
 .dt-card:has(> .dt-quota) { container-type: inline-size; }

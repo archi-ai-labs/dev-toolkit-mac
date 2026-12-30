@@ -141,6 +141,7 @@ test('lượt người dùng bấm vẫn dựng bản mới — chỉ nhịp n�
     'peekState({ watched: false, badge: true })',
     'peekState({ watched: false, refresh: false })',
     'peekState({ watched: true })',
+    'peekState({ watched: true })', // /api/quotas: chỉ đọc, không chốt gì
   ]);
 });
 

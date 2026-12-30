@@ -289,6 +289,31 @@ const DICT = {
     'dt.span': (o) => (o.d ? (o.h ? `${o.d} ngày ${o.h} giờ` : `${o.d} ngày`)
       : o.h ? `${o.h} giờ` : `${o.m} phút`),
 
+    // ── Mỗi AI một hàng: còn bao nhiêu (src/collect/aiquota.js) ──
+    'aq.left': 'còn',
+    'aq.reading': 'Đang đọc…',
+    'aq.more': 'Chi tiết',
+    'aq.less': 'Gọn lại',
+    'aq.window': (o) => (o.m === 10080 ? 'Tuần' : o.m % 1440 === 0 ? `${o.m / 1440} ngày` : o.m % 60 === 0 ? `${o.m / 60} giờ` : `${o.m} phút`),
+    'aq.again': (o) => `làm mới sau ${o.in}`,
+    'aq.soon': (o) => `làm mới sau ${o.in}`,
+    'aq.out': (o) => `hết sau khoảng ${o.in}`,
+    'aq.old': (o) => `Số từ ${o.ago} trước`,
+    'aq.why.not-installed': (o) => `Chưa có ${o.name === 'Gemini' ? 'Antigravity' : o.name} trên máy này`,
+    'aq.why.signed-out': 'Chưa đăng nhập trên máy này',
+    'aq.why.expired': 'Phiên đăng nhập đã hết hạn',
+    'aq.why.offline': 'Không có mạng nên chưa đọc được',
+    'aq.why.timeout': 'Trả lời quá lâu, sẽ tự hỏi lại',
+    'aq.why.refused': 'Máy chủ báo lỗi, sẽ tự hỏi lại',
+    'aq.why.changed': 'Cách trả lời đã đổi, Dev Buddy chưa hiểu được',
+    'aq.why.old-tool': (o) => `Cần cập nhật ${o.name === 'Gemini' ? 'Antigravity' : o.name} mới đọc được`,
+    'aq.why.api-key': 'Đang dùng API key, không có hạn mức theo gói',
+    'aq.why.open-app': 'Mở Antigravity để đọc số mới',
+    'aq.why.locked': 'Bản Antigravity này không cho đọc hạn mức',
+    'aq.why.empty': 'Chưa có số nào',
+    'aq.why.rolled': 'Đã tới giờ làm mới, đang chờ số mới',
+    'aq.why.failed': 'Chưa đọc được, sẽ tự hỏi lại',
+
     // ── Thanh trên ──
     'top.connecting': 'đang nối…',
     'top.filterLabel': 'Lọc trong màn đang xem',
@@ -2126,6 +2151,31 @@ const DICT = {
     'dt.qWasteShort': (o) => `~${o.pct} left unused`,
     'dt.span': (o) => (o.d ? (o.h ? `${o.d}d ${o.h}h` : `${o.d}d`)
       : o.h ? `${o.h}h` : `${o.m}m`),
+
+    // ── One row per AI: what is left (src/collect/aiquota.js) ──
+    'aq.left': 'left',
+    'aq.reading': 'Reading…',
+    'aq.more': 'Details',
+    'aq.less': 'Show less',
+    'aq.window': (o) => (o.m === 10080 ? 'Week' : o.m % 1440 === 0 ? `${o.m / 1440} days` : o.m % 60 === 0 ? `${o.m / 60} hours` : `${o.m} min`),
+    'aq.again': (o) => `refreshes in ${o.in}`,
+    'aq.soon': (o) => `refreshes in ${o.in}`,
+    'aq.out': (o) => `runs out in about ${o.in}`,
+    'aq.old': (o) => `Read ${o.ago} ago`,
+    'aq.why.not-installed': (o) => `${o.name === 'Gemini' ? 'Antigravity' : o.name} is not on this Mac`,
+    'aq.why.signed-out': 'Not signed in on this Mac',
+    'aq.why.expired': 'The sign-in has expired',
+    'aq.why.offline': 'No network, so not read yet',
+    'aq.why.timeout': 'Took too long, will ask again',
+    'aq.why.refused': 'The server answered with an error, will ask again',
+    'aq.why.changed': 'The answer has changed and Dev Buddy cannot read it yet',
+    'aq.why.old-tool': (o) => `Update ${o.name === 'Gemini' ? 'Antigravity' : o.name} to read it`,
+    'aq.why.api-key': 'Uses an API key, so there is no plan quota',
+    'aq.why.open-app': 'Open Antigravity to read a new number',
+    'aq.why.locked': 'This Antigravity version does not share its quota',
+    'aq.why.empty': 'No number yet',
+    'aq.why.rolled': 'Refreshed by now, waiting for the new number',
+    'aq.why.failed': 'Not read yet, will ask again',
 
     // ── Top bar ──
     'top.connecting': 'connecting…',

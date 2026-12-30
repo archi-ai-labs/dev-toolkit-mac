@@ -50,6 +50,11 @@ final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
                 }
                 return
             }
+            // What is left with each AI, for the Overview. One fixed address; the language is one of two words.
+            if (d["quotas"] as? Bool) == true {
+                guard let url = URL(string: "\(NowClient.base)/api/quotas?lang=\(d["lang"] as? String == "en" ? "en" : "vi")") else { return replyHandler(["down": true], nil) }
+                return Self.relay(url, "GET", body: nil, timeout: 5, replyHandler)
+            }
             // Voice: the same relay, for /api/tts and its few routes only.
             if (d["tts"] as? Bool) == true {
                 let method = (d["method"] as? String) ?? "GET"

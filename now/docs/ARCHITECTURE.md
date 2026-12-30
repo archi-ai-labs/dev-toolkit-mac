@@ -130,6 +130,11 @@ src/collect/cursor.js   Cursor plan usage + in-editor rhythm (lines accepted, Ta
 src/collect/cursorevents.js  log of individual Cursor calls — the timeline; pulled in the
                         BACKGROUND, overwrites the last two days each round, persisted to
                         ~/.now-dashboard/cursor-events.json
+src/collect/agycli.js   Gemini quota, asked of the `agy` tool (`agy usage --json`)
+src/collect/codex.js    Codex quota, asked of `codex app-server`
+src/collect/aiquota.js  what is left per AI, one row each, for GET /api/quotas; asks in the
+                        BACKGROUND, only while the view is open
+src/lib/tool.js         finds a command line tool, asks it with a time limit, says why not
 src/collect/editors.js  open Cursor/VS Code folders
 src/collect/git.js      branch, drift, dirty files, extra worktrees
 src/collect/tasks.js    each session's todo list
