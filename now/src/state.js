@@ -248,6 +248,7 @@ function withSpend(quota, spentIn) {
 export async function buildState({ watched = true, badge = false } = {}) {
   const t0 = Date.now();
   const gitAge = watched ? 0 : KEEP_MS; // nobody looks at the git part: see lib/kept.js
+  const usageAge = watched ? 0 : KEEP_MS; // nor at the token totals: see `collectUsage`
   const [{ boards, repos }, claudeLive, editors, quota, cursor, cursorEvents] = await Promise.all([
     scanRoots(),
     collectSessions(),
@@ -320,7 +321,7 @@ export async function buildState({ watched = true, badge = false } = {}) {
     // `windows` đi kèm để lượt quét này cộng luôn tiền kể từ mốc mở của từng cửa sổ hạn
     // mức — cùng một vòng lặp đã chạy trên 28 nghìn hàng, không phải một lượt đọc thứ hai.
     // Quét token nằm sau lượt đọc hạn mức chính vì chỗ này.
-    collectUsage({ hosts: hostBook, windows: spendWindows(quota) }).catch((err) => ({ ok: false, error: err.message })),
+    collectUsage({ hosts: hostBook, windows: spendWindows(quota), maxAge: usageAge }).catch((err) => ({ ok: false, error: err.message })),
     // Cùng một luật, và ở đây còn gắt hơn: sổ của Antigravity là protobuf không có
     // tài liệu, do một app hoàn toàn khác ghi ra.
     collectAntigravity({ running: appRunning('antigravity', procs) }).catch((err) => ({

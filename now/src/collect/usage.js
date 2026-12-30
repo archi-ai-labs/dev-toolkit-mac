@@ -472,6 +472,9 @@ let cache = null;
  * đường truyền của người dùng.
  */
 let cacheSig = null;
+/** Quota windows and day of `cache`, and when it was last known to be right: what a scan nobody looks at goes by. */
+let cacheFor = null;
+let cacheAt = 0;
 
 /**
  * Chữ ký của ĐẦU VÀO một lượt quét — thứ quyết định có phải cộng lại hay không.
@@ -510,8 +513,12 @@ export function inputSignature(entries, today, hostCount, winSig) {
  *
  * `byProject` khoá theo `cwd` thô — collector không biết gì về danh sách dự án;
  * việc gán tên là của `state.js`, nơi đã có sẵn bảng tra worktree.
+ *
+ * `maxAge`: an answer that old will do. While somebody works, a transcript grows between any two scans and every total was
+ * worked out again, twice a minute, for nobody: two thirds of what a scan cost (30/12/2026). Whoever looks passes 0. A new
+ * day or a new quota window is always counted at once.
  */
-export async function collectUsage({ force = false, hosts = null, windows = [] } = {}) {
+export async function collectUsage({ force = false, hosts = null, windows = [], maxAge = 0 } = {}) {
   // Chữ ký cửa sổ nằm trong điều kiện dùng lại cache vì `spentIn` được tính TRONG lượt
   // quét: mốc mở cửa sổ đứng yên suốt cả cửa sổ, nên chữ ký chỉ đổi đúng lúc hạn mức
   // reset — và đúng lúc đó tổng cũ phải bị vứt, không thì thẻ 5 giờ mang số của cửa sổ
@@ -519,6 +526,9 @@ export async function collectUsage({ force = false, hosts = null, windows = [] }
   const winSig = windows.map((w) => `${w.key}:${w.startMs}:${w.model ?? ''}`).join('|');
 
   const t0 = Date.now();
+  const stands = `${localDay(new Date(t0).toISOString())}|${winSig}`;
+  if (!force && cache && cacheFor === stands && t0 - cacheAt < maxAge) return cache;
+
   const files = await findTranscripts(TRANSCRIPTS_DIR);
   await mapLimit(files, 3, scanFile); // mỗi lượt cầm một vùng đọc; rộng hơn không nhanh hơn mà đỉnh bộ nhớ cao hơn
   spare.length = 0;
@@ -540,7 +550,10 @@ export async function collectUsage({ force = false, hosts = null, windows = [] }
     hosts?.size ?? 0,
     winSig,
   );
-  if (!force && cache && cacheSig === inSig) return cache;
+  if (!force && cache && cacheSig === inSig) {
+    cacheAt = t0;
+    return cache;
+  }
 
   // Khử trùng lặp XUYÊN file: mỗi lần `--resume` là một bản sao đầy đủ của lịch
   // sử cũ nằm dưới một sessionId mới.
@@ -675,6 +688,8 @@ export async function collectUsage({ force = false, hosts = null, windows = [] }
   // Đầu vào của chính lượt này — lượt sau so với nó để biết có phải cộng lại không.
   // Để ngoài `cache`, xem chú thích ở `cacheSig`.
   cacheSig = inSig;
+  cacheFor = stands;
+  cacheAt = t0;
 
   cache = {
     ok: true,

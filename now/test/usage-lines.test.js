@@ -47,3 +47,29 @@ test('lượt gọi ghi nhiều dòng trong một file chỉ giữ một hàng, 
   assert.deepEqual(JSON.parse(stdout), [[2, 2, 12], [3, 3, 13]]);
   await fs.rm(home, { recursive: true });
 });
+
+test('a kept answer will do while nobody looks; whoever looks, and a new quota window, gets a new count', async (t) => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'usage-kept-'));
+  t.after(() => fs.rm(home, { recursive: true }));
+  const dir = path.join(home, '.claude', 'projects', 'p');
+  await fs.mkdir(dir, { recursive: true });
+  const file = path.join(dir, 'a.jsonl');
+  const line = (id) => `${JSON.stringify({ type: 'assistant', requestId: id, timestamp: new Date().toISOString(), sessionId: 's', message: { model: 'claude-haiku-4-5', usage: { output_tokens: 1 } } })}\n`;
+  await fs.writeFile(file, line('r1'));
+  const script = `
+    import fs from 'node:fs/promises';
+    const { collectUsage } = await import(${JSON.stringify(new URL('../src/collect/usage.js', import.meta.url).href)});
+    const add = (l) => fs.appendFile(${JSON.stringify(file)}, l);
+    const windows = [{ key: 'five', startMs: 1 }], maxAge = 60_000, out = [];
+    const ask = async (o) => out.push((await collectUsage(o)).requests);
+    await ask({ maxAge });                                              // nothing kept yet
+    await add(${JSON.stringify(line('r2'))}); await ask({ maxAge });    // nobody looks
+    await ask({});                                                      // somebody looks
+    await add(${JSON.stringify(line('r3'))}); await ask({ maxAge });    // the fresh one is the one kept
+    await ask({ maxAge, windows });                                     // a new quota window
+    console.log(JSON.stringify(out));`;
+  const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', script], {
+    env: { ...process.env, HOME: home, NOW_DATA_DIR: path.join(home, 'data') },
+  });
+  assert.deepEqual(JSON.parse(stdout), [1, 1, 2, 2, 3]);
+});
