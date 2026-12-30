@@ -124,6 +124,17 @@ suite "$tmp/run-notice-tests" -- -target $app_target "$here"/Tools/SupportFolder
 
 # New versions: which release is offered, and the line its notes carry for the notification.
 suite "$tmp/run-release-tests" -- -target $app_target "$here"/Tools/ReleaseFeed.swift "$here/Tests/Release/main.swift"
+# Updating itself: get.sh with made-up releases and apps, then the button of Settings › About up to the new version that opens.
+# Nothing is shown and the installed app is left alone. They take half a minute, so they are remembered like the suites.
+script_suite() {   # NAME SCRIPT FILE...
+  local mark="$passed/run-$1-$({ print -r -- "$around"; cat "${@:2}" } | shasum -a 256 | cut -c1-40)"
+  if [[ -z "$all_tests" && -e "$mark" ]]; then echo "$1: unchanged, passed earlier today"; return 0; fi
+  touch "$tmp/run-$1.unproven"
+  { if "$2" > "$tmp/run-$1.log" 2>&1; then rm "$tmp/run-$1.unproven"; touch "$mark"; else touch "$tmp/failed"; fi; cat "$tmp/run-$1.log" } &
+}
+get_sh="$here/../../get.sh"
+script_suite update-tests "$here/Tests/update-test.sh" "$get_sh"
+script_suite update-trial-tests "$here/Tests/UpdateTrial/test.sh" "$here"/Tests/UpdateTrial/{make.sh,main.swift,releases.py} "$get_sh" "$here"/Tools/Release{,Feed}.swift "$here/../index.html"
 # What Dev Buddy uses itself (Buddy/AISpend.swift, Tools/UseMeter.swift): tokens, prices, adding up, processor time; no network.
 suite "$tmp/run-spend-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Tools/UseMeter.swift "$here"/Buddy/AISpend.swift "$here/Tests/Spend/main.swift"
 # Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.

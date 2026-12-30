@@ -20,4 +20,18 @@ let notes = "Text\n<!-- summary en: Updates from inside the app. -->\n<!-- summa
 check(ReleaseFeed.latest(in: feed([release("devtools--v1.4.0", body: notes)]))?.summary == ["en": "Updates from inside the app.", "vi": "Cập nhật ngay trong app."], "both summary lines are read")
 check(ReleaseFeed.summary(in: "no comment here").isEmpty, "notes without a summary")
 check(ReleaseFeed.summary(in: "<!-- summary en: \(String(repeating: "a", count: 500)) -->")["en"]?.count == 180, "a long line is cut")
+
+// What the button may say. "Newest" needs a list from GitHub, whatever else came back.
+let good = feed([release("devtools--v1.4.0")])
+func why(_ a: ReleaseFeed.Answer) -> String { if case .failed(let w, _) = a { w } else { "list" } }
+check(why(ReleaseFeed.answer(good, status: 200)) == "list", "a list is an answer")
+check(why(ReleaseFeed.answer(nil, status: 0)) == "network", "no answer at all")
+check(ReleaseFeed.answer(Data(), status: 403, remaining: "0", reset: "1800000000") == .failed("limit", until: Date(timeIntervalSince1970: 1_800_000_000)), "too many questions, and until when")
+check(why(ReleaseFeed.answer(Data(), status: 429)) == "limit" && why(ReleaseFeed.answer(Data(), status: 403, remaining: "12")) == "refused" && why(ReleaseFeed.answer(good, status: 502)) == "refused", "other refusals")
+check(why(ReleaseFeed.answer(Data("<html>".utf8), status: 200)) == "unread" && why(ReleaseFeed.answer(feed([]), status: 200)) == "unread" && why(ReleaseFeed.answer(feed([release("v9.0.0")]), status: 200)) == "unread", "a broken or empty list is not \"newest\"")
+let sized: [String: Any] = ["tag_name": "devtools--v1.4.0", "assets": [["name": "Dev-Tools-1.4.0.zip", "size": 1], ["name": "Dev-Buddy-1.4.0.zip.sha256", "size": 2], ["name": "Dev-Buddy-1.4.0.zip", "size": 3]]]
+check(ReleaseFeed.latest(in: feed([sized]))?.size == 3, "the size is the one of the file that is downloaded")
+check(ReleaseFeed.landed(on: "1.39.0", last: "1.38.0", checkedBefore: false) && ReleaseFeed.landed(on: "1.39.0", last: nil, checkedBefore: true), "updated, also from a copy that did not note its version")
+check(!ReleaseFeed.landed(on: "1.39.0", last: "1.39.0", checkedBefore: true) && !ReleaseFeed.landed(on: "1.39.0", last: nil, checkedBefore: false) && !ReleaseFeed.landed(on: "1.38.0", last: "1.39.0", checkedBefore: true), "the same one, a first install and an older one say nothing")
+check(ReleaseFeed.takenBack("1.39.0 open\n")?.why == "open" && ReleaseFeed.takenBack("") == nil, "the note of a version that was taken back")
 print(failed == 0 ? "OK — \(passed) release checks passed" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

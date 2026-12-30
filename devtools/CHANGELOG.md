@@ -16,10 +16,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   An AI without a number gets one quiet line that says why. Codex has not been tried with a real account yet.
 - **⌥⌘ and a flick down goes back.** With the terminal, History or Dev Buddy in front, it closes that one and you are in the app before it.
   With none of them open, down still does nothing.
+- **Check for updates, in Settings › About and in the right-click menu.** A press asks GitHub right away and always ends in an answer: you have
+  the newest version, a new one is out with what is in it, or why GitHub could not be asked. **Download and install** shows how far the
+  download is and can be cancelled. If a program or connection in the terminal, a file being copied or a shared port would stop, it says so and
+  waits for you. The new version says once what is new. A copy built from source can check too, and does not replace itself.
+- **An update keeps the version before it**, and puts it back when the new one does not open: macOS refuses it, or it crashes twice within its
+  first seconds.
 
 ### Changed
 
 - **The names around the pointer on ⌥⌘ are one disc of dark glass**, each with an icon; the one you flick at lights up.
+
+### Fixed
+
+- After an update Dev Buddy could stay closed: macOS sometimes said that it opened the app and did not. It is now asked until the app runs.
+  Versions up to 1.38.0 update with their own installer, so for the update from one of them this can still happen: open Dev Buddy by hand.
+- An update that ran out of disk space could leave a broken app. The new copy is checked where it stands.
 
 ## [1.38.0] — 2026-12-30
 

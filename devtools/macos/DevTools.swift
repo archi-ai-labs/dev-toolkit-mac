@@ -458,7 +458,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onNotice = { [weak self] in self?.setNotice($0, $1) }
         appBridge.onNoticeOpen = { [weak self] e in self?.openNotice(id: e.id, category: e.category, session: e.session, via: "history") }
         appBridge.onServer = { [weak self] on, done in self?.setServer(on, done) ?? done(false) }
-        appBridge.onUpdate = { [weak self] in self?.installUpdate() }
         appBridge.onBuddy = { [weak self] on in self?.buddy.set(on: on) }
         appBridge.onBuddyAgent = { [weak self] on in self?.buddy.set(agent: on) }
         appBridge.onBuddyInfo = { [weak self] in self?.buddy.set(info: $0) }
@@ -626,10 +625,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
         Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
+        Release.onStep = { [weak self] in
+            guard let self, let state = jsLiteral(Release.page) else { return }
+            self.web.evaluateJavaScript("window.updSet && updSet(\(state))")
+        }
+        Release.holds = { MainActor.assumeIsolated {
+            TermWindow.holds() + (Tunnel.shared.isOpen ? [["kind": "port", "name": Tunnel.shared.port.map(String.init) ?? "?"]] : [])
+        } }
+        let news = Release.opened()   // before the first check of the day, which marks that a copy was here
         Release.startChecking()
         // Someone opened the app: show the panel, or a launch looks like nothing happened. Silent at login.
         if AppControl.openedByPerson() {
             showWhenLoaded = true
+            if news { pendingJS = "setSec = 'about'; goTab('set')" }   // says so once, there
         }
     }
 
@@ -660,7 +668,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         return .terminateNow
     }
 
-    func applicationWillTerminate(_ n: Notification) { PointerPet.shared.stop(); TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush(); AgentApp.stop() }
+    func applicationWillTerminate(_ n: Notification) { Release.cancel(); PointerPet.shared.stop(); TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush(); AgentApp.stop() }
 
     // MARK: Language
 
@@ -946,6 +954,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         closeNowView()
         habitTab.close()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
+        Release.panelClosed()
         sleepPanelSoon()
     }
 
@@ -1754,10 +1763,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let general = m.addItem(withTitle: L("Permissions…", "Quyền…"), action: #selector(openPermissionsFromMenu), keyEquivalent: "")
         if AppControl.missing > 0 { general.badge = NSMenuItemBadge(count: AppControl.missing) }
         AppControl.snapshot { _ in }   // fresh count for the next time the menu opens
-        if let v = Release.update {
-            let title = Release.installing ? L("Updating to \(v)…", "Đang cập nhật lên \(v)…") : L("Update to \(v)", "Cập nhật lên \(v)")
-            m.addItem(withTitle: title, action: Release.installing ? #selector(openAboutFromMenu) : #selector(updateFromMenu), keyEquivalent: "")
-        }
+        m.addItem(withTitle: Release.menu.title, action: #selector(updateFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("About Dev Buddy", "Giới thiệu Dev Buddy"), action: #selector(openAboutFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("Turn Off Completely…", "Tắt hẳn…"), action: #selector(turnOffCompletely), keyEquivalent: "")
         m.addItem(withTitle: L("Quit Dev Buddy", "Thoát Dev Buddy"), action: #selector(quitFromMenu), keyEquivalent: "")
@@ -1836,11 +1842,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// Settings › About: what Dev Buddy is and everything it put on this Mac.
     @objc func openAboutFromMenu() { openAbout(via: "menu") }
     func openAbout(via: String) { runInPage("setSec = 'about'; goTab('set')"); show(via: via) }
-    /// Settings › About shows the progress, and the reason when it fails.
-    @objc func updateFromMenu() { installUpdate(); openAbout(via: "update") }
-    func installUpdate() {
-        guard Release.update != nil else { return }
-        Release.install { [weak self] in Release.onChange(); self?.openAbout(via: "update") }
+    /// The line of the menu and the notification's button: checks, or downloads what is out. Settings › About shows how it goes.
+    @objc func updateFromMenu() {
+        openAbout(via: "update")
+        if Release.step == .idle { Release.act(Release.menu.checks ? "check" : "get") }
     }
     /// Personal › Notifications.
     func openNotices(via: String) { runInPage("noticeSide = 'set'; goTab('notice')"); show(via: via) }
