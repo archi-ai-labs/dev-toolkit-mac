@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **A lighter app.** The app is 18 MB on disk instead of 28: the names of its functions, needed only to read a crash report, are kept packed
+  (`devtools/macos/crash-names.sh REPORT.ips` puts them back). The translation panel and the pictures of the buddy for the NOW page are made when
+  they are first needed, not at every start: about 2 MB less memory at rest. With no page open, the NOW server counts tokens again at most every
+  five minutes instead of at each look, less than half the processor time; an open page is as fresh as before.
+
 ## [1.37.0] — 2026-12-30
 
 ### Added
