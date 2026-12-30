@@ -113,6 +113,8 @@ struct TermTraceReader {
     private(set) var said: [String] = []
     private(set) var log: [String] = []
     private var part: [UInt8] = [], theirs = 0
+    /// What there is to know before a password is filled in.
+    var sign = TermSign()
     static let mostLine = 8192, mostLog = 400
 
     /// The files of ssh that tell of the steps. Nothing that goes on once the shell is there, so an open terminal costs nothing.
@@ -148,6 +150,7 @@ struct TermTraceReader {
             if text.hasPrefix("@@@") { changed = true }
             said.append(text); if said.count > 40 { said.removeFirst() }
         }
+        sign.follow(tag?.file ?? "", tag?.function ?? "", tag?.pid, text)
         if let tag { follow(tag.file, tag.function, text) }
     }
     /// `debug1: ` in front of a line.
@@ -156,11 +159,12 @@ struct TermTraceReader {
         return (n, String(s.dropFirst(8)))
     }
     /// `kex.c:kex_send_newkeys():433 (bin=ssh, pid=1): words`
-    private static func tag(_ s: String) -> (file: String, function: String, text: String)? {
+    private static func tag(_ s: String) -> (file: String, function: String, text: String, pid: pid_t?)? {
         guard let bin = s.range(of: " (bin="), let end = s.range(of: "): ", range: bin.upperBound..<s.endIndex) else { return nil }
         let head = s[..<bin.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
         guard head.count == 3, head[0].hasSuffix(".c"), head[1].hasSuffix("()"), Int(head[2]) != nil else { return nil }
-        return (String(head[0]), String(head[1].dropLast(2)), String(s[end.upperBound...]))
+        let pid = s[bin.upperBound..<end.lowerBound].components(separatedBy: "pid=").last.flatMap { pid_t($0) }
+        return (String(head[0]), String(head[1].dropLast(2)), String(s[end.upperBound...]), pid)
     }
 
     /// Only words that are known move it on. Where another part of ssh is at work than the step would have, the step is not known.
@@ -224,6 +228,8 @@ final class TermDial {
     private var fd: Int32, hold: Int32, source: DispatchSourceRead?, linked = true
     private var reader = TermTraceReader(), ears = TermEars(), echo = TermEcho()
     private var now = TermConnect(), done = false, waiting = false, stopped = false, told = TermStep.unknown
+    /// Fills in the password; let go of once the shell is there.
+    private var pass: TermPass?
     /// Bytes for the screen.
     var onText: ([UInt8]) -> Void = { _ in }
     /// Main thread. nil: it is made, or there is nothing more to tell.
@@ -245,6 +251,10 @@ final class TermDial {
     func launch(_ l: TermLaunch) -> TermLaunch { l.traced(to: path) }
     var first: TermConnect { now }
 
+    func answer(with p: TermPass, on t: TermPty) {
+        p.watch(t); reader.sign.pid = t.pid; reader.sign.file = p.key.file; pass = p
+        p.onShow = { [weak self] in self?.spoke() }
+    }
     func start() {
         let s = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         s.setEventHandler { [weak self] in self?.drain() }
@@ -267,6 +277,7 @@ final class TermDial {
             guard n > 0 else { break }
             if linked { unlink(path); linked = false }   // ssh has it open: nobody needs its name any more
             show(reader.read(b[..<n]))
+            pass?.follow(reader.sign); if reader.sign.over { pass = nil }
             if done { reader.forget() }
         }
         tell()
@@ -295,6 +306,7 @@ final class TermDial {
 
     /// The program's own output, after it went to the screen.
     func heard(_ bytes: UnsafePointer<UInt8>, _ n: Int) {
+        if pass?.heard(UnsafeBufferPointer(start: bytes, count: n)) == true { return }
         guard !done, ears.hears(echo.strip(Array(UnsafeBufferPointer(start: bytes, count: n)))) else { return }
         // Before ssh has said a word it is the person's own login files that speak. Not for long: a stranger in ssh's place says nothing to us.
         if !reader.seen {
@@ -311,7 +323,7 @@ final class TermDial {
         now.spoke = true
         say(now)
     }
-    func typed(_ bytes: [UInt8]) { queue.async { [self] in if bytes == [3] { stopped = true }; if !done { echo.typed(bytes) } } }
+    func typed(_ bytes: [UInt8]) { queue.async { [self] in if bytes == [3] { stopped = true }; pass?.typed(bytes); if !done { echo.typed(bytes) } } }
     func stop() { queue.async { [self] in stopped = true } }
 
     /// ssh is gone. Answers with what there is to say about a connection that was never made.
@@ -319,6 +331,7 @@ final class TermDial {
         drain()
         show(reader.rest())
         tell()
+        pass?.end(denied: code != 0 && TermFault(reader.said, through: reader.through, changed: reader.changed) == .denied); pass = nil
         defer { done = true; release() }
         guard !done, stopped || code != 0 && reader.step != .shell else { return nil }
         now.end = stopped ? .stopped : .failed(TermFault(reader.said, through: reader.through, changed: reader.changed))

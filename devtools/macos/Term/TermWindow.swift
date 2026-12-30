@@ -160,6 +160,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         start.onGroup = { [weak self] in self?.open(group: $0) }
         start.onServer = { [weak self] in self?.edit(server: $0) }
         start.onRemoveServer = { [weak self] in self?.remove(server: $0) }
+        start.hasPass = { [weak self] in self?.kept.contains($0.id) == true }
+        start.onForget = { [weak self] in self?.forget(passwordOf: $0) }
         start.onServerWith = { [weak self] in self?.edit(server: TermServer(key: $0), new: true) }
         start.onAddCommand = { [weak self] in self?.edit(command: nil) }
         start.deck.acts.keep = { [weak self] in self?.edit(command: $0) }
@@ -236,7 +238,10 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         aside.show(store.commands, folders: store.folders)
         showStation()
     }
-    private func showStation() { start.show(places, recent: store.recent, groups: store.groups, keys: TermServer.keys(), commands: store.commands, folders: store.folders) }
+    private func showStation() {
+        kept = TermSafe.kept().filter { $0.hasPrefix("config:") }
+        start.show(places, recent: store.recent, groups: store.groups, keys: TermServer.keys(), commands: store.commands, folders: store.folders)
+    }
     func focusScreen() {
         if let term { makeFirstResponder(term) } else if space?.body == .start { start.focus() } else if space?.body == .files { files.focus() }
     }
@@ -392,6 +397,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             }
             s.records = TermRecall.isOn()
             s.onRan = { [weak self, weak s] c in if let self, let s { self.recall.add(c, place: s.kind.id, name: s.kind.server ?? ""); self.aside.past.changed() } }
+            s.onNews = { [weak self, weak s] n in if let self, let s { self.tell(n, s.kind) } }
+            s.onTyped = { [weak self, weak s] b, said in if let self, let s { self.offer(b, said, s) } }
             if s.start() { list.append(s); if kind != .local { store.visited(kind.id) } } else { failed = launch }
         }
         if let failed {
@@ -700,6 +707,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         tabs = []
         themeWatch = nil
         pulse?.invalidate(); pulse = nil
+        offering?.invalidate(); offering = nil; offers = []
         Self.open_ = nil
         TermBar.hide()
         NSApp.setActivationPolicy(.accessory)
@@ -1039,8 +1047,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     private func edit(server old: TermServer?, new: Bool = false) {
         var kept: String?
+        let id = old.map { TermSession.Kind.saved($0).id }, holds = !new && id.map(TermSafe.has) == true, refused = id.map(TermSafe.isRefused) == true
         fill({ [weak self] look in
-            TermServerForm(look, old, new: new || old == nil, others: self?.store.servers ?? []) { [weak self] s in
+            let f = TermServerForm(look, old, new: new || old == nil, others: self?.store.servers ?? [], holds: holds, refused: refused) { [weak self] s in
                 guard let self else { return nil }
                 if let wrong = self.saving({ try self.store.put(s) }) { return wrong }
                 let kind = TermSession.Kind.saved(s)
@@ -1049,6 +1058,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
                 kept = kind.id
                 return nil
             }
+            f.onPass = { [weak self] in self?.keep($1, for: .saved($0)) }
+            f.onKeys = { [weak self] in self?.showLibrary("ssh-copy-id") }
+            return f
         }) { [weak self] in if let kept { self?.start.reveal(place: kept) } }
     }
     private func edit(command old: TermCommand?, new: Bool = false, naming: Bool = false) {
@@ -1098,7 +1110,107 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func remove(server s: TermServer) {
         let groups = store.groups.filter { $0.places.contains("saved:" + s.id) }.map(\.name), who = groups.map(Self.brief).joined(separator: ", ")
-        remove(L("Removed \(Self.brief(s.name))", "Đã xoá \(Self.brief(s.name))") + (groups.isEmpty ? "" : L(". The group \(who) is without it now", ". Nhóm \(who) giờ thiếu server này")), page: true) { try self.store.remove(server: s.id) }
+        let id = TermSession.Kind.saved(s).id, had = TermSafe.has(id)
+        var gone: TermSafe.Gone?
+        // It comes back still sealed. Where that cannot be, it is said that the server is without it.
+        let back: () -> Void = { [weak self] in
+            if had, gone.map(TermSafe.restore) != true { DispatchQueue.main.async { self?.tell(L("\(Self.brief(s.name)) is back, its password is not. Type it again when it is asked for.", "Đã lấy lại \(Self.brief(s.name)), nhưng mật khẩu thì không. Hãy nhập lại khi server hỏi.")) } }
+        }
+        remove(L("Removed \(Self.brief(s.name))", "Đã xoá \(Self.brief(s.name))") + (had ? L(" and its password", " và mật khẩu của server này") : "") + (groups.isEmpty ? "" : L(". The group \(who) is without it now", ". Nhóm \(who) giờ thiếu server này")), page: true, also: { gone = TermSafe.remove(id) }, back: back) { try self.store.remove(server: s.id) }
+    }
+
+    // MARK: Passwords of servers
+
+    /// Names of ~/.ssh/config with a password. Looked up when the Station is shown, not for each row.
+    private var kept: Set<String> = []
+    /// Servers the person does not want to be asked about.
+    private static let silentKey = "terminalPasswordNo"
+    private var silent: [String] { get { UserDefaults.standard.stringArray(forKey: Self.silentKey) ?? [] } set { UserDefaults.standard.set(newValue, forKey: Self.silentKey) } }
+    private static func name(_ k: TermSession.Kind) -> String { brief(k.server ?? "") }
+
+    /// After the form is saved. What went wrong, or nil.
+    private func keep(_ c: TermPassChange, for k: TermSession.Kind) -> String? {
+        guard let key = TermPassKey(k) else { return nil }
+        switch c {
+        case .none: break
+        case .forget: TermSafe.remove(key.id)
+        case .set(let p):
+            guard TermSafe.keep(key.id, Array(p.utf8), place: key.place) else { return Self.notKept }
+            silent.removeAll { $0 == key.id }
+        }
+        return nil
+    }
+    private static var notKept: String { L("The Keychain did not take the password. Everything else is saved.", "Keychain chưa nhận mật khẩu. Các phần khác đã được lưu.") }
+    private func forget(passwordOf k: TermSession.Kind) {
+        guard let gone = TermSafe.remove(k.id) else { showStation(); return tell(L("Forgot the password of \(Self.name(k))", "Đã quên mật khẩu của \(Self.name(k))")) }
+        root.notice.removed(L("Forgot the password of \(Self.name(k))", "Đã quên mật khẩu của \(Self.name(k))")) { [weak self] in
+            if !TermSafe.restore(gone) { self?.tell(Self.notKept) }
+            self?.showStation()
+        }
+        showStation()
+    }
+    private func tell(_ n: TermPass.News, _ k: TermSession.Kind) {
+        let who = Self.name(k)
+        switch n {
+        case .wrong: tell(L("\(who) did not take the saved password. Type it in the terminal.", "\(who) không nhận mật khẩu đã lưu. Hãy nhập trong terminal."))
+        case .stranger: tell(L("The key of \(who) is new, so the saved password was not sent. Type it this time.", "Khoá của \(who) còn mới nên app chưa gửi mật khẩu đã lưu. Lần này hãy tự nhập."))
+        case .elsewhere: tell(L("\(who) is at another place than before, so the saved password was not sent.", "\(who) đang ở nơi khác lúc lưu nên app chưa gửi mật khẩu đã lưu."))
+        case .locked: tell(L("The Keychain did not open, so type the password this time.", "Keychain chưa mở nên lần này hãy tự nhập mật khẩu."))
+        case .phrase: tell(L("This is the password of the key file, not of \(who).", "Đây là mật khẩu của file key, không phải mật khẩu của \(who)."))
+        case .key(let why, let user):
+            guard case .saved(let s) = k else { return }
+            let file = (s.key as NSString).lastPathComponent
+            let words = switch why {
+            case .refused: L("\(who) did not take \(file) for the user \(user), so it asks for a password.", "\(who) không nhận \(file) cho tài khoản \(user) nên hỏi mật khẩu.")
+            case .open: L("ssh skipped \(file): other users of this Mac can read it.", "ssh bỏ qua \(file) vì người dùng khác trên máy này đọc được file.")
+            case .unread: L("ssh cannot read \(file) as a key, so \(who) asks for a password.", "ssh không đọc được \(file) như một file key nên \(who) hỏi mật khẩu.")
+            case .phrase: L("The password of \(file) was not right, so \(who) asks for its own.", "Mật khẩu của \(file) chưa đúng nên \(who) hỏi mật khẩu của server.")
+            case .missing: L("\(file) is not there any more, so \(who) asks for a password.", "Không còn thấy \(file) nên \(who) hỏi mật khẩu.")
+            case .unwanted: L("\(who) does not let anyone in with a key, only with a password.", "\(who) không cho đăng nhập bằng key, chỉ nhận mật khẩu.")
+            }
+            tell(words, TermDeed(name: L("Edit the server", "Sửa server"), icon: "pencil") { [weak self] in self?.edit(server: s) })
+        }
+    }
+
+    /// One that was typed and worked: whether to keep it is asked on the panel, while the person goes on working. It waits for a form or another
+    /// question to be done with, and not for long.
+    private var offers: [Offer] = [], offering: Timer?
+    private final class Offer {
+        let key: TermPassKey, kind: TermSession.Kind, said: String, until = Date().addingTimeInterval(TermWindow.offerTime)
+        var password: [UInt8]
+        weak var session: TermSession?
+        init(_ k: TermPassKey, _ s: TermSession, _ p: [UInt8], _ said: String) { key = k; kind = s.kind; session = s; password = p; self.said = said }
+        deinit { TermTyped.wipe(&password) }
+        var stands: Bool { Date() < until && session?.pty != nil && !password.isEmpty }
+    }
+    nonisolated(unsafe) static var offerTime = 120.0
+    private func offer(_ p: [UInt8], _ said: String, _ s: TermSession) {
+        guard let key = TermPassKey(s.kind), !silent.contains(key.id) || TermSafe.isRefused(key.id) else { return }
+        offers.removeAll { $0.key.id == key.id }
+        offers.append(Offer(key, s, p, said))
+        offering?.invalidate()
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.offerNext() } }
+        RunLoop.main.add(t, forMode: .common); offering = t
+        offerNext()
+    }
+    private func offerNext() {
+        aside.checkGuest()
+        offers.removeAll { !$0.stands }
+        guard let o = offers.first else { offering?.invalidate(); offering = nil; return }
+        guard !aside.isTaken, aside.form == nil else { return }
+        let who = Self.name(o.kind), again = TermSafe.has(o.key.id)
+        func done() { TermTyped.wipe(&o.password); offers.removeAll { $0 === o } }
+        ask(TermQuestion(head: L("Password", "Mật khẩu"),
+                         title: again ? L("Replace the saved password of \(who)?", "Thay mật khẩu đã lưu của \(who)?") : L("Remember the password of \(who)?", "Nhớ mật khẩu của \(who)?"),
+                         words: L("It is filled in next time, and kept in this Mac's Keychain.", "Lần sau app tự điền. Mật khẩu lưu trong Keychain của máy này."),
+                         acts: [.init(name: again ? L("Replace", "Thay") : L("Remember", "Nhớ"), safe: true) { [weak self] in
+                             guard let self else { return }
+                             let ok = TermSafe.keep(o.key.id, o.password, place: o.key.place, said: o.said)
+                             done()
+                             if ok { self.silent.removeAll { $0 == o.key.id }; self.showStation() } else { self.tell(L("The Keychain did not take the password.", "Keychain chưa nhận mật khẩu.")) }
+                         }],
+                         no: .init(name: L("No", "Không")) { [weak self] in done(); if !again { self?.silent.append(o.key.id) } },
+                         isCalm: true, stands: { o.stands }))
     }
     /// Typed in the heading itself. A new group is made by naming it in the form of a command.
     private func rename(folder old: String, in d: TermDeck) {

@@ -40,8 +40,8 @@ class TermForm: NSView, NSTextFieldDelegate {
 
     // MARK: Parts
 
-    func field(_ name: String, _ text: String, example: String, code: Bool = false, needed: Bool = false) -> TermField {
-        let f = TermField(look, name, text, example: example, code: code, needed: needed)
+    func field(_ name: String, _ text: String, example: String, code: Bool = false, needed: Bool = false, secret: Bool = false) -> TermField {
+        let f = TermField(look, name, text, example: example, code: code, needed: needed, secret: secret)
         f.input.delegate = self
         f.onFocus = { [weak self, weak f] on in if let self, let f { if on { let row = f.superview ?? f; row.scrollToVisible(row.bounds) }; self.focused(f, on) } }
         fields.append(f)
@@ -278,22 +278,32 @@ final class TermCommandForm: TermForm {
     override func keep() -> String? { put(read()) }
 }
 
-/// A server of one's own: where it is, who signs in, and which key file `ssh` should use. Only the place of that file is kept.
+/// What is to become of a server's password when its form is saved.
+enum TermPassChange: Equatable { case none, set(String), forget }
+
+/// A server of one's own: where it is, who signs in, and which key file `ssh` should use. Only the place of that file is kept. A password
+/// goes to the Keychain and nowhere else; one that is there is never brought back into the form.
 final class TermServerForm: TermForm {
     private var server: TermServer
     private let others: [TermServer], put: (TermServer) -> String?
     private var address: TermField!, port: TermField!, user: TermField!, called: TermNameRow!, note: TermField!, key: TermPicker!
+    private var pass: TermField!, word: TermFieldRow!, drops = false, link: [String] = []
+    private let holds: Bool, refused: Bool
+    /// Saves what became of the password, after the server; and the way to the page about keys.
+    var onPass: (TermServer, TermPassChange) -> String? = { _, _ in nil }, onKeys: () -> Void = {}
     private var top: TermFieldRow!, who: TermFieldRow!, lock: TermFieldRow!, more: TermFieldRow!, rest: TermMoreLine!
     /// The port, the key file and the note are there to be filled in.
     private(set) var isWhole = false
 
-    /// `keep` saves it, and answers with what went wrong.
-    init(_ look: FormLook, _ old: TermServer?, new: Bool, others: [TermServer], keep: @escaping (TermServer) -> String?) {
-        server = old ?? TermServer(); self.others = others; put = keep
+    /// `keep` saves it, and answers with what went wrong. `holds`: there is a password for it; `refused`: which the server did not take.
+    init(_ look: FormLook, _ old: TermServer?, new: Bool, others: [TermServer], holds: Bool = false, refused: Bool = false, keep: @escaping (TermServer) -> String?) {
+        server = old ?? TermServer(); self.others = others; put = keep; self.holds = holds; self.refused = refused; from = server.place
         super.init(look, new ? L("Add a server", "Thêm server") : L("Edit server", "Sửa server"))
         let s = server
         address = field(L("Address", "Địa chỉ"), s.address, example: L("e.g. 203.0.113.10", "VD: 203.0.113.10"), code: true, needed: true)
         user = field(L("User", "Tên đăng nhập"), s.user, example: L("e.g. deploy", "VD: deploy"), code: true)
+        pass = field(L("Password", "Mật khẩu"), "", example: L("May stay empty", "Có thể để trống"), code: true, secret: true)
+        word = TermFieldRow(look, pass)
         called = TermNameRow(look, field(L("Name", "Tên"), s.name, example: L("e.g. Web shop", "VD: Web bán hàng"), needed: true))
         called.onPick = { [weak self] in self?.draw() }
         port = field(L("Port", "Cổng"), s.port, example: "22", code: true)
@@ -302,7 +312,7 @@ final class TermServerForm: TermForm {
         top = TermFieldRow(look, address); who = TermFieldRow(look, user); lock = TermFieldRow(look, [(port, 76), (key, nil)]); more = TermFieldRow(look, note)
         rest = TermMoreLine(look) { [weak self] in self?.unfold(); self?.port.focus() }
         lock.isHidden = true; more.isHidden = true
-        lay([top, who, rest, lock, more, called], stops: [address.input, user.input, rest, port.input, key, note.input, called.field.input] + called.lines)
+        lay([top, who, word, rest, lock, more, called], stops: [address.input, user.input, pass.input, rest, port.input, key, note.input, called.field.input] + called.lines)
     }
     private func unfold() {
         guard !isWhole else { return }
@@ -317,8 +327,8 @@ final class TermServerForm: TermForm {
         return held.isEmpty ? L("Port, key file, note", "Cổng, file key, ghi chú") : held.joined(separator: " · ")
     }
     required init?(coder: NSCoder) { nil }
-    override var stamp: [String] { super.stamp + [server.key] }
-    override func follow(_ old: TermForm) { if let o = old as? TermServerForm { server.key = o.server.key; if o.isWhole { unfold() } }; super.follow(old) }
+    override var stamp: [String] { super.stamp + [server.key, drops ? "drops" : ""] }
+    override func follow(_ old: TermForm) { if let o = old as? TermServerForm { server.key = o.server.key; drops = o.drops; if o.isWhole { unfold() } }; super.follow(old) }
 
     private func keyItems() -> [TermChoiceItem] {
         func item(_ path: String) -> TermChoiceItem {
@@ -351,15 +361,48 @@ final class TermServerForm: TermForm {
         s.name = called.value; s.address = address.input.stringValue; s.port = port.input.stringValue; s.user = user.input.stringValue; s.note = note.input.stringValue
         return s.tidied
     }
-    override func stop() { called.namer.stop() }
+    override func stop() { called.namer.stop(); pass.input.stringValue = "" }
+
+    // MARK: The password
+
+    /// Where it was when the form was opened: the password that is kept is for there alone.
+    private let from: String
+    private var isMoved: Bool { read().place != from }
+    /// Of a password only what a terminal can hand on as it is.
+    private var isOdd: Bool { let p = pass.input.stringValue; return p.utf8.count > TermPass.most || !TermCommand.isLine(p) }
+    var change: TermPassChange {
+        if !pass.input.stringValue.isEmpty { return .set(pass.input.stringValue) }
+        return holds && (drops || isMoved) ? .forget : .none
+    }
+    private func drawPass() {
+        let typed = !pass.input.stringValue.isEmpty, stays = holds && !drops && !isMoved
+        pass.stand = stays ? "••••••••" : nil
+        pass.wrong = typed && isOdd || stays && refused && !typed
+        let here = L("Kept in this Mac's Keychain", "Lưu trong Keychain máy này")
+        var words = here, act: (String, String, () -> Void)?
+        if typed { words = isOdd ? L("It has characters that cannot be typed in a terminal.", "Có ký tự không gõ được trong terminal.") : here }
+        else if holds, isMoved { words = L("It is another place now: Save forgets the old password.", "Nơi đăng nhập đã đổi, bấm Lưu thì mật khẩu cũ bị xoá.") }
+        else if holds, drops { words = L("Forgotten when you save", "Sẽ quên khi bạn bấm Lưu"); act = (L("Keep", "Giữ lại"), "", { [weak self] in self?.drops = false; self?.draw() }) }
+        else if holds {
+            words = refused ? L("The server did not take it", "Server không nhận mật khẩu này") : here
+            act = (L("Forget", "Quên"), L("Forget the saved password", "Quên mật khẩu đã lưu"), { [weak self] in self?.drops = true; self?.draw() })
+        }
+        if act == nil, !holds, !isOdd { act = (L("Use a key", "Dùng key"), L("Safer than a password: let your key in on the server", "An toàn hơn mật khẩu: cho key của bạn vào server"), { [weak self] in self?.onKeys() }) }
+        word.say(words, warns: pass.wrong)
+        pass.input.setAccessibilityHelp(words)
+        guard link != [act?.0 ?? "", act?.1 ?? ""] else { return }
+        link = [act?.0 ?? "", act?.1 ?? ""]
+        word.link(act.map { a in let b = FormButton(a.0, .link, look, run: a.2); if !a.1.isEmpty { b.hint(a.1, look) }; return b })
+    }
     override func draw() {
+        drawPass()
         let at = TermServer(address: address.input.stringValue, user: user.input.stringValue).tidied
         called.namer.set(TermNaming.server(at.address, user: at.user, among: others.filter { $0.id != server.id }))
         called.draw()
         let (file, folder) = Self.parts(server.key)
         key.show(server.key.isEmpty ? Self.usual : file, detail: folder)
         let p = problem
-        save.dimmed = p != nil
+        save.dimmed = p != nil || isOdd
         let (words, view) = pressed ? Self.words(p) : (nil, .none), spot = place(view)
         for (f, r) in [(address, top), (port, lock), (user, who), (called.field, called), (note, more)] as [(TermField, TermFieldRow)] {
             f.wrong = words != nil && f === spot; f.input.setAccessibilityHelp(f.wrong ? words : nil)
@@ -398,6 +441,9 @@ final class TermServerForm: TermForm {
         s.name = s.id   // the name is last in the form, so the rest is asked for first
         return s.problem(among: others) ?? .noName
     }
-    override func wrong() -> NSView? { place(Self.words(problem).1) }
-    override func keep() -> String? { put(read()) }
+    override func wrong() -> NSView? { place(Self.words(problem).1) ?? (isOdd ? pass : nil) }
+    override func keep() -> String? {
+        let s = read(), c = change
+        return put(s) ?? onPass(s, c)
+    }
 }

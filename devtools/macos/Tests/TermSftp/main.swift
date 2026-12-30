@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import Synchronization
 // Files over SFTP, against macOS's own sftp-server on this Mac (no network), and against made-up answers.
 
@@ -142,6 +143,35 @@ do {
 }
 
 check(FileCopy.free("a.txt", among: ["A.txt", "a 2.txt"]) == "a 3.txt" && FileCopy.free(".env", among: [".env"]) == ".env 2" && FileCopy.free("x", among: []) == "x" && FileCopy.free("b.tar.gz", among: ["b.tar.gz"]) == "b.tar 2.gz", "a free name")
+
+// By password: only one that is kept, only once, and it never waits for anybody. A keychain of this run alone, made-up servers.
+var own: SecKeychain?
+check(SecKeychainCreate(root + "/own.keychain", 4, "test", false, nil, &own) == errSecSuccess, "a keychain of its own")
+if let own {
+    TermSafe.file = own; TermSafe.service = "local.devtools.test.\(getpid())"; TermPass.isSSH = { _ in true }
+    func at(_ host: String, _ password: String?) -> (SftpLink, TermPassKey) {
+        let k = TermSession.Kind.saved(TermServer(id: host, name: host, address: "quick-\(host).example", user: "deploy")), key = TermPassKey(k)!
+        if let password { check(TermSafe.keep(key.id, Array(password.utf8), place: key.place), "kept") }
+        return (SftpLink(SftpLink.launch(k, ssh: CommandLine.arguments[1])!, key: key), key)
+    }
+    let results = Mutex<[String: String]>([:]), group = DispatchGroup()
+    let all = [("ask-password", "demo"), ("ask-server", "demo"), ("ask-password-wrong", "wr0ng-one"), ("ask-password-none", nil), ("ask-phrase", "demo"), ("ask-code", "demo"), ("ask-new", "demo"), ("ask-jump", "demo")].map { ($0.0, at($0.0, $0.1)) }
+    let began = Date()
+    for (name, a) in all {
+        DispatchQueue.global().async(group: group) {
+            let t = trouble { try a.0.open(); let list = try a.0.list(there); results.withLock { $0[name] = list.contains { $0.name == "logs" } ? "files" : "empty" } }
+            if let t { results.withLock { $0[name] = "\(t)" } }
+        }
+    }
+    check(group.wait(timeout: .now() + 30) == .success, "nobody waits for an answer that does not come: \(results.withLock { $0 })")
+    let got = results.withLock { $0 }
+    check(got["ask-password"] == "files" && got["ask-server"] == "files", "in, with the password that is kept: \(got)")
+    for n in ["ask-password-wrong", "ask-password-none", "ask-phrase", "ask-code", "ask-new", "ask-jump"] { check(got[n]?.hasPrefix("gone") == true && got[n]?.contains("wr0ng") == false, "\(n) is turned down: \(got[n] ?? "no answer")") }
+    check(got["ask-password-wrong"]?.lowercased().contains("permission denied") == true && TermSafe.isRefused(all[2].1.1.id) && !TermSafe.isRefused(all[0].1.1.id), "and a wrong one is not tried again")
+    check(Date().timeIntervalSince(began) < 20, "soon")
+    all.forEach { $0.1.0.stop() }
+    SecKeychainDelete(own)
+}
 
 print(failures == 0 ? "OK — \(checks) file transfer checks passed" : "\(failures)/\(checks) file transfer checks FAILED")
 exit(failures == 0 ? 0 : 1)

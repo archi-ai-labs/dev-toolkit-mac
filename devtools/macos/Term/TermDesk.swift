@@ -31,7 +31,8 @@ final class FileDesk {
     init?(_ kind: TermSession.Kind, ssh: String, home: String = NSHomeDirectory()) {
         guard let l = SftpLink.launch(kind, ssh: ssh) else { return nil }
         self.kind = kind
-        look = SftpLine(l, "term.files"); carry = SftpLine(l, "term.copy")
+        let key = TermPassKey(kind)
+        look = SftpLine(l, "term.files", key: key); carry = SftpLine(l, "term.copy", key: key)
         look.onStep = { [weak self] c in DispatchQueue.main.async { MainActor.assumeIsolated { if let self, self[.server].busy { self.way = c; self.onChange(.server) } } } }
         go(.mac, home); go(.server, "")
     }
@@ -176,7 +177,7 @@ final class FileDesk {
         switch e {
         case .gone(let w):
             if w.localizedCaseInsensitiveContains("host key") || w.localizedCaseInsensitiveContains("authenticity") { return L("This server is not known to this Mac yet. Open it in a terminal once to check and accept it.", "Máy này chưa biết server đó. Hãy mở bằng terminal một lần để kiểm tra và xác nhận.") }
-            if w.localizedCaseInsensitiveContains("permission denied") { return L("The server asks for a password or another key. Files work with a key file or ssh-agent only.", "Server đòi mật khẩu hoặc key khác. Trang file chỉ dùng được với file key hoặc ssh-agent.") }
+            if w.localizedCaseInsensitiveContains("permission denied") { return L("The server asks for a password or another key. Open a terminal and let it remember the password, or choose a key file.", "Server đòi mật khẩu hoặc key khác. Hãy mở terminal rồi chọn nhớ mật khẩu, hoặc chọn một file key.") }
             let why = TermFault(w.components(separatedBy: " · "), through: true, changed: false)
             if why != .other, why != .closed { return [why.words, why.advice].filter { !$0.isEmpty }.joined(separator: " ") }
             return w.isEmpty ? L("The connection was lost.", "Mất kết nối.") : L("Could not connect.", "Không kết nối được.")

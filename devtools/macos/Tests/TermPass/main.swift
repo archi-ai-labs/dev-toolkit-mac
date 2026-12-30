@@ -1,0 +1,169 @@
+import Foundation
+import Security
+
+// Passwords of servers: kept in a keychain file made for this run (never the login keychain), and filled in where a pretend ssh asks
+// (Tests/TermPty/fake-ssh.sh). All of them are made up. No network.
+
+setvbuf(stdout, nil, _IOLBF, 0)
+var failures = 0, checks = 0
+let patience = Double(ProcessInfo.processInfo.environment["PATIENCE"] ?? "") ?? 12
+let part = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : ""   // one part alone; all of them when none is named
+func check(_ c: @autoclosure () -> Bool, _ m: @autoclosure () -> String, line: Int = #line) { checks += 1; if !c() { failures += 1; print("FAIL (line \(line)): \(m())") } }
+func until(_ seconds: Double = patience, _ done: () -> Bool) -> Bool {
+    let end = Date().addingTimeInterval(seconds)
+    while Date() < end { if done() { return true }; RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
+    return done()
+}
+func bytes(_ s: String) -> [UInt8] { Array(s.utf8) }
+let fm = FileManager.default, home = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("term-pass-\(UUID().uuidString)")
+try! fm.createDirectory(at: home, withIntermediateDirectories: true)
+func leave() -> Never {
+    if let k = TermSafe.file { SecKeychainDelete(k) }
+    try? fm.removeItem(at: home)
+    print(failures == 0 ? "OK — \(checks) terminal password checks passed" : "\(failures)/\(checks) terminal password checks FAILED")
+    exit(failures == 0 ? 0 : 1)
+}
+let lockWord = "only-for-this-run"
+var made: SecKeychain?
+check(SecKeychainCreate(home.appendingPathComponent("own.keychain").path, UInt32(lockWord.utf8.count), lockWord, false, nil, &made) == errSecSuccess, "a keychain of its own")
+guard let made else { leave() }   // the login keychain is never used in its place
+TermSafe.file = made; TermSafe.service = "local.devtools.test.\(getpid())"
+func unlock() { SecKeychainUnlock(made, UInt32(lockWord.utf8.count), lockWord, true) }
+
+// What is kept, and for where.
+if part.isEmpty || part == "1" {
+let web = "saved:web", place = "deploy@web.example:22"
+for enclave in Set([TermSafe.hasEnclave, false]) {
+    TermSafe.hasEnclave = enclave
+    check(!TermSafe.has(web) && TermSafe.read(web, place: place, said: "x", same: true) == .none, "nothing yet")
+    check(TermSafe.keep(web, bytes("món quà 1"), place: place) && TermSafe.has(web) && TermSafe.kept() == [web], "kept")
+    check(TermSafe.read(web, place: place, said: "x", same: true) == .value(bytes("món quà 1")), "and read")
+    check(TermSafe.read(web, place: "deploy@evil.example:22", said: "x", same: true) == .elsewhere, "not for another place")
+    check(TermSafe.read(web, place: place, said: "x", same: false) == .elsewhere, "nor where ssh was led elsewhere")
+    check(TermSafe.keep(web, bytes("two"), place: place, said: "deploy@10.0.0.1:22") && TermSafe.kept().count == 1, "in place of the first")
+    check(TermSafe.read(web, place: place, said: "deploy@10.0.0.1:22", same: false) == .value(bytes("two")) && TermSafe.read(web, place: place, said: "deploy@10.0.0.2:22", same: true) == .elsewhere, "where it was typed")
+    TermSafe.refuse(web); check(TermSafe.isRefused(web), "refused"); _ = TermSafe.keep(web, bytes("three"), place: place); check(!TermSafe.isRefused(web), "a new one is tried again")
+    let gone = TermSafe.remove(web); check(gone != nil && !TermSafe.has(web), "removed")
+    check(TermSafe.restore(gone!) && TermSafe.read(web, place: place, said: "", same: true) == .value(bytes("three")), "and back")
+    SecKeychainLock(made)
+    check(TermSafe.read(web, place: place, said: "", same: true) == .locked && !TermSafe.keep(web, bytes("four"), place: place), "locked: no answer, no dialog")
+    unlock(); check(TermSafe.read(web, place: place, said: "", same: true) == .value(bytes("three")), "the old one is as it was")
+    let raw = (try? Data(contentsOf: home.appendingPathComponent("own.keychain-db"))) ?? (try? Data(contentsOf: home.appendingPathComponent("own.keychain"))) ?? Data()
+    check(!raw.isEmpty && raw.range(of: Data("three".utf8)) == nil, "not to be read in the file")
+    TermSafe.remove(web)
+}
+}
+
+// How a typed line becomes a password.
+do {
+    func typed(_ s: [UInt8]...) -> String? { var t = TermTyped(); for b in s { if t.add(b) { return t.word.map { String(decoding: $0, as: UTF8.self) } } }; return "unfinished" }
+    check(typed(bytes("ab"), bytes("c\r")) == "abc" && typed(bytes("ặb"), [127, 127], bytes("x\r")) == "x" && typed(bytes("no\u{15}yes\r")) == "yes", "letters, Backspace, Ctrl-U")
+    check(typed(bytes("\r")) == nil && typed(bytes("a\u{1b}[Ab\r")) == nil && typed([0xFF, 13]) == nil && typed([UInt8](repeating: 65, count: 600) + [13]) == nil && typed(bytes("a")) == "unfinished", "nothing, an arrow, no text, too long")
+}
+
+// ssh asks.
+let ssh = home.appendingPathComponent("fake-ssh.sh").path, spy = ssh + ".spy"
+try! fm.copyItem(atPath: CommandLine.arguments[1], toPath: ssh); chmod(ssh, 0o755); fm.createFile(atPath: spy, contents: nil)
+let real = TermPass.isSSH
+check(!real(getpid()), "this is not ssh")
+TermPass.isSSH = { _ in true }
+
+final class Seen { var news: [TermPass.News] = [], typed: [(String, String)] = [], spoke = false, ran: [String] = [] }
+var open: [TermSession] = []
+extension TermSession { var all: String { with { TermSelection(from: TermSpot(row: $0.firstRow, col: 0), to: TermSpot(row: $0.screenTop + $0.rows - 1, col: $0.cols)) }.pipe(text) } }
+extension TermSelection { func pipe(_ f: (TermSelection) -> String) -> String { f(self) } }
+/// `password`: what is kept for it; the pretend server takes `demo`.
+func dial(_ host: String, _ password: String? = "demo", config: Bool = false, change: ((inout TermServer) -> Void)? = nil) -> (TermSession, Seen) {
+    var s = TermServer(id: "\(open.count)", name: host, address: "quick-\(host).example", user: "deploy")
+    let old = TermSession.Kind.saved(s); change?(&s)
+    let kind = config ? TermSession.Kind.server(s.address) : .saved(s)
+    if let password { check(TermSafe.keep(kind.id, bytes(password), place: config ? "" : TermPassKey(old)!.place, said: config ? "demo@\(s.address):22" : nil), "kept for \(host)") }
+    let t = TermSession(kind, config ? TermLaunch.server(s.address, ssh: ssh)! : TermLaunch.server(s, ssh: ssh)!), seen = Seen()
+    t.onNews = { seen.news.append($0) }; t.onTyped = { seen.typed.append((String(decoding: $0, as: UTF8.self), $1)) }; t.records = true; t.onRan = { seen.ran.append($0) }
+    t.onChange = { [weak t] in if t?.connect?.spoke == true { seen.spoke = true } }
+    open.append(t)
+    check(t.start(), "\(host) starts")
+    return (t, seen)
+}
+func prompts(_ s: TermSession) -> Int { s.all.components(separatedBy: "assword:").count - 1 }
+func isIn(_ s: TermSession) -> Bool { s.connect == nil && s.all.contains("demo$") }
+/// Nothing was sent: an empty line of ours is all it gets.
+func untouched(_ s: TermSession, _ what: String, line: Int = #line) {
+    check(until { ["assword:", " code:", "':", "for deploy:"].contains(where: s.all.contains) }, "\(what) asks: \(s.all)", line: line)
+    _ = until(0.4) { false }
+    s.send("\r"); check(until { s.all.contains("got:[]") }, "\(what): \(s.all)", line: line)
+}
+
+if part.isEmpty || part == "1" {   // side by side
+    let right = dial("ask-password"), kbd = dial("ask-server"), config = dial("ask-password-config", config: true), wrong = dial("ask-password-wrong", "wr0ng-one"), code = dial("ask-code")
+    let none = dial("ask-password-none", nil), new = dial("ask-new"), moved = dial("ask-password-moved") { $0.port = "2222" }, sudo = dial("say-sudo"), jump = dial("ask-jump")
+
+    for (s, n) in [(right, "a password"), (kbd, "a server that asks by itself"), (config, "a name of ~/.ssh/config")] {
+        check(until { isIn(s.0) } && s.1.news.isEmpty && s.1.typed.isEmpty && !s.1.spoke && prompts(s.0) == 1, "\(n) is filled in, nothing to do: \(s.0.all) \(s.1.news)")
+    }
+    // Wrong: once, then the person, whose own is offered.
+    check(until { prompts(wrong.0) == 2 && wrong.1.news == [.wrong] }, "wrong, once: \(wrong.0.all) \(wrong.1.news)"); _ = until(0.4) { false }
+    check(prompts(wrong.0) == 2 && wrong.1.spoke && TermSafe.isRefused(wrong.0.kind.id), "and not again: \(wrong.0.all)")
+    wrong.0.send("dem"); wrong.0.send("ox\u{7f}\r"); check(until { isIn(wrong.0) && wrong.1.typed.count == 1 } && wrong.1.typed[0] == ("demo", "deploy@quick-ask-password-wrong.example:22"), "the one that was typed: \(wrong.1.typed)")
+    wrong.0.send("exit\r"); check(until { wrong.0.ended != nil } && wrong.0.start() && until { prompts(wrong.0) == 3 }, "the next time"); _ = until(0.4) { false }
+    check(prompts(wrong.0) == 3 && wrong.1.news.count == 1, "it is not even tried: \(wrong.0.all)")
+    // A code after it is the person's.
+    check(until { code.0.all.contains("Verification code:") }, "then a code: \(code.0.all)"); _ = until(0.3) { false }
+    check(code.1.spoke && code.0.isConnecting, "which waits for the person"); code.0.send("123456\r"); check(until { isIn(code.0) } && code.1.typed.isEmpty && code.1.news.isEmpty, "and is not offered: \(code.1.typed)")
+    // Nothing kept.
+    check(until { none.1.spoke }, "asked as ever"); none.0.send("nope\r"); check(until { prompts(none.0) == 2 }, "wrong"); none.0.paste("demo"); none.0.send("\r")
+    check(until { none.1.typed.count == 1 } && none.1.typed[0].0 == "demo" && none.1.news.isEmpty, "only the one that worked: \(none.1.typed)")
+    // A server that was not known.
+    check(until { new.0.all.contains("(yes/no") }, "a new key"); new.0.send("yes\r"); check(until { prompts(new.0) == 1 && new.1.news == [.stranger] }, "nothing for a stranger: \(new.1.news)"); _ = until(0.3) { false }
+    check(prompts(new.0) == 1, "still asking"); new.0.send("demo\r"); check(until { isIn(new.0) }, "in")
+    // Another port than it was kept for.
+    check(until { moved.1.news == [.elsewhere] }, "not to another place: \(moved.1.news) \(moved.0.all)"); _ = until(0.3) { false }; check(prompts(moved.0) == 1 && moved.1.spoke, "asked: \(moved.0.all)")
+    // Not sudo.
+    untouched(sudo.0, "sudo")
+    // The machine in between.
+    check(until { jump.0.all.contains("jump.example's password:") }, "the one in between asks"); _ = until(0.3) { false }; jump.0.send("other\r")
+    check(until { jump.0.all.contains("jump:[other]") && prompts(jump.0) == 2 }, "is the person's to answer: \(jump.0.all)"); _ = until(0.3) { false }
+    jump.0.send("\r"); check(until { jump.0.all.contains("jump2:[]") }, "also in the server's words: \(jump.0.all)")
+    check(until { isIn(jump.0) } && jump.1.typed.isEmpty && prompts(jump.0) == 3, "then the server's own: \(jump.0.all) \(jump.1.typed)")
+}
+if part.isEmpty || part == "2" {
+    let banner = dial("say-banner"), shell = dial("say-shell"), forged = dial("ask-forged"), other = dial("ask-elsewhere"), phrase = dial("ask-phrase"), only = dial("ask-onlycode"), changed = dial("fail-changed"), expired = dial("ask-expired"), both = dial("ask-both")
+    for (s, n) in [(banner, "a banner"), (shell, "a shell"), (forged, "forged words"), (other, "another name"), (phrase, "a passphrase"), (only, "a code")] { untouched(s.0, n) }
+    check(until { changed.0.ended == 255 } && prompts(changed.0) == 0, "a key that has changed: nothing is asked")
+    for (s, w) in [(expired, "Current password:"), (both, "Password:")] { check(until { s.0.all.contains(w) && prompts(s.0) == 2 }, "asks for more: \(s.0.all)"); untouched(s.0, w) }
+    check(both.1.news.isEmpty && !TermSafe.isRefused(both.0.kind.id), "half way in is not refused: \(both.1.news)")
+}
+if part.isEmpty || part == "3" {   // a key was chosen, and still a password is asked for: why
+    let file = home.appendingPathComponent("id_made_up").path
+    fm.createFile(atPath: file, contents: Data("made up".utf8))
+    func keyed(_ host: String, _ password: String? = nil, _ path: String = file) -> (TermSession, Seen) { dial(host, password) { $0.key = path } }
+    let refused = keyed("key-refused"), wide = keyed("key-open"), unread = keyed("key-unread"), phrase = keyed("key-phrase"), missing = keyed("key-missing", nil, file + "-gone"), unwanted = keyed("key-unwanted")
+    let taken = keyed("key-taken"), filled = keyed("key-refused-filled", "demo"), other = dial("key-refused-other", nil)
+    for (s, why, n) in [(refused, TermSign.KeyFault.refused, "not taken"), (wide, .open, "read by others"), (unread, .unread, "no key"), (missing, .missing, "gone"), (unwanted, .unwanted, "no keys here")] {
+        check(until { !s.1.news.isEmpty } && s.1.news == [.key(why, user: "deploy")] && until { s.1.spoke }, "\(n): \(s.1.news) \(s.0.all)")
+    }
+    check(until { phrase.1.news == [.phrase] }, "the key's own password: \(phrase.1.news) \(phrase.0.all)"); phrase.0.send("no\r")
+    check(until { phrase.1.news == [.phrase, .key(.phrase, user: "deploy")] }, "and it was wrong: \(phrase.1.news) \(phrase.0.all)")
+    check(until { isIn(taken.0) } && taken.1.news.isEmpty, "a key that is taken is no news: \(taken.1.news)")
+    check(until { isIn(filled.0) } && filled.1.news.isEmpty, "nor one that a kept password makes up for: \(filled.1.news)")
+    check(until { prompts(other.0) == 1 && other.1.spoke } && other.1.news.isEmpty, "nor the keys that ssh tries by itself")
+    refused.0.send("demo\r"); check(until { isIn(refused.0) && refused.1.typed.count == 1 } && refused.1.news.count == 1, "typed, in, and said once")
+}
+if part.isEmpty || part == "3" {   // the keychain is locked
+    let a = dial("ask-password-locked"); SecKeychainLock(made)
+    check(until { a.1.news == [.locked] && a.1.spoke }, "locked: \(a.1.news)"); unlock(); a.0.send("demo\r"); check(until { isIn(a.0) }, "typed, and in")
+    TermPass.isSSH = real; let b = dial("ask-password-program"); check(until { prompts(b.0) == 1 }, "asks"); _ = until(0.4) { false }
+    check(prompts(b.0) == 1 && b.0.isConnecting, "a program that is not macOS's ssh gets nothing: \(b.0.all)")
+}
+
+// Nowhere to be found.
+let told = (try? String(contentsOfFile: spy, encoding: .utf8)) ?? ""
+check(told.contains("args: ") && told.contains("TERM=") && !told.contains("SSH_ASKPASS"), "it was looked at")
+for word in ["wr0ng-one"] {
+    check(!told.contains(word), "not in the arguments or the environment")
+    check(!open.contains { $0.all.contains(word) }, "not on a screen")
+}
+check(!told.components(separatedBy: "\n").contains { $0.hasPrefix("args:") && $0.contains("=demo") || $0.hasSuffix("=demo") }, "nor the right one")
+for f in fm.enumerator(at: home, includingPropertiesForKeys: nil)! { if let u = f as? URL, let d = try? Data(contentsOf: u), !u.lastPathComponent.contains("fake-ssh") { check(d.range(of: Data("wr0ng-one".utf8)) == nil, "not in \(u.lastPathComponent)") } }
+open.forEach { $0.close() }
+leave()

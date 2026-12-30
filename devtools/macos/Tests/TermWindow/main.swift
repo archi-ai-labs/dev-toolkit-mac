@@ -1,4 +1,5 @@
 import AppKit
+import Security
 
 // The terminal's window, never put on the screen: who gets what is typed, and what the buttons say. Servers are made up, and in place of
 // ssh is a small program that says back what it was sent. The clipboard is not touched.
@@ -40,6 +41,10 @@ final class OwnSettings: UserDefaults {
     let ssh = home.appendingPathComponent("ssh")
     try! "#!/bin/sh\nstty raw -echo\nprintf ready\nexec cat -v -t -u\n".write(to: ssh, atomically: true, encoding: .utf8)
     try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: ssh.path)
+    // Passwords of servers go to a keychain of this run alone; without one nothing is run.
+    var chain: SecKeychain?
+    guard SecKeychainCreate(home.appendingPathComponent("own.keychain").path, 4, "test", false, nil, &chain) == errSecSuccess, let chain else { print("FAILED: no keychain of its own"); exit(1) }
+    TermSafe.file = chain; TermSafe.service = "local.devtools.test.\(getpid())"; TermPass.isSSH = { _ in true }
     TermWindow.folder = { home }; TermWindow.hosts = { [] }; TermWindow.ssh = ssh.path
     Lang.override = .en
     let store = TermStore(folder: home), servers = ["a", "b", "c"].map { TermServer(id: $0, name: "Server \($0)", address: "203.0.113.10", user: "demo") }
@@ -532,6 +537,56 @@ final class OwnSettings: UserDefaults {
     q.session.send("x\r"); q.session.send("x\r"); q.session.send("x\r"); wait { q.session.ended != nil }
     check(q.wait.isHidden && labels(q).contains("The server did not take the key or the password.") , "why, below what was said: \(labels(q))")
     c.tabs.flatMap(\.panes).forEach { $0.close() }
+
+    // The password of a server. In its form:
+    do {
+        var did: [TermPassChange] = []
+        let shop = TermServer(id: "pw", name: "Shop", address: "quick-ask-password.example", user: "deploy")
+        func form(holds: Bool, refused: Bool = false) -> TermServerForm { let f = TermServerForm(paper, shop, new: false, others: [], holds: holds, refused: refused) { _ in nil }; f.onPass = { did.append($1); return nil }; _ = hold(f); f.layoutSubtreeIfNeeded(); return f }
+        func said(_ f: NSView) -> String { labels(f).joined(separator: "|") }
+        func link(_ f: NSView, _ t: String) -> FormButton? { all(f, FormButton.self).first { $0.title == t && !$0.isHiddenOrHasHiddenAncestor } }
+        var f = form(holds: false)
+        check(box(f, "Password").isHiddenText && link(f, "Use a key") != nil && f.change == .none && said(f).contains("Keychain"), "empty: hidden, may stay so: \(said(f))")
+        put(f, "Password", "s3cret one"); check(f.change == .set("s3cret one") && box(f, "Password").eye?.isHidden == false, "typed")
+        box(f, "Password").eye!.performClick(nil); check(!box(f, "Password").isHiddenText && field(f, "Password").stringValue == "s3cret one", "shown when asked for, and still there"); check(box(f, "Password").input.isActive, "with the keyboard in it")
+        box(f, "Password").eye!.performClick(nil); check(box(f, "Password").isHiddenText && field(f, "Password").stringValue == "s3cret one", "and hidden again")
+        f.go(); check(did == [.set("s3cret one")], "saved: \(did)")
+        f = form(holds: false); put(f, "Password", "a\u{7}b"); check(f.save.dimmed && box(f, "Password").wrong, "one that no terminal takes"); f.go(); check(did.count == 1, "is not saved")
+        f = form(holds: true); check(f.change == .none && field(f, "Password").stringValue.isEmpty && link(f, "Forget") != nil, "one is kept: it is not shown, nor in the field")
+        link(f, "Forget")!.performClick(nil); check(f.change == .forget && link(f, "Keep") != nil, "forget"); link(f, "Keep")!.performClick(nil); check(f.change == .none, "or not")
+        put(f, "Address", "other.example"); check(f.change == .forget && said(f).contains("forgets the old password"), "another place: the old one goes, and it says so: \(said(f))")
+        put(f, "Address", shop.address); check(f.change == .none, "back again: it stays"); put(f, "User", "root"); check(f.change == .forget, "another user too")
+        f = form(holds: true, refused: true); check(box(f, "Password").wrong && said(f).contains("did not take it"), "the server did not take it")
+
+        // Offered once it has worked, beside the terminal.
+        try! store.put(shop); let c = TermWindow(); c.newPage(); c.contentView!.layoutSubtreeIfNeeded()
+        let kind = TermSession.Kind.saved(shop), id = kind.id
+        func side() -> TermAsk? { all(c.contentView!, TermAsk.self).first }
+        func enter() -> TermSession { c.newTab(kind); let s = c.current!; wait { s.connect?.spoke == true }; s.send("demo\r"); wait { s.connect == nil }; return s }
+        var s = enter(); wait { side() != nil }
+        check(side()?.question.title == "Remember the password of “Shop”?" && side()?.question.words.contains("demo") == false && !TermSafe.has(id), "offered, not yet kept: \(side()?.question.title ?? "nothing")")
+        check(!(c.firstResponder is FormButton), "the keyboard stays where it was: \(String(describing: c.firstResponder))")
+        side()?.buttons.last?.performClick(nil); settle(); check(side() == nil && !TermSafe.has(id), "No"); s.close(); s = enter(); RunLoop.main.run(until: Date().addingTimeInterval(1)); check(side() == nil, "is not asked again"); s.close()
+        UserDefaults.standard.removeObject(forKey: "terminalPasswordNo"); s = enter(); wait { side() != nil }; side()?.buttons.first?.performClick(nil); settle()
+        check(TermSafe.has(id) && side() == nil, "Remember"); s.close()
+        c.newTab(kind); s = c.current!; wait { s.connect == nil }; check(s.connect == nil && s.ended == nil, "and next time it is filled in"); RunLoop.main.run(until: Date().addingTimeInterval(0.7)); check(side() == nil, "with nothing to ask"); s.close()
+        // One that the server does not take any more.
+        _ = TermSafe.keep(id, Array("old one".utf8), place: TermPassKey(kind)!.place)
+        c.newTab(kind); s = c.current!; wait { s.connect?.spoke == true && TermSafe.isRefused(id) }; wait { c.root.notice.says.contains("did not take") }
+        check(c.root.notice.says.contains("did not take the saved password"), "said: \(c.root.notice.says)"); s.send("demo\r"); wait { side() != nil }
+        check(side()?.question.title == "Replace the saved password of “Shop”?", "the one that worked is offered in its place"); side()?.buttons.first?.performClick(nil); settle(); check(!TermSafe.isRefused(id), "replaced"); s.close()
+        // A key that the server does not take.
+        let file = home.appendingPathComponent("id_made_up"); try! Data("made up".utf8).write(to: file)
+        var keyed = TermServer(id: "ky", name: "Keyed", address: "quick-key-refused.example", user: "deploy"); keyed.key = file.path; try! store.put(keyed)
+        c.newTab(.saved(keyed)); s = c.current!; wait { c.root.notice.says.contains("id_made_up") }
+        check(c.root.notice.says == "“Keyed” did not take id_made_up for the user deploy, so it asks for a password." && all(c.root.notice, FormButton.self).contains { $0.title == "Edit the server" && !$0.isHidden }, "why a password is asked for although a key was chosen: \(c.root.notice.says)"); s.close()
+        // Removed with its server, and back with it.
+        c.newPage(); settle(); c.start.onRemoveServer(shop); settle(); check(!TermSafe.has(id) && c.root.notice.says.contains("and its password"), "both are gone: \(c.root.notice.says)")
+        c.root.notice.undo(); settle(); check(TermSafe.has(id) && store.servers.contains { $0.id == shop.id }, "both are back")
+        for f in FileManager.default.enumerator(at: home, includingPropertiesForKeys: nil)! { if let u = f as? URL, let d = try? Data(contentsOf: u) { for word in ["s3cret one", "old one"] { check(d.range(of: Data(word.utf8)) == nil, "\(word) is not in \(u.lastPathComponent)") } } }
+        c.tabs.flatMap(\.panes).forEach { $0.close() }
+    }
+    SecKeychainDelete(chain)
 
     w.tabs.flatMap(\.panes).forEach { $0.close() }
     TermWindow.hangUp()

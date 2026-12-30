@@ -23,6 +23,8 @@ final class TermSession {
     /// There was something to read from this server, now or before. Main thread.
     private(set) var hasSpoken = false
     private var dial: TermDial?
+    /// Main thread. Why the password that is kept was not used; and one that was typed and that the server took.
+    var onNews: (TermPass.News) -> Void = { _ in }, onTyped: ([UInt8], String) -> Void = { _, _ in }
     var isConnecting: Bool { connect.map { $0.end == nil } ?? false }
 
     /// Main thread: there is something new to draw. Called once, then not again until `take` was called.
@@ -86,6 +88,12 @@ final class TermSession {
                 self.onChange(); self.onOutput()
             }
         }
+        if let d, let key = TermPassKey(kind) {
+            let w = TermPass(key, queue)
+            w.onNews = { [weak self] n in if let self, self.pty === p { self.onNews(n) } }
+            w.onTyped = { [weak self] b, said in if let self, self.pty === p { self.onTyped(b, said) } }
+            d.answer(with: w, on: p)
+        }
         pty = p
         d?.start()
         p.start()
@@ -132,7 +140,7 @@ final class TermSession {
     func send(_ bytes: [UInt8]) {
         guard !bytes.isEmpty else { return }
         with { $0.watch.pressed(bytes, $0) }
-        if connect != nil { dial?.typed(bytes) }
+        dial?.typed(bytes)
         pty?.write(bytes, urgent: bytes.count == 1 && [3, 26, 28].contains(bytes[0]))   // Ctrl-C, Ctrl-Z, Ctrl-\
     }
     func send(_ s: String) { send(Array(s.utf8)) }
@@ -154,7 +162,7 @@ final class TermSession {
     func paste(_ s: String) {
         let bytes = Self.pasted(s, bracketed: with { $0.bracketedPaste })
         with { $0.watch.pressed(bytes, $0) }
-        if connect != nil { dial?.typed(bytes) }
+        dial?.typed(bytes)
         pty?.write(bytes)
     }
 
@@ -182,7 +190,7 @@ final class TermSession {
         return pty.foreground
     }
 
-    func close() { pty?.close(); pty = nil; dial = nil; onOutput = {}; onChange = {}; onRan = { _ in } }
+    func close() { pty?.close(); pty = nil; dial = nil; onOutput = {}; onChange = {}; onRan = { _ in }; onNews = { _ in }; onTyped = { _, _ in } }
 
     // MARK: Text
 

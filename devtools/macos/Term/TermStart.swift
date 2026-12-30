@@ -10,6 +10,8 @@ final class TermStart: NSView, NSTextFieldDelegate {
     var onNewGroup: ([String]) -> Void = { _ in }, onEditGroup: (TermGroup) -> Void = { _ in }, onJoin: (TermSession.Kind, TermGroup) -> Void = { _, _ in }
     var onRemoveGroup: (TermGroup) -> Void = { _ in }, onDrag: (TermSession.Kind, NSEvent) -> Void = { _, _ in }
     var onServer: (TermServer?) -> Void = { _ in }, onRemoveServer: (TermServer) -> Void = { _ in }, onServerWith: (String) -> Void = { _ in }
+    /// Whether a password is kept for a name of ~/.ssh/config, which has no form of its own; and to forget it.
+    var hasPass: (TermSession.Kind) -> Bool = { _ in false }, onForget: (TermSession.Kind) -> Void = { _ in }
     var onAddCommand: () -> Void = {}
     /// To the library on the panel, with what was searched for here.
     var onLibrary: (String) -> Void = { _ in }
@@ -190,6 +192,8 @@ final class TermStart: NSView, NSTextFieldDelegate {
         if case .saved(let s) = k {
             all.append(TermDeed(name: L("Edit", "Sửa server"), icon: "pencil") { [weak self] in self?.onServer(s) })
             all.append(TermDeed(name: L("Remove", "Xoá server"), icon: "trash", apart: true) { [weak self] in self?.onRemoveServer(s) })
+        } else if hasPass(k) {
+            all.append(TermDeed(name: L("Forget the password", "Quên mật khẩu"), icon: "key.slash", apart: true) { [weak self] in self?.onForget(k) })
         }
         return all
     }

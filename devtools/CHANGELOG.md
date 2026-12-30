@@ -11,6 +11,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **The terminal remembers a server's password.** Type it in the server's form, or sign in once and say Remember on the panel; next time it is
+  filled in when that server asks. It is kept in this Mac's Keychain only, sealed for this Mac, and never on a command line, in the environment,
+  a file, the history or a log. It is sent once, and only when `ssh` itself says that the server's key is the known one and that it is signing in
+  to the very address, user and port it was kept for. A new key, a machine in between, a code, or a question that a server merely prints is yours to answer.
+  The page of files uses it too. Forget it in the form; removing the server removes it, and Undo brings it back. After an update of the app
+  one Touch ID, or the Mac's password, opens all of them.
+- **When a server asks for a password although a key was chosen, the terminal says why**: the server did not take that key for that user,
+  the file can be read by others, it is no key, its own password was wrong, or the server takes no keys.
+
 - **The terminal says how a connection comes along.** No more black screen while a server has not answered: its name and address, a line
   that fills as each step is done, the step in plain words (finding the address, reaching the server, checking its key, signing in,
   opening the shell), the seconds, and Cancel. After 8 seconds it says what is probably wrong, with Try again. When it fails: why, in one
