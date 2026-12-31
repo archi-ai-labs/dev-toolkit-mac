@@ -583,14 +583,50 @@ final class OwnSettings: UserDefaults {
         // The password of a key file: in the form only for a file that has one, and never mixed up with the server's.
         do {
             let locked = home.appendingPathComponent("id_locked").path, plain = home.appendingPathComponent("id_plain").path
-            try! Data("-----BEGIN ENCRYPTED PRIVATE KEY-----\nAA\n".utf8).write(to: URL(fileURLWithPath: locked)); try! Data("-----BEGIN PRIVATE KEY-----\nAA\n".utf8).write(to: URL(fileURLWithPath: plain))
+            func gen(_ p: String, _ word: String) { let g = Process(); g.executableURL = URL(fileURLWithPath: "/usr/bin/ssh-keygen"); g.arguments = ["-q", "-t", "ed25519", "-N", word, "-C", "made for a test", "-f", p]; g.standardOutput = FileHandle.nullDevice; try! g.run(); g.waitUntilExit() }
+            gen(locked, "key demo"); gen(plain, "")
             let its = "Password of the key file"
             var one = TermServer(id: "k1", name: "One", address: "quick-phrase-1.example", user: "deploy"), two = TermServer(id: "k2", name: "Two", address: "quick-phrase-2.example", user: "deploy"); one.key = locked; two.key = locked
             var did: [TermPassChange] = [], server: [TermPassChange] = [], now = (holds: false, refused: false)
             func form(_ key: String) -> TermServerForm { var s = one; s.key = key; let f = TermServerForm(paper, s, new: false, others: []) { _ in nil }; f.ofKey = { _ in now }; f.onPhrase = { did.append($1); return nil }; f.onPass = { server.append($1); return nil }; _ = hold(f); f.draw(); f.layoutSubtreeIfNeeded(); return f }
             var f = form(plain); check(box(f, its).isHiddenOrHasHiddenAncestor && !f.isWhole && f.keyChange == .none, "a key without one: no field for it"); check(box(form(""), its).isHiddenOrHasHiddenAncestor, "nor without a key")
-            f = form(locked); check(!box(f, its).isHiddenOrHasHiddenAncestor && box(f, its).isHiddenText && said(f).contains("Only opens the file on this Mac"), "a key with one: \(said(f))")
-            put(f, its, "k3y word"); f.go(); check(did == [.set("k3y word")] && server == [.none], "saved as the key's, not as the server's: \(did) \(server)")
+            f = form(locked); check(!box(f, its).isHiddenOrHasHiddenAncestor && box(f, its).isHiddenText && said(f).contains("Kept in this Mac's Keychain"), "a key with one: \(said(f))")
+            func wrongs() -> Bool { box(f, its).wrong && said(f).contains("does not open the key") }
+            put(f, its, "k3y word"); f.go(); check(said(f).contains("Trying it on the key"), "it is tried first: \(said(f))"); wait { wrongs() }; check(wrongs() && did.isEmpty && f.save.dimmed, "a wrong one is told here, and not saved: \(said(f)) \(did)")
+            put(f, its, "key dem"); check(!box(f, its).wrong, "typing on: nothing is wrong yet"); TermServerForm.pause = 0.05; put(f, its, "k3y"); RunLoop.main.run(until: Date().addingTimeInterval(1)); check(!box(f, its).wrong, "nor in a pause")
+            put(f, its, "key demo"); wait { said(f).contains("Right.") }; check(said(f).contains("Right."), "but a right one is"); f.go(); check(did == [.set("key demo")] && server == [.none], "saved as the key's, not as the server's: \(did) \(server)")
+            f = form(locked); put(f, its, "key demo"); f.go(); wait { did.count == 2 }; check(did.count == 2, "Save at once: it waits for the answer and goes on"); did = []
+            // Brought in: pasted, dropped, chosen. The clipboard here is one of the test's own.
+            let board = NSPasteboard(name: .init("local.term.tests.\(getpid())")); TermServerForm.board = board; defer { board.releaseGlobally() }
+            func copy(_ s: String) { board.clearContents(); board.setString(s, forType: .string) }
+            func words(in p: String) -> String { try! String(contentsOfFile: p, encoding: .utf8) }
+            let passing = TermKeyText.isPassing; TermKeyText.isPassing = { $0.contains("/stick/") }; defer { TermKeyText.isPassing = passing }
+            f = form(""); f.bring(plain + ".pub"); check(said(f).contains("public half") && link(f, "Use the private one") != nil, "the public half: \(said(f))"); link(f, "Use the private one")!.performClick(nil); check(f.stamp.contains(plain) && !said(f).contains("public half"), "the private one beside it: \(f.stamp)")
+            f.bring(locked); check(f.stamp.contains(locked) && !box(f, its).isHidden && box(f, its).input.isActive, "dropped: used where it is, and its password is next"); check(TermKeyText.read(locked) != nil && c.store.vault.files.isEmpty, "no copy")
+            chmod(locked, 0o644); f = form(locked); check(said(f).contains("Others can read this file"), "too open: \(said(f))"); var s0 = stat(); stat(locked, &s0); check(s0.st_mode & 0o777 == 0o644, "not changed by itself"); link(f, "Only me")!.performClick(nil); stat(locked, &s0); check(s0.st_mode & 0o777 == 0o600 && !said(f).contains("Others can"), "one press")
+            f = form(""); copy("PuTTY-User-Key-File-3: ssh-ed25519\n"); f.pasteKey(); check(said(f).contains("PuTTYgen"), "PuTTY: \(said(f))"); copy("hello"); f.pasteKey(); check(said(f).contains("no private key on the clipboard"), "no key"); copy(String(words(in: locked).prefix(120))); f.pasteKey(); check(said(f).contains("Only a part"), "a part: \(said(f))")
+            copy("-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----"); f.pasteKey(); wait { said(f).contains("cannot read this key") }; check(said(f).contains("cannot read this key"), "damaged: \(said(f))")
+            // From the paste to the shell, in the window: nothing is asked on the way.
+            func form() -> TermServerForm? { all(c.contentView!, TermServerForm.self).first }
+            func fresh(_ name: String, _ host: String) -> TermServerForm { c.newPage(); c.start.onServerWith(""); settle(); let f = form()!; put(f, "Address", host); put(f, "User", "deploy"); put(f, "Name", name); return f }
+            copy("Here is the key:\r\n" + words(in: locked).replacingOccurrences(of: "\n", with: "\r\n")); f = fresh("Pasted", "quick-phrase-new-1.example"); f.pasteKey(); settle()
+            check(box(f, its).input.isActive && said(f).contains("Pasted key") == false, "pasted: its password is next"); check(link(f, "Clear clipboard") != nil, "the clipboard still has it"); link(f, "Clear clipboard")!.performClick(nil); check(board.string(forType: .string) == nil && link(f, "Clear clipboard") == nil, "until it is cleared")
+            check(c.store.vault.files.isEmpty, "nothing is written before Save"); put(f, its, "key demo"); f.go(); wait { form() == nil }; settle()
+            let mine = c.store.vault.files; let made = c.store.servers.first { $0.name == "Pasted" }
+            check(mine.count == 1 && made?.key == mine[0] && TermSafe.has(TermPassKey.id(file: mine[0])), "kept by the app, with its password: \(mine) \(made?.key ?? "")")
+            c.newTab(.saved(made!)); let first = c.current!; wait { first.connect == nil }; check(first.connect == nil && first.ended == nil && side() == nil, "the first connection asks nothing"); first.close()
+            // One without a password gets one here.
+            let open = words(in: plain), secret = String(open.split(separator: "\n")[2]); copy(open); f = fresh("Bare", "quick-phrase-new-2.example"); f.pasteKey(); settle(); let new = "New password for the key"
+            check(!box(f, new).isHidden && said(f).contains("whoever copies the file"), "said, and offered: \(said(f))"); put(f, new, "br4nd new"); f.go(); wait { form() == nil }; settle()
+            let bare = c.store.servers.first { $0.name == "Bare" }!, at = (bare.key as NSString).expandingTildeInPath
+            check(TermKeyFile(at)?.isLocked == true && TermKeyCheck.check(TermKeyText.read(at)!, Array("br4nd new".utf8)) == .fits && TermSafe.has(TermPassKey.id(file: at)), "locked before it is written")
+            for u in FileManager.default.enumerator(at: home, includingPropertiesForKeys: nil)!.compactMap({ $0 as? URL }) where u.lastPathComponent != "id_plain" { if let d = try? Data(contentsOf: u) { check(d.range(of: Data(secret.utf8)) == nil && d.range(of: Data("br4nd new".utf8)) == nil, "the open key is not in \(u.lastPathComponent)") } }
+            check(!"\(UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") ?? [:])\(UserDefaults.standard.dictionaryRepresentation())".contains("br4nd new"), "nor in the settings")
+            // Removed: the server first, and the key only by itself.
+            c.start.onRemoveServer(bare); settle(); check(FileManager.default.fileExists(atPath: at) && TermSafe.has(TermPassKey.id(file: at)) && c.root.notice.says.contains("page of keys"), "the key stays: \(c.root.notice.says)")
+            c.start.onRemoveKey(mine[0]); settle(); check(c.store.vault.files.contains(mine[0]), "one in use is not removed"); c.start.onRemoveKey(plain); settle(); check(FileManager.default.fileExists(atPath: plain), "nor a file of the person's")
+            c.start.onRemoveKey(bare.key); settle(); check(!FileManager.default.fileExists(atPath: at) && !TermSafe.has(TermPassKey.id(file: at)), "removed with its password: \(c.root.notice.says)"); c.root.notice.undo(); settle(); check(FileManager.default.fileExists(atPath: at) && TermSafe.has(TermPassKey.id(file: at)), "and both are back")
+            did = []; server = []
             f = form(locked); put(f, its, "a\u{7}b"); check(f.save.dimmed && box(f, its).wrong, "one that no terminal takes")
             now = (true, false); f = form(locked); check(f.keyChange == .none && field(f, its).stringValue.isEmpty && link(f, "Forget") != nil, "one is kept: not shown"); link(f, "Forget")!.performClick(nil); check(f.keyChange == .forget && link(f, "Keep") != nil && f.change == .none, "forget it alone")
             now = (true, true); f = form(locked); check(box(f, its).wrong && said(f).contains("did not open"), "it was wrong")
@@ -614,7 +650,7 @@ final class OwnSettings: UserDefaults {
         // Removed with its server, and back with it.
         c.newPage(); settle(); c.start.onRemoveServer(shop); settle(); check(!TermSafe.has(id) && c.root.notice.says.contains("and its password"), "both are gone: \(c.root.notice.says)")
         c.root.notice.undo(); settle(); check(TermSafe.has(id) && store.servers.contains { $0.id == shop.id }, "both are back")
-        for f in FileManager.default.enumerator(at: home, includingPropertiesForKeys: nil)! { if let u = f as? URL, let d = try? Data(contentsOf: u) { for word in ["s3cret one", "old one", "k3y word", "key demo"] { check(d.range(of: Data(word.utf8)) == nil, "\(word) is not in \(u.lastPathComponent)") } } }
+        for f in FileManager.default.enumerator(at: home, includingPropertiesForKeys: nil)! { if let u = f as? URL, let d = try? Data(contentsOf: u) { for word in ["s3cret one", "old one", "k3y word", "key demo", "br4nd new"] { check(d.range(of: Data(word.utf8)) == nil, "\(word) is not in \(u.lastPathComponent)") } } }
         c.tabs.flatMap(\.panes).forEach { $0.close() }
     }
     SecKeychainDelete(chain)

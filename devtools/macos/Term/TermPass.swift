@@ -12,23 +12,10 @@ import Foundation
 struct TermKeyFile: Equatable {
     let isLocked: Bool, stamp: String
     init?(_ path: String) {
-        let fd = Darwin.open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
-        guard fd >= 0 else { return nil }
-        let h = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        var s = stat()
-        guard fstat(fd, &s) == 0, s.st_mode & S_IFMT == S_IFREG, s.st_size > 0, s.st_size <= 1 << 18, let d = try? h.readToEnd() else { return nil }
-        stamp = SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined()
-        isLocked = Self.locked(String(decoding: d, as: UTF8.self))
-    }
-    static func locked(_ text: String) -> Bool {
-        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-        guard let i = lines.firstIndex(where: { $0.hasPrefix("-----BEGIN ") && $0.hasSuffix("PRIVATE KEY-----") }) else { return false }
-        if lines[i] == "-----BEGIN ENCRYPTED PRIVATE KEY-----" { return true }
-        guard lines[i] == "-----BEGIN OPENSSH PRIVATE KEY-----" else { return lines[i...].contains { $0.hasPrefix("Proc-Type:") && $0.hasSuffix("ENCRYPTED") } }
-        // Its first words are in the open: a mark, then the name of the cipher.
-        let body = lines[(i + 1)...].prefix { !$0.hasPrefix("-----") }.joined(), mark = Array("openssh-key-v1".utf8) + [0]
-        guard let d = Data(base64Encoded: String(body.prefix(64))).map(Array.init), d.count > mark.count + 8, d.starts(with: mark) else { return false }
-        return !d[mark.count...].starts(with: [0, 0, 0, 4] + Array("none".utf8))
+        guard var b = TermKeyText.read(path) else { return nil }
+        defer { TermTyped.wipe(&b) }
+        stamp = SHA256.hash(data: b).map { String(format: "%02x", $0) }.joined()
+        isLocked = TermKeyText.kind(b) == .key(locked: true)
     }
 }
 
@@ -67,7 +54,7 @@ struct TermSign: Equatable {
     enum KeyFault: Equatable { case refused, open, unread, phrase, missing, unwanted }
     /// ssh's own number: a server can have its words told on the pipe, but does not know this.
     var pid: pid_t?
-    private(set) var target: Target?, known = false, new = false, way = Way.none, partly = false
+    private(set) var target: Target?, known = false, new = false, changed = false, way = Way.none, partly = false
     /// Signed in, and how. From here on nothing is ssh's question.
     private(set) var over = false, by = ""
     private(set) var key: KeyFault?
@@ -79,6 +66,7 @@ struct TermSign: Equatable {
     mutating func follow(_ file: String, _ function: String, _ pid: pid_t?, _ s: String) {
         // Any sign of a key that is new or not right counts, whoever says it.
         if ["Permanently added", "authenticity of host", "Failed to add", "HOST IDENTIFICATION HAS CHANGED", "man-in-the-middle"].contains(where: s.contains) { new = true }
+        if ["HOST IDENTIFICATION HAS CHANGED", "man-in-the-middle"].contains(where: s.contains) { changed = true }
         guard self.pid == nil || pid == self.pid else { return }
         switch (file, function) {
         case ("sshconnect.c", "ssh_login") where s.hasPrefix("Authenticating to "):
@@ -248,7 +236,9 @@ final class TermPass {
         file.tried = true
         let id = TermPassKey.id(file: sign.file)
         guard TermSafe.has(id), !TermSafe.isRefused(id) else { return noFile(.phrase) }
-        guard sign.known, !sign.new else { return noFile(.phraseStranger) }
+        // A server met for the first time is no reason to hold it back: ssh opens the file here, and the server gets a signature, never this
+        // password. One whose key is not the one it had is.
+        guard !sign.changed else { return noFile(.phraseStranger) }
         readFile()
         return true
     }
@@ -286,7 +276,7 @@ final class TermPass {
     /// Its password is kept now: a question for it that still stands open, with nothing typed, is answered.
     func again(_ id: String) {
         queue.async { [self] in
-            guard !over, inFile, typed?.isEmpty == true, !file.sent, sign.opens, sign.known, !sign.new, TermPassKey.id(file: sign.file) == id else { return }
+            guard !over, inFile, typed?.isEmpty == true, !file.sent, sign.opens, !sign.changed, TermPassKey.id(file: sign.file) == id else { return }
             asked += 1; file.told = false
             readFile()
         }

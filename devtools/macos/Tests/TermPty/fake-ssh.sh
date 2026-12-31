@@ -77,6 +77,7 @@ case "${to#quick-}" in
     d sshconnect2.c authmethod_get "Next authentication method: password"; way=password; passwords "$user@$to's password: "; [ -n "$right" ] || denied; welcome; shell ;;
   phrase-both*) sign; open_key; e sshconnect2.c userauth 'Authenticated using "publickey" with partial success.'; right=; method password; passwords "$user@$to's password: "; [ -n "$right" ] || denied; welcome; shell ;;
   phrase-jump*) k=$key; d sshconnect.c ssh_proxy_connect "Executing proxy command: exec ssh -W '[$to]:22' jump.example"; ask_key; printf 'jump:[%s]\r\n' "$a"; sign; open_key; welcome; shell ;;   # the ssh to the machine in between opens the same file
+  phrase-moved*) key; e sshconnect.c warn_changed_key "@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @"; d sshconnect.c verify_host_key "Server host key: ssh-ed25519 SHA256:demo"; d kex.c kex_input_newkeys "SSH2_MSG_NEWKEYS received"; open_key; welcome; shell ;;
   phrase-new*) key; d sshconnect.c verify_host_key "Server host key: ssh-ed25519 SHA256:demo"; e sshconnect.c check_host_key "Warning: Permanently added '$to' (ED25519) to the list of known hosts."; d kex.c kex_input_newkeys "SSH2_MSG_NEWKEYS received"; open_key; welcome; shell ;;
   phrase-*) sign; open_key; welcome; shell ;;
   lie-banner*) sign; k=$key; method publickey; accepted; printf "Enter passphrase for key '%s': " "$k"; IFS= read -r a; printf 'got:[%s]\r\n' "$a"; denied ;;   # what is typed can be seen
