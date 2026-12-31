@@ -12,6 +12,10 @@ final class TermStart: NSView, NSTextFieldDelegate {
     var onServer: (TermServer?) -> Void = { _ in }, onRemoveServer: (TermServer) -> Void = { _ in }, onServerWith: (String) -> Void = { _ in }
     /// Whether a password is kept for a name of ~/.ssh/config, which has no form of its own; and to forget it.
     var hasPass: (TermSession.Kind) -> Bool = { _ in false }, onForget: (TermSession.Kind) -> Void = { _ in }
+    /// Key files whose password is kept.
+    var hasPhrase: (String) -> Bool = { _ in false }, onForgetKey: (String) -> Void = { _ in }
+    /// A key the app looks after, and the way to be rid of it once no server uses it.
+    var isOwn: (String) -> Bool = { _ in false }, onRemoveKey: (String) -> Void = { _ in }
     var onAddCommand: () -> Void = {}
     /// To the library on the panel, with what was searched for here.
     var onLibrary: (String) -> Void = { _ in }
@@ -156,8 +160,8 @@ final class TermStart: NSView, NSTextFieldDelegate {
         case .keys:
             for k in keys where fits(k) {
                 let used = places.filter { if case .saved(let s) = $0 { s.key == k } else { false } }.compactMap(\.server)
-                row(.key(k), (k as NSString).lastPathComponent, used.isEmpty ? (k as NSString).deletingLastPathComponent : used.joined(separator: ", "), "key",
-                    tools: [("folder", L("Show in Finder", "Hiện trong Finder"), { Self.reveal(k) }), ("plus", L("Add a server with this key", "Thêm server dùng key này"), { [weak self] in self?.onServerWith(k) })])
+                row(.key(k), (k as NSString).lastPathComponent, used.isEmpty ? isOwn(k) ? L("Kept by Dev Buddy, not in use", "Dev Buddy giữ, chưa server nào dùng") : (k as NSString).deletingLastPathComponent : used.joined(separator: ", "), "key",
+                    tools: (used.isEmpty && isOwn(k) ? [("trash", L("Remove this key", "Xoá key này"), { [weak self] in self?.onRemoveKey(k) })] : []) + (hasPhrase(k) ? [("key.slash", L("Forget its password", "Quên mật khẩu của key"), { [weak self] in self?.onForgetKey(k) })] : []) + [("folder", L("Show in Finder", "Hiện trong Finder"), { Self.reveal(k) }), ("plus", L("Add a server with this key", "Thêm server dùng key này"), { [weak self] in self?.onServerWith(k) })])
             }
             return
         case .commands: return deck.find(words)

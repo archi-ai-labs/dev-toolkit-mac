@@ -119,6 +119,14 @@ do {
     check(watcher.poll() == nil, "password-manager clip skipped")
     check(!store.items.contains("p@ssw0rd"), "password never stored")
 
+    for key in ["-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----\n", "here it is\r\n  -----BEGIN RSA PRIVATE KEY-----\r\nAAAA", "PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none"] {
+        var told = false; watcher.onCopy = { _, _, _ in told = true }
+        pasteboard.clearContents(); pasteboard.setString(key, forType: .string)
+        check(watcher.poll() == nil && !told && store.items == ["hello"], "the text of a private key: no history, no card, no buddy")
+        watcher.onCopy = nil
+    }
+    check(!ClipFilter.isKey("grep 'BEGIN PRIVATE KEY' *.pem") && !ClipFilter.isKey("ssh-ed25519 AAAA me") && !ClipFilter.isKey("-----BEGIN PUBLIC KEY-----\nAA"), "words about keys and public ones are plain text")
+
     watcher.write("mine")
     check(pasteboard.string(forType: .string) == "mine", "write puts text on pasteboard")
     check(watcher.poll() == nil, "own write not re-recorded")

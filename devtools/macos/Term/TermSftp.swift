@@ -69,7 +69,7 @@ final class SftpLink {
     static func asks(_ l: TermLaunch) -> TermLaunch? { l.with { $0 == "BatchMode=yes" ? ["StrictHostKeyChecking=yes", "-o", "NumberOfPasswordPrompts=1"] : [$0] } }
 
     func open() throws {
-        if let key, TermSafe.has(key.id), !TermSafe.isRefused(key.id), let l = Self.asks(launch) { try answering(key, l) } else { try quietly() }
+        if let key, TermPass.canAnswer(key), let l = Self.asks(launch) { try answering(key, l) } else { try quietly() }
         _ = fcntl(input, F_SETNOSIGPIPE, 1)
         _ = fcntl(input, F_SETFL, O_NONBLOCK); _ = fcntl(output, F_SETFL, O_NONBLOCK)
         try greet()

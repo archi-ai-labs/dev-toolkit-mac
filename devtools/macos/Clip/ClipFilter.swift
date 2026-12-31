@@ -15,6 +15,15 @@ enum ClipFilter {
         "net.antelle.keeweb",
     ]
 
+    /// The text of a private key is not kept, shown on a card or looked at by the buddy, whoever copied it.
+    static func isKey(_ text: String) -> Bool {
+        guard text.contains("PRIVATE KEY-----") || text.contains("PuTTY-User-Key-File-") else { return false }
+        return text.split(whereSeparator: \.isNewline).contains { l in
+            let l = l.trimmingCharacters(in: .whitespaces)
+            return l.hasPrefix("-----BEGIN ") && l.contains("PRIVATE KEY-----") || l.hasPrefix("PuTTY-User-Key-File-")
+        }
+    }
+
     static func shouldRecord(types: [String]) -> Bool {
         !types.contains(where: doNotRecordTypes.contains)
     }
