@@ -68,7 +68,7 @@ let real = TermPass.isSSH
 check(!real(getpid()), "this is not ssh")
 TermPass.isSSH = { _ in true }
 
-final class Seen { var news: [TermPass.News] = [], typed: [(String, String)] = [], spoke = false, ran: [String] = [] }
+final class Seen { var news: [TermPass.News] = [], typed: [(String, String)] = [], phrases: [(String, TermPassKey)] = [], spoke = false, ran: [String] = [] }
 var open: [TermSession] = []
 extension TermSession { var all: String { with { TermSelection(from: TermSpot(row: $0.firstRow, col: 0), to: TermSpot(row: $0.screenTop + $0.rows - 1, col: $0.cols)) }.pipe(text) } }
 extension TermSelection { func pipe(_ f: (TermSelection) -> String) -> String { f(self) } }
@@ -79,7 +79,7 @@ func dial(_ host: String, _ password: String? = "demo", config: Bool = false, ch
     let kind = config ? TermSession.Kind.server(s.address) : .saved(s)
     if let password { check(TermSafe.keep(kind.id, bytes(password), place: config ? "" : TermPassKey(old)!.place, said: config ? "demo@\(s.address):22" : nil), "kept for \(host)") }
     let t = TermSession(kind, config ? TermLaunch.server(s.address, ssh: ssh)! : TermLaunch.server(s, ssh: ssh)!), seen = Seen()
-    t.onNews = { seen.news.append($0) }; t.onTyped = { seen.typed.append((String(decoding: $0, as: UTF8.self), $1)) }; t.records = true; t.onRan = { seen.ran.append($0) }
+    t.onNews = { seen.news.append($0) }; t.onTyped = { seen.typed.append((String(decoding: $0, as: UTF8.self), $1)) }; t.onPhrase = { seen.phrases.append((String(decoding: $0, as: UTF8.self), $1)) }; t.records = true; t.onRan = { seen.ran.append($0) }
     t.onChange = { [weak t] in if t?.connect?.spoke == true { seen.spoke = true } }
     open.append(t)
     check(t.start(), "\(host) starts")
@@ -154,6 +154,49 @@ if part.isEmpty || part == "3" {   // the keychain is locked
     check(until { a.1.news == [.locked] && a.1.spoke }, "locked: \(a.1.news)"); unlock(); a.0.send("demo\r"); check(until { isIn(a.0) }, "typed, and in")
     TermPass.isSSH = real; let b = dial("ask-password-program"); check(until { prompts(b.0) == 1 }, "asks"); _ = until(0.4) { false }
     check(prompts(b.0) == 1 && b.0.isConnecting, "a program that is not macOS's ssh gets nothing: \(b.0.all)")
+}
+
+if part.isEmpty || part == "4" {   // the password of a key file
+    func file(_ n: String, _ text: String = "one") -> String { let p = home.appendingPathComponent(n).path; try! Data(text.utf8).write(to: URL(fileURLWithPath: p)); return p }
+    func id(_ p: String) -> String { TermPassKey.id(file: p) }
+    func keep(_ p: String, _ w: String = "key demo") { check(TermSafe.keep(id(p), bytes(w), place: TermKeyFile(p)!.stamp), "kept for \(p)") }
+    func with(_ host: String, _ p: String, _ password: String? = nil) -> (TermSession, Seen) { dial(host, password) { $0.key = p } }
+    func asks(_ s: TermSession) -> Int { s.all.components(separatedBy: "Enter passphrase").count - 1 }
+    // Which files have one.
+    let head = "-----BEGIN OPENSSH PRIVATE KEY-----\n", foot = "\n-----END OPENSSH PRIVATE KEY-----\n"
+    func open(_ cipher: String) -> String { Data(bytes("openssh-key-v1") + [0, 0, 0, 0, UInt8(cipher.count)] + bytes(cipher) + [0, 0, 0, 6] + bytes("bcrypt and more")).base64EncodedString() }
+    check(TermKeyFile.locked(head + open("aes256-ctr") + foot) && !TermKeyFile.locked(head + open("none") + foot) && TermKeyFile.locked("-----BEGIN ENCRYPTED PRIVATE KEY-----\nAA\n"), "locked, open, locked")
+    check(TermKeyFile.locked("-----BEGIN RSA PRIVATE KEY-----\r\nProc-Type: 4,ENCRYPTED\r\n") && !TermKeyFile.locked("-----BEGIN RSA PRIVATE KEY-----\nMIIE\n") && !TermKeyFile.locked("ssh-ed25519 AAAA") && !TermKeyFile.locked(head) && !TermKeyFile.locked(""), "older ones, and no keys at all")
+    check(TermKeyFile(home.path) == nil && TermKeyFile(home.path + "/none") == nil && TermKeyFile("/dev/zero") == nil, "a folder, nothing, a device")
+    try! fm.createSymbolicLink(atPath: home.path + "/link", withDestinationPath: file("real")); check(id(home.path + "/link") == id(home.path + "/real") && !id(home.path + "/a 2").contains(" "), "one file, one password")
+
+    let a = file("k-right"), long = file("k-" + String(repeating: "long", count: 40)), b = file("k-wrong"), c = file("k-changed"), n = file("k-none"), t = file("k-two"), l = file("k-lie"), x = file("k-both"), nw = file("k-new"), j = file("k-jump")
+    keep(a); keep(long); keep(b, "wr0ng-one"); keep(c); keep(l); keep(nw); keep(j); try! Data("two".utf8).write(to: URL(fileURLWithPath: c))
+    let right = with("phrase-right", a), far = with("phrase-long", long), wrong = with("phrase-wrong", b), changed = with("phrase-changed", c), none = with("phrase-none", n), both = with("phrase-both", x, "demo"), new = with("phrase-new", nw), jump = with("phrase-jump", j)
+    let two = [with("phrase-two-1", t), with("phrase-two-2", t)]
+    let lies = ["lie-banner", "lie-asked", "lie-early", "lie-forged", "lie-other", "lie-shell"].map { ($0, with($0, l)) }
+    for (s, w) in [(right, "a key file"), (far, "one with a long path")] { check(until { isIn(s.0) } && s.1.news.isEmpty && s.1.phrases.isEmpty && !s.1.spoke && asks(s.0) == 1, "\(w) is opened, nothing to do: \(s.0.all) \(s.1.news)") }
+    check(until { asks(wrong.0) == 2 && wrong.1.news == [.phraseWrong] } && TermSafe.isRefused(id(b)), "wrong, once: \(wrong.1.news) \(wrong.0.all)"); _ = until(0.4) { false }; check(asks(wrong.0) == 2 && wrong.1.spoke, "and not again")
+    wrong.0.send("key demo\r"); check(until { isIn(wrong.0) && wrong.1.phrases.count == 1 } && wrong.1.phrases[0].0 == "key demo" && wrong.1.phrases[0].1 == TermPassKey(file: b, stamp: TermKeyFile(b)!.stamp), "the one that was typed, for this file: \(wrong.1.phrases)")
+    wrong.0.send("exit\r"); check(until { wrong.0.ended != nil } && wrong.0.start() && until { asks(wrong.0) == 3 }, "the next time"); _ = until(0.4) { false }; check(asks(wrong.0) == 3 && wrong.1.news.last == .phrase, "it is not tried: \(wrong.1.news)")
+    check(until { changed.1.news == [.phraseChanged] && changed.1.spoke } && asks(changed.0) == 1, "another file in its place: \(changed.1.news)")
+    check(until { new.1.news == [.phraseStranger] } && asks(new.0) == 1, "nothing where the server is new: \(new.1.news)")
+    check(until { none.1.news == [.phrase] && none.1.spoke }, "asked as ever"); none.0.send("nope\r"); check(until { asks(none.0) == 2 }, "wrong"); none.0.send("key demo\r")
+    check(until { isIn(none.0) && none.1.phrases.count == 1 } && none.1.phrases[0].0 == "key demo" && none.1.typed.isEmpty, "only the one that opened it, and not as the server's: \(none.1.phrases) \(none.1.typed)")
+    check(until { asks(both.0) == 1 && both.1.spoke }, "the file first"); both.0.send("key demo\r"); check(until { isIn(both.0) && both.1.phrases.count == 1 } && prompts(both.0) == 1 && both.1.typed.isEmpty, "then the server's own, each its own: \(both.0.all) \(both.1.typed)")
+    check(until { jump.1.news == [.phrase] }, "the one in between asks"); _ = until(0.3) { false }; check(asks(jump.0) == 1, "and is not answered: \(jump.0.all)"); jump.0.send("\r"); check(until { isIn(jump.0) } && jump.0.all.contains("jump:[]"), "then the server's: \(jump.0.all)")
+    // Two at once with one file: typed in one, kept, and the other goes on by itself.
+    check(until { two.allSatisfy { $0.1.spoke && asks($0.0) == 1 } }, "both ask"); two[0].0.send("key demo\r"); check(until { two[0].1.phrases.count == 1 }, "typed in one"); keep(t); two.forEach { $0.0.again(id(t)) }
+    check(until { isIn(two[1].0) } && asks(two[1].0) == 1 && two[1].1.phrases.isEmpty, "the other one is asked no more: \(two[1].0.all)")
+    // Words that only look like it.
+    for (what, s) in lies { check(until { s.0.all.contains("Enter passphrase") }, "\(what) asks: \(s.0.all)") }
+    _ = until(0.5) { false }
+    for (what, s) in lies { s.0.send("\r"); check(until { s.0.all.contains("got:[]") } && s.1.phrases.isEmpty, "\(what) gets nothing: \(s.0.all)") }
+    // Locked, then forgotten.
+    let k = file("k-locked"); keep(k); SecKeychainLock(made); let shut = with("phrase-locked", k); check(until { shut.1.news == [.locked] }, "locked: \(shut.1.news)"); unlock()
+    TermSafe.remove(id(a)); let gone = with("phrase-gone", a); check(until { gone.1.news == [.phrase] && gone.1.spoke }, "forgotten: asked again")
+    TermPass.isSSH = real; let odd = with("phrase-program", { keep(a); return a }()); check(until { asks(odd.0) == 1 }, "asks"); _ = until(0.4) { false }; check(asks(odd.0) == 1 && odd.0.isConnecting, "a program that is not macOS's ssh")
+    TermPass.isSSH = { _ in true }
 }
 
 // Nowhere to be found.

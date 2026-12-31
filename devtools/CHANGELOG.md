@@ -9,6 +9,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **The terminal remembers the password of a key file.** Type it once and say Remember on the panel, or type it in the server's form, where the
+  field shows only for a key file that has a password. It is kept once for the file, in this Mac's Keychain, so every server with that key, the
+  page of files and a group opened at once are served by it. It is filled in only when `ssh` itself says that it is opening that very file,
+  never for a question that a server prints or a machine in between asks. A wrong one is sent once; a file that has changed does not get the old
+  one. Forget it in the form or in the Station's list of keys; it goes with the last server that uses the key, and Undo brings it back.
+
 ## [1.39.0] — 2026-12-30
 
 ### Added

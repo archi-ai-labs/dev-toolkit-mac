@@ -288,6 +288,9 @@ final class TermServerForm: TermForm {
     private let others: [TermServer], put: (TermServer) -> String?
     private var address: TermField!, port: TermField!, user: TermField!, called: TermNameRow!, note: TermField!, key: TermPicker!
     private var pass: TermField!, word: TermFieldRow!, drops = false, link: [String] = []
+    private var phrase: TermField!, open: TermFieldRow!, dropsKey = false, keyLink = "", looked: (path: String, locked: Bool) = ("", false)
+    /// Whether a password is kept for a key file, and was wrong; and saves what became of it.
+    var ofKey: (String) -> (holds: Bool, refused: Bool) = { _ in (false, false) }, onPhrase: (TermServer, TermPassChange) -> String? = { _, _ in nil }
     private let holds: Bool, refused: Bool
     /// Saves what became of the password, after the server; and the way to the page about keys.
     var onPass: (TermServer, TermPassChange) -> String? = { _, _ in nil }, onKeys: () -> Void = {}
@@ -309,15 +312,17 @@ final class TermServerForm: TermForm {
         port = field(L("Port", "Cổng"), s.port, example: "22", code: true)
         key = TermPicker(look, L("Key file", "File key")) { [weak self] in self?.keyItems() ?? [] }
         note = field(L("Note", "Ghi chú"), s.note, example: L("e.g. runs the shop's API", "VD: chạy API bán hàng"))
+        phrase = field(L("Password of the key file", "Mật khẩu của file key"), "", example: L("May stay empty", "Có thể để trống"), code: true, secret: true)
+        open = TermFieldRow(look, phrase); open.isHidden = true
         top = TermFieldRow(look, address); who = TermFieldRow(look, user); lock = TermFieldRow(look, [(port, 76), (key, nil)]); more = TermFieldRow(look, note)
         rest = TermMoreLine(look) { [weak self] in self?.unfold(); self?.port.focus() }
         lock.isHidden = true; more.isHidden = true
-        lay([top, who, word, rest, lock, more, called], stops: [address.input, user.input, pass.input, rest, port.input, key, note.input, called.field.input] + called.lines)
+        lay([top, who, word, rest, lock, open, more, called], stops: [address.input, user.input, pass.input, rest, port.input, key, phrase.input, note.input, called.field.input] + called.lines)
     }
     private func unfold() {
         guard !isWhole else { return }
         isWhole = true; rest.isHidden = true; lock.isHidden = false; more.isHidden = false
-        for f in [port!, note!] { f.moves = true }
+        for f in [port!, note!, phrase!] { f.moves = true }
         needsLayout = true; layoutSubtreeIfNeeded()
     }
     /// What the folded ones hold, in short.
@@ -327,17 +332,17 @@ final class TermServerForm: TermForm {
         return held.isEmpty ? L("Port, key file, note", "Cổng, file key, ghi chú") : held.joined(separator: " · ")
     }
     required init?(coder: NSCoder) { nil }
-    override var stamp: [String] { super.stamp + [server.key, drops ? "drops" : ""] }
-    override func follow(_ old: TermForm) { if let o = old as? TermServerForm { server.key = o.server.key; drops = o.drops; if o.isWhole { unfold() } }; super.follow(old) }
+    override var stamp: [String] { super.stamp + [server.key, drops ? "drops" : "", dropsKey ? "drops" : ""] }
+    override func follow(_ old: TermForm) { if let o = old as? TermServerForm { server.key = o.server.key; drops = o.drops; dropsKey = o.dropsKey; ofKey = o.ofKey; if o.isWhole { unfold() } }; super.follow(old) }
 
     private func keyItems() -> [TermChoiceItem] {
         func item(_ path: String) -> TermChoiceItem {
             let (file, folder) = Self.parts(path)
-            return TermChoiceItem(title: file, detail: folder, icon: "key", on: server.key == path) { [weak self] in self?.server.key = path; self?.draw() }
+            return TermChoiceItem(title: file, detail: folder, icon: "key", on: server.key == path) { [weak self] in self?.pick(path) }
         }
         var keys = TermServer.keys()
         if !server.key.isEmpty, !keys.contains(server.key) { keys.append(server.key) }
-        var all = [TermChoiceItem(title: Self.usual, icon: "sparkles", on: server.key.isEmpty) { [weak self] in self?.server.key = ""; self?.draw() }] + keys.map(item)
+        var all = [TermChoiceItem(title: Self.usual, icon: "sparkles", on: server.key.isEmpty) { [weak self] in self?.pick("") }] + keys.map(item)
         if all.count > 1 { all[1].apart = true }
         all.append(TermChoiceItem(title: L("Choose a file…", "Chọn file khác…"), icon: "folder", apart: true) { [weak self] in self?.choose() })
         return all
@@ -352,8 +357,8 @@ final class TermServerForm: TermForm {
         guard p.runModal() == .OK, let path = p.url?.path else { return }
         // The public half was picked: the key itself is beside it.
         let real = path.hasSuffix(".pub") && FileManager.default.fileExists(atPath: String(path.dropLast(4))) ? String(path.dropLast(4)) : path
-        server.key = (real as NSString).abbreviatingWithTildeInPath
-        draw()
+        looked.path = ""   // the same name may be another file by now
+        pick((real as NSString).abbreviatingWithTildeInPath)
     }
 
     private func read() -> TermServer {
@@ -361,7 +366,7 @@ final class TermServerForm: TermForm {
         s.name = called.value; s.address = address.input.stringValue; s.port = port.input.stringValue; s.user = user.input.stringValue; s.note = note.input.stringValue
         return s.tidied
     }
-    override func stop() { called.namer.stop(); pass.input.stringValue = "" }
+    override func stop() { called.namer.stop(); pass.input.stringValue = ""; phrase.input.stringValue = "" }
 
     // MARK: The password
 
@@ -394,15 +399,45 @@ final class TermServerForm: TermForm {
         link = [act?.0 ?? "", act?.1 ?? ""]
         word.link(act.map { a in let b = FormButton(a.0, .link, look, run: a.2); if !a.1.isEmpty { b.hint(a.1, look) }; return b })
     }
+    /// Another file: what was typed was for the one before.
+    private func pick(_ path: String) { if path != server.key { phrase.input.stringValue = ""; phrase.show(); dropsKey = false }; server.key = path; draw() }
+    /// The key that is chosen has a password of its own.
+    private var isLocked: Bool {
+        if looked.path != server.key { looked = (server.key, !server.key.isEmpty && TermKeyFile((server.key as NSString).expandingTildeInPath)?.isLocked == true) }
+        return looked.locked
+    }
+    private var isOddKey: Bool { let p = phrase.input.stringValue; return isLocked && (p.utf8.count > TermPass.most || !TermCommand.isLine(p)) }
+    var keyChange: TermPassChange {
+        guard isLocked else { return .none }
+        if !phrase.input.stringValue.isEmpty { return .set(phrase.input.stringValue) }
+        return dropsKey && ofKey(server.key).holds ? .forget : .none
+    }
+    private func drawKey() {
+        if open.isHidden == isLocked { open.isHidden = !isLocked; needsLayout = true }
+        guard isLocked else { return }
+        if !isWhole { unfold() }
+        let now = ofKey(server.key), typed = !phrase.input.stringValue.isEmpty
+        phrase.stand = now.holds && !dropsKey ? "••••••••" : nil
+        phrase.wrong = typed ? isOddKey : now.holds && now.refused && !dropsKey
+        let here = L("Only opens the file on this Mac", "Chỉ để mở file trên máy này")
+        let words = typed ? isOddKey ? L("It has characters that cannot be typed in a terminal.", "Có ký tự không gõ được trong terminal.") : here
+            : !now.holds ? here : dropsKey ? L("Forgotten when you save", "Sẽ quên khi bạn bấm Lưu") : now.refused ? L("It did not open the file", "Mật khẩu này không mở được file") : here
+        open.say(words, warns: phrase.wrong)
+        phrase.input.setAccessibilityHelp(words)
+        let act = typed || !now.holds ? "" : dropsKey ? L("Keep", "Giữ lại") : L("Forget", "Quên")
+        guard act != keyLink else { return }
+        keyLink = act
+        open.link(act.isEmpty ? nil : FormButton(act, .link, look) { [weak self] in self?.dropsKey.toggle(); self?.draw() })
+    }
     override func draw() {
-        drawPass()
+        drawPass(); drawKey()
         let at = TermServer(address: address.input.stringValue, user: user.input.stringValue).tidied
         called.namer.set(TermNaming.server(at.address, user: at.user, among: others.filter { $0.id != server.id }))
         called.draw()
         let (file, folder) = Self.parts(server.key)
         key.show(server.key.isEmpty ? Self.usual : file, detail: folder)
         let p = problem
-        save.dimmed = p != nil || isOdd
+        save.dimmed = p != nil || isOdd || isOddKey
         let (words, view) = pressed ? Self.words(p) : (nil, .none), spot = place(view)
         for (f, r) in [(address, top), (port, lock), (user, who), (called.field, called), (note, more)] as [(TermField, TermFieldRow)] {
             f.wrong = words != nil && f === spot; f.input.setAccessibilityHelp(f.wrong ? words : nil)
@@ -441,9 +476,10 @@ final class TermServerForm: TermForm {
         s.name = s.id   // the name is last in the form, so the rest is asked for first
         return s.problem(among: others) ?? .noName
     }
-    override func wrong() -> NSView? { place(Self.words(problem).1) ?? (isOdd ? pass : nil) }
+    override func wrong() -> NSView? { place(Self.words(problem).1) ?? (isOdd ? pass : isOddKey ? phrase : nil) }
     override func keep() -> String? {
-        let s = read(), c = change
-        return put(s) ?? onPass(s, c)
+        let s = read(), c = change, k = keyChange
+        guard let wrong = put(s) else { let a = onPass(s, c), b = onPhrase(s, k); return a ?? b }
+        return wrong
     }
 }

@@ -24,7 +24,10 @@ final class TermSession {
     private(set) var hasSpoken = false
     private var dial: TermDial?
     /// Main thread. Why the password that is kept was not used; and one that was typed and that the server took.
-    var onNews: (TermPass.News) -> Void = { _ in }, onTyped: ([UInt8], String) -> Void = { _, _ in }
+    var onNews: (TermPass.News) -> Void = { _ in }, onTyped: ([UInt8], String) -> Void = { _, _ in }, onPhrase: ([UInt8], TermPassKey) -> Void = { _, _ in }
+    private weak var pass: TermPass?
+    /// The password of this key file is kept now.
+    func again(_ id: String) { pass?.again(id) }
     var isConnecting: Bool { connect.map { $0.end == nil } ?? false }
 
     /// Main thread: there is something new to draw. Called once, then not again until `take` was called.
@@ -92,6 +95,8 @@ final class TermSession {
             let w = TermPass(key, queue)
             w.onNews = { [weak self] n in if let self, self.pty === p { self.onNews(n) } }
             w.onTyped = { [weak self] b, said in if let self, self.pty === p { self.onTyped(b, said) } }
+            w.onPhrase = { [weak self] b, f in if let self, self.pty === p { self.onPhrase(b, f) } }
+            pass = w
             d.answer(with: w, on: p)
         }
         pty = p
@@ -190,7 +195,7 @@ final class TermSession {
         return pty.foreground
     }
 
-    func close() { pty?.close(); pty = nil; dial = nil; onOutput = {}; onChange = {}; onRan = { _ in }; onNews = { _ in }; onTyped = { _, _ in } }
+    func close() { pty?.close(); pty = nil; dial = nil; onOutput = {}; onChange = {}; onRan = { _ in }; onNews = { _ in }; onTyped = { _, _ in }; onPhrase = { _, _ in } }
 
     // MARK: Text
 

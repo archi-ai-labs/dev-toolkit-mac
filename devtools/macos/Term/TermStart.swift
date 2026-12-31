@@ -12,6 +12,8 @@ final class TermStart: NSView, NSTextFieldDelegate {
     var onServer: (TermServer?) -> Void = { _ in }, onRemoveServer: (TermServer) -> Void = { _ in }, onServerWith: (String) -> Void = { _ in }
     /// Whether a password is kept for a name of ~/.ssh/config, which has no form of its own; and to forget it.
     var hasPass: (TermSession.Kind) -> Bool = { _ in false }, onForget: (TermSession.Kind) -> Void = { _ in }
+    /// Key files whose password is kept.
+    var hasPhrase: (String) -> Bool = { _ in false }, onForgetKey: (String) -> Void = { _ in }
     var onAddCommand: () -> Void = {}
     /// To the library on the panel, with what was searched for here.
     var onLibrary: (String) -> Void = { _ in }
@@ -157,7 +159,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
             for k in keys where fits(k) {
                 let used = places.filter { if case .saved(let s) = $0 { s.key == k } else { false } }.compactMap(\.server)
                 row(.key(k), (k as NSString).lastPathComponent, used.isEmpty ? (k as NSString).deletingLastPathComponent : used.joined(separator: ", "), "key",
-                    tools: [("folder", L("Show in Finder", "Hiện trong Finder"), { Self.reveal(k) }), ("plus", L("Add a server with this key", "Thêm server dùng key này"), { [weak self] in self?.onServerWith(k) })])
+                    tools: (hasPhrase(k) ? [("key.slash", L("Forget its password", "Quên mật khẩu của key"), { [weak self] in self?.onForgetKey(k) })] : []) + [("folder", L("Show in Finder", "Hiện trong Finder"), { Self.reveal(k) }), ("plus", L("Add a server with this key", "Thêm server dùng key này"), { [weak self] in self?.onServerWith(k) })])
             }
             return
         case .commands: return deck.find(words)

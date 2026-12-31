@@ -1,3 +1,4 @@
+import CryptoKit
 import Darwin
 import Foundation
 
@@ -6,11 +7,42 @@ import Foundation
 // said on its own private pipe that this server's key is the known one and that it is signing in with a password now, the terminal must
 // be hiding what is typed, and the program in front must be macOS's own ssh. Once the shell is open nothing is filled in any more.
 
+/// A private key file on this Mac, only as far as it is needed to know whether it has a password, and whether it is still the same file.
+/// Nothing of it is kept but a hash, sealed in with its password.
+struct TermKeyFile: Equatable {
+    let isLocked: Bool, stamp: String
+    init?(_ path: String) {
+        let fd = Darwin.open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let h = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var s = stat()
+        guard fstat(fd, &s) == 0, s.st_mode & S_IFMT == S_IFREG, s.st_size > 0, s.st_size <= 1 << 18, let d = try? h.readToEnd() else { return nil }
+        stamp = SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined()
+        isLocked = Self.locked(String(decoding: d, as: UTF8.self))
+    }
+    static func locked(_ text: String) -> Bool {
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        guard let i = lines.firstIndex(where: { $0.hasPrefix("-----BEGIN ") && $0.hasSuffix("PRIVATE KEY-----") }) else { return false }
+        if lines[i] == "-----BEGIN ENCRYPTED PRIVATE KEY-----" { return true }
+        guard lines[i] == "-----BEGIN OPENSSH PRIVATE KEY-----" else { return lines[i...].contains { $0.hasPrefix("Proc-Type:") && $0.hasSuffix("ENCRYPTED") } }
+        // Its first words are in the open: a mark, then the name of the cipher.
+        let body = lines[(i + 1)...].prefix { !$0.hasPrefix("-----") }.joined(), mark = Array("openssh-key-v1".utf8) + [0]
+        guard let d = Data(base64Encoded: String(body.prefix(64))).map(Array.init), d.count > mark.count + 8, d.starts(with: mark) else { return false }
+        return !d[mark.count...].starts(with: [0, 0, 0, 4] + Array("none".utf8))
+    }
+}
+
 /// Whose password it is.
 struct TermPassKey: Equatable {
     var id: String
     /// Where it is for: the address, user and port of a saved server. Empty for a name of ~/.ssh/config, whose place only ssh knows.
     var place = ""
+    /// The password of a key file, whichever server it is for. It is for the file as it is now: another one in its place does not get it.
+    init(file path: String, stamp: String) { id = Self.id(file: path); place = stamp }
+    static func id(file path: String) -> String {
+        let real = URL(fileURLWithPath: (path as NSString).expandingTildeInPath).resolvingSymlinksInPath().path
+        return "key:" + (real.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? real)
+    }
     fileprivate var server: TermServer?
     var file: String { server.map { ($0.key as NSString).expandingTildeInPath } ?? "" }
     init?(_ k: TermSession.Kind) {
@@ -30,7 +62,7 @@ struct TermPassKey: Equatable {
 /// How the signing in goes, from the lines ssh writes to its pipe.
 struct TermSign: Equatable {
     struct Target: Equatable { var user = "", host = "", port = ""; var words: String { user + "@" + host + ":" + port } }
-    enum Way: Equatable { case none, password, asked, other }
+    enum Way: Equatable { case none, password, asked, key, other }
     /// Why the key file that the form has did not let the person in.
     enum KeyFault: Equatable { case refused, open, unread, phrase, missing, unwanted }
     /// ssh's own number: a server can have its words told on the pipe, but does not know this.
@@ -39,6 +71,8 @@ struct TermSign: Equatable {
     /// Signed in, and how. From here on nothing is ssh's question.
     private(set) var over = false, by = ""
     private(set) var key: KeyFault?
+    /// ssh is about to open the key file, so a question for its password is ssh's own; how often one was wrong; and a key has let the person in.
+    private(set) var opens = false, bad = 0, keyed = false
     /// The key file as ssh was given it. ssh also tries others by itself, and those are no news.
     var file = "" { didSet { if !file.isEmpty, !FileManager.default.fileExists(atPath: file) { key = .missing } } }   // ssh says so before it has its pipe
 
@@ -55,23 +89,27 @@ struct TermSign: Equatable {
         case ("sshconnect.c", "verify_host_key") where s.hasPrefix("Server host key: "): known = false   // what was said before the key came is worth nothing
         case ("sshconnect.c", "check_host_key") where s.hasPrefix("Host '") && s.contains("' is known and matches the "): known = true
         case ("sshconnect2.c", "authmethod_get") where s.hasPrefix("Next authentication method: "):
-            way = switch s.dropFirst(28) { case "password": .password; case "keyboard-interactive": .asked; default: .other }
+            way = switch s.dropFirst(28) { case "password": .password; case "keyboard-interactive": .asked; case "publickey": .key; default: .other }
         case ("sshconnect2.c", _), ("sshconnect.c", _):
-            if s.hasPrefix("Authenticated using "), s.hasSuffix("with partial success.") { partly = true } else if s.hasPrefix("Authenticated to ") {
+            if s.hasPrefix("Authenticated using "), s.hasSuffix("with partial success.") { if s.contains("\"publickey\"") { keyed = true } else { partly = true } } else if s.hasPrefix("Authenticated to ") {
                 over = true
                 by = s.components(separatedBy: " using \"").last.map { String($0.prefix { $0 != "\"" }) } ?? ""
+                if by == "publickey" { keyed = true }
             }
         default: break
         }
         follow(key: function, s)
     }
     private mutating func follow(key function: String, _ s: String) {
-        guard !file.isEmpty, !over else { return }
+        guard !file.isEmpty, !over else { opens = false; return }
+        if s.hasPrefix("Server accepts key: \(file) ") || s == "Trying private key: \(file)" { opens = way == .key
+        } else if ["Server accepts key: ", "Trying private key: ", "Offering public key: ", "Next authentication method: ", "Authentications that can continue: ", "Authenticated using "].contains(where: s.hasPrefix) { opens = false }
+        if function == "load_identity_file", s.hasPrefix("bad passphrase given") { bad += 1; key = .phrase }
         if s.hasPrefix("Load key \"\(file)\": ") {
             key = s.hasSuffix("bad permissions") ? .open : s.contains("incorrect passphrase") ? .phrase : .unread
         } else if s.hasPrefix("Offering public key: \(file) ") { key = .refused   // until the server says otherwise
         } else if s.hasPrefix("Server accepts key: \(file) ") { key = nil
-        } else if key == nil, s.hasPrefix("Authentications that can continue: "), !s.contains("publickey"), !partly { key = .unwanted }
+        } else if key == nil, s.hasPrefix("Authentications that can continue: "), !s.contains("publickey"), !partly, !keyed { key = .unwanted }
     }
     /// The line the cursor is on is ssh's question for this server's password: its own words, or the usual ones of a server that asks
     /// by itself. A code, a new password, or the passphrase of a key is asked in other words.
@@ -80,9 +118,11 @@ struct TermSign: Equatable {
         switch way {
         case .password: return line == "\(t.user)@\(t.host)'s password: "
         case .asked: return ["(\(t.user)@\(t.host)) password:", "(\(t.user)@\(t.host)) password: "].contains { $0.caseInsensitiveCompare(line) == .orderedSame }
-        case .none, .other: return false
+        case .none, .key, .other: return false
         }
     }
+    /// ssh's question for the password of the key file, in its own words: of a long path it shows the first hundred bytes.
+    func isPhrase(_ line: [UInt8]) -> Bool { !file.isEmpty && line == Array("Enter passphrase for key '".utf8) + file.utf8.prefix(100) + Array("': ".utf8) }
 }
 
 /// Listens to one connection until its shell is there. Everything on the queue the program is read on, but `on…`, which are called on the
@@ -93,6 +133,8 @@ final class TermPass {
         case key(TermSign.KeyFault, user: String)
         /// It is the key file that has a password, not the server.
         case phrase
+        /// Why the one that is kept for the file was not used.
+        case phraseWrong, phraseChanged, phraseStranger
     }
     static let most = 512
     /// The program that asks is macOS's own ssh. A test has another one.
@@ -109,10 +151,14 @@ final class TermPass {
     /// The one that was filled in was right, and the server wants another one after it: that one is the person's to type, each time.
     private var half = false
     private var typed: TermTyped?, ready: [UInt8]?
+    /// The same for the password of the key file. `inFile`: it is what was asked for last.
+    private var file = (tried: false, sent: false, told: false), word: [UInt8]?, inFile = false
     /// Why the password that is kept was not used.
     var onNews: (News) -> Void = { _ in }
     /// The person typed one, and the server took it. `said`: where that was, in ssh's words.
     var onTyped: (_ password: [UInt8], _ said: String) -> Void = { _, _ in }
+    /// The person typed the password of the key file, and it opened it.
+    var onPhrase: (_ password: [UInt8], _ file: TermPassKey) -> Void = { _, _ in }
     /// The question is for the person after all.
     var onShow: () -> Void = {}
     /// Nobody is there to answer: the first question that is not filled in is the end.
@@ -124,9 +170,13 @@ final class TermPass {
 
     func follow(_ s: TermSign) {
         guard !over else { return }
+        let bad = s.bad > sign.bad
         sign = s
+        if bad { TermTyped.wipe(&word); if file.sent, !file.told { refusedFile() } }
         guard s.over else { return }
         over = true; line = []
+        if s.keyed, let w = word, let f = TermKeyFile(s.file) { let k = TermPassKey(file: s.file, stamp: f.stamp); DispatchQueue.main.async { [self] in onPhrase(w, k) } }
+        TermTyped.wipe(&word)
         if !half, let p = ready, ["password", "keyboard-interactive"].contains(s.by), let t = s.target { DispatchQueue.main.async { [self] in onTyped(p, t.words) } }
         forget()
     }
@@ -139,7 +189,10 @@ final class TermPass {
         guard !line.isEmpty else { return false }
         guard let pty, pty.isHiding, TermPass.isSSH(pty.pid) else { return false }
         guard sign.asks(String(decoding: line, as: UTF8.self)) else {
-            if !phrased, !sign.file.isEmpty, String(decoding: line, as: UTF8.self) == "Enter passphrase for key '\(sign.file)': " { phrased = true; DispatchQueue.main.async { [self] in onNews(.phrase) } }
+            if sign.isPhrase(line) {
+                if sign.opens { line = []; return askFile() }
+                sayFile(.phrase)   // another ssh, on the way to this server
+            }
             if let onStuck { onStuck() }   // hidden, and not the password: a passphrase, a code
             return false
         }
@@ -147,7 +200,7 @@ final class TermPass {
         return ask()
     }
     private func ask() -> Bool {
-        asked += 1
+        asked += 1; inFile = false
         forget()
         if sent, !told { if sign.partly { half = true; told = true } else { refused() } }
         typed = TermTyped()
@@ -182,22 +235,83 @@ final class TermPass {
     }
     private func refused() { told = true; TermSafe.refuse(key.id); DispatchQueue.main.async { [self] in onNews(.wrong) } }
 
+    // The key file: ssh opens it here on this Mac, and its password goes no further than that.
+
+    private func sayFile(_ n: News) { guard !phrased || n != .phrase else { return }; phrased = true; DispatchQueue.main.async { [self] in onNews(n) } }
+    private func refusedFile() { file.told = true; TermSafe.refuse(TermPassKey.id(file: sign.file)); sayFile(.phraseWrong) }
+    private func askFile() -> Bool {
+        asked += 1; inFile = true
+        forget(); TermTyped.wipe(&word)
+        if file.sent, !file.told { refusedFile() }
+        typed = TermTyped()
+        guard !file.tried else { return noFile(nil) }
+        file.tried = true
+        let id = TermPassKey.id(file: sign.file)
+        guard TermSafe.has(id), !TermSafe.isRefused(id) else { return noFile(.phrase) }
+        guard sign.known, !sign.new else { return noFile(.phraseStranger) }
+        readFile()
+        return true
+    }
+    private func readFile() {
+        let n = asked, path = sign.file
+        TermSafe.queue.async { [weak self] in
+            var found = TermKeyFile(path).map { let k = TermPassKey(file: path, stamp: $0.stamp); return TermSafe.read(k.id, place: k.place, said: "", same: true) } ?? .none
+            guard let self else { return found.wipe() }
+            self.queue.async { self.giveFile(&found, n) }
+        }
+    }
+    private func giveFile(_ f: inout TermSafe.Found, _ n: Int) {
+        defer { f.wipe() }
+        guard n == asked, !over, !file.told, typed?.isEmpty == true, sign.opens, let pty, TermPass.isSSH(pty.pid) else { return }
+        let why: News
+        switch f {
+        case .value(let p):
+            file.sent = pty.fill(p)
+            if file.sent { typed = nil; return }
+            why = .phrase
+        case .none: why = .phrase
+        case .elsewhere: why = .phraseChanged
+        case .locked: why = .locked
+        }
+        if !noFile(why) { onShow() }
+    }
+    /// It is the person's to type. Where nobody is there, ssh goes on without the key if the server's own password is kept.
+    private func noFile(_ n: News?) -> Bool {
+        file.told = true
+        if let n { sayFile(n) }
+        guard let onStuck else { return false }
+        if TermSafe.has(key.id), !TermSafe.isRefused(key.id), pty?.fill([]) == true { typed = nil; return true }
+        onStuck(); return false
+    }
+    /// Its password is kept now: a question for it that still stands open, with nothing typed, is answered.
+    func again(_ id: String) {
+        queue.async { [self] in
+            guard !over, inFile, typed?.isEmpty == true, !file.sent, sign.opens, sign.known, !sign.new, TermPassKey.id(file: sign.file) == id else { return }
+            asked += 1; file.told = false
+            readFile()
+        }
+    }
+    /// There is something to answer with where nobody can be asked.
+    static func canAnswer(_ k: TermPassKey) -> Bool { ([k.id] + (k.file.isEmpty ? [] : [TermPassKey.id(file: k.file)])).contains { TermSafe.has($0) && !TermSafe.isRefused($0) } }
+
     /// What the person types at that question, and only there: kept until the server has said yes or no.
     func typed(_ bytes: [UInt8]) {
         guard !over, typed != nil else { return }
-        if !sent, !told { told = true; onShow() }   // they were quicker than the keychain
-        if typed!.add(bytes) { ready = typed!.word; typed!.wipe(); typed = nil }
+        // They were quicker than the keychain.
+        if inFile { if !file.sent, !file.told { file.told = true; onShow() } } else if !sent, !told { told = true; onShow() }
+        if typed!.add(bytes) { if inFile { word = typed!.word } else { ready = typed!.word }; typed!.wipe(); typed = nil }
     }
     /// ssh is gone. `denied`: the server took nothing that it was given.
     func end(denied: Bool) {
         if !over, denied, sent, !told { refused() }
-        over = true; line = []; forget()
+        over = true; line = []; forget(); TermTyped.wipe(&word)
     }
 }
 
 /// A line typed where nothing is shown, as the terminal hands it on.
 struct TermTyped {
     private var bytes: [UInt8] = [], spoiled = false
+    var isEmpty: Bool { bytes.isEmpty && !spoiled }
     /// nil: nothing that could be kept.
     var word: [UInt8]? { spoiled || bytes.isEmpty || bytes.count > TermPass.most || String(validating: bytes, as: UTF8.self) == nil ? nil : bytes }
     /// True: the line is finished.

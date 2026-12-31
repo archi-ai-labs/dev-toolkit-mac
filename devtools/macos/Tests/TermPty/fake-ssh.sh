@@ -28,6 +28,17 @@ passwords() {   # $1: what is asked; $2: said before each time but the first
     secret "$1"; [ "$a" = demo ] && { right=1; nap 1; return; }
     sleep 0.15; i=$((i + 1))   # the server is asked before the next line can be said, however quick it is
   done; }
+# The key file has a password of its own, `key demo`. ssh opens the file when the server has said that it would take it.
+accepted() { d sshconnect2.c userauth_pubkey "Offering public key: $k ED25519 SHA256:demo explicit"; d sshconnect2.c input_userauth_pk_ok "Server accepts key: $k ED25519 SHA256:demo explicit"; }
+ask_key() { secret "$(printf "\\rEnter passphrase for key '%.100s': " "$k")"; }
+open_key() {
+  k=${key:-/home/demo/.ssh/id_demo}; method publickey; accepted; i=0
+  while [ $i -lt $tries ]; do
+    ask_key; [ "$a" = 'key demo' ] && { right=1; nap 1; return; }
+    [ -z "$a" ] && { d sshconnect2.c load_identity_file "no passphrase given, try next key"; break; }
+    d sshconnect2.c load_identity_file "bad passphrase given, try again..."; sleep 0.15; i=$((i + 1))
+  done
+  right=; method password; passwords "$user@$to's password: "; [ -n "$right" ] || denied; }
 shell() { nap 0.5; [ "$files" = sftp ] && [ -n "$right" ] && { exec 9>&-; exec /usr/libexec/sftp-server; }; [ "$files" = sftp ] && { p "Connection closed by $ip port $port"; exit 255; }; exec 9>&-; printf 'Welcome to %s\r\n' "$to"; PS1='demo$ ' exec /bin/sh -i; }
 wait_here() { exec sleep 600; }
 case "${to#quick-}" in
@@ -59,11 +70,21 @@ case "${to#quick-}" in
       key-taken*) method publickey; off; d sshconnect2.c input_userauth_pk_ok "Server accepts key: $k ED25519 SHA256:demo explicit"; way=publickey; welcome; shell; exit ;;
       key-open*) method publickey; off; d sshconnect2.c input_userauth_pk_ok "Server accepts key: $k ED25519 SHA256:demo explicit"; e sshconnect2.c load_identity_file "Load key \"$k\": bad permissions" ;;
       key-unread*) method publickey; e sshconnect2.c load_identity_file "Load key \"$k\": invalid format" ;;
-      key-phrase*) method publickey; secret "Enter passphrase for key '$k': "; e sshconnect2.c load_identity_file "Load key \"$k\": incorrect passphrase supplied to decrypt private key" ;;
+      key-phrase*) method publickey; accepted; ask_key; d sshconnect2.c load_identity_file "bad passphrase given, try again..." ;;
       key-missing*) p "Warning: Identity file $k not accessible: No such file or directory."; method publickey ;;
       key-unwanted*) d sshconnect2.c input_userauth_failure "Authentications that can continue: password" ;;
     esac
     d sshconnect2.c authmethod_get "Next authentication method: password"; way=password; passwords "$user@$to's password: "; [ -n "$right" ] || denied; welcome; shell ;;
+  phrase-both*) sign; open_key; e sshconnect2.c userauth 'Authenticated using "publickey" with partial success.'; right=; method password; passwords "$user@$to's password: "; [ -n "$right" ] || denied; welcome; shell ;;
+  phrase-jump*) k=$key; d sshconnect.c ssh_proxy_connect "Executing proxy command: exec ssh -W '[$to]:22' jump.example"; ask_key; printf 'jump:[%s]\r\n' "$a"; sign; open_key; welcome; shell ;;   # the ssh to the machine in between opens the same file
+  phrase-new*) key; d sshconnect.c verify_host_key "Server host key: ssh-ed25519 SHA256:demo"; e sshconnect.c check_host_key "Warning: Permanently added '$to' (ED25519) to the list of known hosts."; d kex.c kex_input_newkeys "SSH2_MSG_NEWKEYS received"; open_key; welcome; shell ;;
+  phrase-*) sign; open_key; welcome; shell ;;
+  lie-banner*) sign; k=$key; method publickey; accepted; printf "Enter passphrase for key '%s': " "$k"; IFS= read -r a; printf 'got:[%s]\r\n' "$a"; denied ;;   # what is typed can be seen
+  lie-asked*) sign; k=$key; method publickey; accepted; method keyboard-interactive; ask_key; printf 'got:[%s]\r\n' "$a"; denied ;;
+  lie-early*) sign; k=$key; method publickey; ask_key; printf 'got:[%s]\r\n' "$a"; denied ;;
+  lie-forged*) sign; k=$key; method publickey; printf "debug1: sshconnect2.c:input_userauth_pk_ok():1 (bin=ssh, pid=1): Server accepts key: %s ED25519 SHA256:demo explicit\r\n" "$k" >&9; ask_key; printf 'got:[%s]\r\n' "$a"; denied ;;
+  lie-other*) sign; k=$key-other; method publickey; accepted; ask_key; printf 'got:[%s]\r\n' "$a"; denied ;;
+  lie-shell*) sign; k=$key; method publickey; accepted; way=publickey; welcome; stty -echo; printf "Enter passphrase for key '%s': " "$k"; IFS= read -r a; stty echo; printf '\r\ngot:[%s]\r\n' "$a"; exit 3 ;;
   ask-code*) sign; method keyboard-interactive; passwords "($user@$to) Password: "; secret "($user@$to) Verification code: "; [ "$a" = 123456 ] || denied; welcome; shell ;;
   ask-onlycode*) sign; method keyboard-interactive; secret "($user@$to) Verification code: "; printf 'got:[%s]\r\n' "$a"; denied ;;
   ask-expired*) sign; method keyboard-interactive; passwords "($user@$to) Password: "; secret "($user@$to) Current password: "; printf 'got:[%s]\r\n' "$a"; denied ;;
