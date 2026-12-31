@@ -157,6 +157,7 @@ if part.isEmpty || part == "3" {   // the keychain is locked
 }
 
 if part.isEmpty || part == "4" {   // the password of a key file
+    TermPass.isSSH = { _ in true }
     func file(_ n: String, _ text: String = "one") -> String { let p = home.appendingPathComponent(n).path; try! Data(text.utf8).write(to: URL(fileURLWithPath: p)); return p }
     func id(_ p: String) -> String { TermPassKey.id(file: p) }
     func keep(_ p: String, _ w: String = "key demo") { check(TermSafe.keep(id(p), bytes(w), place: TermKeyFile(p)!.stamp), "kept for \(p)") }
