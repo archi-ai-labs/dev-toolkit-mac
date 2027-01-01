@@ -25,6 +25,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **The text of a private key is left out of the clipboard history**, of the card on ⌘C C and of what the buddy looks at.
 
+### Fixed
+
+- The small black dot of the pointer companion never stands alone: with Reduce Motion on, on a Mac that cannot draw the companion, or after it
+  left a Mac under load, your own arrow is back, and Settings › Experimental says why.
+
 ## [1.39.0] — 2026-12-30
 
 ### Added
