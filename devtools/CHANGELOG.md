@@ -9,6 +9,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.42.0] — 2027-01-01
+
+### Changed
+
+- **Run and Paste are there as soon as you point at a command.** In the terminal's commands, library and history, no click first. The whole
+  command shows with them, and a warning when it changes something on that machine. No line moves, and the lines stand well apart. Tab
+  brings the same buttons. A click still opens the command and never runs it.
+- **The terminal is calmer.** Tabs, lists, screens and the line at the bottom share one colour, a soft slate in the dark theme, and only the
+  panel at the right stands out a little. The edges round the screens are gone; with several, each has a bar with its name, and the one you
+  type in has a line over it.
+
 ## [1.41.0] — 2027-01-01
 
 ### Changed

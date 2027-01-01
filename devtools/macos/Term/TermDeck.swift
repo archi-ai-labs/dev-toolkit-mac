@@ -47,6 +47,8 @@ final class TermTile: NSButton {
 /// A button on an opened card, or a line of its menu.
 struct TermDeed {
     var name: String, icon: String, says = "", apart = false
+    /// Its name on a small button.
+    var brief: String?
     var run: () -> Void
 }
 
@@ -61,8 +63,10 @@ struct TermCardFace {
     var under: String?
     /// Said under the command once it is open.
     var note: String?
-    /// One press on the line itself, while it is pointed at.
-    var quick: TermDeed?
+    /// Said on the line too while it is pointed at: it can be run from there.
+    var warns: String?
+    /// One press on the line itself, while it is pointed at: run, paste, and what else there is.
+    var quick: [TermDeed] = []
     /// On the opened card, the main one first; and what a right click has.
     var acts: [TermDeed] = [], menu: [TermDeed] = []
 }
@@ -75,24 +79,42 @@ final class TermCard: NSButton {
     var onTurn: () -> Void = {}
     private var buttons: [FormButton] = []
     private var hovering = false { didSet { needsDisplay = true; showQuick() } }
-    private var quick: FormButton?
+    private var quick: [TermQuick] = [], lift: TermLift?
+    /// Pointed at, or the keyboard is here: the buttons, and the whole command where it did not fit. That lies over the lines below for
+    /// the moment; no line moves, and the line under the pointer is always the one that is lit.
+    private var isUp: Bool { let here = window?.firstResponder; return !isOpen && !face.quick.isEmpty && (hovering || here === self || quick.contains { $0 === here }) }
     private func showQuick() {
-        guard let q = face.quick else { return }
-        let here = window?.firstResponder, on = !isOpen && (hovering || here === self || quick != nil && here === quick)
-        if on, quick == nil {
-            let b = FormButton("", .link, look, icon: q.icon, run: q.run)
-            b.hint(q.name, look); b.setAccessibilityLabel(q.name + ", " + face.name)
-            addSubview(b); quick = b; needsLayout = true
+        guard !face.quick.isEmpty else { return }
+        let on = isUp
+        if on, quick.isEmpty {
+            let l = TermLift { [weak self] in self?.drawLift($0) }
+            lift = l; addSubview(l)
+            quick = face.quick.map { q in
+                let b = TermQuick(q, main: q.icon == "play", look)
+                // A tip would lie over the command that is being read; a sign alone needs one.
+                if b.title.isEmpty { b.hint(q.name, look) } else { b.setAccessibilityHelp(q.says) }
+                b.setAccessibilityLabel(q.name + ", " + face.name)
+                b.onLeave = { [weak self] in self?.showQuickSoon() }
+                addSubview(b)
+                return b
+            }
         }
-        quick?.isHidden = !on
-        needsDisplay = true
+        for v in quick as [NSView] + [lift].compactMap({ $0 }) { v.isHidden = !on }
+        clipsToBounds = false; if let list = superview as? TermList { if on { list.top = self } else if list.top === self { list.top = nil } }
+        needsLayout = true; needsDisplay = true
     }
     /// After the keyboard has moved on.
-    private func showQuickSoon() { if face.quick != nil { DispatchQueue.main.async { [weak self] in self?.showQuick() } } }
+    private func showQuickSoon() { if !face.quick.isEmpty { DispatchQueue.main.async { [weak self] in self?.showQuick() } } }
     /// Without a name the command is all there is to show.
     private var isBare: Bool { face.name == face.code && face.under == nil }
-    static let height: CGFloat = 42, bareHeight: CGFloat = 30
+    static let height: CGFloat = 46, bareHeight: CGFloat = 30
+    /// Room under the last line of a list, for what shows below it while it is pointed at.
+    static let below: CGFloat = 48
     private static let inset: CGFloat = 12, foot: CGFloat = 32
+    /// What is pointed at reaches a little over its line on both sides, so that the buttons stand free in it and no word has to move.
+    static let air: CGFloat = 6
+    /// Between two lines of a list: clear to see, and enough that a command on two lines ends before the next one.
+    static let apart: CGFloat = 22
     var isOpen = false { didSet { if isOpen != oldValue { turned() } } }
 
     init(_ face: TermCardFace, _ look: FormLook) {
@@ -100,7 +122,7 @@ final class TermCard: NSButton {
         super.init(frame: .zero)
         title = face.name; isBordered = false; focusRingType = .none; wantsLayer = true
         target = self; action = #selector(pressed)
-        hint(L("Click to see all of it", "Bấm để xem đầy đủ"), look)
+        if face.quick.isEmpty { hint(L("Click to see all of it", "Bấm để xem đầy đủ"), look) }
         setAccessibilityLabel([face.name, face.under ?? face.code + face.asks, face.note ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
         setAccessibilityExpanded(false)
         setAccessibilityCustomActions((face.acts + face.menu).map { t in NSAccessibilityCustomAction(name: t.name) { t.run(); return true } })
@@ -130,14 +152,14 @@ final class TermCard: NSButton {
         TermMenu.open(face.menu.map { a in TermChoiceItem(title: a.name, icon: a.icon, apart: a.apart, run: a.run) }, under: p == nil ? buttons.last ?? self : self, at: p, look)
     }
     override func accessibilityPerformShowMenu() -> Bool { openMenu(); return true }
-    override func accessibilityChildren() -> [Any]? { isOpen ? buttons : [] }
+    override func accessibilityChildren() -> [Any]? { isOpen ? buttons : quick.filter { !$0.isHidden } }
 
     private func turned() {
-        hint(isOpen ? "" : L("Click to see all of it", "Bấm để xem đầy đủ"), look)
+        if face.quick.isEmpty { hint(isOpen ? "" : L("Click to see all of it", "Bấm để xem đầy đủ"), look) }
         setAccessibilityExpanded(isOpen); showQuick()
         if isOpen, buttons.isEmpty {
             buttons = face.acts.enumerated().map { i, a in
-                let b = FormButton(a.name, i == 0 ? .primary : .plain, look, run: a.run)
+                let b = FormButton(a.name, i == 0 && face.quick.isEmpty ? .primary : .plain, look, run: a.run)
                 b.hint(a.says, look)
                 return b
             }
@@ -165,9 +187,9 @@ final class TermCard: NSButton {
         return s
     }
     private func tall(_ s: NSAttributedString, _ w: CGFloat) -> CGFloat { s.boundingRect(with: NSSize(width: max(40, w), height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading]).height.rounded(.up) }
-    private func notes(_ s: String) -> NSAttributedString {
+    private func notes(_ s: String, _ c: NSColor? = nil) -> NSAttributedString {
         let st = NSMutableParagraphStyle(); st.lineBreakMode = .byWordWrapping
-        return NSAttributedString(string: s, attributes: [.font: look.font(12), .foregroundColor: look.quiet, .paragraphStyle: st])
+        return NSAttributedString(string: s, attributes: [.font: look.font(12), .foregroundColor: c ?? look.quiet, .paragraphStyle: st])
     }
     private func parts(_ w: CGFloat) -> (name: NSRect, under: NSRect, well: NSRect, note: NSRect, foot: CGFloat, all: CGFloat) {
         let m = Self.inset, inner = w - m * 2
@@ -182,7 +204,9 @@ final class TermCard: NSButton {
 
     override func layout() {
         super.layout()
-        quick?.frame = NSRect(x: bounds.width - 34, y: 8, width: 28, height: 26)
+        var edge = bounds.width - Self.air - 3
+        for b in quick.reversed() { let s = b.intrinsicContentSize; b.frame = NSRect(x: edge - s.width, y: quickTop, width: s.width, height: s.height); edge -= s.width + Self.air }
+        if let lift, !lift.isHidden { let r = NSRect(x: 0, y: -Self.air, width: bounds.width, height: max(bounds.height - 1, liftText().all) + Self.air * 2); if lift.frame != r { lift.frame = r }; lift.needsDisplay = true; if let list = superview as? TermList, list.top === self { list.clear(convert(r, to: list)) } }
         guard isOpen else { return }
         let y = parts(bounds.width).foot
         var x = Self.inset
@@ -200,7 +224,7 @@ final class TermCard: NSButton {
         let r = min(look.small, isOpen ? 10 : 7), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r), focused = window?.firstResponder === self
         if isOpen { look.shade(0.06).setFill(); box.fill() } else if hovering || isHighlighted { look.shade(isHighlighted ? 0.13 : 0.08).setFill(); box.fill() }
         if focused { look.accent.setStroke(); box.lineWidth = 2; box.stroke() } else if isOpen { look.shade(0.16).setStroke(); box.lineWidth = 1; box.stroke() }
-        isOpen ? drawOpen() : drawLine()
+        if isOpen { drawOpen() } else if !isUp { drawLine() }
     }
     private func drawOpen() {
         let p = parts(bounds.width)
@@ -210,16 +234,58 @@ final class TermCard: NSButton {
         whole.draw(with: p.well.insetBy(dx: 10, dy: 8), options: [.usesLineFragmentOrigin, .usesFontLeading])
         if let note = face.note { notes(note).draw(with: p.note, options: [.usesLineFragmentOrigin, .usesFontLeading]) }
     }
+    private var quickTop: CGFloat { isBare ? 4 : 1 }
+    /// The line with all of its words, each on as many lines as it takes; the buttons keep the top right corner.
+    private func liftText() -> (rows: [(NSAttributedString, NSRect)], all: CGFloat) {
+        let m: CGFloat = 11, w = bounds.width - m * 2, side = quick.map { $0.intrinsicContentSize.width + Self.air }.reduce(0, +)
+        let st = NSMutableParagraphStyle(); st.lineBreakMode = .byWordWrapping
+        let quiet = look.on(lit).quiet
+        func code(_ c: NSColor, _ size: CGFloat) -> NSAttributedString {
+            let f = NSFont.monospacedSystemFont(ofSize: size, weight: .regular), s = NSMutableAttributedString(string: face.code.trimmingCharacters(in: .whitespaces), attributes: [.font: f, .foregroundColor: c, .paragraphStyle: st])
+            if !face.asks.isEmpty { s.append(NSAttributedString(string: face.asks == "…" ? " …" : " ‹\(face.asks)›", attributes: [.font: f, .foregroundColor: quiet, .paragraphStyle: st])) }
+            return s
+        }
+        func name(_ s: String) -> NSAttributedString {
+            let st = NSMutableParagraphStyle(); st.lineBreakMode = .byWordWrapping
+            return NSAttributedString(string: s, attributes: [.font: look.font(13, .medium), .foregroundColor: look.ink, .paragraphStyle: st])
+        }
+        var rows: [(NSAttributedString, NSRect)] = [], y: CGFloat = isBare ? 7 : 4
+        func put(_ s: NSAttributedString, _ w: CGFloat, least: CGFloat) { let h = max(least, tall(s, w)); rows.append((s, NSRect(x: m, y: y, width: w, height: h))); y += h }
+        let beside = max(60, w - side - 4), under = quickTop + (quick.map(\.intrinsicContentSize.height).max() ?? 0) + 4
+        /// The first line stops at the buttons, the others have all of the width.
+        func wrap(_ s: NSAttributedString, least: CGFloat) {
+            let n = CTTypesetterSuggestLineBreak(CTTypesetterCreateWithAttributedString(s), 0, Double(beside))
+            guard n > 0, n < s.length else { return put(s, beside, least: least) }
+            put(s.attributedSubstring(from: NSRange(location: 0, length: n)), beside + 4, least: least); y = max(y, under)
+            put(s.attributedSubstring(from: NSRange(location: n, length: s.length - n)), w, least: 15)
+        }
+        if isBare { wrap(code(look.ink, 11.5), least: 15) }
+        else if let more = face.under { wrap(code(look.ink, 12), least: 18); put(notes(more, quiet), w, least: 15) }
+        else {
+            put(name(face.name), beside, least: 18); y += 5
+            put(code(look.ink, 11.5), w, least: 15)
+        }
+        if let warns = face.warns { y += 2; put(notes(warns, quiet), w, least: 15) }
+        return (rows, y + 3)
+    }
+    private var lit: NSColor { look.shade(0.09) }
+    private func drawLift(_ r: NSRect) {
+        let box = NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: min(look.small, 7), yRadius: min(look.small, 7))
+        lit.setFill(); box.fill()
+        look.shade(0.2).setStroke(); box.lineWidth = 1; box.stroke()   // its end is to be seen over the lines round it
+        if window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
+        for (s, r) in liftText().rows { s.draw(with: r.offsetBy(dx: 0, dy: Self.air), options: [.usesLineFragmentOrigin, .usesFontLeading]) }
+    }
     private func drawLine() {
-        let room = bounds.width - 22 - (quick?.isHidden == false ? 28 : 0)
+        let room = bounds.width - 22
         let st = NSMutableParagraphStyle(); st.lineBreakMode = .byTruncatingTail
         if !isBare {
             let name = face.under == nil ? look.words(title, 13, .medium, look.ink) : NSAttributedString(string: face.code, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular), .foregroundColor: look.ink, .paragraphStyle: st]), wide = min(name.size().width + 1, max(0, room - (face.mark == nil ? 0 : 20)))
             name.draw(in: NSRect(x: 11, y: 4, width: wide, height: 18))
             if let mark = face.mark { look.put(mark, 10, look.quiet, in: NSRect(x: 11 + wide + 5, y: 4, width: 14, height: 17)) }
         }
-        if let under = face.under { return look.words(under, 11.5, .regular, look.quiet).draw(in: NSRect(x: 11, y: 22, width: room, height: 16)) }
-        let mid: CGFloat = isBare ? bounds.midY : 30
+        if let under = face.under { return look.words(under, 11.5, .regular, look.quiet).draw(in: NSRect(x: 11, y: 27, width: room, height: 16)) }
+        let mid: CGFloat = isBare ? bounds.midY : 34
         let c = NSAttributedString(string: face.code.trimmingCharacters(in: .whitespaces), attributes: [.font: NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular), .foregroundColor: isBare ? look.ink : look.quiet, .paragraphStyle: st]), s = c.size()
         let ask = look.words(face.asks, 10.5, .medium, look.quiet), pill = face.asks.isEmpty ? 0 : min(ask.size().width + 12, room * 0.5), long = min(s.width + 1, room - (pill > 0 ? pill + 6 : 0))
         c.draw(in: NSRect(x: 11, y: (mid - s.height / 2).rounded(), width: long, height: s.height))
@@ -241,6 +307,48 @@ final class TermCard: NSButton {
     }
 }
 
+/// The picture of a line that is pointed at. It can be taller than its line, and takes no clicks: those below are for the lines there.
+private final class TermLift: NSView {
+    private let paint: (NSRect) -> Void
+    init(_ paint: @escaping (NSRect) -> Void) { self.paint = paint; super.init(frame: .zero); wantsLayer = true; setAccessibilityElement(false) }
+    required init?(coder: NSCoder) { nil }
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func draw(_ dirtyRect: NSRect) { paint(bounds) }
+}
+
+/// A small button on a line, in greys so that it does not shout: Run a little stronger than Paste, the rest only a sign.
+final class TermQuick: NSButton {
+    private let look: FormLook, main: Bool, icon: String, run: () -> Void
+    var onLeave: () -> Void = {}
+    private var hovering = false { didSet { needsDisplay = true } }
+    init(_ d: TermDeed, main: Bool, _ look: FormLook) {
+        self.look = look; self.main = main; icon = d.icon; run = d.run
+        super.init(frame: .zero)
+        title = d.brief ?? ""; isBordered = false; focusRingType = .none; wantsLayer = true
+        target = self; action = #selector(pressed)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+    }
+    required init?(coder: NSCoder) { nil }
+    @objc private func pressed() { TermMotion.tap(self); run() }
+    override var acceptsFirstResponder: Bool { true }
+    override var canBecomeKeyView: Bool { !isHiddenOrHasHiddenAncestor }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func keyDown(with e: NSEvent) { if [36, 76].contains(e.keyCode) { performClick(nil) } else { super.keyDown(with: e) } }
+    override func becomeFirstResponder() -> Bool { needsDisplay = true; return true }
+    override func resignFirstResponder() -> Bool { needsDisplay = true; onLeave(); return true }
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
+    private var words: NSAttributedString { look.words(title, 11.5, main ? .semibold : .medium, look.ink) }
+    override var intrinsicContentSize: NSSize { NSSize(width: title.isEmpty ? 24 : (words.size().width + 20).rounded(.up), height: 22) }
+    override func draw(_ dirtyRect: NSRect) {
+        let r = min(look.small, 6), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: r, yRadius: r), press = isHighlighted ? 0.06 : hovering ? 0.04 : 0
+        if !title.isEmpty || press > 0 { look.shade((main ? 0.19 : 0.14) + press).setFill(); box.fill() }
+        if title.isEmpty { look.put(icon, 11, look.ink, in: bounds) } else { let s = words.size(); words.draw(at: NSPoint(x: ((bounds.width - s.width) / 2).rounded(), y: ((bounds.height - s.height) / 2).rounded())) }
+        if window?.firstResponder === self { look.accent.setStroke(); let p = NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 2), xRadius: max(0, r - 2), yRadius: max(0, r - 2)); p.lineWidth = 1.5; p.stroke() }
+    }
+}
+
 /// What can be done with a command from a card.
 @MainActor
 struct TermCardActs {
@@ -257,14 +365,15 @@ struct TermCardActs {
             return f
         }
         let many = screens > 1
-        let put = TermDeed(name: L("Paste", "Dán"), icon: "text.insert", says: many ? L("Typed at the prompt of \(screens) screens; you press Return", "Gõ sẵn vào dòng lệnh của \(screens) màn, bạn nhấn Return") : L("Typed at the prompt; you press Return", "Gõ sẵn vào dòng lệnh, bạn nhấn Return")) { paste(c) }
+        let put = TermDeed(name: L("Paste", "Dán"), icon: "text.insert", says: many ? L("Typed at the prompt of \(screens) screens; you press Return", "Gõ sẵn vào dòng lệnh của \(screens) màn, bạn nhấn Return") : L("Typed at the prompt; you press Return", "Gõ sẵn vào dòng lệnh, bạn nhấn Return"), brief: many ? L("Paste in \(screens)", "Dán \(screens) màn") : L("Paste", "Dán")) { paste(c) }
         if c.isWhole {
-            f.acts = [TermDeed(name: many ? L("Run in \(screens) screens", "Chạy trên \(screens) màn") : L("Run", "Chạy"), icon: "play", says: many ? L("Runs it in all \(screens) screens now", "Chạy ngay trên cả \(screens) màn") : L("Runs it in the terminal now", "Chạy ngay trong terminal")) { run(c) }, put]
+            f.acts = [TermDeed(name: many ? L("Run in \(screens) screens", "Chạy trên \(screens) màn") : L("Run", "Chạy"), icon: "play", says: many ? L("Runs it in all \(screens) screens now", "Chạy ngay trên cả \(screens) màn") : L("Runs it in the terminal now", "Chạy ngay trong terminal"), brief: many ? L("Run in \(screens)", "Chạy \(screens) màn") : L("Run", "Chạy")) { run(c) }, put]
             f.note = changes
         } else {
             f.acts = [put]
             f.note = [changes, L("Paste it, then type the rest.", "Dán rồi gõ tiếp phần còn thiếu.")].compactMap { $0 }.joined(separator: " ")
         }
+        f.quick = f.acts; f.warns = changes
         return f
     }
 }
@@ -460,7 +569,7 @@ final class TermDeck: NSView {
         layoutSubtreeIfNeeded()
         if let v = cards.first(where: { $0.identifier?.rawValue == "card " + id }) { v.scrollToVisible(v.bounds.insetBy(dx: 0, dy: -24)); TermMotion.tap(v) }
     }
-    func focusFirst() { if let v = list.subviews.first(where: { $0 is TermCard || $0 is TermTile || $0 is TermFoldHead }) ?? link { window?.makeFirstResponder(v) } }
+    func focusFirst() { if let v = list.inOrder.first(where: { $0 is TermCard || $0 is TermTile || $0 is TermFoldHead }) ?? link { window?.makeFirstResponder(v) } }
 
     /// On the panel nothing is drawn up until the panel is opened.
     var isLive = false { didSet { if isLive, stale { fill() } } }
@@ -566,6 +675,7 @@ final class TermDeck: NSView {
         none.frame = NSRect(x: 10, y: 8, width: max(0, bounds.width - 20), height: none.isHidden ? 0 : none.sizeThatFits(NSSize(width: max(0, bounds.width - 20), height: 400)).height)
         let w = bounds.width, gap: CGFloat = 8
         var y: CGFloat = none.isHidden ? 0 : none.frame.maxY
+        if case .cards = blocks.first { y += TermCard.air }
         /// `inset`: what is in a folder stands a little in from its heading. `down`: between two lines.
         func grid(_ v: [NSView], least: CGFloat, height: CGFloat, inset: CGFloat = 0, down: CGFloat) {
             let w = w - inset, n = max(1, Int((w + gap) / (least + gap))), each = ((w - gap * CGFloat(n - 1)) / CGFloat(n)).rounded(.down)
@@ -581,14 +691,14 @@ final class TermDeck: NSView {
         }
         for b in blocks {
             switch b {
-            case .head(let v as TermFoldHead): v.frame = NSRect(x: 0, y: y, width: w, height: TermFoldHead.height); y += TermFoldHead.height + 2
+            case .head(let v as TermFoldHead): v.frame = NSRect(x: 0, y: y, width: w, height: TermFoldHead.height); y += TermFoldHead.height + TermCard.air
             case .empty(let v): v.frame = NSRect(x: 12, y: y, width: v.intrinsicContentSize.width, height: 28); y += 34
-            case .head(let v): y += y == 0 ? 0 : 14; v.setFrameOrigin(NSPoint(x: v is FormButton ? 0 : 9, y: y)); y += max(24, v.frame.height) + 4
+            case .head(let v): y += y == 0 ? 0 : 14; v.setFrameOrigin(NSPoint(x: v is FormButton ? 0 : 9, y: y)); y += max(24, v.frame.height) + TermCard.air
             case .tiles(let v): grid(v, least: 240, height: TermTile.height, down: 2)
-            case .cards(let v, let h, let x): grid(v, least: 270, height: h, inset: x, down: 2)
+            case .cards(let v, let h, let x): grid(v, least: 270, height: h, inset: x, down: TermCard.apart)
             }
         }
-        list.frame = NSRect(x: 0, y: 0, width: w, height: y + 8)
+        list.frame = NSRect(x: 0, y: 0, width: w, height: y + TermCard.below)
     }
 }
 

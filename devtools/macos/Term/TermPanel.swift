@@ -42,11 +42,11 @@ final class TermPanel: NSView, NSTextFieldDelegate {
         settings = TermSettings(look, app: app)
         super.init(frame: .zero)
         isHidden = true   // until the window opens it
-        look.frame(self)
+        look.lay(self); layer?.cornerRadius = min(look.corner, 12)
         layer?.masksToBounds = false
         shadow = NSShadow()
         layer?.shadowColor = NSColor.black.cgColor; layer?.shadowOpacity = 0; layer?.shadowRadius = 22; layer?.shadowOffset = CGSize(width: -4, height: 0)
-        line.wantsLayer = true; line.layer?.backgroundColor = look.shade(0.12).cgColor
+        line.wantsLayer = true; line.layer?.backgroundColor = look.shade(0.07).cgColor
         filter.isBordered = false; filter.drawsBackground = false; filter.focusRingType = .none
         filter.font = look.font(13); filter.textColor = look.ink
         filter.cell?.isScrollable = true; filter.cell?.wraps = false; filter.cell?.usesSingleLineMode = true
@@ -432,8 +432,9 @@ final class TermPast: NSView {
         let under = ((everywhere ? [name] : []) + [at] + (r.times > 1 ? [L("\(r.times) times", "\(r.times) lần")] : [])).joined(separator: " · ")
         var f = acts.face(TermCommand(text: r.text), name: r.text, mine: false, types: types, screens: screens)
         f.mark = kept ? "star.fill" : nil; f.under = under
-        if !kept { f.quick = TermDeed(name: TermKeys.name(.save), icon: "star") { [weak self] in self?.onSave(r) } }
-        f.menu = [f.quick].compactMap { $0 }
+        let save = kept ? [] : [TermDeed(name: TermKeys.name(.save), icon: "star") { [weak self] in self?.onSave(r) }]
+        f.quick += save
+        f.menu = save
             + [.copy(r.text), TermDeed(name: L("Remove from the history", "Xoá khỏi lịch sử"), icon: "trash", apart: true) { [weak self] in self?.onRemove(r) }]
         let c = TermCard(f, look)
         c.identifier = .init("ran " + r.place + " " + r.text)
@@ -447,11 +448,11 @@ final class TermPast: NSView {
         let w = bounds.width
         var y: CGFloat = 0
         for v in rows {
-            if let c = v as? TermCard { let h = c.height(in: w, flat: TermCard.height); v.frame = NSRect(x: 0, y: y, width: w, height: h); y += h + 2 }
+            if let c = v as? TermCard { let h = c.height(in: w, flat: TermCard.height); v.frame = NSRect(x: 0, y: y, width: w, height: h); y += h + TermCard.apart }
             else if v is FormButton { v.frame = NSRect(x: 0, y: y + 4, width: w, height: 30); y += 40 }
-            else { v.frame = NSRect(x: 9, y: y + (y == 0 ? 2 : 12), width: w - 18, height: 17); y = v.frame.maxY + 5 }
+            else { v.frame = NSRect(x: 9, y: y + (y == 0 ? 2 : 12), width: w - 18, height: 17); y = v.frame.maxY + TermCard.air }
         }
-        list.frame = NSRect(x: 0, y: 0, width: w, height: y + 8)
+        list.frame = NSRect(x: 0, y: 0, width: w, height: y + TermCard.below)
         let h = none.isHidden ? 0 : none.sizeThatFits(NSSize(width: w - 20, height: 400)).height
         none.frame = NSRect(x: 10, y: 8, width: w - 20, height: h)
         act.frame = NSRect(x: 10, y: 18 + h, width: act.intrinsicContentSize.width, height: 30)
