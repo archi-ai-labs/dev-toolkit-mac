@@ -619,6 +619,8 @@ final class OwnSettings: UserDefaults {
         check(labels(bar(ls[1])).contains("Lost the connection to web-2") && labels(bar(ls[1])).contains("What you typed just now was not sent.") && buttons(bar(ls[1])).contains { $0.title == "Connect again" }, "lost: \(labels(bar(ls[1])))")
         check(!buttons(bar(ls[1])).contains { $0.title.contains("all") } && icons() == [.lost] && l.start.lost == ["saved:live2"] && (ls[1].accessibilityLabel() ?? "").contains("gets what") == false && t.reach == 2 && t.together, "the tab, the card, and out of typing in all")
         clear("lost")
+        let beside = all(l.contentView!, TermRowButton.self).filter { !$0.isHiddenOrHasHiddenAncestor && $0.title.hasPrefix("web-") }
+        check(beside.map(\.title) == ["web-1", "web-2", "web-3"] && beside[1].warns && !beside[0].warns && beside[1].accessibilityLabel() == "web-2 (connection lost)", "the list beside: a sign, and the whole name: \(beside.map(\.title))")
         ls[1].session.anchor = ls[1].session.with { $0.firstRow }; ls[1].needsLayout = true; lay(); check(ls[1].term.frame.maxY <= bar(ls[1]).frame.minY + 1, "scrolled back: to the last line too"); ls[1].session.anchor = nil
         // All of them, and one press for all.
         FileManager.default.createFile(atPath: dead, contents: nil); wait { ls.allSatisfy(\.session.isLost) }; lay()

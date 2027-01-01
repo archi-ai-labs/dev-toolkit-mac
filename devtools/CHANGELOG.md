@@ -9,6 +9,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **The terminal notices when a server is gone.** Within about 25 seconds, or 5 when this Mac knows that its network went or changed, the screen
+  says so below its text: first that the server does not answer yet, with the seconds, then that the connection is lost, with Connect again,
+  and one button for all of them when there are several. The tab, the list beside it and the server's card show it too. What is on the screen
+  stays there to read and copy, and nothing covers it.
+- **What you type meanwhile never runs as a surprise.** It waits while the server may still answer, and is thrown away when the connection is
+  lost; the screen says which. Nothing connects or runs by itself. A server that answers again goes on where it was.
+
+### Changed
+
+- Signing out of a server with the last command failed no longer says that the connection was lost.
+- The terminal asks a quiet server every 8 seconds whether it is there. `ServerAliveInterval` in your own `~/.ssh/config` comes first; with 0
+  there, nothing is asked and nothing noticed.
+
 ## [1.42.0] — 2027-01-01
 
 ### Changed

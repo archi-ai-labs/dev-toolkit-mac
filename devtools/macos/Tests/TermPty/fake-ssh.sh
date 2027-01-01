@@ -52,7 +52,7 @@ live() {
   rc=$(mktemp "${TMPDIR:-/tmp}/fake-ssh-rc.XXXXXX")
   cat > "$rc" <<'RC'
 PS1='demo$ '
-die() { stty -echo; : > "$mute"; if [ -n "$1" ]; then sleep "$1"; rm -f "$mute"; else while [ -e "$mute" ]; do sleep 0.1; done; fi; stty echo; }
+die() { stty -echo; : > "$mute"; if [ -n "$1" ]; then sleep "$1"; rm -f "$mute"; else while [ -e "$mute" ]; do sleep 0.1; [ -t 0 ] || exit 255; done; fi; stty echo; }
 drop() { : > "$mute.drop"; exit 255; }
 RC
   ( n=0; trap 'exit' TERM HUP; while kill -0 $$ 2>/dev/null; do

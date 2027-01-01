@@ -23,6 +23,8 @@ final class TermRowButton: NSButton {
     var count: Int?
     /// A page to go to; `on` is the one that shows.
     var isPage = false
+    /// The icon warns.
+    var warns = false
 
     init(_ title: String, icon: String?, _ look: FormLook, run: @escaping (NSEvent.ModifierFlags) -> Void) {
         self.look = look; self.icon = icon; self.run = run
@@ -58,7 +60,7 @@ final class TermRowButton: NSButton {
         if isPage, on { look.shade(0.14).setFill(); box.fill() }
         if isHighlighted || hovering { look.ink.withAlphaComponent(isHighlighted ? 0.14 : 0.07).setFill(); box.fill() }
         if window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
-        if let icon, let i = look.icon(icon, 12.5, look.quiet) {
+        if let icon, let i = look.icon(icon, 12.5, warns ? look.warn : look.quiet) {
             i.draw(in: NSRect(x: 10 + (18 - i.size.width) / 2, y: (bounds.height - i.size.height) / 2, width: i.size.width, height: i.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
         if on, !isPage {   // a tab is open: a dot, and the letters a little stronger
@@ -139,12 +141,13 @@ final class TermSide: NSView {
             b.setAccessibilitySelected(p == shelf); b.setAccessibilityLabel("\(p.name), \(counts[p] ?? 0)")
         }
         screens.isHidden = shelf != nil || list.count < 2
-        let now = list.map { $0.state == .up ? $0.name : "\($0.name) (\($0.state.words))" }
+        // A server that does not answer, or is lost, has a sign before its name, which stays whole.
+        let now = list.map { $0.state == .up ? $0.name : "\($0.name) (\($0.state.words))" }, signs = list.map { $0.state == .lost ? "exclamationmark.triangle" : $0.state == .waiting ? "hourglass" : nil }
         if now != names {
             names = now
             screens.rows = now.enumerated().map { i, n in
-                let b = TermRowButton(n, icon: nil, look) { [weak self] _ in self?.onScreen(i) }
-                b.isPage = true; b.hint(n, look)
+                let b = TermRowButton(signs[i] == nil ? n : list[i].name, icon: signs[i], look) { [weak self] _ in self?.onScreen(i) }
+                b.isPage = true; b.warns = list[i].state == .lost; b.hint(n, look); b.setAccessibilityLabel(n)
                 b.onDrag = { [weak self] e in self?.onDragScreen(i, e) }
                 return b
             }
