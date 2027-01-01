@@ -53,6 +53,16 @@ do {
     check(try drawn == 3 && k.restore().isEmpty && k.state() == .off && s.refreshes == drawn, "drawn anew after every change; giving back twice is harmless")
 }
 
+// MARK: The dot never without the companion
+
+do {
+    var asked = 0
+    func rest(_ still: Bool, _ away: Bool, _ draws: Bool) -> PointerRest? { PointerRest.now(still: still, away: away) { asked += 1; return draws } }
+    check(rest(false, false, true) == nil && asked == 1, "nothing in the way: the dot and the companion")
+    check(rest(true, false, true) == .still && rest(false, true, true) == .heavy && rest(true, true, false) == .still && asked == 1, "Reduce Motion, or gone from a Mac in trouble: the arrow stays, and nothing is drawn to find out")
+    check(rest(false, false, false) == .cannotDraw, "what cannot be drawn leaves the arrow alone")
+}
+
 // MARK: After a crash
 
 do {

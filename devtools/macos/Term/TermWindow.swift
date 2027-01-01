@@ -168,14 +168,13 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func build() {
         look = TermTheme.saved.look(Self.appLook())
         appearance = NSAppearance(named: look.dark ? .darkAqua : .aqua)
-        let behind = look.behind
-        backgroundColor = behind.ground
+        backgroundColor = look.ground
         stage?.show([], front: 0, big: false, moves: false)
         let words = findBar?.isHidden == false ? findBar.field.stringValue : nil
         stage = TermStage(look)
         // The same page and place as before, in other colours: they may have been picked on the panel itself.
         let old = (start: start, aside: aside, root: root), held = aside.map { a in (firstResponder as? NSView)?.isDescendant(of: a) == true } ?? false
-        start = TermStart(look); aside = TermPanel(look, app: Self.appLook())
+        start = TermStart(look); aside = TermPanel(look.panel, app: Self.appLook())
         start.onOpen = { [weak self] in self?.open($0) }
         start.onGroup = { [weak self] in self?.open(group: $0) }
         start.onServer = { [weak self] in self?.edit(server: $0) }
@@ -208,8 +207,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         files = TermFilesView(look)
         files.host = self
         files.onTerminal = { [weak self] in self?.newTab($0) }
-        for v in [stage, start, files] as [NSView] { look.frame(v) }
-        side = TermSide(behind)
+        for v in [stage, start, files] as [NSView] { look.lay(v) }
+        side = TermSide(look)
         side.onShelf = { [weak self] in guard let self else { return }; self.start.turn(to: $0); self.refresh(); self.focusScreen() }
         side.onScreen = { [weak self] i in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; if t.big { t.focus(on: t.panes[i]); self.arrange() }; self.focus(on: t.panes[i]) }
         side.onDragScreen = { [weak self] i, e in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; self.drag(.screen(t.panes[i]), e) }
@@ -228,7 +227,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         aside.past.onRemove = { [weak self] in self?.forget($0) }
         aside.past.onTurn = { [weak self] in self?.record($0) }
         aside.past.onClear = { [weak self] in self?.clearPast() }
-        strip = TermStrip(behind); strip.full = isFull
+        strip = TermStrip(look); strip.full = isFull
         strip.onPick = { [weak self] in self?.pick($0) }
         strip.onClose = { [weak self] in self?.closeTab($0) }
         strip.onDrag = { [weak self] i, e in guard let self, self.tabs.indices.contains(i) else { return }; self.drag(.tab(self.tabs[i]), e) }
@@ -245,7 +244,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         findBar.field.delegate = self
         findBar.onStep = { [weak self] in self?.step($0) }
         findBar.onClose = { [weak self] in self?.hideFind() }
-        status = TermStatus(behind) { [weak self] in self?.run(.keys) }
+        status = TermStatus(look) { [weak self] in self?.run(.keys) }
         showLists()
         if let s = old.start { start.follow(s) }
         if let a = old.aside { aside.follow(a) }
@@ -1373,7 +1372,7 @@ final class TermRoot: NSView {
     private var up = false
     /// The width the person chose, for every window; while the edge is dragged, the one under the pointer.
     private var chosen = TermAsideWidth.saved()
-    private var width: TermAsideWidth { TermAsideWidth(chosen: chosen, room: bounds.width - (sideHidden ? Self.rim : Self.sideWidth) - Self.rim * 2) }
+    private var width: TermAsideWidth { TermAsideWidth(chosen: chosen, room: bounds.width - (sideHidden ? 0 : Self.sideWidth) - Self.rim * 3) }
     private var docks: Bool { width.docks }
     var shown: Bool { docks ? stand.open : over }
     /// The button: opens or shuts it, in the way there is room for. `visit`: only for now, and not remembered.
@@ -1482,14 +1481,14 @@ final class TermRoot: NSView {
         side.isHidden = sideHidden
         side.frame = NSRect(x: 0, y: Self.top, width: Self.sideWidth, height: max(0, h - Self.top))
         strip.frame = NSRect(x: 0, y: 0, width: w, height: Self.top)
-        // The page never touches the window's own edge.
-        let x = sideHidden ? Self.rim : Self.sideWidth, all = NSRect(x: x, y: Self.top, width: max(0, w - Self.rim - x), height: max(0, h - Self.top))
+        // Neither the page nor the panel touches the window's own edge, nor one another.
+        let x = (sideHidden ? 0 : Self.sideWidth) + Self.rim, all = NSRect(x: x, y: Self.top, width: max(0, w - x), height: max(0, h - Self.top))
         var t = all
         let wide = width
-        if shown, docks { t.size.width -= wide.width + Self.rim }
+        t.size.width = max(0, t.width - Self.rim - (shown && docks ? wide.width + Self.rim : 0))
         if stage.frame != t { stage.frame = t }
         for v in pages where v.frame != t { v.frame = t }
-        let d = wide.width, p = NSRect(x: all.maxX - d, y: all.minY, width: d, height: all.height)
+        let d = wide.width, p = NSRect(x: all.maxX - d - Self.rim, y: all.minY, width: d, height: all.height)
         if shown || aside.layer?.animation(forKey: "leave") == nil {
             if shown { aside.layer?.removeAnimation(forKey: "leave") }
             aside.isHidden = !shown; aside.floats = !docks; strip.aside = shown

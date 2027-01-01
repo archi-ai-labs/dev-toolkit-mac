@@ -9,6 +9,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.42.0] — 2027-01-01
+
+### Changed
+
+- **Run and Paste are there as soon as you point at a command.** In the terminal's commands, library and history, no click first. The whole
+  command shows with them, and a warning when it changes something on that machine. No line moves, and the lines stand well apart. Tab
+  brings the same buttons. A click still opens the command and never runs it.
+- **The terminal is calmer.** Tabs, lists, screens and the line at the bottom share one colour, a soft slate in the dark theme, and only the
+  panel at the right stands out a little. The edges round the screens are gone; with several, each has a bar with its name, and the one you
+  type in has a line over it.
+
+## [1.41.0] — 2027-01-01
+
+### Changed
+
+- **An update that did not work says what to do next.** Under the reason, Settings › About lists the steps that help with that very one:
+  another network, free space, a restart, or a command to copy into Terminal. A copy built from source gets its own command.
+
+## [1.40.0] — 2027-01-01
+
 ### Added
 
 - **Bring a key straight into a server's form.** Choose the file, drop it on the form, or copy the key and paste it (⌘V on the key field). The
@@ -24,6 +44,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - **The text of a private key is left out of the clipboard history**, of the card on ⌘C C and of what the buddy looks at.
+
+### Fixed
+
+- The small black dot of the pointer companion never stands alone: with Reduce Motion on, on a Mac that cannot draw the companion, or after it
+  left a Mac under load, your own arrow is back, and Settings › Experimental says why.
 
 ## [1.39.0] — 2026-12-30
 

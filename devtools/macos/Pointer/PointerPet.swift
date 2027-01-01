@@ -16,10 +16,12 @@ import AppKit
     private static var sounds: Bool { get { d.object(forKey: "pet.sounds") as? Bool ?? true } set { d.set(newValue, forKey: "pet.sounds") } }
     private static var yields: Bool { get { d.object(forKey: "pet.yields") as? Bool ?? true } set { d.set(newValue, forKey: "pet.yields") } }
     private static var folder: URL { SupportFolder.url.appendingPathComponent("Pointer", isDirectory: true) }
-    /// Reduced motion: only the dot, nothing that runs after it.
+    /// Reduced motion: nothing runs after the pointer, so the arrow stays as it is.
     private static var still: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     private var keeper: PointerKeeper?, watch: PointerWatch?, stage: CreatureStage?, painter: CreaturePainter?, voice: CreatureVoice?
+    /// Asked for, but the Mac keeps its own arrow for now.
+    private var rest: PointerRest?, away = false
     private var eyes: [(NotificationCenter, NSObjectProtocol)] = []
 
     // MARK: On and off
@@ -29,7 +31,14 @@ import AppKit
         if FileManager.default.fileExists(atPath: Self.folder.appendingPathComponent("changed.plist").path) { _ = take(); if keeper != nil { giveBack() } }
         if Self.wanted { put() }
     }
-    func set(on: Bool) { Self.wanted = on; problem = nil; if on { put() } else { giveBack() }; onChange() }
+    func set(on: Bool) { Self.wanted = on; problem = nil; away = false; rest = nil; if on { put() } else { giveBack() }; onChange() }
+    /// How much may move has changed (Tools/EaseBridge.swift): one that left a Mac in trouble comes back.
+    func eased() { if away, Ease.now < .least { away = false; settle() } }
+    /// Something that decides whether it may show has changed.
+    private func settle() {
+        guard Self.wanted else { return }
+        put(); onChange()
+    }
     /// The app quits: the choice stays, the pointers go back.
     func stop() { if keeper != nil { giveBack() } }
 
@@ -43,7 +52,14 @@ import AppKit
         return nil
     }
 
+    /// The dot and the companion, or neither.
     private func put() {
+        rest = PointerRest.now(still: Self.still, away: away) { if painter == nil { painter = Self.newPainter() }; return painter != nil }
+        if let rest {
+            giveBack()
+            if rest == .cannotDraw, problem == nil { problem = L("This Mac cannot draw it, so your pointer stays as it is.", "Máy này không vẽ được nhân vật nên chuột giữ nguyên như cũ.") }
+            return look()
+        }
         guard let keeper = take() else { return }
         let watch = self.watch ?? PointerWatch(program: Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/PointerGuard"), folder: Self.folder)
         self.watch = watch
@@ -71,12 +87,16 @@ import AppKit
     // MARK: Who
 
     private func showStage() {
-        guard on, !Self.still, stage == nil, let server = SystemPointers() else { return }
-        painter = Bundle.main.url(forResource: "Creature", withExtension: "metal").flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap(CreaturePainter.init)
-        guard let painter else { problem = L("This Mac cannot draw it, only the dot is shown.", "Máy này không vẽ được nhân vật, chỉ hiện chấm tròn."); return }
+        guard on, stage == nil, let painter, let server = SystemPointers() else { return }
         let s = CreatureStage(server: server, painter: painter)
         s.kind = Self.kind; s.sounds = Self.sounds; s.yields = Self.yields
+        s.onGone = { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { guard let self, self.stage != nil, !self.away, Ease.now == .least else { return }; self.away = true; self.settle() } }
+        }
         s.show(); stage = s
+    }
+    private static func newPainter() -> CreaturePainter? {
+        Bundle.main.url(forResource: "Creature", withExtension: "metal").flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap(CreaturePainter.init)
     }
     /// `{petKind: id}`, `{petSounds: Bool}`, `{petYields: Bool}`, `{petHear: true}` from the page. False: none of these.
     func take(_ body: [String: Any]) -> Bool {
@@ -87,8 +107,13 @@ import AppKit
         return false
     }
     var page: [String: Any] {
-        var out: [String: Any] = ["on": on, "kind": Self.kind.rawValue, "sounds": Self.sounds, "yields": Self.yields, "still": Self.still,
+        var out: [String: Any] = ["on": on || rest == .still || rest == .heavy, "kind": Self.kind.rawValue, "sounds": Self.sounds, "yields": Self.yields,
                                   "kinds": [["id": "cat", "name": L("Cat", "Mèo")], ["id": "robot", "name": "Robot"], ["id": "archi", "name": "Archi"]]]
+        switch rest {
+        case .still: out["rest"] = L("resting, because Reduce Motion is on: your pointer stays as it is", "đang nghỉ vì máy bật Giảm chuyển động, chuột giữ nguyên như cũ")
+        case .heavy: out["rest"] = L("resting while the Mac is under load: your pointer is back for now", "đang nghỉ vì máy quá tải, tạm trả lại chuột như cũ")
+        case .cannotDraw, nil: break
+        }
         if let problem { out["problem"] = problem }
         return out
     }
@@ -107,9 +132,7 @@ import AppKit
         }
         eyes.append((work, work.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self else { return }
-                if Self.still { self.stage?.hide(); self.stage = nil } else { self.showStage() }
-                self.onChange()
+                self?.settle()
             }
         }))
     }
@@ -119,7 +142,7 @@ import AppKit
         case .on: break
         case .off: put()
         case .changedElsewhere:   // the person chose another pointer, as in System Settings: that wins
-            Self.wanted = false; giveBack()
+            Self.wanted = false; rest = nil; giveBack()
             problem = L("The pointer was changed elsewhere, as in System Settings, so this was switched off.", "Chuột vừa được đổi ở nơi khác (như Cài đặt hệ thống) nên đã tắt.")
         }
         onChange()

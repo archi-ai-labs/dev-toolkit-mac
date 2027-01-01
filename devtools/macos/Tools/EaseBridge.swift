@@ -18,6 +18,7 @@ extension AppDelegate {
     private func applyEase() {
         Ease.now = easing.shown(easeChoice)
         calmNow()
+        PointerPet.shared.eased()
         if popover.isShown { pushStatsToPage() }
     }
     /// NOW's own page: what repeats for ever stops where it is, and goes on from there afterwards. Nothing else is touched.

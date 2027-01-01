@@ -10,8 +10,8 @@
 # Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.39.0
-build=74
+version=1.42.0
+build=77
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -186,7 +186,7 @@ suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target
 suite "$tmp/run-agent-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/HabitCore.swift "$here"/Habits/HabitStore.swift "$here"/Clip/SavedCharacter.swift "$here"/Agent/AgentSocket.swift "$here"/Agent/AgentCore.swift "$here"/Agent/AgentLog.swift "$here"/Agent/AgentHabits.swift "$here"/Agent/AgentMac.swift "$here"/Agent/AgentFollows.swift "$here"/Agent/AgentCharacters.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthRules.swift "$here/Tests/Agent/main.swift" -framework JavaScriptCore
 
 # The cat, robot or Archi beside the pointer (Pointer/): what is kept, changed and given back, with a pretend system, and how it moves.
-pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArchi,CreatureGolem,CreatureArt}.swift)
+pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArchi,CreatureGolem,CreatureArt,PointerRest}.swift)
 suite "$tmp/run-pointer-tests" -- -target $app_target "${pointer_core[@]}" "$here"/Pointer/Archi{Sheet,Actor,Zap}.swift "$here/Tests/Pointer/main.swift"
 # The pictures of Archi themselves, made from the solid Archi: feet on the ground, no jump from one act to the next, their fire.
 suite "$tmp/run-pointerpictures-tests" "$here/Pointer/Creature.metal" -- -target $app_target "${pointer_core[@]}" "$here"/Pointer/Archi*.swift "$here/Pointer/CreaturePainter.swift" "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Stats/{EaseOff,Trend,Stats}.swift \
@@ -201,6 +201,8 @@ suite "$tmp/run-term-tests" -- -target $app_target "${term_core[@]}" "$here"/Ter
 suite live env SECRET_X=1 "$tmp/run-termpty-tests" "$here/Tests/TermPty/fake-ssh.sh" -- -target $app_target "${term_core[@]}" "$here/Tests/TermPty/main.swift"
 # Passwords of servers: a keychain file of its own, made-up passwords, the same pretend ssh.
 suite live "$tmp/run-termpass-tests" "$here/Tests/TermPty/fake-ssh.sh" -- -target $app_target "${term_core[@]}" "$here/Tests/TermPass/main.swift"
+# A lost connection (Term/TermPulse.swift): macOS's own ssh and sshd on this Mac alone, and relays that stop passing bytes.
+suite live "$tmp/run-termlost-tests" -- -target $app_target "${term_core[@]}" "$here"/Tests/TermLost/*.swift
 # Its window, never shown: who gets what is typed in several screens, and the words and keys on the buttons.
 suite live "$tmp/run-termwindow-tests" "$here/Tests/TermPty/fake-ssh.sh" -- -target $app_target "$here/Lang.swift" "$here"/Term/*.swift "$here"/Clip/{VaultName,FormRules,FormSheet}.swift "$here"/Tools/{PopupRoom,GlassPanel,SupportFolder,KeychainQuiet}.swift "$here/Buddy/BuddyTheme.swift" "$here/Tests/TermWindow/main.swift"
 suite live "$tmp/run-termsftp-tests" "$here/Tests/TermPty/fake-ssh.sh" -- -target $app_target "${sftp_core[@]}" "$here/Tests/TermSftp/main.swift"

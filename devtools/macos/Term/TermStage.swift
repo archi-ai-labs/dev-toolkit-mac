@@ -11,7 +11,7 @@ final class TermPane: NSView {
     /// Connects every lost one again; and how many those are.
     var onAll: () -> Void = {}, lost: () -> Int = { 0 }
     var onDrag: (NSEvent) -> Void = { _ in }
-    private let look: FormLook, icon = NSImageView(), name = NSTextField(labelWithString: ""), tile = NSView(), bar = NSView(), roof = NSView(), edge = TermPlan(), spin = TermSpin()
+    private let look: FormLook, icon = NSImageView(), name = NSTextField(labelWithString: ""), tile = NSView(), bar = NSView(), roof = NSView(), line = TermPlan(), edge = TermPlan(), spin = TermSpin()
     private var big: FormButton!, more: FormButton!, shut: FormButton!, end: TermEndBar!, down: TermRound!
     private var hovering = false { didSet { showTools() } }
     private var state = State()
@@ -45,10 +45,10 @@ final class TermPane: NSView {
         down.isHidden = true
         term.onScrolled = { [weak self] back in guard let self else { return }; self.down.isHidden = !back; if self.stays { self.needsLayout = true } }
         term.onFocus = { [weak self] in self?.onFocus() }
-        edge.wantsLayer = true; tile.wantsLayer = true; bar.wantsLayer = true
+        edge.wantsLayer = true; line.wantsLayer = true; tile.wantsLayer = true; bar.wantsLayer = true
         roof.wantsLayer = true; roof.layer?.backgroundColor = look.ground.cgColor
         for v in [term, end, down, wait, roof, bar, edge] as [NSView] { addSubview(v) }
-        for v in [tile, icon, spin, name, big, more, shut] as [NSView] { bar.addSubview(v) }
+        for v in [line, tile, icon, spin, name, big, more, shut] as [NSView] { bar.addSubview(v) }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
     }
     required init?(coder: NSCoder) { nil }
@@ -100,12 +100,13 @@ final class TermPane: NSView {
         tile.layer?.backgroundColor = look.tile(s.server ? .server : .plain).cgColor; tile.layer?.cornerRadius = min(look.small, 6)
         bar.isHidden = !s.many; roof.isHidden = !s.many
         edge.isHidden = !s.many
-        // All that get the typing look alike: the edge and the head in the accent.
-        edge.layer?.borderWidth = s.many ? (s.front || s.together ? 2 : 1) : 0
-        bar.layer?.backgroundColor = s.together ? look.accent.withAlphaComponent(look.dark ? 0.2 : 0.12).cgColor : nil
-        edge.layer?.borderColor = (s.together || s.front ? look.accent : look.shade(0.2)).cgColor
-        let r = s.many ? min(look.corner, 11) : 0
-        edge.layer?.cornerRadius = r; layer?.cornerRadius = r
+        // The screens are one surface. Each has a bar for its name; the one in front has a stronger bar with a line of the accent over
+        // it, and all that get the typing have the edge and the bar in the accent.
+        edge.layer?.borderWidth = s.many && s.together ? 1 : 0; edge.layer?.borderColor = look.accent.cgColor
+        bar.layer?.backgroundColor = (s.together ? FormLook.mix(look.accent, into: look.ground, look.dark ? 0.2 : 0.12) : s.front ? look.panel.shade(0.05) : look.panel.ground).cgColor
+        let r = s.many ? min(look.small, 8) : 0
+        line.layer?.backgroundColor = look.accent.cgColor; line.isHidden = !s.front || s.together
+        bar.layer?.cornerRadius = r; bar.layer?.masksToBounds = true; edge.layer?.cornerRadius = r; layer?.cornerRadius = s.together ? r : 0
         setAccessibilityLabel(s.title + (s.together ? ", " + L("gets what you type", "đang nhận chữ bạn gõ") : ""))
         showTools()
     }
@@ -129,7 +130,7 @@ final class TermPane: NSView {
         let w = bounds.width, h = bounds.height, top = state.many ? Self.head : 0, foot = end.isHidden ? 0 : min(end.height(in: w), h - top)
         roof.frame = NSRect(x: 0, y: 0, width: w, height: Self.head)
         edge.frame = bounds
-        bar.frame = NSRect(x: 0, y: 0, width: w, height: Self.head)
+        bar.frame = NSRect(x: 0, y: 0, width: w, height: Self.head); line.frame = NSRect(x: 0, y: Self.head - 2, width: w, height: 2)
         let t = NSRect(x: state.many ? 2 : 0, y: top, width: w - (state.many ? 4 : 0), height: max(0, h - top - (stays ? 0 : foot) - (state.many ? 2 : 0)))
         let at = t.offsetBy(dx: 0, dy: -lift(t, foot))
         if term.frame != at { term.frame = at }
@@ -188,11 +189,10 @@ final class TermStage: NSView {
         for p in panes where !p.isHidden { p.layoutSubtreeIfNeeded(); TermMotion.glide(p, from: was[ObjectIdentifier(p)]) }
     }
     private(set) var spots: [NSRect] = []
+    /// Several keep a little off the bar over them, as each has a bar of its own.
+    private var area: NSRect { let top = panes.count > 1 ? Self.gap : 0; return NSRect(x: 0, y: top, width: bounds.width, height: max(0, bounds.height - top)) }
     private func place() {
-        let b = bounds
-        // One screen has the page's frame. Several are pages themselves, with what is behind showing between them.
-        look.frame(self)
-        if panes.count > 1 { layer?.backgroundColor = nil; layer?.borderWidth = 0; layer?.cornerRadius = 0 }
+        let b = area
         guard b.width > 0, b.height > 0 else { return }
         spots = TermTiling.frames(panes.count, in: b.size, gap: Self.gap).map { $0.offsetBy(dx: b.minX, dy: b.minY) }
         for (i, p) in panes.enumerated() {
@@ -226,7 +226,7 @@ final class TermStage: NSView {
         guard plan.isHidden || list.map(\.id) != planned else { return }
         planned = list.map(\.id)
         plan.isHidden = false; plan.frame = bounds
-        let b = bounds
+        let b = area
         let places = TermTiling.frames(list.count, in: b.size, gap: Self.gap).map { $0.offsetBy(dx: b.minX, dy: b.minY) }
         for (id, v) in slots where !planned.contains(id) { v.removeFromSuperview(); slots[id] = nil }
         for (one, f) in zip(list, places) {

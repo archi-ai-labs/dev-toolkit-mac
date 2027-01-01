@@ -160,7 +160,22 @@ final class TermSide: NSView {
     }
 }
 
-final class TermList: NSView { override var isFlipped: Bool { true } }
+final class TermList: NSView {
+    override var isFlipped: Bool { true }
+    /// As they are seen, from the top down.
+    var inOrder: [NSView] { subviews.sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) } }
+    /// The one that lies over the others where it is larger than its place. Only the order changes: none of them is taken out.
+    weak var top: NSView? { didSet {
+        if top !== oldValue { clear(nil) }
+        guard let top, subviews.last !== top else { return }
+        sortSubviews({ a, b, top in
+            let top = top.map { Unmanaged<NSView>.fromOpaque($0).takeUnretainedValue() }
+            return a === top ? .orderedDescending : b === top ? .orderedAscending : .orderedSame
+        }, context: Unmanaged.passUnretained(top).toOpaque())
+    } }
+    /// What the top one covers in part goes until it is left, so that no half word sticks to its edge. The bare rim of a line does not count.
+    func clear(_ r: NSRect?) { for v in subviews { v.alphaValue = v !== top && r.map { v.frame.insetBy(dx: 0, dy: 3).intersects($0) } == true ? 0 : 1 } }
+}
 
 /// The tabs. They share the width there is; the names shorten before anything is cut off.
 final class TermStrip: NSView {

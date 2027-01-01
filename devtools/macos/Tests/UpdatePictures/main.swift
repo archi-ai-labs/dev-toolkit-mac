@@ -25,7 +25,10 @@ let states: [(name: String, version: String, packaged: Bool, upd: [String: Any])
     ("12-limit", "1.38.0", true, ["step": "idle", "fail": "limit", "until": now + 1_500_000]),
     ("13-damaged", "1.38.0", true, state("idle", ["newer": true, "problem": "check"])),
     ("14-back", "1.38.0", true, state("idle", ["newer": true, "back": ["version": "1.39.0", "why": "open"]])),
-    ("15-source", "1.38.12", false, state("idle", ["newer": true, "source": true, "at": now])),
+    ("15-source", "1.38.12", false, state("idle", ["newer": true, "source": true, "at": now, "root": "/Users/me/Projects/dev-toolkit-mac"])),
+    ("16-folder", "1.38.0", true, state("idle", ["newer": true, "problem": "folder"])),
+    ("17-other", "1.38.0", true, state("idle", ["newer": true, "problem": "other", "app": "/Applications/Dev Buddy.app"])),
+    ("18-space", "1.38.0", true, state("idle", ["newer": true, "problem": "space"])),
 ]
 
 final class Pictures: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
