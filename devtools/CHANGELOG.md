@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.41.0] — 2027-01-01
+
+### Changed
+
+- **An update that did not work says what to do next.** Under the reason, Settings › About lists the steps that help with that very one:
+  another network, free space, a restart, or a command to copy into Terminal. A copy built from source gets its own command.
+
 ## [1.40.0] — 2027-01-01
 
 ### Added
