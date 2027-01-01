@@ -376,7 +376,7 @@ final class OwnSettings: UserDefaults {
         let list = all(panel().library, TermCard.self), places = list.map(\.frame)
         let plain = list.first { $0.face.code == "docker ps" }!, changes = list.first { $0.face.code == "docker compose up -d" }!, asks = list.first { !$0.face.asks.isEmpty }!
         check(list.allSatisfy { quick($0).isEmpty }, "nothing on a line until it is pointed at")
-        check(zip(places, places.dropFirst()).allSatisfy { $1.minY <= $0.minY || $1.minY - $0.maxY >= 16 }, "two commands stand clearly apart")
+        check(zip(places, places.dropFirst()).allSatisfy { $1.minY <= $0.minY || $1.minY - $0.maxY >= 20 }, "two commands stand clearly apart")
         for c in list {
             point(c, true); let b = quick(c)
             check(b.map(\.title) == (c.face.acts.count > 1 ? ["Run", "Paste"] : ["Paste"]), "\(c.face.code): \(b.map(\.title))")
@@ -384,7 +384,7 @@ final class OwnSettings: UserDefaults {
             let box = c.subviews.first { !($0 is NSButton) && !$0.isHidden }!.frame
             check(b.allSatisfy { $0.frame.minY - box.minY >= 7 && box.maxX - $0.frame.maxX >= 8 } && zip(b, b.dropFirst()).allSatisfy { $1.frame.minX - $0.frame.maxX >= 6 }, "\(c.face.code): room round each button")
             let over = c.convert(box, to: c.superview), rest = c.superview!.subviews.filter { $0 !== c }
-            check(rest.allSatisfy { ($0.alphaValue < 1) == $0.frame.intersects(over) }, "\(c.face.code): what it covers in part steps back, nothing else")
+            check(rest.allSatisfy { ($0.alphaValue == 0) == $0.frame.insetBy(dx: 0, dy: 3).intersects(over) }, "\(c.face.code): what it covers in part goes, nothing else")
             check(box.height > c.bounds.height + 22 || rest.allSatisfy { !$0.frame.insetBy(dx: 0, dy: -2).intersects(over) }, "\(c.face.code): up to two lines of it touch no other")
             check(list.map(\.frame) == places && !c.isOpen, "\(c.face.code): no line has moved")
             point(c, false); check(quick(c).isEmpty && list.allSatisfy { $0.alphaValue == 1 }, "\(c.face.code): and gone again")

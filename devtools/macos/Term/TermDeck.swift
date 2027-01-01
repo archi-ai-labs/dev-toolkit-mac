@@ -114,7 +114,7 @@ final class TermCard: NSButton {
     /// What is pointed at reaches a little over its line on both sides, so that the buttons stand free in it and no word has to move.
     static let air: CGFloat = 6
     /// Between two lines of a list: clear to see, and enough that a command on two lines ends before the next one.
-    static let apart: CGFloat = 18
+    static let apart: CGFloat = 22
     var isOpen = false { didSet { if isOpen != oldValue { turned() } } }
 
     init(_ face: TermCardFace, _ look: FormLook) {
