@@ -361,6 +361,57 @@ final class OwnSettings: UserDefaults {
     let st = w.store, was = (st.servers, st.commands, st.groups, Set(st.folders))
     func whole() -> Bool { st.servers == was.0 && st.commands == was.1 && st.groups == was.2 && Set(st.folders) == was.3 }
     let one = st.commands[0], two = st.commands[1]
+    // Pointed at, or reached with the keyboard, a command has Run and Paste; a click only opens it.
+    do {
+        var ran: [String] = [], pasted: [String] = []
+        let run = panel().onRun, paste = panel().onPaste; defer { panel().onRun = run; panel().onPaste = paste }
+        panel().onRun = { ran.append($0.text) }; panel().onPaste = { pasted.append($0.text) }
+        func point(_ v: NSView, _ on: Bool) {
+            let e = NSEvent.enterExitEvent(with: on ? .mouseEntered : .mouseExited, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
+            if on { v.mouseEntered(with: e) } else { v.mouseExited(with: e) }; settle()
+        }
+        func quick(_ v: NSView) -> [TermQuick] { all(v, TermQuick.self).filter { !$0.isHiddenOrHasHiddenAncestor } }
+        func lift(_ c: TermCard) -> CGFloat { c.subviews.filter { !($0 is NSButton) && !$0.isHidden }.map(\.frame.maxY).max() ?? 0 }
+        let words = panel().deck.words; panel().turn(to: .library); panel().library.find("docker"); settle()
+        let list = all(panel().library, TermCard.self), places = list.map(\.frame)
+        let plain = list.first { $0.face.code == "docker ps" }!, changes = list.first { $0.face.code == "docker compose up -d" }!, asks = list.first { !$0.face.asks.isEmpty }!
+        check(list.allSatisfy { quick($0).isEmpty }, "nothing on a line until it is pointed at")
+        for c in list {
+            point(c, true); let b = quick(c)
+            check(b.map(\.title) == (c.face.acts.count > 1 ? ["Run", "Paste"] : ["Paste"]), "\(c.face.code): \(b.map(\.title))")
+            check(b.allSatisfy { c.bounds.contains($0.frame) } && c.superview?.subviews.last === c && lift(c) >= c.bounds.height, "\(c.face.code): its buttons are on its own line, and it lies over the others")
+            check(list.map(\.frame) == places && !c.isOpen, "\(c.face.code): no line has moved")
+            point(c, false); check(quick(c).isEmpty, "\(c.face.code): and gone again")
+        }
+        point(plain, true); check(lift(plain) == plain.bounds.height, "a short one is no larger"); quick(plain)[0].performClick(nil); quick(plain)[1].performClick(nil)
+        check(ran == ["docker ps"] && pasted == ["docker ps"] && !plain.isOpen, "one press: \(ran) \(pasted)"); point(plain, false)
+        point(changes, true); check(changes.face.warns != nil && lift(changes) > changes.bounds.height, "one that changes something says so beside Run"); point(changes, false)
+        point(asks, true); check(asks.face.acts.count == 1 && quick(asks).count == 1, "one with a word missing can not be run"); point(asks, false)
+        panel().library.focusFirst(); check(w.firstResponder === list.min { $0.frame.minY < $1.frame.minY }, "the first is the first, whatever was pointed at")
+        point(plain, true); plain.performClick(nil); settle(); check(plain.isOpen && quick(plain).isEmpty && ran.count == 1 && pasted.count == 1, "a click opens it and runs nothing")
+        plain.performClick(nil); settle(); check(!plain.isOpen && quick(plain).count == 2, "shut again, still pointed at"); point(plain, false)
+        func beat() { RunLoop.main.run(until: Date().addingTimeInterval(0.03)); settle() }
+        w.makeFirstResponder(plain); beat(); check(quick(plain).count == 2, "the keyboard brings them too")
+        w.makeFirstResponder(quick(plain)[1]); beat(); check(quick(plain).count == 2, "and they stay while it is on one")
+        quick(plain)[1].keyDown(with: press("\r", 36)); check(pasted.count == 2 && ran.count == 1, "Return presses that one")
+        w.makeFirstResponder(changes); beat(); check(quick(plain).isEmpty && quick(changes).count == 2, "on the next line they are there")
+        check(TermCardActs().face(one, name: one.title, mine: true, types: false).quick.isEmpty, "none where there is no terminal")
+        check(TermCardActs().face(one, name: one.title, mine: true, types: true, screens: 3).quick.map(\.brief) == ["Run in 3", "Paste in 3"], "how many get it is said before the press")
+        let long = TermCard(TermCardActs().face(TermCommand(text: String(repeating: "word/", count: 60)), name: "Long", mine: true, types: true), paper); long.frame = NSRect(x: 0, y: 0, width: 270, height: TermCard.height)
+        point(long, true); long.layoutSubtreeIfNeeded(); check(lift(long) > 100, "all of a long one: \(lift(long))")
+        panel().library.find(""); panel().turn(to: .commands); panel().deck.find(words); settle()
+    }
+    // One surface: the screens, what is round them and the bars have one colour; only the panel has another. Words are readable on all of it.
+    check(w.backgroundColor == w.look.ground && w.stage.panes.allSatisfy { $0.layer?.backgroundColor == w.look.ground.cgColor } && w.strip.layer?.backgroundColor == w.look.ground.cgColor, "the screens, the gaps and the tabs are one colour")
+    check(panel().look.ground != w.look.ground && panel().layer?.borderWidth == 0 && w.stage.layer?.borderWidth == 0, "the panel has its own, and no edges")
+    for t in TermTheme.allCases { for name in BuddyTheme.allCases.map(\.rawValue) { for dark in [true, false] {
+        let l = t.look(FormLook(.of(theme: name), dark: dark)), p = l.panel, lit = p.shade(0.09), who = "\(t) \(name) \(dark)"
+        for (a, b, what) in [(l.ink, l.ground, "ink"), (l.quiet, l.ground, "quiet"), (p.ink, p.ground, "panel ink"), (p.quiet, p.ground, "panel quiet"), (p.on(lit).quiet, lit, "quiet on the lit line"), (p.ink, p.shade(0.25), "Run held down"), (l.quiet, p.ground, "the name of a screen")] {
+            check(FormLook.contrast(a, b) >= 4.5, "\(who), \(what): \(FormLook.contrast(a, b))")
+        }
+        check(FormLook.contrast(p.ground, l.ground) < 1.25, "\(who): the panel is only a little apart")
+        for (i, v) in (t.palette ?? []).enumerated() where i > 0 && !(t == .paper && i == 15) { check(FormLook.contrast(FormLook.colour(String(format: "#%06x", v)), l.ground) >= 4.5, "\(who): letters of colour \(i)") }
+    } } }
     deed(card(one.id)!.face.menu, "Remove"); settle(); still("removing a command")
     check(!st.commands.contains { $0.id == one.id } && foot().says == "Removed “\(one.title)”" && !foot().slim && panel().frame.contains(foot().frame), "a command goes at once, and the foot of the panel says so: \(foot().says)")
     check(all(foot(), FormButton.self).allSatisfy { $0.isHidden || foot().bounds.contains($0.frame) }, "its buttons are in it")
