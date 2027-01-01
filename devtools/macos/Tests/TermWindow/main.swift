@@ -588,6 +588,62 @@ final class OwnSettings: UserDefaults {
             for (i, a) in seen.enumerated() { for b in seen[(i + 1)...] where a.frame.insetBy(dx: 1, dy: 1).intersects(b.frame.insetBy(dx: 1, dy: 1)) { check(false, "nothing over another at \(n): \(a.frame) \(b.frame)") } }
         }
     }
+    // A server that does not answer any more: its screen says so, and so do the tab, the list and the card. Nothing of its text is covered.
+    do {
+        let was = (TermPulse.every, TermPulse.calm, TermPulse.over, TermManners.name); TermPulse.every = 1; TermPulse.calm = 0.5; TermPulse.over = 1.6; TermManners.name = "devbuddy-sshrc-test-\(getpid())"
+        defer { TermPulse.every = was.0; TermPulse.calm = was.1; TermPulse.over = was.2; try? FileManager.default.removeItem(atPath: NSTemporaryDirectory() + TermManners.name); TermManners.name = was.3 }
+        let dead = TermWindow.ssh + ".dead"; defer { try? FileManager.default.removeItem(atPath: dead) }
+        let l = TermWindow(); l.newPage(); l.open((1...3).map { .saved(TermServer(id: "live\($0)", name: "web-\($0)", address: "quick-live-\($0).example")) }); l.contentView!.layoutSubtreeIfNeeded()
+        var ls = l.stage.panes; let t = l.space!, at = l.tabs.firstIndex { $0 === t }!
+        func bar(_ p: TermPane) -> TermEndBar { all(p, TermEndBar.self)[0] }
+        func lay() { l.refresh(); l.contentView!.layoutSubtreeIfNeeded(); ls.forEach { $0.layoutSubtreeIfNeeded() } }
+        func icons() -> [TermStand] { [TermStand(t.panes)] }
+        wait { ls.allSatisfy { $0.session.connect == nil && text($0.session).contains("demo$") } }; lay()
+        check(ls.allSatisfy { bar($0).isHidden } && l.strip.busyTabs == [false] && icons() == [.up], "all is well: nothing is said")
+        // Full of text down to the last line.
+        ls[1].session.send("seq 1 300\r"); wait { text(ls[1].session).contains("300demo$") }; lay()
+        let size = ls[1].session.with { ($0.cols, $0.rows) }
+        t.together = true
+        ls[1].session.send("die\r"); wait { ls[1].session.isWaiting }; lay()
+        check(ls[1].session.isWaiting && !bar(ls[1]).isHidden && labels(bar(ls[1]))[0].hasPrefix("The server does not answer yet, waiting… ") && buttons(bar(ls[1])).isEmpty, "waiting: \(labels(bar(ls[1])))")
+        check(all(bar(ls[1]), TermSpin.self)[0].turns && l.strip.busyTabs == [true] && icons() == [.waiting] && l.start.silent == ["saved:live2"], "something turns, on the tab too")
+        func clear(_ what: String, line: Int = #line) {   // the last line of text stands above the bar
+            let p = ls[1], low = p.term.frame.minY + p.term.foot
+            check(low <= bar(p).frame.minY + 1, "\(what): nothing is covered, \(low) \(bar(p).frame)", line: line)
+            check(p.session.with { ($0.cols, $0.rows) } == size, "\(what): the server is told of no other size", line: line)
+        }
+        clear("waiting")
+        l.term!.insertText("x", replacementRange: none); check(ls[1].session.isHolding || l.space!.current !== ls[1].session, "typed in all: held for it"); lay()
+        check(labels(bar(ls[1])).contains("What you type is sent when the server answers."), "and that is said: \(labels(bar(ls[1])))")
+        wait { ls[1].session.isLost }; lay()
+        check(labels(bar(ls[1])).contains("Lost the connection to web-2") && labels(bar(ls[1])).contains("What you typed just now was not sent.") && buttons(bar(ls[1])).contains { $0.title == "Connect again" }, "lost: \(labels(bar(ls[1])))")
+        check(!buttons(bar(ls[1])).contains { $0.title.contains("all") } && icons() == [.lost] && l.start.lost == ["saved:live2"] && (ls[1].accessibilityLabel() ?? "").contains("gets what") == false && t.reach == 2 && t.together, "the tab, the card, and out of typing in all")
+        clear("lost")
+        let beside = all(l.contentView!, TermRowButton.self).filter { !$0.isHiddenOrHasHiddenAncestor && $0.title.hasPrefix("web-") }
+        check(beside.map(\.title) == ["web-1", "web-2", "web-3"] && beside[1].warns && !beside[0].warns && beside[1].accessibilityLabel() == "web-2 (connection lost)", "the list beside: a sign, and the whole name: \(beside.map(\.title))")
+        ls[1].session.anchor = ls[1].session.with { $0.firstRow }; ls[1].needsLayout = true; lay(); check(ls[1].term.frame.maxY <= bar(ls[1]).frame.minY + 1, "scrolled back: to the last line too"); ls[1].session.anchor = nil
+        // All of them, and one press for all.
+        FileManager.default.createFile(atPath: dead, contents: nil); wait { ls.allSatisfy(\.session.isLost) }; lay()
+        check(ls.allSatisfy { p in all(bar(p), FormButton.self).contains { $0.title == "Connect all 3 again" } }, "all three: one button for them")
+        for p in ls { let seen = buttons(bar(p)).map(\.frame) + all(bar(p), NSTextField.self).filter { !$0.isHidden && !$0.stringValue.isEmpty }.map(\.frame)
+            for (i, a) in seen.enumerated() { check(bar(p).bounds.insetBy(dx: -1, dy: -1).contains(a), "inside: \(a) \(bar(p).bounds)"); for b in seen[(i + 1)...] { check(!a.insetBy(dx: 1, dy: 1).intersects(b.insetBy(dx: 1, dy: 1)), "nothing over another: \(a) \(b)") } } }
+        l.pick(at); l.newPage(); l.refresh(); l.contentView!.layoutSubtreeIfNeeded(); check(l.start.lost.count == 3, "seen from the Station"); l.pick(at); ls = l.stage.panes; lay()
+        try? FileManager.default.removeItem(atPath: dead)
+        bar(ls[0]).onAll(); check(ls.allSatisfy(\.session.isConnecting) && !t.together, "all begin again, and typing in all is off"); wait { ls.allSatisfy { $0.session.connect == nil } }; lay()
+        check(ls.allSatisfy { bar($0).isHidden && $0.session.link == nil } && icons() == [.up] && l.start.lost.isEmpty, "and all is well: \(ls.map { ("\($0.session.link as Any)", $0.session.ended, bar($0).isHidden) }) \(l.start.lost) \(icons()) \(text(ls[0].session).suffix(200))")
+        check(text(ls[1].session).contains("299300"), "the text before it is still there")
+        // One comes back by itself: it is not typed into with the others until the person says so.
+        t.together = true; ls[2].session.send("die 5\r"); wait { ls[2].session.isLost }; check(t.together && t.reach == 2, "past it"); wait { ls[2].session.link == nil }; check(!t.together && ls[2].session.ended == nil, "there again: typing in all is off")
+        // Hung up from there: the same words; signed out: others.
+        ls[2].session.send("drop\r"); wait { ls[2].session.ended != nil }; lay(); check(labels(bar(ls[2])).contains("Lost the connection to web-3") && icons() == [.lost], "hung up: \(labels(bar(ls[2])))")
+        ls[0].session.send("sh -c 'exit 4'\r"); ls[0].session.send("exit\r"); wait { ls[0].session.ended != nil }; lay(); check(labels(bar(ls[0])).contains("Signed out of web-1"), "signed out: \(labels(bar(ls[0])))")
+        // At any width the words are there.
+        for n in [120, 200, 260, 340, 520, 1000] as [CGFloat] {
+            let b = bar(ls[2]), h = b.height(in: n); b.frame = NSRect(x: 0, y: 0, width: n, height: h); b.needsLayout = true; b.layoutSubtreeIfNeeded()
+            check(all(b, NSTextField.self).first { $0.stringValue.hasPrefix("Lost") }.map { !$0.isHidden && $0.frame.maxY <= h && $0.frame.width >= 40 } == true && buttons(b).contains { $0.title == "Connect again" && $0.frame.maxY <= h }, "at \(n): \(h)")
+        }
+        l.sessions.forEach { $0.close() }; l.close()
+    }
     let quiz = TermSession.Kind.saved(TermServer(id: "q", name: "q", address: "quick-ask-password.example")); c.newTab(quiz)
     let q = c.stage.panes[0]; wait { q.session.connect?.spoke == true }
     check(q.wait.isHidden && q.session.isConnecting && c.strip.busyTabs == [true, true] && text(q.session).contains("password:"), "a question is not covered, and the tab still turns")
@@ -627,6 +683,21 @@ final class OwnSettings: UserDefaults {
         UserDefaults.standard.removeObject(forKey: "terminalPasswordNo"); s = enter(); wait { side() != nil }; side()?.buttons.first?.performClick(nil); settle()
         check(TermSafe.has(id) && side() == nil, "Remember"); s.close()
         c.newTab(kind); s = c.current!; wait { s.connect == nil }; check(s.connect == nil && s.ended == nil, "and next time it is filled in"); RunLoop.main.run(until: Date().addingTimeInterval(0.7)); check(side() == nil, "with nothing to ask"); s.close()
+        // Lost, and connected again with one press for both: the kept password is filled in, and nothing runs by itself.
+        do {
+            let was = (TermPulse.every, TermPulse.calm, TermPulse.over, TermManners.name); TermPulse.every = 1; TermPulse.calm = 0.5; TermPulse.over = 1.6; TermManners.name = "devbuddy-sshrc-pass-\(getpid())"
+            defer { TermPulse.every = was.0; TermPulse.calm = was.1; TermPulse.over = was.2; try? FileManager.default.removeItem(atPath: NSTemporaryDirectory() + TermManners.name); TermManners.name = was.3 }
+            let far = ["lp1", "lp2"].map { TermServer(id: $0, name: $0, address: "quick-live-pass-\($0).example", user: "demo") }
+            for v in far { try! store.put(v); let k = TermSession.Kind.saved(v); check(TermSafe.keep(k.id, Array("demo".utf8), place: TermPassKey(k)!.place), "kept for \(v.name)") }
+            let c = TermWindow(); c.newPage(); c.open(far.map { .saved($0) }); c.contentView!.layoutSubtreeIfNeeded(); let ps = c.stage.panes, both = ps.map(\.session)
+            wait { both.allSatisfy { $0.connect == nil && text($0).contains("demo$") } }; check(both.count == 2 && both.allSatisfy { $0.connect == nil && $0.ended == nil }, "both are in")
+            both.forEach { $0.send("die\r") }; wait { both.allSatisfy(\.isLost) }; both[0].send("echo sur\"\"prise\r"); c.refresh(); c.contentView!.layoutSubtreeIfNeeded(); ps.forEach { $0.layoutSubtreeIfNeeded() }
+            let one = all(ps[0], FormButton.self).first { $0.title == "Connect all 2 again" }; check(one != nil, "one button for both"); one?.performClick(nil)
+            wait { both.allSatisfy { $0.link == nil && $0.connect == nil && $0.ended == nil } }; RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            check(both.allSatisfy { $0.link == nil && $0.connect == nil && $0.ended == nil } && all(c.contentView!, TermAsk.self).isEmpty, "both are in again, and nobody was asked: \(both.map { String(describing: $0.connect?.step) })")
+            check(!text(both[0]).contains("surprise"), "what was typed while it was lost did not run")
+            both[0].send("echo he\"\"re\r"); wait { text(both[0]).contains("rehere") }; check(text(both[0]).contains("rehere"), "and it works"); both.forEach { $0.close() }
+        }
         // One that the server does not take any more.
         _ = TermSafe.keep(id, Array("old one".utf8), place: TermPassKey(kind)!.place)
         c.newTab(kind); s = c.current!; wait { s.connect?.spoke == true && TermSafe.isRefused(id) }; wait { c.root.notice.says.contains("did not take") }

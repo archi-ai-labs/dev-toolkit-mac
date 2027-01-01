@@ -72,14 +72,14 @@ final class TermSpace {
     var showsSide: Bool { body == .start || (panes.count > 1 && side != false) }
     var current: TermSession? { panes.indices.contains(focus) ? panes[focus] : nil }
     var room: Int { body == .files ? 0 : TermTiling.most - panes.count }
-    /// Who gets what is typed: the screen in front first. With all of them typed in, those whose program has ended are left out.
+    /// Who gets what is typed: the screen in front first. With all of them typed in, those whose program has ended or whose server is lost are left out.
     var typists: [TermSession] {
         guard let c = current else { return [] }
-        let up = together ? ([c] + panes.filter { $0 !== c }).filter { $0.ended == nil } : []
+        let up = together ? ([c] + panes.filter { $0 !== c }).filter(\.takes) : []
         return up.isEmpty ? [c] : up
     }
     /// So many screens get what is typed; 0 while each has its own.
-    var reach: Int { together ? panes.count { $0.ended == nil } : 0 }
+    var reach: Int { together ? panes.count(where: \.takes) : 0 }
 
     func focus(on s: TermSession) { if let i = panes.firstIndex(where: { $0 === s }) { focus = i } }
     /// Puts them in at that place; the first of them gets the keyboard. False when there is no room.

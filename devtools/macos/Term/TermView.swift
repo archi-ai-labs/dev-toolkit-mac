@@ -392,6 +392,17 @@ final class TermView: NSView, NSTextInputClient {
         if inLiveResize { sizing = apply; DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: apply) } else { apply.perform() }
     }
     var gridSize: (cols: Int, rows: Int) { (cols, rows) }
+    /// How far down from the top there is something on the screen, or the cursor.
+    var foot: CGFloat {
+        guard let s = session else { return 0 }
+        let last = s.with { c -> Int in
+            let row = UnsafeMutablePointer<TermCell>.allocate(capacity: c.cols); defer { row.deallocate() }
+            var wraps = false, r = c.rows - 1
+            while r > c.y { if c.read(row: c.screenTop + r, into: row, wraps: &wraps), (0..<c.cols).contains(where: { row[$0].ch != 32 && row[$0].ch != 0 }) { break }; r -= 1 }
+            return r
+        }
+        return Self.pad + CGFloat(last + 1) * cell.height
+    }
 
     // MARK: - Scrolling back
 
