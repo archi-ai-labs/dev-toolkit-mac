@@ -18,14 +18,14 @@ enum TermTheme: String, CaseIterable {
     private var colours: (ground: String, ink: String, quiet: String, accent: String, onAccent: String, warn: String, bad: String)? {
         switch self {
         case .app: nil
-        case .nord: ("#0e1116", "#e8ebf0", "#a3abb8", "#7cc4c9", "#0b1416", "#e6bd72", "#f0929a")
+        case .nord: ("#2d323e", "#e8ebf0", "#a3abb8", "#7cc4c9", "#0b1416", "#e6bd72", "#f0929a")
         case .paper: ("#ffffff", "#1b2028", "#565f6d", "#0f6b72", "#ffffff", "#855000", "#b3261e")
         }
     }
     var palette: [Int]? {
         switch self {
         case .app: nil
-        case .nord: [0x4A5361, 0xF0929A, 0x9CCAA0, 0xE6BD72, 0x8FB6F0, 0xC3A6EC, 0x7CC4C9, 0xE8EBF0, 0x8791A1, 0xF6A9AF, 0xB3DAB6, 0xF1D196, 0xABC9F5, 0xD4BDF3, 0x9AD6DA, 0xFFFFFF]
+        case .nord: [0x4A5361, 0xF0929A, 0x9CCAA0, 0xE6BD72, 0x8FB6F0, 0xC3A6EC, 0x7CC4C9, 0xE8EBF0, 0x98A2B1, 0xF6A9AF, 0xB3DAB6, 0xF1D196, 0xABC9F5, 0xD4BDF3, 0x9AD6DA, 0xFFFFFF]
         case .paper: [0x1B2028, 0xB3261E, 0x34713C, 0x855000, 0x2A5FAE, 0x7345B0, 0x0F6B72, 0x565F6D, 0x656E7C, 0xC0392F, 0x3B7D44, 0x8F5A0A, 0x3369BA, 0x7F52BC, 0x17757C, 0x101318]
         }
     }
@@ -44,15 +44,14 @@ enum TermTheme: String, CaseIterable {
 }
 
 extension FormLook {
-    /// For what lies round the page (lists, tabs, the line at the bottom): one shade back, so the page stands out.
-    var behind: FormLook {
-        // A page that is nearly black cannot be made to stand out by going darker still.
-        let deep = dark && Self.contrast(.white.usingColorSpace(.sRGB)!, ground) > 16
-        var l = on(deep ? Self.mix(ink, into: ground, 0.06) : dark ? Self.mix(.black.usingColorSpace(.sRGB)!, into: ground, 0.42) : Self.mix(ink, into: ground, 0.08))
+    /// For the panel, and the bar with the name of each of several screens: the ground with a little of the ink in it. All the rest of
+    /// the window (tabs, lists, screens, what is between them, the line at the bottom) is one surface in the ground itself.
+    var panel: FormLook {
+        var l = on(Self.mix(ink, into: ground, dark ? 0.045 : 0.035))
         l.page = ground
         return l
     }
-    private func on(_ ground: NSColor) -> FormLook {
+    func on(_ ground: NSColor) -> FormLook {
         var l = self
         l.ground = ground
         // Small grey words stay readable on it.
@@ -91,12 +90,8 @@ extension FormLook {
         case .key: Self.mix(Self.colour(dark ? "#9ccaa0" : "#34713c"), into: ground, dark ? 0.2 : 0.13)
         }
     }
-    /// A page's own shape: its corners and a thin edge.
-    func frame(_ v: NSView) {
-        v.wantsLayer = true
-        v.layer?.backgroundColor = ground.cgColor; v.layer?.masksToBounds = true
-        v.layer?.cornerRadius = min(corner, 12); v.layer?.borderWidth = 1; v.layer?.borderColor = shade(dark ? 0.13 : 0.16).cgColor
-    }
+    /// A page is its colour and nothing round it.
+    func lay(_ v: NSView) { v.wantsLayer = true; v.layer?.backgroundColor = ground.cgColor; v.layer?.masksToBounds = true }
 }
 
 /// Moves a view to its new place as a picture, so what is in it is laid out once and not at every step.
