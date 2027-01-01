@@ -3,7 +3,7 @@ import Foundation
 // What the person keeps for the terminal: servers of their own, commands they use often, and how much of a log a tab holds.
 // Servers and commands are in one small file, terminal.json; nothing a program prints is ever written there.
 
-/// A server typed in by hand. Of a key only the place of its file is kept: `ssh` reads the key, the app never does.
+/// A server typed in by hand. Of a key only the place of its file is kept here.
 struct TermServer: Codable, Equatable {
     var id = UUID().uuidString
     var name = "", address = "", user = "", port = "", key = "", note = ""
@@ -140,6 +140,8 @@ final class TermStore {
     static let most = 500, version = 1
 
     let url: URL
+    /// The keys the app itself looks after.
+    var vault: TermKeyVault { TermKeyVault(beside: url) }
     private var file = File()
     /// The file is there but cannot be used (damaged, or of a newer version). It is left as it is, and nothing is saved.
     private(set) var isLocked = false

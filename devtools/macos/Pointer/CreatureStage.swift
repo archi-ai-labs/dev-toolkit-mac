@@ -14,6 +14,8 @@ import QuartzCore
     var sounds = false
     private let voice = CreatureVoice()
     private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
+    /// It went away because the Mac is in trouble, and does not come back by itself: nothing is left beside the pointer.
+    var onGone: () -> Void = {}
     private var window: NSPanel?, animal = CALayer(), live = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), snores: [CALayer] = [], stars: [CALayer] = [], link: CADisplayLink?, later: Timer?, monitors: [Any] = []
     private var strike: BoltStrike?, muzzle = CGPoint.zero   // Archi's lightning, and the hand it leaves from, on the screen
     /// The golem at the slider that is dragged, on a layer of its own: Archi stays where it is.
@@ -150,7 +152,7 @@ import QuartzCore
         default: break
         }
         ease()
-        if stays != nil, creature?.gone == true { scrolled = 0; return }
+        if stays != nil, creature?.gone == true { scrolled = 0; onGone(); return }
         if link?.isPaused == true { last = 0; link?.isPaused = false }
     }
 
@@ -194,6 +196,7 @@ import QuartzCore
         golem.step(Float(dt), knob: held, upright: upright, room: Float(screen.frame.width))
         scrolled = 0; louder = false
         creature = c
+        if stays != nil, c.gone { onGone() }
         let scale = screen.backingScaleFactor
         func whole(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
         func onScreen(_ p: SIMD2<Float>) -> CGPoint { CGPoint(x: whole(CGFloat(p.x)), y: whole(screen.frame.height - CGFloat(p.y))) }

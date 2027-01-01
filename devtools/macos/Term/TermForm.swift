@@ -281,13 +281,26 @@ final class TermCommandForm: TermForm {
 /// What is to become of a server's password when its form is saved.
 enum TermPassChange: Equatable { case none, set(String), forget }
 
-/// A server of one's own: where it is, who signs in, and which key file `ssh` should use. Only the place of that file is kept. A password
-/// goes to the Keychain and nowhere else; one that is there is never brought back into the form.
+/// A server of one's own: where it is, who signs in, and which key file `ssh` should use. Of that file only the place is kept; a key that was
+/// pasted becomes a file of the app's own when the form is saved (TermKeyIn.swift). A password goes to the Keychain and nowhere else; one
+/// that is there is never brought back into the form.
 final class TermServerForm: TermForm {
     private var server: TermServer
     private let others: [TermServer], put: (TermServer) -> String?
     private var address: TermField!, port: TermField!, user: TermField!, called: TermNameRow!, note: TermField!, key: TermPicker!
     private var pass: TermField!, word: TermFieldRow!, drops = false, link: [String] = []
+    private var phrase: TermField!, open: TermFieldRow!, dropsKey = false, keyLink = "", looked: (path: String, locked: Bool) = ("", false)
+    /// A key that is not a file yet, or not one that stays; the same with the password it gets here; and what was wrong with one that was tried.
+    private var newKey: TermKeyHeld?, sealed: TermKeyHeld?, amiss: (words: String, act: Act?)?
+    private struct Act { var name: String, run: () -> Void }
+    /// What ssh said of the password as it stands. `turn` counts what was typed or chosen, so that a late answer is not taken for another.
+    private var verdict: TermKeyCheck.Answer?, turn = 0, isBusy = false, goes = false, tells = false, soon: Timer?, lockLink = ""
+    /// The clipboard still has the key that came from it.
+    private var copied = -1
+    var vault: TermKeyVault?
+    nonisolated(unsafe) static var board = NSPasteboard.general, pause = 0.7
+    /// Whether a password is kept for a key file, and was wrong; and saves what became of it.
+    var ofKey: (String) -> (holds: Bool, refused: Bool) = { _ in (false, false) }, onPhrase: (TermServer, TermPassChange) -> String? = { _, _ in nil }
     private let holds: Bool, refused: Bool
     /// Saves what became of the password, after the server; and the way to the page about keys.
     var onPass: (TermServer, TermPassChange) -> String? = { _, _ in nil }, onKeys: () -> Void = {}
@@ -309,37 +322,43 @@ final class TermServerForm: TermForm {
         port = field(L("Port", "Cổng"), s.port, example: "22", code: true)
         key = TermPicker(look, L("Key file", "File key")) { [weak self] in self?.keyItems() ?? [] }
         note = field(L("Note", "Ghi chú"), s.note, example: L("e.g. runs the shop's API", "VD: chạy API bán hàng"))
+        phrase = field(L("Password of the key file", "Mật khẩu của file key"), "", example: L("May stay empty", "Có thể để trống"), code: true, secret: true)
+        open = TermFieldRow(look, phrase); open.isHidden = true
         top = TermFieldRow(look, address); who = TermFieldRow(look, user); lock = TermFieldRow(look, [(port, 76), (key, nil)]); more = TermFieldRow(look, note)
         rest = TermMoreLine(look) { [weak self] in self?.unfold(); self?.port.focus() }
         lock.isHidden = true; more.isHidden = true
-        lay([top, who, word, rest, lock, more, called], stops: [address.input, user.input, pass.input, rest, port.input, key, note.input, called.field.input] + called.lines)
+        key.onPaste = { [weak self] in self?.pasteKey() }
+        lock.airy = true; open.airy = true
+        registerForDraggedTypes([.fileURL])
+        lay([top, who, word, rest, lock, open, more, called], stops: [address.input, user.input, pass.input, rest, port.input, key, phrase.input, note.input, called.field.input] + called.lines)
     }
     private func unfold() {
         guard !isWhole else { return }
         isWhole = true; rest.isHidden = true; lock.isHidden = false; more.isHidden = false
-        for f in [port!, note!] { f.moves = true }
+        for f in [port!, note!, phrase!] { f.moves = true }
         needsLayout = true; layoutSubtreeIfNeeded()
     }
     /// What the folded ones hold, in short.
     private var short: String {
         let p = port.input.stringValue, n = note.input.stringValue
-        let held = [p.isEmpty ? "" : L("Port \(p)", "Cổng \(p)"), server.key.isEmpty ? "" : "Key " + Self.parts(server.key).0, n].filter { !$0.isEmpty }
+        let held = [p.isEmpty ? "" : L("Port \(p)", "Cổng \(p)"), newKey != nil ? L("New key", "Key mới") : server.key.isEmpty ? "" : "Key " + Self.parts(server.key).0, n].filter { !$0.isEmpty }
         return held.isEmpty ? L("Port, key file, note", "Cổng, file key, ghi chú") : held.joined(separator: " · ")
     }
     required init?(coder: NSCoder) { nil }
-    override var stamp: [String] { super.stamp + [server.key, drops ? "drops" : ""] }
-    override func follow(_ old: TermForm) { if let o = old as? TermServerForm { server.key = o.server.key; drops = o.drops; if o.isWhole { unfold() } }; super.follow(old) }
+    override var stamp: [String] { super.stamp + [server.key, drops ? "drops" : "", dropsKey ? "drops" : "", newKey.map { "\(ObjectIdentifier($0))" } ?? ""] }
+    override func follow(_ old: TermForm) { if let o = old as? TermServerForm { server.key = o.server.key; drops = o.drops; dropsKey = o.dropsKey; ofKey = o.ofKey; vault = o.vault; newKey = o.newKey; amiss = o.amiss; copied = o.copied; o.newKey = nil; if o.isWhole { unfold() } }; super.follow(old) }
 
     private func keyItems() -> [TermChoiceItem] {
         func item(_ path: String) -> TermChoiceItem {
             let (file, folder) = Self.parts(path)
-            return TermChoiceItem(title: file, detail: folder, icon: "key", on: server.key == path) { [weak self] in self?.server.key = path; self?.draw() }
+            return TermChoiceItem(title: file, detail: folder, icon: "key", on: newKey == nil && server.key == path) { [weak self] in self?.pick(path) }
         }
-        var keys = TermServer.keys()
+        var keys = TermServer.keys() + (vault?.files ?? [])
         if !server.key.isEmpty, !keys.contains(server.key) { keys.append(server.key) }
-        var all = [TermChoiceItem(title: Self.usual, icon: "sparkles", on: server.key.isEmpty) { [weak self] in self?.server.key = ""; self?.draw() }] + keys.map(item)
+        var all = [TermChoiceItem(title: Self.usual, icon: "sparkles", on: newKey == nil && server.key.isEmpty) { [weak self] in self?.pick("") }] + keys.map(item)
         if all.count > 1 { all[1].apart = true }
         all.append(TermChoiceItem(title: L("Choose a file…", "Chọn file khác…"), icon: "folder", apart: true) { [weak self] in self?.choose() })
+        all.append(TermChoiceItem(title: L("Paste a key", "Dán nội dung key"), keys: "⌘V", icon: "doc.on.clipboard") { [weak self] in self?.pasteKey() })
         return all
     }
     private static func parts(_ path: String) -> (String, String) { ((path as NSString).lastPathComponent, (path as NSString).deletingLastPathComponent) }
@@ -350,18 +369,81 @@ final class TermServerForm: TermForm {
         p.directoryURL = URL(fileURLWithPath: NSHomeDirectory() + "/.ssh")
         p.message = L("Choose the private key file", "Chọn file key riêng (không phải file .pub)")
         guard p.runModal() == .OK, let path = p.url?.path else { return }
-        // The public half was picked: the key itself is beside it.
-        let real = path.hasSuffix(".pub") && FileManager.default.fileExists(atPath: String(path.dropLast(4))) ? String(path.dropLast(4)) : path
-        server.key = (real as NSString).abbreviatingWithTildeInPath
-        draw()
+        bring(path)
     }
+
+    // MARK: A key that is brought in
+
+    /// A file that was chosen or dropped. One in a place where it stays is used where it is, and nothing about it is changed.
+    func bring(_ path: String) {
+        guard var b = TermKeyText.read(path) else { return refuse(L("This file cannot be read as a key.", "Không đọc được file này như một key.")) }
+        defer { TermTyped.wipe(&b) }
+        let name = (path as NSString).lastPathComponent, short = (path as NSString).abbreviatingWithTildeInPath
+        switch TermKeyText.kind(b) {
+        case .key(let locked):
+            looked.path = ""   // the same name may be another file by now
+            if TermKeyText.isPassing(path), vault?.isMine(path) != true { hold(b, name, locked) } else { pick(short); look(TermKeyHeld(b, name: name, locked: locked), short) }
+        case .pub:
+            // The key itself is most often beside it.
+            let real = path.hasSuffix(".pub") ? String(path.dropLast(4)) : "", there = !real.isEmpty && FileManager.default.fileExists(atPath: real)
+            guard there else { return refuse(L("This is the public half (.pub). ssh needs the private one.", "Đây là nửa công khai (.pub), cần file key riêng.")) }
+            refuse(L("This is the public half.", "Đây là nửa công khai của key."), Act(name: L("Use the private one", "Dùng key riêng")) { [weak self] in self?.bring(real) })
+        case .putty: refuse(Self.putty)
+        case .none: refuse(L("There is no private key in this file.", "File này không phải key riêng."))
+        }
+    }
+    private static var putty: String { L("A PuTTY key: ssh cannot read it. In PuTTYgen: Conversions, Export OpenSSH key.", "Key của PuTTY, ssh không đọc được. Trong PuTTYgen chọn Conversions, Export OpenSSH key.") }
+    /// The text of a key. It is taken from the clipboard as it is and never shown.
+    func pasteKey() {
+        let b = Self.board
+        if let f = (b.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first { return bring(f.path) }
+        guard var t = b.data(forType: .string).map(Array.init), !t.isEmpty else { return refuse(L("There is no key on the clipboard.", "Clipboard không có key nào.")) }
+        defer { TermTyped.wipe(&t) }
+        switch TermKeyText.kind(t) {
+        case .key(let locked):
+            guard t.count <= TermKeyText.most, var k = TermKeyText.tidied(t) else { return refuse(L("Only a part of the key was copied. Copy it from BEGIN to END.", "Key được copy còn thiếu. Hãy copy từ dòng BEGIN đến dòng END.")) }
+            defer { TermTyped.wipe(&k) }
+            copied = b.changeCount
+            hold(k, "", locked)
+        case .pub: refuse(L("This is the public half. ssh needs the private one.", "Đây là nửa công khai, cần key riêng."))
+        case .putty: refuse(Self.putty)
+        case .none: refuse(L("There is no private key on the clipboard.", "Clipboard không có key riêng nào."))
+        }
+    }
+    private func refuse(_ words: String, _ act: Act? = nil) { amiss = (words, act); unfold(); draw() }
+    private func hold(_ b: [UInt8], _ name: String, _ locked: Bool) {
+        let k = TermKeyHeld(b, name: name, locked: locked)
+        pick(""); newKey = k
+        look(k)
+        draw(); askPhrase()
+    }
+    /// Whether macOS's ssh can read it at all.
+    private func look(_ k: TermKeyHeld, _ path: String = "") {
+        TermKeyCheck.ask(k, []) { [weak self] a in
+            if let self, a == .unread, self.newKey === k || self.newKey == nil && !path.isEmpty && self.server.key == path { self.drop() }
+        }
+    }
+    private func drop() { pick(""); refuse(L("ssh on this Mac cannot read this key. It may be damaged or cut off.", "ssh trên máy này không đọc được key. Có thể key bị hỏng hoặc thiếu.")) }
+    override func draggingEntered(_ s: any NSDraggingInfo) -> NSDragOperation {
+        guard !isAsking, Self.file(s) != nil else { return [] }
+        unfold(); key.isAimed = true; lock.scrollToVisible(lock.bounds)
+        return .copy
+    }
+    override func draggingExited(_ s: (any NSDraggingInfo)?) { key.isAimed = false }
+    override func draggingEnded(_ s: any NSDraggingInfo) { key.isAimed = false }
+    override func performDragOperation(_ s: any NSDraggingInfo) -> Bool {
+        key.isAimed = false
+        guard let f = Self.file(s) else { return false }
+        bring(f); return true
+    }
+    private static func file(_ s: any NSDraggingInfo) -> String? { (s.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first?.path }
 
     private func read() -> TermServer {
         var s = server
         s.name = called.value; s.address = address.input.stringValue; s.port = port.input.stringValue; s.user = user.input.stringValue; s.note = note.input.stringValue
         return s.tidied
     }
-    override func stop() { called.namer.stop(); pass.input.stringValue = "" }
+    override func stop() { turn += 1; soon?.invalidate(); newKey = nil; sealed = nil; called.namer.stop(); pass.input.stringValue = ""; phrase.input.stringValue = "" }
 
     // MARK: The password
 
@@ -394,24 +476,152 @@ final class TermServerForm: TermForm {
         link = [act?.0 ?? "", act?.1 ?? ""]
         word.link(act.map { a in let b = FormButton(a.0, .link, look, run: a.2); if !a.1.isEmpty { b.hint(a.1, look) }; return b })
     }
+    /// Another key: what was typed was for the one before.
+    private func pick(_ path: String) {
+        if path != server.key || newKey != nil { phrase.input.stringValue = ""; phrase.show(); dropsKey = false }
+        renew(); newKey = nil; amiss = nil; server.key = path
+        draw(); askPhrase()
+    }
+    /// Its password is the next thing to type, unless there is one already.
+    private func askPhrase() { if !open.isHidden, phrase.stand == nil, phrase.input.isBlank, window != nil { layoutSubtreeIfNeeded(); phrase.focus() } }
+    /// The key that is chosen has a password of its own.
+    private var isLocked: Bool {
+        if let newKey { return newKey.locked }
+        if looked.path != server.key { looked = (server.key, !server.key.isEmpty && TermKeyFile((server.key as NSString).expandingTildeInPath)?.isLocked == true) }
+        return looked.locked
+    }
+    /// It has none, and can be given one: the file will be the app's own.
+    private var isBare: Bool { newKey?.locked == false }
+    private var takesPhrase: Bool { isLocked || isBare }
+    private var isOddKey: Bool { let p = phrase.input.stringValue; return takesPhrase && (p.utf8.count > TermPass.most || !TermCommand.isLine(p)) }
+    private var now: (holds: Bool, refused: Bool) { newKey == nil ? ofKey(server.key) : (false, false) }
+    var keyChange: TermPassChange {
+        guard isLocked else { return .none }
+        if !phrase.input.stringValue.isEmpty { return .set(phrase.input.stringValue) }
+        return dropsKey && now.holds ? .forget : .none
+    }
+
+    // MARK: Whether it is the right one
+
+    private func renew() { turn += 1; soon?.invalidate(); verdict = nil; sealed = nil; isBusy = false; goes = false; tells = false }
+    override func controlTextDidChange(_ n: Notification) {
+        if n.object as? NSTextField === phrase.input {
+            renew()
+            // A pause is no reason to say that it is wrong; only that it is right.
+            if isLocked, !phrase.input.isBlank {
+                let t = Timer(timeInterval: Self.pause, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.test() } }
+                RunLoop.main.add(t, forMode: .common); soon = t
+            }
+        }
+        super.controlTextDidChange(n)
+    }
+    override func focused(_ f: TermField, _ on: Bool) {
+        guard f === phrase, !on, isLocked, !phrase.input.isBlank else { return }
+        tells = true; test(); draw()
+    }
+    private func test() {
+        soon?.invalidate()
+        guard isLocked, !isBusy, verdict == nil, !isOddKey, !phrase.input.stringValue.isEmpty else { return }
+        var bytes = newKey == nil ? TermKeyText.read((server.key as NSString).expandingTildeInPath) : nil
+        guard let k = newKey ?? bytes.map({ TermKeyHeld($0, name: "", locked: true) }) else { return }
+        TermTyped.wipe(&bytes)
+        let n = turn
+        isBusy = true
+        TermKeyCheck.ask(k, Array(phrase.input.stringValue.utf8)) { [weak self] a in if let self, n == self.turn { if a == .unread { self.drop() } else { self.verdict = a; self.settle() } } }
+        draw()
+    }
+    private func settle() { isBusy = false; let g = goes; goes = false; if g { go() } else { draw() } }
+    /// Saved only once the password is known to open the key, or a new one is on it. Nothing else in the form waits for that.
+    override func go() {
+        guard !isAsking, problem == nil, !isOdd, !isOddKey, !phrase.input.stringValue.isEmpty else { return super.go() }
+        if isLocked, verdict == nil {
+            tells = true; test()
+            if isBusy { goes = true; return }
+        } else if isBare, sealed == nil, let k = newKey {
+            guard !isBusy else { return }
+            let n = turn
+            isBusy = true; draw()
+            TermKeyCheck.lock(k, Array(phrase.input.stringValue.utf8)) { [weak self] s in
+                guard let self, n == self.turn else { return }
+                self.isBusy = false; self.sealed = s
+                if s == nil { self.draw(); self.say(L("The key could not be given this password. Nothing was saved.", "Chưa đặt được mật khẩu cho key. Chưa lưu gì cả.")) } else { self.go() }
+            }
+            return
+        }
+        super.go()
+    }
+    private var isWrong: Bool { verdict == .wrong && tells && isLocked }
+
+    private func drawKey() {
+        if open.isHidden == takesPhrase { open.isHidden = !takesPhrase; needsLayout = true }
+        drawLock()
+        guard takesPhrase else { return open.spins = false }
+        if !isWhole { unfold() }
+        let now = now, typed = !phrase.input.stringValue.isEmpty
+        phrase.name(isBare ? L("New password for the key", "Đặt mật khẩu cho key") : L("Password of the key file", "Mật khẩu của file key"), needed: false)
+        phrase.stand = now.holds && !dropsKey ? "••••••••" : nil
+        phrase.wrong = typed ? isOddKey || isWrong : now.holds && now.refused && !dropsKey
+        open.spins = isBusy
+        let here = L("Kept in this Mac's Keychain", "Lưu trong Keychain máy này")
+        let words = if isOddKey { L("It has characters that cannot be typed in a terminal.", "Có ký tự không gõ được trong terminal.") }
+            else if isBusy { isBare ? L("Locking the key…", "Đang khoá key…") : L("Trying it on the key…", "Đang thử với key…") }
+            else if typed { isWrong ? L("This password does not open the key", "Mật khẩu này không mở được key") : verdict == .fits ? L("Right. It goes to the Keychain", "Đúng mật khẩu, sẽ lưu vào Keychain") : here }
+            else if isBare { L("Without one, whoever copies the file can use the key.", "Nếu không đặt, ai lấy được file là dùng được key.") }
+            else if now.holds { dropsKey ? L("Forgotten when you save", "Sẽ quên khi bạn bấm Lưu") : now.refused ? L("It did not open the file", "Mật khẩu này không mở được file") : L("Saved. Type to change it", "Đã lưu. Gõ để đổi") }
+            else { here }
+        open.say(words, warns: phrase.wrong)
+        phrase.input.setAccessibilityHelp(words)
+        let act = typed || !now.holds ? "" : dropsKey ? L("Keep", "Giữ lại") : L("Forget", "Quên")
+        guard act != keyLink else { return }
+        keyLink = act
+        open.link(act.isEmpty ? nil : FormButton(act, .link, look) { [weak self] in self?.dropsKey.toggle(); self?.draw() })
+    }
+    /// The line under the key: what is wrong with it, else where it will be.
+    private var lockWords: (String, warns: Bool, act: Act?)? {
+        if let amiss { return (amiss.words, true, amiss.act) }
+        if newKey != nil {
+            let still = copied == Self.board.changeCount
+            let clear = Act(name: L("Clear clipboard", "Xoá khỏi clipboard")) { [weak self] in
+                if self?.copied == Self.board.changeCount { Self.board.clearContents() }
+                self?.copied = -1; self?.draw()
+            }
+            return (L("Kept on this Mac only", "Chỉ giữ trên máy này"), false, still ? clear : nil)
+        }
+        if let gone { return (gone, true, nil) }
+        let path = (server.key as NSString).expandingTildeInPath
+        guard !server.key.isEmpty, TermKeyText.isOpen(path) else { return nil }
+        return (L("Others can read this file, so ssh will not use it.", "Người khác đọc được file này nên ssh sẽ bỏ qua."), true,
+                Act(name: L("Only me", "Chỉ mình tôi")) { [weak self] in
+                    guard let self else { return }
+                    if TermKeyText.shut(path) { self.draw() } else { self.refuse(L("Its permissions could not be changed.", "Chưa đổi được quyền của file.")) }
+                })
+    }
+    private func drawLock() {
+        let l = lockWords, act = l?.act?.name ?? ""
+        guard act != lockLink else { return }
+        lockLink = act
+        lock.link(act.isEmpty ? nil : FormButton(act, .link, look) { [weak self] in self?.lockWords?.act?.run() })
+    }
     override func draw() {
-        drawPass()
+        drawPass(); drawKey()
+        needsLayout = true
         let at = TermServer(address: address.input.stringValue, user: user.input.stringValue).tidied
         called.namer.set(TermNaming.server(at.address, user: at.user, among: others.filter { $0.id != server.id }))
         called.draw()
         let (file, folder) = Self.parts(server.key)
-        key.show(server.key.isEmpty ? Self.usual : file, detail: folder)
-        let p = problem
-        save.dimmed = p != nil || isOdd
+        if let newKey { key.show(newKey.name.isEmpty ? L("Pasted key", "Key vừa dán") : newKey.name, detail: "") } else { key.show(server.key.isEmpty ? Self.usual : file, detail: folder) }
+        let p = problem, l = lockWords
+        save.dimmed = p != nil || isOdd || isOddKey || isWrong
         let (words, view) = pressed ? Self.words(p) : (nil, .none), spot = place(view)
         for (f, r) in [(address, top), (port, lock), (user, who), (called.field, called), (note, more)] as [(TermField, TermFieldRow)] {
             f.wrong = words != nil && f === spot; f.input.setAccessibilityHelp(f.wrong ? words : nil)
             if r !== lock { r.say(f.wrong ? words : nil) }
         }
-        lock.say(port.wrong || view == .key ? words : gone)
+        if port.wrong || view == .key { lock.say(words) } else { lock.say(l?.0, warns: l?.warns ?? false) }
+        lock.link?.isHidden = port.wrong || view == .key
         rest.say(short)
         // Something in them is to be put right.
-        if rest.superview != nil, [.port, .key, .note].contains(view) || gone != nil { unfold() }
+        if rest.superview != nil, [.port, .key, .note].contains(view) || l != nil { unfold() }
         called.draw()
     }
     /// The key file was there once.
@@ -437,13 +647,27 @@ final class TermServerForm: TermForm {
     }
     private var problem: TermServer.Problem? {
         var s = read()
+        if newKey != nil { s.key = "" }
         guard s.problem(among: others) == .noName else { return s.problem(among: others) }
         s.name = s.id   // the name is last in the form, so the rest is asked for first
         return s.problem(among: others) ?? .noName
     }
-    override func wrong() -> NSView? { place(Self.words(problem).1) ?? (isOdd ? pass : nil) }
+    override func wrong() -> NSView? { place(Self.words(problem).1) ?? (isOdd ? pass : isOddKey || isWrong ? phrase : nil) }
     override func keep() -> String? {
-        let s = read(), c = change
-        return put(s) ?? onPass(s, c)
+        let before = server.key
+        var made: String?
+        if let k = newKey {
+            let name = k.name.isEmpty ? "key-" + read().address : k.name
+            guard let vault, let path = vault.put((sealed ?? k).bytes, name: name) else { return L("The key could not be written to the disk. Nothing was saved.", "Chưa ghi được key vào ổ đĩa. Chưa lưu gì cả.") }
+            server.key = path; newKey = nil; looked.path = ""
+            let s = read(), c = change, p = keyChange
+            guard let wrong = put(s) else { sealed = nil; let a = onPass(s, c), b = onPhrase(s, p); return a ?? b }
+            _ = vault.remove(path)
+            server.key = before; newKey = k; looked.path = ""
+            return wrong
+        }
+        let s = read(), c = change, k = keyChange
+        guard let wrong = put(s) else { let a = onPass(s, c), b = onPhrase(s, k); return a ?? b }
+        return wrong
     }
 }

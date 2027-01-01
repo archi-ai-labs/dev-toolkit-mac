@@ -48,6 +48,7 @@ final class PasteboardWatcher {
         let types = pasteboard.types?.map(\.rawValue) ?? []
         guard ClipFilter.shouldRecord(types: types) else { return nil }
         let text = pasteboard.string(forType: .string)
+        if let text, ClipFilter.isKey(text) { return nil }
         if let text { onText?(text) }
         onCopy?(types, text, current)
         return text

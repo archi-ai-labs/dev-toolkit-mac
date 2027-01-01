@@ -189,6 +189,15 @@ class TermFieldRow: NSView, TermPart {
     private let parts: [(view: NSView, width: CGFloat?)], under = NSTextField(wrappingLabelWithString: "")
     /// Stands at the end of the line under the field.
     private(set) var link: FormButton?
+    /// A small wheel before the words: something is being looked at.
+    private var spin: TermSpin?
+    /// Another field with words of its own comes under it.
+    var airy = false
+    var spins = false { didSet {
+        guard spins != oldValue else { return }
+        if spin == nil { let s = TermSpin(); s.controlSize = .mini; spin = s; addSubview(s) }
+        spin?.turns = spins; superview?.superview?.needsLayout = true
+    } }
     init(_ look: FormLook, _ parts: [(view: NSView, width: CGFloat?)]) {
         self.look = look; self.parts = parts
         super.init(frame: .zero)
@@ -212,12 +221,13 @@ class TermFieldRow: NSView, TermPart {
         var x: CGFloat = 0
         for p in parts { let d = p.width ?? share; p.view.frame = NSRect(x: x, y: 0, width: d, height: TermField.height); x += d + gap }
         guard !under.isHidden else { return TermField.height + Self.gap }
-        let side = link.map { $0.isHidden ? 0 : $0.intrinsicContentSize.width } ?? 0, room = w - TermField.inset * 2 + 4 - (side > 0 ? side - 2 : 0)
+        let side = link.map { $0.isHidden ? 0 : $0.intrinsicContentSize.width } ?? 0, lead: CGFloat = spins ? 17 : 0, room = w - TermField.inset * 2 + 4 - (side > 0 ? side - 2 : 0) - lead
         let h = under.sizeThatFits(NSSize(width: room, height: 400)).height
-        under.frame = NSRect(x: TermField.inset - 2, y: TermField.height + 3, width: room, height: h)
+        spin?.frame = NSRect(x: TermField.inset, y: TermField.height + 5, width: 12, height: 12)
+        under.frame = NSRect(x: TermField.inset - 2 + lead, y: TermField.height + 3, width: room, height: h)
         // Its letters end where the text of the field does; its height is no more than the line has room for.
         link?.frame = NSRect(x: w - TermField.inset - side + 6, y: TermField.height, width: side, height: 21)
-        return TermField.height + max(Self.gap, h + (link == nil ? 5 : 11))
+        return TermField.height + max(Self.gap, h + (link == nil && !airy ? 5 : 11))
     }
 }
 
@@ -329,6 +339,13 @@ final class TermPicker: NSButton {
         toolTip = detail.isEmpty ? s : detail + "/" + s
         setAccessibilityValue(toolTip); needsDisplay = true
     }
+    /// ⌘V while the keyboard is here; and something is held over the form that would be put here.
+    var onPaste: (() -> Void)?
+    var isAimed = false { didSet { if isAimed != oldValue { needsDisplay = true } } }
+    override func performKeyEquivalent(with e: NSEvent) -> Bool {
+        guard let onPaste, window?.firstResponder === self, e.modifierFlags.intersection([.command, .control, .option, .shift]) == .command, e.charactersIgnoringModifiers == "v" else { return super.performKeyEquivalent(with: e) }
+        onPaste(); return true
+    }
     @objc private func pressed() {
         guard !open else { return }
         window?.makeFirstResponder(self)
@@ -343,7 +360,7 @@ final class TermPicker: NSButton {
     override func becomeFirstResponder() -> Bool { needsDisplay = true; scrollToVisible(bounds); return true }
     override func resignFirstResponder() -> Bool { needsDisplay = true; return true }
     override func draw(_ dirtyRect: NSRect) {
-        let on = open || window?.firstResponder === self, top = TermField.head
+        let on = open || isAimed || window?.firstResponder === self, top = TermField.head
         look.outline(bounds, name, on ? look.said(look.accent) : look.quiet, rise: 1, line: on ? 1.5 : 1, edge: on ? look.accent : look.rim)
         look.put(open ? "chevron.up" : "chevron.down", 10, look.quiet, in: NSRect(x: bounds.width - 28, y: top, width: 16, height: bounds.height - top))
         let x = TermField.inset, w = bounds.width - x - 34

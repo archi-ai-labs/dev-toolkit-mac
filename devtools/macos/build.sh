@@ -10,8 +10,8 @@
 # Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.39.0
-build=74
+version=1.40.0
+build=75
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -186,7 +186,7 @@ suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target
 suite "$tmp/run-agent-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/HabitCore.swift "$here"/Habits/HabitStore.swift "$here"/Clip/SavedCharacter.swift "$here"/Agent/AgentSocket.swift "$here"/Agent/AgentCore.swift "$here"/Agent/AgentLog.swift "$here"/Agent/AgentHabits.swift "$here"/Agent/AgentMac.swift "$here"/Agent/AgentFollows.swift "$here"/Agent/AgentCharacters.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthRules.swift "$here/Tests/Agent/main.swift" -framework JavaScriptCore
 
 # The cat, robot or Archi beside the pointer (Pointer/): what is kept, changed and given back, with a pretend system, and how it moves.
-pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArchi,CreatureGolem,CreatureArt}.swift)
+pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArchi,CreatureGolem,CreatureArt,PointerRest}.swift)
 suite "$tmp/run-pointer-tests" -- -target $app_target "${pointer_core[@]}" "$here"/Pointer/Archi{Sheet,Actor,Zap}.swift "$here/Tests/Pointer/main.swift"
 # The pictures of Archi themselves, made from the solid Archi: feet on the ground, no jump from one act to the next, their fire.
 suite "$tmp/run-pointerpictures-tests" "$here/Pointer/Creature.metal" -- -target $app_target "${pointer_core[@]}" "$here"/Pointer/Archi*.swift "$here/Pointer/CreaturePainter.swift" "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Stats/{EaseOff,Trend,Stats}.swift \
@@ -194,7 +194,7 @@ suite "$tmp/run-pointerpictures-tests" "$here/Pointer/Creature.metal" -- -target
 
 # The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved, the log commands, whole and cut
 #    at random places; the keys and what is folded.
-term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermTrace.swift "$here"/Term/TermPass.swift "$here"/Term/TermSafe.swift "$here"/Tools/KeychainQuiet.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift "$here"/Term/TermSpace.swift "$here"/Term/TermLibrary.swift "$here"/Term/TermWatch.swift "$here"/Term/TermRecall.swift "$here"/Term/TermFolder.swift "$here"/Term/TermNaming.swift "$here"/Term/TermGroup.swift)
+term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermTrace.swift "$here"/Term/TermPass.swift "$here"/Term/TermKeyIn.swift "$here"/Term/TermSafe.swift "$here"/Tools/KeychainQuiet.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift "$here"/Term/TermSpace.swift "$here"/Term/TermLibrary.swift "$here"/Term/TermWatch.swift "$here"/Term/TermRecall.swift "$here"/Term/TermFolder.swift "$here"/Term/TermNaming.swift "$here"/Term/TermGroup.swift)
 sftp_core=("${term_core[@]}" "$here"/Term/TermSftp.swift "$here"/Term/TermFiles.swift)
 suite "$tmp/run-term-tests" -- -target $app_target "${term_core[@]}" "$here"/Term/TermKeys.swift "$here"/Term/TermAside.swift "$here/Tests/Term/main.swift"
 # The same with real programs on a pseudo-terminal (a shell, vim, less, top, a pretend ssh); no network. Always runs.

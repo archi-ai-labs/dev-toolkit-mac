@@ -170,6 +170,20 @@ if let own {
     check(got["ask-password-wrong"]?.lowercased().contains("permission denied") == true && TermSafe.isRefused(all[2].1.1.id) && !TermSafe.isRefused(all[0].1.1.id), "and a wrong one is not tried again")
     check(Date().timeIntervalSince(began) < 20, "soon")
     all.forEach { $0.1.0.stop() }
+    // The same with a key file that has a password.
+    func keyed(_ host: String, _ phrase: String?, _ password: String?) -> SftpLink {
+        let f = root + "/key-" + host; put(f, Data(host.utf8)); if let phrase { check(TermSafe.keep(TermPassKey.id(file: f), Array(phrase.utf8), place: TermKeyFile(f)!.stamp), "kept") }
+        var s = TermServer(id: host, name: host, address: "quick-\(host).example", user: "deploy"); s.key = f
+        let k = TermSession.Kind.saved(s), key = TermPassKey(k)!; if let password { check(TermSafe.keep(key.id, Array(password.utf8), place: key.place), "kept") }
+        return SftpLink(SftpLink.launch(k, ssh: CommandLine.arguments[1])!, key: key)
+    }
+    let files = [("phrase-a", "key demo", nil), ("phrase-b", "wr0ng-one", nil), ("phrase-c", nil, "demo"), ("phrase-d", "wr0ng-one", "demo"), ("phrase-e", nil, nil), ("phrase-both", "key demo", "demo")].map { ($0.0, keyed($0.0, $0.1, $0.2)) }
+    for (name, l) in files { DispatchQueue.global().async(group: group) { let t = trouble { try l.open(); _ = try l.list(there); results.withLock { $0[name] = "files" } }; if let t { results.withLock { $0[name] = "\(t)" } } } }
+    check(group.wait(timeout: .now() + 30) == .success, "nobody waits"); let with = results.withLock { $0 }
+    for n in ["phrase-a", "phrase-c", "phrase-d", "phrase-both"] { check(with[n] == "files", "\(n): in: \(with[n] ?? "no answer")") }
+    for n in ["phrase-b", "phrase-e"] { check(with[n]?.hasPrefix("gone") == true, "\(n): turned down: \(with[n] ?? "no answer")") }
+    check(TermSafe.isRefused(TermPassKey.id(file: root + "/key-phrase-b")) && !TermSafe.isRefused(TermPassKey.id(file: root + "/key-phrase-a")), "a wrong one is not tried again")
+    files.forEach { $0.1.stop() }
     SecKeychainDelete(own)
 }
 
