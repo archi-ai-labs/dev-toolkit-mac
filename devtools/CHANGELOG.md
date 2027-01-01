@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.40.0] — 2027-01-01
+
 ### Added
 
 - **Bring a key straight into a server's form.** Choose the file, drop it on the form, or copy the key and paste it (⌘V on the key field). The

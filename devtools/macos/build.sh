@@ -10,8 +10,8 @@
 # Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.39.0
-build=74
+version=1.40.0
+build=75
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
