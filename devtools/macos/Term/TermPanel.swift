@@ -448,7 +448,7 @@ final class TermPast: NSView {
         let w = bounds.width
         var y: CGFloat = 0
         for v in rows {
-            if let c = v as? TermCard { let h = c.height(in: w, flat: TermCard.height); v.frame = NSRect(x: 0, y: y, width: w, height: h); y += h + TermCard.air }
+            if let c = v as? TermCard { let h = c.height(in: w, flat: TermCard.height); v.frame = NSRect(x: 0, y: y, width: w, height: h); y += h + TermCard.apart }
             else if v is FormButton { v.frame = NSRect(x: 0, y: y + 4, width: w, height: 30); y += 40 }
             else { v.frame = NSRect(x: 9, y: y + (y == 0 ? 2 : 12), width: w - 18, height: 17); y = v.frame.maxY + TermCard.air }
         }

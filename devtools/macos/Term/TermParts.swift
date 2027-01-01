@@ -173,8 +173,8 @@ final class TermList: NSView {
             return a === top ? .orderedDescending : b === top ? .orderedAscending : .orderedSame
         }, context: Unmanaged.passUnretained(top).toOpaque())
     } }
-    /// What the top one covers in part steps back, so that half a word does not stick to its edge.
-    func clear(_ r: NSRect?) { for v in subviews { v.alphaValue = v !== top && r.map { v.frame.intersects($0) } == true ? 0.3 : 1 } }
+    /// What the top one covers in part goes until it is left, so that no half word sticks to its edge.
+    func clear(_ r: NSRect?) { for v in subviews { v.alphaValue = v !== top && r.map { v.frame.intersects($0) } == true ? 0 : 1 } }
 }
 
 /// The tabs. They share the width there is; the names shorten before anything is cut off.

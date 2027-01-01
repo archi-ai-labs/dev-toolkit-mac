@@ -113,6 +113,8 @@ final class TermCard: NSButton {
     private static let inset: CGFloat = 12, foot: CGFloat = 32
     /// What is pointed at reaches a little over its line on both sides, so that the buttons stand free in it and no word has to move.
     static let air: CGFloat = 6
+    /// Between two lines of a list: clear to see, and enough that a command on two lines ends before the next one.
+    static let apart: CGFloat = 18
     var isOpen = false { didSet { if isOpen != oldValue { turned() } } }
 
     init(_ face: TermCardFace, _ look: FormLook) {
@@ -693,7 +695,7 @@ final class TermDeck: NSView {
             case .empty(let v): v.frame = NSRect(x: 12, y: y, width: v.intrinsicContentSize.width, height: 28); y += 34
             case .head(let v): y += y == 0 ? 0 : 14; v.setFrameOrigin(NSPoint(x: v is FormButton ? 0 : 9, y: y)); y += max(24, v.frame.height) + TermCard.air
             case .tiles(let v): grid(v, least: 240, height: TermTile.height, down: 2)
-            case .cards(let v, let h, let x): grid(v, least: 270, height: h, inset: x, down: TermCard.air)
+            case .cards(let v, let h, let x): grid(v, least: 270, height: h, inset: x, down: TermCard.apart)
             }
         }
         list.frame = NSRect(x: 0, y: 0, width: w, height: y + TermCard.below)
