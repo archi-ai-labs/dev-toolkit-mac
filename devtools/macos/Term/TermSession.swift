@@ -28,6 +28,21 @@ final class TermSession {
     private weak var pass: TermPass?
     /// The password of this key file is kept now.
     func again(_ id: String) { pass?.again(id) }
+    /// The connection is made, but the server does not answer; still there after it has ended for that. Main thread.
+    private(set) var link: TermLink?
+    /// The connection is gone, or as good as gone: not signed out of, but lost.
+    var isLost: Bool { link?.state == .lost }
+    var isWaiting: Bool { link?.state == .waiting }
+    /// What is typed goes somewhere.
+    var takes: Bool { ended == nil && !isLost }
+    /// Main thread: a connection that counted as lost is there again.
+    var onBack: () -> Void = {}
+    /// Typed while the server did not answer. It is sent when the server does, and thrown away when the connection is lost: what was meant for
+    /// that moment must not run at another one.
+    private var held: [[UInt8]] = []
+    var isHolding: Bool { !held.isEmpty }
+    /// Keys were pressed that went nowhere.
+    private(set) var dropped = false
     var isConnecting: Bool { connect.map { $0.end == nil } ?? false }
 
     /// Main thread: there is something new to draw. Called once, then not again until `take` was called.
@@ -66,8 +81,9 @@ final class TermSession {
         guard pty == nil else { return true }
         let (c, r) = with { ($0.cols, $0.rows) }
         let d = launch.isServer ? TermDial(queue: queue) : nil
-        guard let p = TermPty(d?.launch(launch) ?? launch, cols: c, rows: r, queue: queue) else { return false }
-        ended = nil; dial = d; connect = d?.first
+        let minded = launch.minding()
+        guard let p = TermPty(d?.launch(minded, pulse: true) ?? minded, cols: c, rows: r, queue: queue) else { return false }
+        ended = nil; dial = d; connect = d?.first; link = nil; held = []; dropped = false
         with { core in
             core.tidyAfterExit()
             core.reply = { [weak p] in p?.answer($0) }
@@ -79,12 +95,17 @@ final class TermSession {
             if n?.spoke != false { self.hasSpoken = true }
             self.onChange()
         }
+        d?.onLink = { [weak self, weak d] l in if let self, let d, self.dial === d, self.pty === p { self.turn(l) } }
         if let d { p.onData = { [weak self] bytes, n in d.drain(); self?.take(bytes, n); d.heard(bytes, n) } } else { p.onData = { [weak self] bytes, n in self?.take(bytes, n) } }
         p.onEnd = { [weak self] code in
             let left = d?.finish(code)
             DispatchQueue.main.async {
                 guard let self, self.pty === p else { return }
                 self.pty = nil; self.ended = code; self.dial = nil
+                // ssh's own failures are 255; any other number is what the last command on the server left.
+                let lost = self.launch.isServer && left == nil && (code == 255 || p.wasKilled)
+                self.link = lost ? TermLink(state: .lost, since: self.link?.since ?? 0, cut: self.link?.cut ?? false, unsure: self.link?.unsure ?? false) : nil
+                self.dropped = self.dropped || self.isHolding; self.held = []
                 self.connect = left
                 if left?.spoke == true { self.hasSpoken = true }
                 self.with { $0.tidyAfterExit() }
@@ -100,6 +121,7 @@ final class TermSession {
             d.answer(with: w, on: p)
         }
         pty = p
+        d?.mind(p)
         d?.start()
         p.start()
         return true
@@ -109,8 +131,20 @@ final class TermSession {
     /// From the beginning, whether it is still on its way or over.
     @discardableResult
     func again() -> Bool {
-        if isConnecting { pty?.close(); pty = nil; dial = nil }
+        if isConnecting || link != nil { pty?.close(); pty = nil; dial = nil }
         return start()
+    }
+    /// The network of this Mac has changed, or the Mac has woken up.
+    func network(woke: Bool = false) { dial?.network(woke: woke) }
+    private func turn(_ l: TermLink?) {
+        let was = isLost, keys = held
+        link = l
+        if l == nil {
+            held = []; dropped = false
+            keys.forEach(put)
+            if was { onBack() }
+        } else if isLost, !keys.isEmpty { held = []; dropped = true }
+        onChange()
     }
 
     private func take(_ bytes: UnsafePointer<UInt8>, _ n: Int) {
@@ -142,11 +176,22 @@ final class TermSession {
 
     // MARK: Keys and size
 
-    func send(_ bytes: [UInt8]) {
-        guard !bytes.isEmpty else { return }
+    func send(_ bytes: [UInt8]) { if !bytes.isEmpty, goes(bytes) { put(bytes) } }
+    /// Whether it goes to the server now.
+    private func goes(_ bytes: [UInt8]) -> Bool {
+        guard let link, pty != nil else { return true }
+        if link.state == .lost { if !dropped { dropped = true; onChange() }; return false }
+        if Self.isUrgent(bytes) { held = []; onChange(); return true }   // Ctrl-C: what was typed before it is not wanted any more
+        let first = held.isEmpty
+        if held.reduce(0, { $0 + $1.count }) + bytes.count <= 1 << 20 { held.append(bytes) }
+        if first { onChange() }
+        return false
+    }
+    private static func isUrgent(_ b: [UInt8]) -> Bool { b.count == 1 && [3, 26, 28].contains(b[0]) }   // Ctrl-C, Ctrl-Z, Ctrl-\
+    private func put(_ bytes: [UInt8]) {
         with { $0.watch.pressed(bytes, $0) }
         dial?.typed(bytes)
-        pty?.write(bytes, urgent: bytes.count == 1 && [3, 26, 28].contains(bytes[0]))   // Ctrl-C, Ctrl-Z, Ctrl-\
+        pty?.write(bytes, urgent: Self.isUrgent(bytes))
     }
     func send(_ s: String) { send(Array(s.utf8)) }
 
@@ -165,10 +210,7 @@ final class TermSession {
         return bracketed ? Array("\u{1b}[200~".utf8) + out + Array("\u{1b}[201~".utf8) : out
     }
     func paste(_ s: String) {
-        let bytes = Self.pasted(s, bracketed: with { $0.bracketedPaste })
-        with { $0.watch.pressed(bytes, $0) }
-        dial?.typed(bytes)
-        pty?.write(bytes)
+        send(Self.pasted(s, bracketed: with { $0.bracketedPaste }))
     }
 
     func resize(cols: Int, rows: Int) {
@@ -190,12 +232,12 @@ final class TermSession {
 
     /// A program other than the shell is in front, or a server's full screen would be lost.
     var busyWith: String? {
-        guard let pty else { return nil }
+        guard let pty, !isLost else { return nil }   // what is lost is not ended by closing it
         if let host = kind.server { return with { $0.isAlternate } ? host : nil }
         return pty.foreground
     }
 
-    func close() { pty?.close(); pty = nil; dial = nil; onOutput = {}; onChange = {}; onRan = { _ in }; onNews = { _ in }; onTyped = { _, _ in }; onPhrase = { _, _ in } }
+    func close() { pty?.close(); pty = nil; dial = nil; onOutput = {}; onChange = {}; onBack = {}; onRan = { _ in }; onNews = { _ in }; onTyped = { _, _ in }; onPhrase = { _, _ in } }
 
     // MARK: Text
 

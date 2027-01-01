@@ -4,7 +4,7 @@
 log=/dev/stderr; tries=3; batch=
 [ -e "$0.spy" ] && { printf 'args: %s\n' "$*"; env; } >> "$0.spy"      # a test looks for what should not be there
 while [ $# -gt 0 ]; do case "$1" in
-  -E) log=$2; shift 2 ;; -o|-p|-i) [ "$1" = -p ] && port=$2; [ "$1" = -i ] && key=$2; case "$2" in BatchMode=yes) batch=1 ;; StrictHostKeyChecking=yes) strict=1 ;; NumberOfPasswordPrompts=*) tries=${2#*=} ;; esac; shift 2 ;; --) shift; break ;; *) shift ;;
+  -E) log=$2; shift 2 ;; -F) conf=$2; shift 2 ;; -o|-p|-i) [ "$1" = -p ] && port=$2; [ "$1" = -i ] && key=$2; case "$2" in BatchMode=yes) batch=1 ;; StrictHostKeyChecking=yes) strict=1 ;; NumberOfPasswordPrompts=*) tries=${2#*=} ;; esac; shift 2 ;; --) shift; break ;; *) shift ;;
 esac; done
 to=${1##*@}; case "$1" in *@*) user=${1%@*} ;; *) user=demo ;; esac; files=${2:-}; port=${port:-22}; ip=203.0.113.7
 exec 9>>"$log"
@@ -41,7 +41,35 @@ open_key() {
   right=; method password; passwords "$user@$to's password: "; [ -n "$right" ] || denied; }
 shell() { nap 0.5; [ "$files" = sftp ] && [ -n "$right" ] && { exec 9>&-; exec /usr/libexec/sftp-server; }; [ "$files" = sftp ] && { p "Connection closed by $ip port $port"; exit 255; }; exec 9>&-; printf 'Welcome to %s\r\n' "$to"; PS1='demo$ ' exec /bin/sh -i; }
 wait_here() { exec sleep 600; }
+# A shell whose connection can be made to die. ssh asks every so many seconds, as its file says, and is answered until somebody types
+# `die` there (`die 9`: for 9 seconds), or the file $0.dead is there, which is for all of them. After `drop` the server hangs up.
+live() {
+  every=$(sed -n 's/^ *ServerAliveInterval //p' "$conf" 2>/dev/null); tries=$(sed -n 's/^ *ServerAliveCountMax //p' "$conf" 2>/dev/null)
+  mute=$(mktemp -u "${TMPDIR:-/tmp}/fake-ssh-mute.XXXXXX"); export mute
+  k() { printf 'debug3: packet.c:%s():1 (bin=/usr/bin/ssh, pid='$$'): %s\r\n' "$1" "$2" >&9; }
+  # From here on ssh is this script: it lives as long as the shell.
+  printf 'Welcome to %s\r\n' "$to"
+  rc=$(mktemp "${TMPDIR:-/tmp}/fake-ssh-rc.XXXXXX")
+  cat > "$rc" <<'RC'
+PS1='demo$ '
+die() { stty -echo; : > "$mute"; if [ -n "$1" ]; then sleep "$1"; rm -f "$mute"; else while [ -e "$mute" ]; do sleep 0.1; done; fi; stty echo; }
+drop() { : > "$mute.drop"; exit 255; }
+RC
+  ( n=0; trap 'exit' TERM HUP; while kill -0 $$ 2>/dev/null; do
+      sleep "${every:-8}"; kill -0 $$ 2>/dev/null || break
+      k ssh_packet_send2_wrapped 'send packet: type 80'
+      if [ -e "$mute" ] || [ -e "$0.dead" ]; then n=$((n + 1)); [ $n -gt "${tries:-22}" ] && { p "Timeout, server $to not responding."; kill -9 "$(cat "$mute.shell")"; break; }
+      else n=0; sleep 0.05; k ssh_packet_read_poll2 'receive packet: type 82'; fi
+    done ) </dev/null >/dev/null 2>&1 & beat=$!
+  trap 'kill $beat 2>/dev/null; rm -f "$mute" "$mute.shell" "$mute.drop" "$rc"; exit 255' HUP TERM
+  BASH_SILENCE_DEPRECATION_WARNING=1 bash --noprofile --rcfile <(echo 'echo $$ > "$mute.shell"'; cat "$rc") -i 9>&-; code=$?
+  kill $beat 2>/dev/null; [ -e "$mute.drop" ] && p "Connection to $to closed by remote host."
+  rm -f "$mute" "$mute.shell" "$mute.drop" "$rc"
+  [ $code = 137 ] && code=255
+  exit $code; }
 case "${to#quick-}" in
+  live-pass*) sign; nap 0.2; method password; passwords "$user@$to's password: "; [ -n "$right" ] || denied; welcome; live ;;
+  live-*) sign; nap 0.2; welcome; live ;;
   slow-address*) address; wait_here ;;
   slow-reach*) reach; wait_here ;;
   slow-answer*) answer; wait_here ;;
