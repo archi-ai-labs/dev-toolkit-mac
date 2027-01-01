@@ -52,6 +52,10 @@ enum Release {
 
     static var page: [String: Any] {
         var p: [String: Any] = ["step": step.rawValue, "got": got, "size": defaults.integer(forKey: sizeKey), "later": waits, "holds": held, "source": !NowClient.bundled, "seen": seen]
+        // For the command that the page offers when the button did not work: where this copy is built from, or where it is when not in
+        // the place the installer takes by itself.
+        if !NowClient.bundled { p["root"] = (NowClient.root as NSString).deletingLastPathComponent }
+        else if !NowClient.inTemporaryPlace, Bundle.main.bundlePath != NSHomeDirectory() + "/Applications/Dev Buddy.app" { p["app"] = Bundle.main.bundlePath }
         if let v = defaults.string(forKey: latestKey) {
             p["latest"] = v; p["newer"] = ReleaseFeed.isNewer(v, than: current)
             if let s = summary() { p["summary"] = s }

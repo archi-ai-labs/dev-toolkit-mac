@@ -7,7 +7,7 @@ import UserNotifications
 // services, no shortcuts. With a file "quiet" in its folder it shows nothing and presses the buttons named in "press" itself.
 
 // What Release.swift needs of the app.
-enum NowClient { static let bundled = Bundle.main.object(forInfoDictionaryKey: "TrialSource") == nil, inTemporaryPlace = false }
+enum NowClient { static let bundled = Bundle.main.object(forInfoDictionaryKey: "TrialSource") == nil, inTemporaryPlace = false, root = "/tmp/dev-buddy/now" }
 enum AppControl { static let isTestCopy = false }
 enum SupportFolder { static let url = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("support") }
 enum NoticeKind { case update; func on() -> Bool { false } }

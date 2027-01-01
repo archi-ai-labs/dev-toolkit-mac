@@ -1906,6 +1906,12 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .up-t p:empty{display:none}
 .ab-upd .btn{padding:7px 16px;font-size:14px}
 .ab-upd [hidden]{display:none}
+.up-help{flex:1 0 100%;min-width:0;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--ink) 10%,transparent);font-size:14px;line-height:1.5}
+.up-help h3{margin:0 0 6px;font-size:14px;font-weight:600}
+.up-help ol{margin:0;padding-left:28px;max-width:64ch}
+.up-help li+li{margin-top:6px}
+.up-cmd{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}
+.up-cmd code{flex:1 1 260px;min-width:0;padding:9px 12px;border-radius:8px;background:color-mix(in srgb,var(--ink) 6%,transparent);font-size:12.5px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .up-bar{height:4px;margin-top:12px;max-width:420px;border-radius:2px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
 .up-bar i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:0 50%;transition:transform var(--dur-md) linear}
 .up-t .up-n{margin-top:8px;font-variant-numeric:tabular-nums}
@@ -3051,6 +3057,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
         <div class="up-t"><div role="status"><b id="upSay"></b><p id="upMore"></p></div>
           <div class="up-bar" id="upBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><p class="up-n" id="upN" hidden></p></div>
         <button type="button" class="btn" id="upNo" hidden></button><button type="button" class="btn" id="upGo"></button>
+        <div class="up-help" id="upHelp" hidden></div>
       </div>
       <p class="ab-ver" id="abVer" data-no-tr></p>
       <div class="krow2"><span class="kt">Made by <b data-no-tr>archi-ai-labs</b></span><button type="button" class="btn sm" id="abSource"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Source code on GitHub ↗</button></div>
@@ -10943,6 +10950,33 @@ const updWhy = (p, until) => ({
   folder: L('Dev Buddy may not change this folder. Move it to Applications in your home folder.', 'Dev Buddy không có quyền thay bản mới ở thư mục này. Chuyển app vào Applications trong thư mục nhà.'),
   open: L('It did not open on this Mac.', 'Bản mới không mở được trên máy này.'),
 })[p] || L('Something stopped it. Nothing was changed.', 'Có lỗi giữa chừng. App chưa bị thay đổi.');
+/* What to do next when it did not work: steps that can help with that very reason, and a command only where running it by hand
+   gets past it. The installer in Terminal asks the same GitHub over the same network, so it is no way round those two. */
+function updHelp(u) {
+  const q = p => `'${p.replace(/'/g, `'\\''`)}'`, again = L('Press Try again.', 'Bấm Thử lại.');
+  const get = 'curl -fsSL https://raw.githubusercontent.com/archi-ai-labs/dev-toolkit-mac/main/get.sh | ';
+  const term = L('Open Terminal: press ⌘Space, type Terminal, press Return.', 'Mở Terminal: bấm ⌘Space, gõ Terminal rồi bấm Return.');
+  const paste = L('Copy the command below, paste it into Terminal and press Return.', 'Chép lệnh bên dưới, dán vào Terminal rồi bấm Return.');
+  const other = L('Use another network, such as the hotspot of your phone, then press Try again.', 'Đổi sang mạng khác, ví dụ mạng phát từ điện thoại, rồi bấm Thử lại.');
+  if (u.step !== 'idle') return null;
+  const why = u.back?.why || u.problem || u.fail;
+  if (!why) return u.source && u.newer && u.root ? { steps: [term, paste, L('Dev Buddy is built again from the new source, then opens by itself.', 'Dev Buddy được build lại từ mã nguồn mới rồi tự mở.')], cmd: `cd ${q(u.root)} && git pull && ./install.sh` } : null;
+  return ({
+    network: { steps: [L('Open github.com in your browser to see whether it loads.', 'Mở github.com bằng trình duyệt xem có vào được không.'),
+      L('If it does not load, turn off the VPN or proxy, or use another network.', 'Không vào được thì tắt VPN hoặc proxy, hoặc đổi sang mạng khác.'), again] },
+    limit: { steps: [other, L('Or wait until the time above and try again.', 'Hoặc chờ tới giờ ghi ở trên rồi thử lại.')] },
+    refused: { steps: [L('Wait a few minutes, then press Try again.', 'Chờ vài phút rồi bấm Thử lại.'), other] },
+    unread: { steps: [L('Some networks ask you to sign in first. Open github.com in your browser and sign in to the network if it asks.', 'Có mạng bắt đăng nhập trước khi dùng. Mở github.com bằng trình duyệt, mạng hỏi thì đăng nhập.'), again] },
+    check: { steps: [L('Press Try again: the file may have been damaged on the way.', 'Bấm Thử lại: file có thể bị hỏng trên đường tải.'),
+      L('If it happens again, turn off the VPN or use another network, then try once more.', 'Vẫn bị thì tắt VPN hoặc đổi sang mạng khác rồi thử thêm lần nữa.')] },
+    space: { steps: [L('Empty the Trash or delete large files, to free about 500 MB.', 'Dọn Thùng rác hoặc xoá file lớn để trống khoảng 500 MB.'), again] },
+    folder: { steps: [L('Copy the command below.', 'Chép lệnh bên dưới.'), L('Quit Dev Buddy: right-click its icon in the menu bar.', 'Thoát Dev Buddy: bấm chuột phải vào icon trên thanh menu.'), term, L('Paste the command and press Return.', 'Dán lệnh rồi bấm Return.'),
+      L('When the new version is open, move the old copy to the Trash.', 'Bản mới mở lên rồi thì bỏ bản cũ vào Thùng rác.')], cmd: get + 'zsh' },
+    open: { steps: [L('Restart the Mac, then press Try again.', 'Khởi động lại máy rồi bấm Thử lại.'),
+      L('If it still does not open, keep using this version and report it: Source code on GitHub, below, then Issues.', 'Vẫn không mở được thì cứ dùng bản này và báo lỗi: bấm Mã nguồn trên GitHub ở dưới, rồi vào Issues.')] },
+    gone: null,
+  })[why] ?? (why === 'gone' ? null : { steps: [L('Press Try again once.', 'Bấm Thử lại một lần.'), L('Still not installed? ', 'Vẫn chưa cài được? ') + term, paste], cmd: get + (u.app ? `DEVTOOLS_APP=${q(u.app)} ` : '') + 'zsh' });
+}
 const updTime = ms => new Date(ms).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
 const updWhen = ms => { const d = new Date(ms), t = updTime(ms); return d.toDateString() === new Date().toDateString() ? L(`${t} today`, `${t} hôm nay`) : `${t}, ${d.toLocaleDateString(LOC, { day: '2-digit', month: '2-digit' })}` };
 const updMb = b => nVi(b / 1e6, b < 1e7 ? 1 : 0) + ' MB';
@@ -10986,6 +11020,9 @@ function updPaint() {
   bar.hidden = w.part == null; bar.firstElementChild.style.transform = `scaleX(${w.part || 0})`; bar.setAttribute('aria-valuenow', part); bar.setAttribute('aria-label', w.say);
   $('#upN').hidden = !w.n; put($('#upN'), w.n || '');
   for (const [id, b] of [['#upGo', w.go], ['#upNo', w.no]]) { const el = $(id); el.hidden = !b; if (!b) continue; put(el, b[1]); el.dataset.act = b[0]; el.classList.toggle('pri', !!b[2]) }
+  const h = updHelp(u), html = h ? `<h3>${esc(u.back || u.problem || u.fail ? L('What to do', 'Cách xử lý') : L('How to update', 'Cách cập nhật'))}</h3><ol>${h.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`
+    + (h.cmd ? `<div class="up-cmd"><code>${esc(h.cmd)}</code><button type="button" class="btn" data-upcmd>${esc(L('Copy command', 'Chép lệnh'))}</button></div>` : '') : '';
+  if (updPaint.html !== html) { updPaint.html = html; $('#upHelp').innerHTML = html; $('#upHelp').hidden = !h }   // not redrawn under the pointer
   if (had?.hidden) [$('#upGo'), $('#upNo')].find(b => !b.hidden)?.focus();
   if ((u.landed || u.back) && !u.seen && nowPanel) { u.seen = true; appCtl()?.postMessage({ upd: 'seen' }).catch(() => {}) }   // said once: gone the next time the page is made or opened
 }
@@ -11520,6 +11557,7 @@ function aboutPaint() {
 }
 $('#set-about').addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (b) appSend({ show: b.dataset.show }) });
 $('#abSource').onclick = () => appSend({ open: 'source' });
+$('#upHelp').onclick = e => { const b = e.target.closest('[data-upcmd]'); if (b) copy(b.previousElementSibling.textContent, null, b) };
 for (const id of ['#upGo', '#upNo']) $(id).onclick = e => appSend({ upd: e.currentTarget.dataset.act });
 $('#abRemove').onclick = () => aiAsk({
   title: L('Remove Dev Buddy from this Mac?', 'Gỡ Dev Buddy khỏi máy này?'),
@@ -12478,7 +12516,7 @@ function cnBuddyDetail() {
   const ran = up == null ? '' : up < 60 ? L(`Running for ${up} min`, `Đã chạy ${up} phút`) : up < 2880 ? L(`Running for ${Math.floor(up / 60)} h ${up % 60} min`, `Đã chạy ${Math.floor(up / 60)} giờ ${up % 60} phút`) : L(`Running for ${Math.floor(up / 1440)} days`, `Đã chạy ${Math.floor(up / 1440)} ngày`);
   const part = u?.disk && cnDisk() ? `<svg viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><rect y="12" width="${(118 * u.disk.now / cnDisk()).toFixed(1)}" height="12" rx="3" fill="var(--c1)"/><rect x="${(118 * u.disk.now / cnDisk() + 2).toFixed(1)}" y="12" width="${(118 * u.disk.app / cnDisk()).toFixed(1)}" height="12" rx="3" fill="var(--faint)"/></svg>` : '<svg viewBox="0 0 120 34" aria-hidden="true"></svg>';
   return `<div class="cn-ver"><div><b>${esc(s.version || '–')}</b><span class="cn-say ${tone}">${esc(say)}</span><small>${esc([s.commit, when].filter(Boolean).join(' · '))}</small></div>${s.update && !s.updating ? `<button type="button" class="btn pri" data-cn="update">${esc(L(`Update to ${s.update}`, `Cập nhật lên ${s.update}`))}</button>` : ''}</div>`
-    + (s.updateProblem ? `<p class="cn-warn" role="alert">${hmIcon('i-warn')}<span>${esc(updWhy(s.updateProblem))}</span></p>` : '')
+    + (s.updateProblem ? `<p class="cn-warn" role="alert">${hmIcon('i-warn')}<span>${esc(updWhy(s.updateProblem))}</span><button type="button" class="btn sm" data-cn="updhelp">${esc(L('What to do', 'Cách xử lý'))}</button></p>` : '')
     + (hm ? `<p class="cn-warn">${hmIcon('i-warn')}<span>${esc(L(`${most('mb')[1]} holds ${cnMb(u.parts[most('mb')[0]].mb).join(' ')}`, `${most('mb')[1]} đang giữ ${cnMb(u.parts[most('mb')[0]].mb).join(' ')}`))}</span></p>` : '')
     + (hc ? `<p class="cn-warn">${hmIcon('i-warn')}<span>${esc(L(`${most('cpu')[1]} has been busy for a minute`, `${most('cpu')[1]} chạy nhiều suốt một phút qua`))}</span></p>` : '')
     + `<div class="cn-3"><div><h3>CPU</h3><b class="cn-mid${hc ? ' cn-hot' : ''}">${cnPct(u?.cpu)}</b>${cnArea(1, hc)}<p>${esc(u?.cpu == null ? L('measuring', 'đang đo') : L('of the whole Mac', 'của cả máy'))}</p></div>`
@@ -12513,6 +12551,7 @@ function cnClose() {
 }
 async function cnAct(what) {
   if (what === 'close') return cnClose();
+  if (what === 'updhelp') { cnClose(); setSec = 'about'; return goTab('set') }
   if (what === 'update') { cnClose(); setSec = 'about'; goTab('set'); return appSend({ upd: 'get' }) }
   if (what === 'server') { const done = appServer(true); cnPaint(); await done; if (appState?.server !== true) toast(appErrText(appState?.error ? appState : { ...appState, error: 'server' })); return cnPaint() }
   if (what === 'weather') return cnPageLoad({ weather: true });
