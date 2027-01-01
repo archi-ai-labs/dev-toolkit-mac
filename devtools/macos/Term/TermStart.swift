@@ -32,7 +32,10 @@ final class TermStart: NSView, NSTextFieldDelegate {
     private var go: FormButton!, clear: FormButton!, keep: FormButton!, add: FormButton!, gather: FormButton!, more: FormButton!
     /// Servers that a tab is on its way to.
     var connecting: Set<String> = [] { didSet { if connecting != oldValue { rows.forEach(busy) } } }
-    private func busy(_ r: TermStartRow) { if case .place(let k)? = r.goal { r.busy = connecting.contains(k.id) } }
+    /// Servers that do not answer a tab just now, and those a tab has lost.
+    var silent: Set<String> = [] { didSet { if silent != oldValue { rows.forEach(busy) } } }
+    var lost: Set<String> = [] { didSet { if lost != oldValue { rows.forEach(busy) } } }
+    private func busy(_ r: TermStartRow) { if case .place(let k)? = r.goal { r.silent = silent.contains(k.id); r.lost = lost.contains(k.id); r.busy = connecting.contains(k.id) || r.silent } }
     private var places: [TermSession.Kind] = [], recent: [String] = [], groups: [TermGroup] = []
     private var lines: [(head: NSView?, row: TermStartRow?)] = [], picked: [TermSession.Kind] = [], at = 0
     private var rows: [TermStartRow] { lines.compactMap(\.row) }
@@ -356,7 +359,10 @@ final class TermStartRow: NSView {
     var lit = false { didSet { if lit != oldValue { needsDisplay = true; showTools() } } }
     var on = false { didSet { if on != oldValue { needsDisplay = true }; setAccessibilitySelected(on) } }
     /// A tab is connecting to it.
-    var busy = false { didSet { if busy != oldValue { spin.turns = busy; if busy { addSubview(spin); spin.frame = NSRect(x: 20, y: 20, width: 16, height: 16) }; setAccessibilityValue(busy ? L("connecting", "đang kết nối") : ""); needsDisplay = true } } }
+    var busy = false { didSet { if busy != oldValue { spin.turns = busy; if busy { addSubview(spin); spin.frame = NSRect(x: 20, y: 20, width: 16, height: 16) }; setAccessibilityValue(busy ? (silent ? TermStand.waiting : .connecting).words : ""); needsDisplay = true } } }
+    /// It is busy because the server does not answer; a tab has lost it.
+    var silent = false { didSet { if silent != oldValue { needsDisplay = true } } }
+    var lost = false { didSet { if lost != oldValue { setAccessibilityValue(lost ? TermStand.lost.words : ""); needsDisplay = true } } }
     private let spin = TermSpin()
     private let look: FormLook, title: String, about: String, icon: String, missing: String, says: Bool, offers: [TermDeed]
     /// Where the menu was asked for; nil: from the keyboard.
@@ -409,7 +415,7 @@ final class TermStartRow: NSView {
         let hue: FormLook.Hue = switch goal { case .place(let k): k == .local ? .plain : .server; case .group: .group; case .key: .key; case nil: .plain }
         let tile = NSRect(x: 11, y: 11, width: 34, height: 34)
         (on ? look.accent : look.tile(hue)).setFill(); NSBezierPath(roundedRect: tile, xRadius: min(look.small, 9), yRadius: min(look.small, 9)).fill()
-        let detail = busy ? L("Connecting…", "Đang kết nối…") : about
+        let detail = silent ? L("Does not answer, waiting…", "Chưa trả lời, đang chờ…") : busy ? L("Connecting…", "Đang kết nối…") : about, missing = lost && !busy ? L("Connection lost", "Mất kết nối") : missing
         if !busy || on { look.put(on ? "checkmark" : icon, 14, on ? look.onAccent : look.hue(hue), in: tile) }
         func text(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ c: NSColor, _ cut: NSLineBreakMode = .byTruncatingMiddle) -> NSAttributedString {
             let st = NSMutableParagraphStyle(); st.lineBreakMode = cut

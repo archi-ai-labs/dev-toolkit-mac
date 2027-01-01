@@ -132,7 +132,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     var root: TermRoot!, stage: TermStage!, start: TermStart!, files: TermFilesView!, strip: TermStrip!
     private var side: TermSide!, aside: TermPanel!, findBar: TermFindBar!, status: TermStatus!
     private var meter = TermMeter(), pulse: Timer?, counted: (tab: ObjectIdentifier, lines: Int, at: UInt64)?
-    private var themeWatch: NSKeyValueObservation?
+    private var themeWatch: NSKeyValueObservation?, net: TermNet?
 
     private static let sizeKey = "terminalFontSize"
     private var fontSize: CGFloat {
@@ -159,6 +159,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         build()
         center()
         setFrameAutosaveName("DevBuddyTerminal")
+        net = TermNet { [weak self] woke in self?.sessions.forEach { $0.network(woke: woke) } }
         themeWatch = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in DispatchQueue.main.async { self?.build() } }
     }
 
@@ -287,6 +288,12 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let p = TermPane(s, look, TermTheme.saved.terminal(look), fontSize: fontSize)
         p.onAgain = { [weak self, weak s] in guard let self, let s else { return }; self.alone { if s.again() { self.tabs.first { $0.panes.contains { $0 === s } }?.together = false } else { NSSound.beep() } }; self.refresh(); self.focus(on: s) }
         p.onClose = { [weak self, weak s] in if let s { self?.closeScreen(s) } }
+        p.onAll = { [weak self, weak s] in
+            guard let self else { return }
+            self.alone { for one in self.sessions where one.isLost { if one.again() { self.tabs.first { $0.panes.contains { $0 === one } }?.together = false } } }
+            self.refresh(); if let s { self.focus(on: s) }
+        }
+        p.lost = { [weak self] in self?.sessions.count(where: \.isLost) ?? 0 }
         p.onStop = { [weak self, weak s] in if let s { s.stop(); self?.focus(on: s) } }
         p.onEdit = { [weak self, weak s] in if case .saved(let old)? = s?.kind { self?.edit(server: old) } }
         p.onBig = { [weak self, weak s] in if let s { self?.toggleBig(s) } }
@@ -310,17 +317,18 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func refresh() {
         let names = tabs.map(Self.name)
         strip.show(zip(tabs, names).map { t, n in
-            TermStrip.Tab(id: ObjectIdentifier(t), name: n, icon: Self.icon(t), ended: !t.panes.isEmpty && t.panes.allSatisfy { $0.ended != nil }, busy: t.panes.contains(where: \.isConnecting), alone: t.panes.count < 2)
+            TermStrip.Tab(id: ObjectIdentifier(t), name: n, icon: Self.icon(t), state: TermStand(t.panes), alone: t.panes.count < 2)
         }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.reach : nil, side: (space?.panes.count ?? 0) > 1)
         title = names.indices.contains(at) ? names[at] : L("Terminal", "Terminal")
-        side.show(shelf: space?.body == .start ? start.shelf : nil, counts: start.counts, screens: space?.panes.map { (Self.name($0), $0.ended != nil, $0.isConnecting) } ?? [], front: space?.focus ?? 0)
+        side.show(shelf: space?.body == .start ? start.shelf : nil, counts: start.counts, screens: space?.panes.map { (Self.name($0), TermStand($0)) } ?? [], front: space?.focus ?? 0)
         start.connecting = Set(sessions.filter(\.isConnecting).map(\.kind.id))
+        start.silent = Set(sessions.filter(\.isWaiting).map(\.kind.id)); start.lost = Set(sessions.filter(\.isLost).map(\.kind.id))
         aside.checkGuest()
         guard let s = space else { return }
         root.onServer = s.current?.kind.server != nil
         aside.show(place: current?.kind.id, local: current?.kind == .local, screens: s.body == .screens ? s.reach : 0)
         for p in stage.panes {
-            p.show(.init(title: Self.name(p.session), server: p.session.kind != .local, many: s.panes.count > 1, front: p.session === s.current, together: s.together && p.session.ended == nil, big: s.big))
+            p.show(.init(title: Self.name(p.session), server: p.session.kind != .local, many: s.panes.count > 1, front: p.session === s.current, together: s.together && p.session.takes, big: s.big))
         }
     }
     static func name(_ s: TermSession) -> String {
@@ -417,6 +425,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
                 if s.ended == 0, s.kind == .local { return self.drop(s) }
                 self.refresh()
             }
+            // It missed what was typed meanwhile: typing in all goes on only when the person says so again.
+            s.onBack = { [weak self, weak s] in if let self, let s { self.alone { self.tabs.first { $0.panes.contains { $0 === s } }?.together = false } } }
             s.records = TermRecall.isOn()
             s.onRan = { [weak self, weak s] c in if let self, let s { self.recall.add(c, place: s.kind.id, name: s.kind.server ?? ""); self.aside.past.changed() } }
             s.onNews = { [weak self, weak s] n in if let self, let s { self.tell(n, s.kind) } }
@@ -728,7 +738,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         tabs.forEach { ($0.page as? FileDesk)?.close() }
         files.show(nil)
         tabs = []
-        themeWatch = nil
+        themeWatch = nil; net?.stop(); net = nil
         pulse?.invalidate(); pulse = nil
         offering?.invalidate(); offering = nil; offers = []
         Self.open_ = nil
@@ -981,6 +991,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     private static func wall(_ list: [TermSession]) -> String? {
         let up = list.filter { $0.ended == nil }
         guard !up.isEmpty else { return L("This screen has ended. Start it again first.", "Màn này đã dừng. Hãy chạy lại trước.") }
+        guard up.contains(where: \.takes) else { return L("The connection of this screen is lost. Connect it again first.", "Màn này đang mất kết nối. Hãy kết nối lại trước.") }
         let busy = up.compactMap(\.busyWith)
         guard let first = busy.first else { return nil }
         return up.count == 1 ? L("This screen is running \(first). Leave it first.", "Màn này đang chạy \(first). Thoát ra trước đã.")

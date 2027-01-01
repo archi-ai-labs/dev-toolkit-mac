@@ -8,8 +8,10 @@ final class TermPane: NSView {
     var onAgain: () -> Void = {}, onClose: () -> Void = {}, onBig: () -> Void = {}, onApart: () -> Void = {}, onFocus: () -> Void = {}
     /// Gives up a connection on its way; changes the server it goes to.
     var onStop: () -> Void = {}, onEdit: () -> Void = {}
+    /// Connects every lost one again; and how many those are.
+    var onAll: () -> Void = {}, lost: () -> Int = { 0 }
     var onDrag: (NSEvent) -> Void = { _ in }
-    private let look: FormLook, icon = NSImageView(), name = NSTextField(labelWithString: ""), tile = NSView(), bar = NSView(), line = TermPlan(), edge = TermPlan(), spin = TermSpin()
+    private let look: FormLook, icon = NSImageView(), name = NSTextField(labelWithString: ""), tile = NSView(), bar = NSView(), roof = NSView(), line = TermPlan(), edge = TermPlan(), spin = TermSpin()
     private var big: FormButton!, more: FormButton!, shut: FormButton!, end: TermEndBar!, down: TermRound!
     private var hovering = false { didSet { showTools() } }
     private var state = State()
@@ -33,6 +35,7 @@ final class TermPane: NSView {
         end.onAgain = { [weak self] in self?.onAgain() }
         end.onClose = { [weak self] in self?.onClose() }
         end.onEdit = { [weak self] in self?.onEdit() }
+        end.onAll = { [weak self] in self?.onAll() }
         wait.onAgain = { [weak self] in self?.onAgain() }
         wait.onStop = { [weak self] in self?.onStop() }
         wait.onEdit = { [weak self] in self?.onEdit() }
@@ -40,10 +43,11 @@ final class TermPane: NSView {
         wait.isHidden = true
         down = TermRound(look, L("Go to the newest line", "Xuống dòng mới nhất")) { [weak self] in self?.term.scrollToEnd() }
         down.isHidden = true
-        term.onScrolled = { [weak self] back in self?.down.isHidden = !back }
+        term.onScrolled = { [weak self] back in guard let self else { return }; self.down.isHidden = !back; if self.stays { self.needsLayout = true } }
         term.onFocus = { [weak self] in self?.onFocus() }
         edge.wantsLayer = true; line.wantsLayer = true; tile.wantsLayer = true; bar.wantsLayer = true
-        for v in [term, end, down, wait, bar, edge] as [NSView] { addSubview(v) }
+        roof.wantsLayer = true; roof.layer?.backgroundColor = look.ground.cgColor
+        for v in [term, end, down, wait, roof, bar, edge] as [NSView] { addSubview(v) }
         for v in [line, tile, icon, spin, name, big, more, shut] as [NSView] { bar.addSubview(v) }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
     }
@@ -82,9 +86,9 @@ final class TermPane: NSView {
         let c = session.connect, covers = c.map { $0.end == nil ? !$0.spoke : !session.hasSpoken } ?? false
         if let c, covers { wait.show(session.kind, c, many: s.many) } else if !wait.isHidden { wait.hide() }
         wait.isHidden = !covers
-        if let code = session.ended, !covers { end.say(session.kind, code, c) }
-        end.isHidden = session.ended == nil || covers
-        spin.turns = session.isConnecting; icon.isHidden = session.isConnecting
+        if let l = session.link, !covers { end.say(session, l, all: lost()) } else if let code = session.ended, !covers { end.say(session.kind, code, c) }
+        end.isHidden = session.ended == nil && session.link == nil || covers
+        spin.turns = session.isConnecting || session.isWaiting; icon.isHidden = spin.turns
         down.isHidden = session.anchor == nil || covers
         needsLayout = true
         guard s != state else { return }
@@ -94,7 +98,7 @@ final class TermPane: NSView {
         name.textColor = s.front || s.together ? look.ink : look.quiet
         icon.image = look.icon(s.together ? TermKeys.broadcast : s.server ? "server.rack" : "laptopcomputer", 11, s.together ? look.accent : look.hue(s.server ? .server : .plain))
         tile.layer?.backgroundColor = look.tile(s.server ? .server : .plain).cgColor; tile.layer?.cornerRadius = min(look.small, 6)
-        bar.isHidden = !s.many
+        bar.isHidden = !s.many; roof.isHidden = !s.many
         edge.isHidden = !s.many
         // The screens are one surface. Each has a bar for its name; the one in front has a stronger bar with a line of the accent over
         // it, and all that get the typing have the edge and the bar in the accent.
@@ -112,16 +116,27 @@ final class TermPane: NSView {
         needsLayout = true
     }
 
+    /// The program still runs, and the line at the foot may go again: the rows and columns stay as they are. What is on the screen moves up
+    /// only as far as the line would lie over something, and the server is not told of a size that is gone a moment later.
+    private var stays: Bool { !end.isHidden && session.ended == nil }
+    private func lift(_ t: NSRect, _ foot: CGFloat) -> CGFloat {
+        guard stays else { return 0 }
+        let used = session.anchor != nil ? t.height : min(t.height, term.foot)
+        return max(0, used - (t.height - foot))
+    }
+
     override func layout() {
         super.layout()
-        let w = bounds.width, h = bounds.height, top = state.many ? Self.head : 0, foot = end.isHidden ? 0 : min(TermRoot.endHeight, h - top)
+        let w = bounds.width, h = bounds.height, top = state.many ? Self.head : 0, foot = end.isHidden ? 0 : min(end.height(in: w), h - top)
+        roof.frame = NSRect(x: 0, y: 0, width: w, height: Self.head)
         edge.frame = bounds
         bar.frame = NSRect(x: 0, y: 0, width: w, height: Self.head); line.frame = NSRect(x: 0, y: Self.head - 2, width: w, height: 2)
-        let t = NSRect(x: state.many ? 2 : 0, y: top, width: w - (state.many ? 4 : 0), height: max(0, h - top - foot - (state.many ? 2 : 0)))
-        if term.frame != t { term.frame = t }
+        let t = NSRect(x: state.many ? 2 : 0, y: top, width: w - (state.many ? 4 : 0), height: max(0, h - top - (stays ? 0 : foot) - (state.many ? 2 : 0)))
+        let at = t.offsetBy(dx: 0, dy: -lift(t, foot))
+        if term.frame != at { term.frame = at }
         wait.frame = t
         end.frame = NSRect(x: 0, y: h - foot, width: w, height: foot)
-        down.frame = NSRect(x: w - 46, y: t.maxY - 44, width: 32, height: 32)
+        down.frame = NSRect(x: w - 46, y: min(t.maxY, h - foot) - 44, width: 32, height: 32)
         tile.frame = NSRect(x: 8, y: 6, width: 22, height: 22); icon.frame = tile.frame; spin.frame = tile.frame.insetBy(dx: 3, dy: 3)
         var x = w - 6
         // In a narrow one the name comes before the buttons; they are in the menu of the right click too.

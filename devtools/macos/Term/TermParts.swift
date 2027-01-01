@@ -23,6 +23,8 @@ final class TermRowButton: NSButton {
     var count: Int?
     /// A page to go to; `on` is the one that shows.
     var isPage = false
+    /// The icon warns.
+    var warns = false
 
     init(_ title: String, icon: String?, _ look: FormLook, run: @escaping (NSEvent.ModifierFlags) -> Void) {
         self.look = look; self.icon = icon; self.run = run
@@ -58,7 +60,7 @@ final class TermRowButton: NSButton {
         if isPage, on { look.shade(0.14).setFill(); box.fill() }
         if isHighlighted || hovering { look.ink.withAlphaComponent(isHighlighted ? 0.14 : 0.07).setFill(); box.fill() }
         if window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
-        if let icon, let i = look.icon(icon, 12.5, look.quiet) {
+        if let icon, let i = look.icon(icon, 12.5, warns ? look.warn : look.quiet) {
             i.draw(in: NSRect(x: 10 + (18 - i.size.width) / 2, y: (bounds.height - i.size.height) / 2, width: i.size.width, height: i.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
         if on, !isPage {   // a tab is open: a dot, and the letters a little stronger
@@ -133,18 +135,19 @@ final class TermSide: NSView {
     override var isFlipped: Bool { true }
 
     /// `shelf`: in the Station, at that page; nil beside screens.
-    func show(shelf: TermShelf?, counts: [TermShelf: Int], screens list: [(name: String, ended: Bool, connecting: Bool)], front: Int) {
+    func show(shelf: TermShelf?, counts: [TermShelf: Int], screens list: [(name: String, state: TermStand)], front: Int) {
         for (p, b) in pages {
             b.isHidden = shelf == nil; b.on = p == shelf; b.count = counts[p]; b.needsDisplay = true
             b.setAccessibilitySelected(p == shelf); b.setAccessibilityLabel("\(p.name), \(counts[p] ?? 0)")
         }
         screens.isHidden = shelf != nil || list.count < 2
-        let now = list.map { $0.connecting ? L("\($0.name) (connecting)", "\($0.name) (đang kết nối)") : $0.ended ? L("\($0.name) (ended)", "\($0.name) (đã dừng)") : $0.name }
+        // A server that does not answer, or is lost, has a sign before its name, which stays whole.
+        let now = list.map { $0.state == .up ? $0.name : "\($0.name) (\($0.state.words))" }, signs = list.map { $0.state == .lost ? "exclamationmark.triangle" : $0.state == .waiting ? "hourglass" : nil }
         if now != names {
             names = now
             screens.rows = now.enumerated().map { i, n in
-                let b = TermRowButton(n, icon: nil, look) { [weak self] _ in self?.onScreen(i) }
-                b.isPage = true; b.hint(n, look)
+                let b = TermRowButton(signs[i] == nil ? n : list[i].name, icon: signs[i], look) { [weak self] _ in self?.onScreen(i) }
+                b.isPage = true; b.warns = list[i].state == .lost; b.hint(n, look); b.setAccessibilityLabel(n)
                 b.onDrag = { [weak self] e in self?.onDragScreen(i, e) }
                 return b
             }
@@ -179,7 +182,7 @@ final class TermList: NSView {
 
 /// The tabs. They share the width there is; the names shorten before anything is cut off.
 final class TermStrip: NSView {
-    struct Tab { var id: ObjectIdentifier, name: String, icon: String, ended = false, busy = false, alone = true }
+    struct Tab { var id: ObjectIdentifier, name: String, icon: String, state = TermStand.up, alone = true }
     var onPick: (Int) -> Void = { _ in }, onClose: (Int) -> Void = { _ in }, onDrag: (Int, NSEvent) -> Void = { _, _ in }, onMenu: (Int, NSView) -> Void = { _, _ in }, onName: (Int) -> Void = { _ in }
     var onNew: () -> Void = {}, onSide: () -> Void = {}, onLog: () -> Void = {}, onFind: () -> Void = {}, onAside: () -> Void = {}
     var onSplit: (NSView) -> Void = { _ in }, onTogether: () -> Void = {}
@@ -242,7 +245,7 @@ final class TermStrip: NSView {
             if let f = naming?.field, f.superview === self { addSubview(v, positioned: .below, relativeTo: f) } else { addSubview(v) }
             return (l.id, v)
         }
-        for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, ended: list[k].ended, busy: list[k].busy, on: k == at, keys: TermKeys.tab(k, of: list.count), alone: list[k].alone) }
+        for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, state: list[k].state, on: k == at, keys: TermKeys.tab(k, of: list.count), alone: list[k].alone) }
         for b in [split, log, find] as [FormButton] { b.isHidden = !screens }
         side.isHidden = !showsSide
         together.isHidden = all == nil
@@ -317,12 +320,32 @@ final class TermStrip: NSView {
     }
 }
 
+/// How a screen stands, or a tab: then it is the one that most needs to be known.
+enum TermStand: Int {
+    case up, ended, connecting, waiting, lost
+    init(_ s: TermSession) { self = s.isLost ? .lost : s.isWaiting ? .waiting : s.isConnecting ? .connecting : s.ended != nil ? .ended : .up }
+    /// One that has ended counts only when all have.
+    init(_ all: [TermSession]) {
+        let l = all.map(TermStand.init), top = l.max { $0.rawValue < $1.rawValue } ?? .up
+        self = top == .ended && l.contains(.up) ? .up : top
+    }
+    var words: String {
+        switch self {
+        case .up: ""
+        case .ended: L("ended", "đã dừng")
+        case .connecting: L("connecting", "đang kết nối")
+        case .waiting: L("does not answer", "chưa trả lời")
+        case .lost: L("connection lost", "mất kết nối")
+        }
+    }
+}
+
 final class TermTab: NSButton {
     var onPick: () -> Void = {}, onClose: () -> Void = {}, onDrag: (NSEvent) -> Void = { _ in }, onMenu: () -> Void = {}, onName: () -> Void = {}
     /// Something dragged would go into this tab.
     var lit = false { didSet { if lit != oldValue { needsDisplay = true } } }
     private let look: FormLook
-    private var icon = "", on = false
+    private var icon = "", on = false, lost = false
     var isFront: Bool { on }
     var isBusy: Bool { spin.turns }
     private var hovering = false { didSet { needsDisplay = true; showClose() } }
@@ -357,12 +380,12 @@ final class TermTab: NSButton {
     override func mouseExited(with event: NSEvent) { hovering = false }
 
     /// `keys`: the ones that lead here. `alone`: there is no other screen in it, so the key that closes the screen in front closes the tab.
-    func show(_ name: String, icon: String, ended: Bool, busy: Bool, on: Bool, keys: String, alone: Bool) {
-        title = name; spin.turns = busy; self.icon = ended ? "stop.circle" : icon; self.on = on
+    func show(_ name: String, icon: String, state: TermStand, on: Bool, keys: String, alone: Bool) {
+        title = name; spin.turns = state == .connecting || state == .waiting; lost = state == .lost; self.icon = lost ? "exclamationmark.triangle" : state == .ended ? "stop.circle" : icon; self.on = on
         hint(name, keys: keys, look)
         x.hint(L("Close tab", "Đóng tab"), on && alone ? .close : nil, look)
         x.setAccessibilityLabel(L("Close \(name)", "Đóng \(name)"))
-        setAccessibilityLabel(name + (busy ? ", " + L("connecting", "đang kết nối") : ended ? ", " + L("ended", "đã dừng") : ""))
+        setAccessibilityLabel(name + (state == .up ? "" : ", " + state.words))
         setAccessibilityValue(on ? 1 : 0)
         showClose(); needsDisplay = true
     }
@@ -375,7 +398,7 @@ final class TermTab: NSButton {
         if lit { look.accent.withAlphaComponent(0.2).setFill(); box.fill() }
         if lit || window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
         let colour = on ? look.ink : look.quiet
-        if !spin.turns, let i = look.icon(icon, 11, colour) {
+        if !spin.turns, let i = look.icon(icon, 11, lost ? look.warn : colour) {
             i.draw(in: NSRect(x: 9 + (16 - i.size.width) / 2, y: (bounds.height - i.size.height) / 2, width: i.size.width, height: i.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
         let room = bounds.width - 30 - (x.isHidden ? 8 : 28)
@@ -388,11 +411,17 @@ final class TermTab: NSButton {
 }
 private extension NSAccessibility.Subrole { static let tabButtonSubrole = NSAccessibility.Subrole(rawValue: "AXTabButton") }
 
-/// Shown when a tab's program is gone: what happened, and what to do about it.
+/// Shown when a tab's program is gone, or its server does not answer: what happened, and what to do about it.
 final class TermEndBar: NSView {
-    var onAgain: () -> Void = {}, onClose: () -> Void = {}, onEdit: () -> Void = {}
+    var onAgain: () -> Void = {}, onClose: () -> Void = {}, onEdit: () -> Void = {}, onAll: () -> Void = {}
     private let look: FormLook, words = NSTextField(labelWithString: ""), icon = NSImageView()
-    private var again: FormButton!, shut: FormButton!, edit: FormButton!, edits = false, connect = false
+    private let more = NSTextField(wrappingLabelWithString: ""), spin = TermSpin()
+    private var again: FormButton!, shut: FormButton!, edit: FormButton!, all: FormButton!, edits = false, connect = false
+    /// The connection, when it is that which is told about, and since when it does not answer.
+    private var link: TermLink?, lost = 0, timer: Timer?
+    /// The clock; a picture sets its own.
+    var clock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    var says: String { words.stringValue }
 
     init(_ look: FormLook) {
         self.look = look
@@ -403,13 +432,16 @@ final class TermEndBar: NSView {
         again = FormButton(L("Start again", "Chạy lại"), .primary, look) { [weak self] in self?.onAgain() }
         shut = FormButton(L("Close", "Đóng"), .plain, look) { [weak self] in self?.onClose() }
         edit = FormButton(L("Edit server", "Sửa server"), .plain, look) { [weak self] in self?.onEdit() }
-        for v in [icon, words, again, shut, edit] as [NSView] { addSubview(v) }
+        all = FormButton("", .plain, look) { [weak self] in self?.onAll() }
+        more.font = look.font(12); more.textColor = look.quiet; more.isSelectable = false
+        for v in [icon, spin, words, more, again, all, shut, edit] as [NSView] { addSubview(v) }
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
 
     func say(_ kind: TermSession.Kind, _ code: Int32, _ connect: TermConnect? = nil) {
         var server = false
+        link = nil; more.stringValue = ""; spin.turns = false; icon.isHidden = false; again.isHidden = false; all.isHidden = true; dress(); beat()
         edits = false; self.connect = connect?.end != nil
         if case .failed(let f)? = connect?.end {
             server = true; words.stringValue = f.words
@@ -418,17 +450,106 @@ final class TermEndBar: NSView {
             server = true; words.stringValue = L("Connecting was cancelled.", "Đã huỷ kết nối.")
         } else if let h = kind.server {
             server = true
-            words.stringValue = code == 0 ? L("Signed out of \(h)", "Đã thoát khỏi \(h)") : L("The connection to \(h) ended", "Mất kết nối tới \(h)")
+            words.stringValue = L("Signed out of \(h)", "Đã thoát khỏi \(h)")   // with whatever number the last command there left
         } else { words.stringValue = L("The shell ended, code \(code)", "Shell đã dừng, mã \(code)") }
+        let fine = code == 0 || kind.server != nil && connect?.end == nil
         words.toolTip = [words.stringValue, connect?.line ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
-        icon.image = look.icon(code == 0 ? "checkmark.circle" : "exclamationmark.triangle", 13, code == 0 ? look.quiet : look.warn)
+        icon.image = look.icon(fine ? "checkmark.circle" : "exclamationmark.triangle", 13, fine ? look.quiet : look.warn)
         again.title = connect?.end != nil ? L("Try again", "Thử lại") : server ? L("Connect again", "Kết nối lại") : L("Start again", "Chạy lại")
         again.setAccessibilityLabel(again.title)
         again.invalidateIntrinsicContentSize()
         needsLayout = true
     }
+
+    // MARK: A server that does not answer
+
+    /// `all`: so many connections are lost, in every tab.
+    func say(_ s: TermSession, _ l: TermLink, all n: Int) {
+        let name = s.kind.server ?? "", over = l.state == .lost
+        link = l; lost = n; edits = false; connect = false
+        more.stringValue = if !over { s.isHolding ? L("What you type is sent when the server answers.", "Chữ bạn gõ sẽ được gửi khi server trả lời.") : "" }
+            else if s.dropped { L("What you typed just now was not sent.", "Chữ vừa gõ không được gửi đi.") }
+            else if l.unsure { L("The last command may not have reached the server.", "Lệnh vừa gõ có thể chưa tới server.") }
+            else if l.cut { L("This Mac's network is off or has changed.", "Mạng của máy này đã tắt hoặc đã đổi.") }
+            else if s.ended == nil { L("If the server answers again, this screen goes on.", "Nếu server trả lời lại, màn này sẽ chạy tiếp.") } else { "" }
+        spin.turns = !over; icon.isHidden = !over; icon.image = look.icon("exclamationmark.triangle", 13, look.warn)
+        again.isHidden = !over; all.isHidden = !over || n < 2; shut.isHidden = !over; edit.isHidden = true
+        if over { words.stringValue = L("Lost the connection to \(name)", "Mất kết nối với \(name)") }
+        again.title = L("Connect again", "Kết nối lại"); all.title = L("Connect all \(n) again", "Kết nối lại cả \(n)")
+        for b in [again, all] as [FormButton] { b.setAccessibilityLabel(b.title); b.invalidateIntrinsicContentSize() }
+        all.hint(L("Every server whose connection is lost, in all tabs", "Mọi server đang mất kết nối, ở tất cả các tab"), look)
+        icon.toolTip = nil
+        dress(); tick(); beat()
+        needsLayout = true
+    }
+    /// Words that are needed are not cut off: they take a second line in a narrow screen.
+    private func dress() {
+        let wraps = link != nil
+        words.maximumNumberOfLines = wraps ? 3 : 1; words.lineBreakMode = wraps ? .byWordWrapping : .byTruncatingTail; words.cell?.wraps = wraps
+    }
+    private func tick() {
+        guard let l = link, l.state == .waiting else { return }
+        let t = TermWaitView.time(max(1, Int(clock() - l.since)))
+        words.stringValue = l.cut ? L("This Mac's network is off or has changed, waiting… \(t)", "Mạng của máy đã tắt hoặc đã đổi, đang chờ… \(t)") : L("The server does not answer yet, waiting… \(t)", "Server chưa trả lời, đang chờ… \(t)")
+        words.toolTip = words.stringValue
+        needsLayout = true
+    }
+    /// Seconds are counted only while somebody can see them.
+    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); beat() }
+    private func beat() {
+        let on = window != nil && link?.state == .waiting
+        guard on != (timer != nil) else { return }
+        timer?.invalidate(); timer = nil
+        guard on else { return }
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        t.tolerance = 0.1
+        RunLoop.main.add(t, forMode: .common); timer = t
+    }
+    private var shown: [FormButton] { link?.state == .lost ? [again] + (lost > 1 ? [all] : []) : [] }
+    /// The buttons beside the words where there is room, under them where there is not.
+    private func plan(_ w: CGFloat) -> (beside: Bool, text: CGFloat, words: CGFloat, more: CGFloat) {
+        func tall(_ t: NSTextField, _ w: CGFloat) -> CGFloat { t.stringValue.isEmpty ? 0 : t.sizeThatFits(NSSize(width: w, height: 400)).height.rounded(.up) }
+        let b = shown.reduce(0) { $0 + $1.intrinsicContentSize.width + 8 }, need = max(wide(words), wide(more)), beside = b == 0 || w - 38 - 12 - b >= need
+        let text = max(40, w - 38 - (beside ? b : 0) - 10)
+        return (beside, text, tall(words, text), tall(more, text))
+    }
+    private func wide(_ t: NSTextField) -> CGFloat { t.stringValue.isEmpty ? 0 : (t.attributedStringValue.size().width + 6).rounded(.up) }
+    /// So tall in this width.
+    func height(in w: CGFloat) -> CGFloat {
+        guard link != nil else { return TermRoot.endHeight }
+        let p = plan(w)
+        return max(TermRoot.endHeight, p.words + p.more + (p.beside ? 18 : 18 + 40))
+    }
+    private func layoutLink() {
+        let w = bounds.width, h = bounds.height, p = plan(w), text = p.words + p.more, y = p.beside ? ((h - text) / 2).rounded() : 9
+        words.isHidden = false; words.frame = NSRect(x: 38, y: y, width: p.text, height: p.words)
+        more.frame = NSRect(x: 38, y: y + p.words, width: p.text, height: p.more)
+        icon.frame = NSRect(x: 12, y: y, width: 18, height: 18); spin.frame = NSRect(x: 13, y: y + 1, width: 16, height: 16)
+        shut.isHidden = true; edit.isHidden = true
+        guard !shown.isEmpty else { return }
+        let by = p.beside ? ((h - 32) / 2).rounded() : y + text + 8
+        if p.beside {
+            var x = w - 10
+            for b in shown { let s = b.intrinsicContentSize.width; x -= s; b.frame = NSRect(x: x, y: by, width: s, height: 32); x -= 8 }
+            let s = shut.intrinsicContentSize.width
+            if x - s - 50 > max(wide(words), wide(more)) {
+                shut.isHidden = false; shut.frame = NSRect(x: x - s, y: by, width: s, height: 32)
+                for t in [words, more] { t.frame.size.width = x - s - 8 - 38 }
+            }
+        } else {
+            var x: CGFloat = 12
+            for b in shown {
+                let s = b.intrinsicContentSize.width
+                b.isHidden = x + s > w - 6 && b !== again
+                b.frame = NSRect(x: x, y: by, width: min(s, max(0, w - x - 6)), height: 32); x += s + 8
+            }
+        }
+    }
+
     override func layout() {
         super.layout()
+        if link != nil { return layoutLink() }
+        more.frame = .zero
         let h = bounds.height, a = again.intrinsicContentSize, s = shut.intrinsicContentSize
         guard h > 0 else { return }
         again.frame = NSRect(x: bounds.width - a.width - 10, y: (h - 32) / 2, width: a.width, height: 32)

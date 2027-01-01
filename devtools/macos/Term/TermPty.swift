@@ -48,9 +48,18 @@ struct TermLaunch: Equatable {
         return l
     }
     /// The same connection, with ssh telling how it comes along: into that file with all else it logs, or where it always writes.
-    func traced(to log: String?) -> TermLaunch {
+    /// `pulse`: and later on, when it asks whether the server is still there and is answered.
+    func traced(to log: String?, pulse: Bool = false) -> TermLaunch {
         guard let ssh else { return self }
-        var l = Self.server(words: (log.map { ["-E", $0] } ?? []) + ["-o", TermTraceReader.asks] + ssh.dropFirst(), ssh: ssh[0])
+        var l = Self.server(words: (log.map { ["-E", $0] } ?? []) + ["-o", TermTraceReader.asks + (pulse ? TermTraceReader.beats : "")] + ssh.dropFirst(), ssh: ssh[0])
+        l.environment = environment; l.folder = folder
+        return l
+    }
+
+    /// The same connection, where ssh asks now and then whether the server is still there.
+    func minding(_ file: String? = TermManners.file()) -> TermLaunch {
+        guard let ssh, let file else { return self }
+        var l = Self.server(words: ["-F", file] + ssh.dropFirst(), ssh: ssh[0])
         l.environment = environment; l.folder = folder
         return l
     }
@@ -83,6 +92,8 @@ final class TermPty {
     private var writer: DispatchSourceWrite?, writerOn = false
     private var waiting: [UInt8] = [], waitingFrom = 0
     private var closed = false, ended = false
+    /// It did not end by itself. Good from `onEnd` on.
+    private(set) var wasKilled = false
     /// On `queue`. The bytes are only good during the call.
     var onData: (UnsafePointer<UInt8>, Int) -> Void = { _, _ in }
     /// On `queue`, once, after the last output. The exit code, or 128 + the signal.
@@ -177,6 +188,7 @@ final class TermPty {
             drain(last, most: 4096)
             last.deallocate()
         }
+        wasKilled = status & 0x7F != 0
         finish(status & 0x7F == 0 ? status >> 8 & 0xFF : 128 + (status & 0x7F))
     }
 
