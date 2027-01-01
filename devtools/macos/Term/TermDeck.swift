@@ -100,17 +100,19 @@ final class TermCard: NSButton {
             }
         }
         for v in quick as [NSView] + [lift].compactMap({ $0 }) { v.isHidden = !on }
-        clipsToBounds = false; (superview as? TermList)?.top = on ? self : nil
+        clipsToBounds = false; if let list = superview as? TermList { if on { list.top = self } else if list.top === self { list.top = nil } }
         needsLayout = true; needsDisplay = true
     }
     /// After the keyboard has moved on.
     private func showQuickSoon() { if !face.quick.isEmpty { DispatchQueue.main.async { [weak self] in self?.showQuick() } } }
     /// Without a name the command is all there is to show.
     private var isBare: Bool { face.name == face.code && face.under == nil }
-    static let height: CGFloat = 42, bareHeight: CGFloat = 30
+    static let height: CGFloat = 46, bareHeight: CGFloat = 30
     /// Room under the last line of a list, for what shows below it while it is pointed at.
     static let below: CGFloat = 48
     private static let inset: CGFloat = 12, foot: CGFloat = 32
+    /// What is pointed at reaches a little over its line on both sides, so that the buttons stand free in it and no word has to move.
+    static let air: CGFloat = 6
     var isOpen = false { didSet { if isOpen != oldValue { turned() } } }
 
     init(_ face: TermCardFace, _ look: FormLook) {
@@ -200,9 +202,9 @@ final class TermCard: NSButton {
 
     override func layout() {
         super.layout()
-        var edge = bounds.width - 6
-        for b in quick.reversed() { let w = b.intrinsicContentSize.width; b.frame = NSRect(x: edge - w, y: isBare ? 5 : 2, width: w, height: 20); edge -= w + 4 }
-        if let lift, !lift.isHidden { let r = NSRect(x: 0, y: 0, width: bounds.width, height: max(bounds.height, liftText().all)); if lift.frame != r { lift.frame = r }; lift.needsDisplay = true }
+        var edge = bounds.width - Self.air - 3
+        for b in quick.reversed() { let s = b.intrinsicContentSize; b.frame = NSRect(x: edge - s.width, y: quickTop, width: s.width, height: s.height); edge -= s.width + Self.air }
+        if let lift, !lift.isHidden { let r = NSRect(x: 0, y: -Self.air, width: bounds.width, height: max(bounds.height - 1, liftText().all) + Self.air * 2); if lift.frame != r { lift.frame = r }; lift.needsDisplay = true; if let list = superview as? TermList, list.top === self { list.clear(convert(r, to: list)) } }
         guard isOpen else { return }
         let y = parts(bounds.width).foot
         var x = Self.inset
@@ -230,9 +232,10 @@ final class TermCard: NSButton {
         whole.draw(with: p.well.insetBy(dx: 10, dy: 8), options: [.usesLineFragmentOrigin, .usesFontLeading])
         if let note = face.note { notes(note).draw(with: p.note, options: [.usesLineFragmentOrigin, .usesFontLeading]) }
     }
+    private var quickTop: CGFloat { isBare ? 4 : 1 }
     /// The line with all of its words, each on as many lines as it takes; the buttons keep the top right corner.
     private func liftText() -> (rows: [(NSAttributedString, NSRect)], all: CGFloat) {
-        let m: CGFloat = 11, w = bounds.width - m * 2, side = quick.map { $0.intrinsicContentSize.width + 4 }.reduce(0, +) - 4
+        let m: CGFloat = 11, w = bounds.width - m * 2, side = quick.map { $0.intrinsicContentSize.width + Self.air }.reduce(0, +)
         let st = NSMutableParagraphStyle(); st.lineBreakMode = .byWordWrapping
         let quiet = look.on(lit).quiet
         func code(_ c: NSColor, _ size: CGFloat) -> NSAttributedString {
@@ -246,27 +249,30 @@ final class TermCard: NSButton {
         }
         var rows: [(NSAttributedString, NSRect)] = [], y: CGFloat = isBare ? 7 : 4
         func put(_ s: NSAttributedString, _ w: CGFloat, least: CGFloat) { let h = max(least, tall(s, w)); rows.append((s, NSRect(x: m, y: y, width: w, height: h))); y += h }
-        let beside = max(60, w - side - 4)
+        let beside = max(60, w - side - 4), under = quickTop + (quick.map(\.intrinsicContentSize.height).max() ?? 0) + 4
         /// The first line stops at the buttons, the others have all of the width.
         func wrap(_ s: NSAttributedString, least: CGFloat) {
             let n = CTTypesetterSuggestLineBreak(CTTypesetterCreateWithAttributedString(s), 0, Double(beside))
             guard n > 0, n < s.length else { return put(s, beside, least: least) }
-            put(s.attributedSubstring(from: NSRange(location: 0, length: n)), beside + 4, least: least)
+            put(s.attributedSubstring(from: NSRange(location: 0, length: n)), beside + 4, least: least); y = max(y, under)
             put(s.attributedSubstring(from: NSRange(location: n, length: s.length - n)), w, least: 15)
         }
         if isBare { wrap(code(look.ink, 11.5), least: 15) }
-        else if let under = face.under { wrap(code(look.ink, 12), least: 18); put(notes(under, quiet), w, least: 15) }
-        else { put(name(face.name), beside, least: 18); y += 1; put(code(look.ink, 11.5), w, least: 15) }
+        else if let more = face.under { wrap(code(look.ink, 12), least: 18); put(notes(more, quiet), w, least: 15) }
+        else {
+            put(name(face.name), beside, least: 18); y += 5
+            put(code(look.ink, 11.5), w, least: 15)
+        }
         if let warns = face.warns { y += 2; put(notes(warns, quiet), w, least: 15) }
-        return (rows, y + (isBare ? 7 : rows.last!.1.height > 15 || face.warns != nil ? 7 : 3))
+        return (rows, y + 3)
     }
     private var lit: NSColor { look.shade(0.09) }
     private func drawLift(_ r: NSRect) {
         let box = NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: min(look.small, 7), yRadius: min(look.small, 7))
         lit.setFill(); box.fill()
-        if r.height > bounds.height { look.shade(0.2).setStroke(); box.lineWidth = 1; box.stroke() }   // its end is to be seen over the lines below
+        look.shade(0.2).setStroke(); box.lineWidth = 1; box.stroke()   // its end is to be seen over the lines round it
         if window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
-        for (s, r) in liftText().rows { s.draw(with: r, options: [.usesLineFragmentOrigin, .usesFontLeading]) }
+        for (s, r) in liftText().rows { s.draw(with: r.offsetBy(dx: 0, dy: Self.air), options: [.usesLineFragmentOrigin, .usesFontLeading]) }
     }
     private func drawLine() {
         let room = bounds.width - 22
@@ -276,8 +282,8 @@ final class TermCard: NSButton {
             name.draw(in: NSRect(x: 11, y: 4, width: wide, height: 18))
             if let mark = face.mark { look.put(mark, 10, look.quiet, in: NSRect(x: 11 + wide + 5, y: 4, width: 14, height: 17)) }
         }
-        if let under = face.under { return look.words(under, 11.5, .regular, look.quiet).draw(in: NSRect(x: 11, y: 22, width: room, height: 16)) }
-        let mid: CGFloat = isBare ? bounds.midY : 30
+        if let under = face.under { return look.words(under, 11.5, .regular, look.quiet).draw(in: NSRect(x: 11, y: 27, width: room, height: 16)) }
+        let mid: CGFloat = isBare ? bounds.midY : 34
         let c = NSAttributedString(string: face.code.trimmingCharacters(in: .whitespaces), attributes: [.font: NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular), .foregroundColor: isBare ? look.ink : look.quiet, .paragraphStyle: st]), s = c.size()
         let ask = look.words(face.asks, 10.5, .medium, look.quiet), pill = face.asks.isEmpty ? 0 : min(ask.size().width + 12, room * 0.5), long = min(s.width + 1, room - (pill > 0 ? pill + 6 : 0))
         c.draw(in: NSRect(x: 11, y: (mid - s.height / 2).rounded(), width: long, height: s.height))
@@ -332,7 +338,7 @@ final class TermQuick: NSButton {
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
     private var words: NSAttributedString { look.words(title, 11.5, main ? .semibold : .medium, look.ink) }
-    override var intrinsicContentSize: NSSize { NSSize(width: title.isEmpty ? 24 : (words.size().width + 16).rounded(.up), height: 20) }
+    override var intrinsicContentSize: NSSize { NSSize(width: title.isEmpty ? 24 : (words.size().width + 20).rounded(.up), height: 22) }
     override func draw(_ dirtyRect: NSRect) {
         let r = min(look.small, 6), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: r, yRadius: r), press = isHighlighted ? 0.06 : hovering ? 0.04 : 0
         if !title.isEmpty || press > 0 { look.shade((main ? 0.19 : 0.14) + press).setFill(); box.fill() }
@@ -667,6 +673,7 @@ final class TermDeck: NSView {
         none.frame = NSRect(x: 10, y: 8, width: max(0, bounds.width - 20), height: none.isHidden ? 0 : none.sizeThatFits(NSSize(width: max(0, bounds.width - 20), height: 400)).height)
         let w = bounds.width, gap: CGFloat = 8
         var y: CGFloat = none.isHidden ? 0 : none.frame.maxY
+        if case .cards = blocks.first { y += TermCard.air }
         /// `inset`: what is in a folder stands a little in from its heading. `down`: between two lines.
         func grid(_ v: [NSView], least: CGFloat, height: CGFloat, inset: CGFloat = 0, down: CGFloat) {
             let w = w - inset, n = max(1, Int((w + gap) / (least + gap))), each = ((w - gap * CGFloat(n - 1)) / CGFloat(n)).rounded(.down)
@@ -682,11 +689,11 @@ final class TermDeck: NSView {
         }
         for b in blocks {
             switch b {
-            case .head(let v as TermFoldHead): v.frame = NSRect(x: 0, y: y, width: w, height: TermFoldHead.height); y += TermFoldHead.height + 2
+            case .head(let v as TermFoldHead): v.frame = NSRect(x: 0, y: y, width: w, height: TermFoldHead.height); y += TermFoldHead.height + TermCard.air
             case .empty(let v): v.frame = NSRect(x: 12, y: y, width: v.intrinsicContentSize.width, height: 28); y += 34
-            case .head(let v): y += y == 0 ? 0 : 14; v.setFrameOrigin(NSPoint(x: v is FormButton ? 0 : 9, y: y)); y += max(24, v.frame.height) + 4
+            case .head(let v): y += y == 0 ? 0 : 14; v.setFrameOrigin(NSPoint(x: v is FormButton ? 0 : 9, y: y)); y += max(24, v.frame.height) + TermCard.air
             case .tiles(let v): grid(v, least: 240, height: TermTile.height, down: 2)
-            case .cards(let v, let h, let x): grid(v, least: 270, height: h, inset: x, down: 2)
+            case .cards(let v, let h, let x): grid(v, least: 270, height: h, inset: x, down: TermCard.air)
             }
         }
         list.frame = NSRect(x: 0, y: 0, width: w, height: y + TermCard.below)

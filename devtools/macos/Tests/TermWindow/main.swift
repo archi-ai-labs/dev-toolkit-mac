@@ -380,12 +380,17 @@ final class OwnSettings: UserDefaults {
             point(c, true); let b = quick(c)
             check(b.map(\.title) == (c.face.acts.count > 1 ? ["Run", "Paste"] : ["Paste"]), "\(c.face.code): \(b.map(\.title))")
             check(b.allSatisfy { c.bounds.contains($0.frame) } && c.superview?.subviews.last === c && lift(c) >= c.bounds.height, "\(c.face.code): its buttons are on its own line, and it lies over the others")
+            let box = c.subviews.first { !($0 is NSButton) && !$0.isHidden }!.frame
+            check(b.allSatisfy { $0.frame.minY - box.minY >= 7 && box.maxX - $0.frame.maxX >= 8 } && zip(b, b.dropFirst()).allSatisfy { $1.frame.minX - $0.frame.maxX >= 6 }, "\(c.face.code): room round each button")
+            let over = c.convert(box, to: c.superview), rest = c.superview!.subviews.filter { $0 !== c }
+            check(rest.allSatisfy { ($0.alphaValue < 1) == $0.frame.intersects(over) }, "\(c.face.code): what it covers in part steps back, nothing else")
+            check(box.height > c.bounds.height + 12 || rest.allSatisfy { !$0.frame.intersects(over) }, "\(c.face.code): one that is no larger touches no other")
             check(list.map(\.frame) == places && !c.isOpen, "\(c.face.code): no line has moved")
-            point(c, false); check(quick(c).isEmpty, "\(c.face.code): and gone again")
+            point(c, false); check(quick(c).isEmpty && list.allSatisfy { $0.alphaValue == 1 }, "\(c.face.code): and gone again")
         }
-        point(plain, true); check(lift(plain) == plain.bounds.height, "a short one is no larger"); quick(plain)[0].performClick(nil); quick(plain)[1].performClick(nil)
+        point(plain, true); check(lift(plain) <= plain.bounds.height + 6, "a short one is hardly larger"); quick(plain)[0].performClick(nil); quick(plain)[1].performClick(nil)
         check(ran == ["docker ps"] && pasted == ["docker ps"] && !plain.isOpen, "one press: \(ran) \(pasted)"); point(plain, false)
-        point(changes, true); check(changes.face.warns != nil && lift(changes) > changes.bounds.height, "one that changes something says so beside Run"); point(changes, false)
+        point(changes, true); check(changes.face.warns != nil && lift(changes) > changes.bounds.height + 6, "one that changes something says so beside Run"); point(changes, false)
         point(asks, true); check(asks.face.acts.count == 1 && quick(asks).count == 1, "one with a word missing can not be run"); point(asks, false)
         panel().library.focusFirst(); check(w.firstResponder === list.min { $0.frame.minY < $1.frame.minY }, "the first is the first, whatever was pointed at")
         point(plain, true); plain.performClick(nil); settle(); check(plain.isOpen && quick(plain).isEmpty && ran.count == 1 && pasted.count == 1, "a click opens it and runs nothing")
