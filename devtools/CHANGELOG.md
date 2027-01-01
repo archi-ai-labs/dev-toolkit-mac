@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.43.0] — 2027-01-02
+
 ### Added
 
 - **The terminal notices when a server is gone.** Within about 25 seconds, or 5 when this Mac knows that its network went or changed, the screen
