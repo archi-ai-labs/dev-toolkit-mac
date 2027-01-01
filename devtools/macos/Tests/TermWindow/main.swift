@@ -683,6 +683,21 @@ final class OwnSettings: UserDefaults {
         UserDefaults.standard.removeObject(forKey: "terminalPasswordNo"); s = enter(); wait { side() != nil }; side()?.buttons.first?.performClick(nil); settle()
         check(TermSafe.has(id) && side() == nil, "Remember"); s.close()
         c.newTab(kind); s = c.current!; wait { s.connect == nil }; check(s.connect == nil && s.ended == nil, "and next time it is filled in"); RunLoop.main.run(until: Date().addingTimeInterval(0.7)); check(side() == nil, "with nothing to ask"); s.close()
+        // Lost, and connected again with one press for both: the kept password is filled in, and nothing runs by itself.
+        do {
+            let was = (TermPulse.every, TermPulse.calm, TermPulse.over, TermManners.name); TermPulse.every = 1; TermPulse.calm = 0.5; TermPulse.over = 1.6; TermManners.name = "devbuddy-sshrc-pass-\(getpid())"
+            defer { TermPulse.every = was.0; TermPulse.calm = was.1; TermPulse.over = was.2; try? FileManager.default.removeItem(atPath: NSTemporaryDirectory() + TermManners.name); TermManners.name = was.3 }
+            let far = ["lp1", "lp2"].map { TermServer(id: $0, name: $0, address: "quick-live-pass-\($0).example", user: "demo") }
+            for v in far { try! store.put(v); let k = TermSession.Kind.saved(v); check(TermSafe.keep(k.id, Array("demo".utf8), place: TermPassKey(k)!.place), "kept for \(v.name)") }
+            let c = TermWindow(); c.newPage(); c.open(far.map { .saved($0) }); c.contentView!.layoutSubtreeIfNeeded(); let ps = c.stage.panes, both = ps.map(\.session)
+            wait { both.allSatisfy { $0.connect == nil && text($0).contains("demo$") } }; check(both.count == 2 && both.allSatisfy { $0.connect == nil && $0.ended == nil }, "both are in")
+            both.forEach { $0.send("die\r") }; wait { both.allSatisfy(\.isLost) }; both[0].send("echo sur\"\"prise\r"); c.refresh(); c.contentView!.layoutSubtreeIfNeeded(); ps.forEach { $0.layoutSubtreeIfNeeded() }
+            let one = all(ps[0], FormButton.self).first { $0.title == "Connect all 2 again" }; check(one != nil, "one button for both"); one?.performClick(nil)
+            wait { both.allSatisfy { $0.link == nil && $0.connect == nil && $0.ended == nil } }; RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            check(both.allSatisfy { $0.link == nil && $0.connect == nil && $0.ended == nil } && all(c.contentView!, TermAsk.self).isEmpty, "both are in again, and nobody was asked: \(both.map { String(describing: $0.connect?.step) })")
+            check(!text(both[0]).contains("surprise"), "what was typed while it was lost did not run")
+            both[0].send("echo he\"\"re\r"); wait { text(both[0]).contains("rehere") }; check(text(both[0]).contains("rehere"), "and it works"); both.forEach { $0.close() }
+        }
         // One that the server does not take any more.
         _ = TermSafe.keep(id, Array("old one".utf8), place: TermPassKey(kind)!.place)
         c.newTab(kind); s = c.current!; wait { s.connect?.spoke == true && TermSafe.isRefused(id) }; wait { c.root.notice.says.contains("did not take") }
