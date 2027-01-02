@@ -34,6 +34,8 @@ import AppKit
     func set(on: Bool) { Self.wanted = on; problem = nil; away = false; rest = nil; if on { put() } else { giveBack() }; onChange() }
     /// How much may move has changed (Tools/EaseBridge.swift): one that left a Mac in trouble comes back.
     func eased() { if away, Ease.now < .least { away = false; settle() } }
+    /// Another Mac's window came to the front, or left it.
+    func steppedBack() { settle() }
     /// Something that decides whether it may show has changed.
     private func settle() {
         guard Self.wanted else { return }
@@ -54,7 +56,7 @@ import AppKit
 
     /// The dot and the companion, or neither.
     private func put() {
-        rest = PointerRest.now(still: Self.still, away: away) { if painter == nil { painter = Self.newPainter() }; return painter != nil }
+        rest = PointerRest.now(still: Self.still, away: away, watching: StepBack.on) { if painter == nil { painter = Self.newPainter() }; return painter != nil }
         if let rest {
             giveBack()
             if rest == .cannotDraw, problem == nil { problem = L("This Mac cannot draw it, so your pointer stays as it is.", "Máy này không vẽ được nhân vật nên chuột giữ nguyên như cũ.") }
@@ -107,11 +109,12 @@ import AppKit
         return false
     }
     var page: [String: Any] {
-        var out: [String: Any] = ["on": on || rest == .still || rest == .heavy, "kind": Self.kind.rawValue, "sounds": Self.sounds, "yields": Self.yields,
+        var out: [String: Any] = ["on": on || rest == .still || rest == .heavy || rest == .watching, "kind": Self.kind.rawValue, "sounds": Self.sounds, "yields": Self.yields,
                                   "kinds": [["id": "cat", "name": L("Cat", "Mèo")], ["id": "robot", "name": "Robot"], ["id": "archi", "name": "Archi"]]]
         switch rest {
         case .still: out["rest"] = L("resting, because Reduce Motion is on: your pointer stays as it is", "đang nghỉ vì máy bật Giảm chuyển động, chuột giữ nguyên như cũ")
         case .heavy: out["rest"] = L("resting while the Mac is under load: your pointer is back for now", "đang nghỉ vì máy quá tải, tạm trả lại chuột như cũ")
+        case .watching: out["rest"] = L("resting while you look at another Mac", "đang nghỉ trong lúc bạn xem máy khác")
         case .cannotDraw, nil: break
         }
         if let problem { out["problem"] = problem }

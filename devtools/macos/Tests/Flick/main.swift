@@ -73,5 +73,57 @@ for lang in Lang.allCases {
         try? rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("flick-\(lang)-\(dark ? "dark" : "light")\(only == nil ? "" : "-pick").png"))
     } }
 }
+// MARK: One timer for all who look at the keys (Clip/KeyLoop.swift)
+
+MainActor.assumeIsolated {
+    final class Who {}
+    let loop = KeyLoop(), copy = Who(), flick = Who()
+    var c = 0, f = 0
+    func spin(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+    check(loop.every == nil, "nobody there: it stands still")
+    loop.join(copy, every: 0.04, slack: 0.008) { c += 1 }
+    check(loop.every == 0.04, "the copy keys alone: their own pace")
+    loop.join(flick, every: 1.0 / 30, slack: 0.006) { f += 1 }
+    check(loop.every == 1.0 / 30, "both: the faster one")
+    c = 0; f = 0; spin(1)
+    check(c == f && (20...31).contains(c), "both look each time, \(c) and \(f) in a second, not 55 wakings")
+    loop.join(copy, every: 0.01, slack: 0.001) { c += 1 }
+    check(loop.every == 0.01, "⌘ down: a hundred a second")
+    loop.join(flick, every: 1.0 / 60, slack: 0.002) { f += 1 }
+    check(loop.every == 0.01, "the flick does not slow it")
+    loop.join(copy, every: 0.04, slack: 0.008) { c += 1 }
+    check(loop.every == 1.0 / 60, "⌥ alone: sixty")
+    loop.leave(copy); c = 0; f = 0; loop.tick()
+    check(c == 0 && f == 1, "who has left is not asked")
+    loop.join(copy, every: 0.04, slack: 0.008) { loop.leave(flick); loop.leave(copy) }
+    loop.join(flick, every: 1.0 / 60, slack: 0.002) { f += 1 }
+    loop.tick()
+    check(loop.every == nil, "leaving in the middle of a look is fine")
+}
+
+// MARK: Both of them on it, with made-up keys for the copy
+
+MainActor.assumeIsolated {
+    let keys = CopyKeys(), flick = FlickSign(), loop = KeyLoop.shared
+    var held = false, c = false, doubles = 0
+    keys.sense = .init(mayAsk: { true }, command: { _ in held }, c: { _, _ in c }, downs: { 0 }, board: { 0 })
+    keys.onDouble = { _ in doubles += 1 }
+    func spin(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+    keys.start(key: 8)
+    check(loop.every == 0.04, "the copy keys work alone")
+    flick.apply(on: true); flick.apply(on: true)
+    check(loop.every == 1.0 / 30, "with the flick they share")
+    held = true; spin(0.08)
+    check(loop.every == 0.01, "⌘ is seen within a look, then faster")
+    for _ in 0..<2 { c = true; spin(0.05); c = false; spin(0.05) }
+    check(doubles == 1, "⌘C C is heard on the shared timer: \(doubles)")
+    held = false; spin(0.7)
+    check(loop.every == 1.0 / 30, "and back to rest")
+    keys.stop()
+    check(loop.every == 1.0 / 30, "the flick works alone")
+    flick.stop()
+    check(loop.every == nil, "both off: nothing wakes")
+}
+
 print("Flick: \(passed) checks\(failed == 0 ? " OK" : ", \(failed) FAILED")")
 exit(failed == 0 ? 0 : 1)

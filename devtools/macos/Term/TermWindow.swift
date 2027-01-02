@@ -257,6 +257,10 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         if held, root.shown { root.layoutSubtreeIfNeeded(); aside.focus() } else { focusScreen() }
         measure()
     }
+    /// The one store: the window's while there is a window, or the file.
+    static var kept: TermStore { open_?.store ?? TermStore(folder: folder()) }
+    /// The lists were changed from outside the window (Sync/SyncSettings.swift).
+    static func relist() { open_?.showLists(); open_?.refresh() }
     private func showLists() {
         aside.show(store.commands, folders: store.folders)
         showStation()

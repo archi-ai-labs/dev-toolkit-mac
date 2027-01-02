@@ -10,8 +10,8 @@
 # Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.45.0
-build=80
+version=1.46.0
+build=81
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -89,7 +89,7 @@ suites_done() {
 }
 
 # Floating buddy (Buddy/): eyes, providers and every safety rule of agent mode, with a fake screen, mouse and model.
-opt=$quick suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/Buddy3D.swift "$here"/Buddy/BuddyCat3D.swift "$here"/Buddy/BuddyArchi.swift "$here"/Buddy/BuddyArt.swift "$here"/Stats/EaseOff.swift "$here"/Buddy/BuddyWindow.swift "$here"/Buddy/BuddyBolt.swift "$here"/Buddy/BuddyHoliday.swift "$here"/Buddy/BuddyHolidayArt.swift "$here"/Buddy/BuddyHolidayStage.swift \
+opt=$quick suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/Buddy3D.swift "$here"/Buddy/BuddyCat3D.swift "$here"/Buddy/BuddyArchi.swift "$here"/Buddy/BuddyArt.swift "$here"/Stats/EaseOff.swift "$here"/Tools/StepBack.swift "$here"/Clip/KeyLoop.swift "$here"/Buddy/BuddyWindow.swift "$here"/Buddy/BuddyBolt.swift "$here"/Buddy/BuddyHoliday.swift "$here"/Buddy/BuddyHolidayArt.swift "$here"/Buddy/BuddyHolidayStage.swift \
   "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyShape.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Tools/PermissionRules.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Buddy/BuddyOutside.swift "$here"/Buddy/ReadWeb.swift "$here"/Buddy/BuddyPapers.swift "$here"/Buddy/BuddyPictureShelf.swift "$here"/Buddy/BuddyToday.swift "$here"/Buddy/BuddyDayLight.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
 
 # The reader (Buddy/Read*.swift): a page to a tree, a tree to an article or a plain no, and which addresses are never asked.
@@ -107,7 +107,7 @@ suite live "$tmp/run-tests" -- -target $target "$here"/Stats/Stats.swift "$here"
 # NOW's status colours are read from its stylesheet (Now/make-tones.py stops the build if it can't); the app has the same file.
 now_root=${here:h:h}/now
 python3 "$here/Now/make-tones.py" "$now_root/public/styles.css" > "$tmp/Tones.swift"
-suite "$tmp/run-menubar-tests" -- -target $app_target "$here/Lang.swift" "$tmp/Tones.swift" "$here"/Now/NowBadge.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/MenuBarLook.swift "$here"/Stats/StatusImage.swift "$here/Tests/MenuBar/main.swift"
+suite "$tmp/run-menubar-tests" -- -target $app_target "$here/Lang.swift" "$tmp/Tones.swift" "$here"/Now/NowBadge.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/MenuBarLook.swift "$here"/Stats/StatusImage.swift "$here"/Stats/DrawnOnce.swift "$here"/Tests/MenuBar/*.swift
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
 suite "$tmp/run-clip-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
   "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/OpenRouterAPI.swift "$here"/Clip/AiProxyAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/PublicVault.swift "$here"/Clip/SavedCharacter.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift \
@@ -137,16 +137,16 @@ script_suite update-tests "$here/Tests/update-test.sh" "$get_sh"
 script_suite update-trial-tests "$here/Tests/UpdateTrial/test.sh" "$here"/Tests/UpdateTrial/{make.sh,main.swift,releases.py} "$get_sh" "$here"/Tools/Release{,Feed}.swift "$here/../index.html"
 # What Dev Buddy uses itself (Buddy/AISpend.swift, Tools/UseMeter.swift): tokens, prices, adding up, processor time; no network.
 suite "$tmp/run-spend-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Tools/UseMeter.swift "$here"/Buddy/AISpend.swift "$here/Tests/Spend/main.swift"
-# Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.
-suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
+# Usage log (Clip/UsageLog.swift), the Translate offer on the selection badge, and when a panel that opened by itself closes: temp folder, no network.
+suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here"/Tools/PanelAlone.swift "$here/Tests/Usage/main.swift"
 
 # Typing (Typing/): secrets in a text and where they are masked, the keyboard language per app, the counts; made-up secrets, no live system.
 suite "$tmp/run-typing-tests" -- -target $app_target "$here"/Lang.swift "$here"/Typing/SecretScan.swift "$here"/Typing/PasteMask.swift "$here"/Typing/AppLanguage.swift "$here"/Typing/TypingNumbers.swift "$here"/Typing/VietEngine.swift "$here"/Tests/Typing/*.swift
 # The button after a plain ⌘C (Clip/CopyOffer.swift): when it shows, how it gets rarer, where it stands, which shortcuts are on; made-up text.
-suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here"/Clip/CopyKeys.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/SelectionGrabber.swift "$here"/Clip/NetInfo.swift "$here"/Clip/NetLookup.swift "$here"/Clip/NetLists.swift "$here"/Clip/NetTrust.swift "$here"/Clip/NetPage.swift "$here"/Buddy/ReadFetch.swift "$here"/Tests/Copy/net.swift "$here"/Tests/Copy/trust.swift "$here"/Tests/Copy/page.swift "$here"/Tests/Copy/grab.swift "$here/Tests/Copy/main.swift"
+suite "$tmp/run-copy-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipFilter.swift "$here"/Clip/TranslateOffer.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift "$here"/Typing/SecretScan.swift "$here"/Clip/HotkeyPrefs.swift "$here"/Clip/UsageLog.swift "$here"/Clip/CopyOffer.swift "$here"/Clip/CopyWhat.swift "$here"/Clip/CopyKeys.swift "$here"/Clip/KeyLoop.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/SelectionGrabber.swift "$here"/Clip/NetInfo.swift "$here"/Clip/NetLookup.swift "$here"/Clip/NetLists.swift "$here"/Clip/NetTrust.swift "$here"/Clip/NetPage.swift "$here"/Buddy/ReadFetch.swift "$here"/Tests/Copy/net.swift "$here"/Tests/Copy/trust.swift "$here"/Tests/Copy/page.swift "$here"/Tests/Copy/grab.swift "$here/Tests/Copy/main.swift"
 
 # ⌥⌘ touched alone and a flick of the pointer (Clip/FlickCode.swift, FlickSign.swift): what counts and where the names stand; shows nothing.
-suite "$tmp/run-flick-tests" -- -target $app_target "$here"/Lang.swift "$here"/Clip/HotKey.swift "$here"/Clip/FlickCode.swift "$here"/Clip/FlickSign.swift "$here/Tests/Flick/main.swift"
+suite "$tmp/run-flick-tests" -- -target $app_target "$here"/Lang.swift "$here"/Clip/HotKey.swift "$here"/Clip/FlickCode.swift "$here"/Clip/FlickSign.swift "$here"/Clip/KeyLoop.swift "$here"/Clip/CopyKeys.swift "$here/Tests/Flick/main.swift"
 
 # Mac Health rules (Health/HealthModel.swift, HealthRules.swift) and the SMART parser: made-up samples, no live system.
 suite "$tmp/run-health-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthSuggest.swift "$here"/Health/HealthStore.swift "$here"/Health/HealthNative.swift "$here/Tests/Health/main.swift"
@@ -163,8 +163,10 @@ suite "$tmp/run-perm-tests" -- -target $app_target "$here"/Lang.swift "$here"/To
 # Who is new to Dev Buddy, and the language they start in (Tools/FirstRun.swift). To see it: Tests/FirstRun/run.sh.
 suite "$tmp/run-firstrun-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Tools/FirstRun.swift "$here/Tests/FirstRun/main.swift"
 
+# Two Macs in step (Sync/SyncCore.swift): whose edit wins, what is never sent or removed, back to before.
+suite "$tmp/run-sync-tests" -- -target $app_target "$here"/Sync/SyncCore.swift "$here"/Sync/SyncSecret.swift "$here/Tests/Sync/main.swift"
 # Buddy to buddy (Buddy/ShareWire.swift, ShareTalk.swift): pairing, keys, sealed frames, file names and attacks, over a pipe.
-suite "$tmp/run-share-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here"/Buddy/ShareCall.swift "$here"/Buddy/CallAudio.swift "$here"/Buddy/ShareChat.swift "$here"/Buddy/BuddyStorage.swift "$here/Tests/Share/main.swift"
+suite "$tmp/run-share-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here"/Buddy/ShareCall.swift "$here"/Buddy/CallAudio.swift "$here"/Buddy/ShareChat.swift "$here"/Buddy/BuddyStorage.swift "$here"/Sync/SyncCore.swift "$here"/Sync/SyncWire.swift "$here"/Sync/SyncPair.swift "$here/Tests/Share/main.swift"
 
 # The fill-in form (Clip/FormSheet.swift) and what steps aside for a popup (Tools/PopupRoom.swift): built, never shown.
 # `run-form-tests --shots DIR` draws the form in every theme.
@@ -224,7 +226,7 @@ SWIFT
 typeset -a app_flags=(-O -j8 -module-name DevTools -target $app_target \
   -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration)
-typeset -a app_sources=("$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/{Stats,Now,Tools,Clip,Typing,Health,Buddy,Habits,Agent,AgentHost,Term,Pointer}/*.swift)
+typeset -a app_sources=("$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/{Stats,Now,Tools,Clip,Typing,Health,Buddy,Habits,Agent,AgentHost,Term,Pointer,Sync}/*.swift)
 if [[ -n "$all_tests" ]]; then
   swiftc $app_flags "${app_sources[@]}" "$tmp/Tones.swift" "$tmp/NowConfig.swift" -o "$tmp/DevTools"
 else

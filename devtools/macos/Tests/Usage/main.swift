@@ -107,5 +107,30 @@ check(!TranslateOffer.translatable("/usr/local/bin/node_modules", target: "vi"),
 check(TranslateOffer.text(source: "SGVsbG8gd29ybGQsIGhvdyBhcmUgeW91IHRvZGF5Pw==", decoded: "Hello world, how are you today?", target: "vi") == "Hello world, how are you today?", "decoded prose is what gets translated")
 check(TranslateOffer.text(source: "1765500000", decoded: "2025-12-12 07:40", target: "vi") == nil, "a timestamp is not offered")
 
+// MARK: The panel that opens by itself (Tools/PanelAlone.swift)
+
+do {
+    typealias Look = PanelAlone.Look
+    /// Opened at 100 and looked at each second; `at`: what happens, by second. The second it closes, or nil.
+    func run(via: String = "launch", reader: Bool = false, tab: String? = "home", _ at: [Int: (inout PanelAlone) -> Void] = [:], look: @escaping (Int) -> Look? = { _ in nil }) -> Int? {
+        var p = PanelAlone()
+        p.opened(via: via, reader: reader, at: 100)
+        for s in 1...600 { at[s]?(&p); if p.look(look(s) ?? Look(tab: tab), at: 100 + Double(s)) { return s } }
+        return nil
+    }
+    check(run() == 60, "nobody came: it closes after a minute")
+    for via in ["icon", "hotkey", "menu", "reopen", "url", "notice", "buddy", "update", "vault", "other"] { check(run(via: via) == nil, "opened by \(via): never closed") }
+    check(run([5: { $0.used() }]) == nil && run([59: { $0.used() }]) == nil, "a click or a key: it stays, for good")
+    check(run(look: { $0 == 20 ? Look(pointer: true, tab: "home") : nil }) == nil, "the pointer was inside once")
+    check(run(look: { $0 == 40 ? Look(busy: true, tab: "home") : nil }) == nil, "an update, a permission or a popup was under way")
+    check(run([2: { $0.tabChanged(at: 102) }]) == 60, "the page finding its first tab is nobody")
+    check(run([30: { $0.tabChanged(at: 130) }]) == nil, "another tab is somebody")
+    check(run(tab: "start") == nil, "the guide of the first days stays")
+    check(run(tab: nil) == nil && run(look: { $0 < 70 ? Look() : nil }) == 70, "not before it is known what shows")
+    check(run(reader: true) == nil, "with VoiceOver it stays")
+    var p = PanelAlone(); p.opened(via: "launch", reader: false, at: 0); p.used(); p.opened(via: "icon", reader: false, at: 5)
+    check(!p.look(Look(tab: "home"), at: 500), "the next opening has nothing of it")
+}
+
 print(failures == 0 ? "OK — \(checks) usage checks passed" : "\(failures)/\(checks) usage checks FAILED")
 exit(failures == 0 ? 0 : 1)

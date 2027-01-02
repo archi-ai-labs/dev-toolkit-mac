@@ -9,6 +9,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.46.0] — 2027-01-02
+
+### Added
+
+- **Sync between two of your Macs.** Settings › Sync pairs this Mac with another one of yours: look and language, shortcuts, characters and saved commands
+  then follow each other, servers too if you switch that on. One "Agree" on the other Mac, no account; the Macs talk to each other directly. Each
+  change can be undone, an edit made on both Macs keeps both versions, and "Back to before the pair" undoes all of it. A Mac that is off catches up
+  later. Saved passwords, key files, the Vault and the copy history stay on each Mac, and so does a command
+  that looks like it has a password or key in it (an unusual way of writing one may be missed). Servers are sent only once both Macs have them on. Both Macs need this version.
+  When the first sync is over, the buddy says so once on both Macs, with the number of items. The page then shows for each group whether the two Macs
+  are the same. That comes from a comparison the other Mac confirmed, never from having sent; what differs is named. The first sync is listed under
+  Recent changes, and "Check again" compares anew.
+- **One buddy while you look at another Mac.** With Screen Sharing or Remote Desktop in front, this Mac hides its buddy, its pointer companion and
+  its words and lets go of its shortcuts, so that they reach the other Mac. They return when that window leaves the front, closes or crashes. A reminder
+  you set, a call and a file somebody sends still show here. Only the Mac you sit at needs this version. On by default; the switch is in
+  Settings › Sync.
+
+### Changed
+
+- **Dev Buddy works less while its panel is closed.** The numbers in the menu bar now change about every 5 seconds; before it was every 2. A
+  warning, its colour and the "!", Claude's part, and a change of look, language or buddy still show at once. The Mac is measured as often as
+  before, and the open panel and its charts keep their pace. A Scan Speed of 5 seconds stays as it is.
+- The item in the menu bar looks exactly the same, and is drawn once for each change instead of about three times.
+- **The panel that opens by itself after a start or an update closes by itself** after a minute when nobody used it. The pointer over it, a
+  click, a key, scrolling or another tab keeps it open, and so does an update, a permission or the guide of the first days. A panel you
+  opened never closes this way. Settings › Usage counts it as "By itself, as nobody used it".
+- ⌘C C and the ⌥⌘ flick share one timer instead of two. They react as fast as before.
+- The habit rules leave memory after 5 minutes without use, about 4 MB, and are back with the next question.
+
 ## [1.45.0] — 2027-01-02
 
 ### Fixed

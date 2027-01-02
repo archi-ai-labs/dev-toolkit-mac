@@ -248,6 +248,22 @@ final class TermStore {
         return gone
     }
 
+    /// Told after every save, by whoever made it.
+    nonisolated(unsafe) static var saved: () -> Void = {}
+    /// What the other Mac has (Sync/SyncSettings.swift), in one save. What will not do is left out. A server keeps the key it has here:
+    /// key files are this Mac's own.
+    func follow(servers: [TermServer] = [], commands: [TermCommand] = [], groups: [TermGroup] = [], folders: [String] = [], without gone: Set<String> = [], withoutFolders: Set<String> = []) throws {
+        try change { f in
+            f.servers.removeAll { gone.contains("server." + $0.id) }
+            f.commands.removeAll { gone.contains("command." + $0.id) }
+            f.groups.removeAll { gone.contains("station." + $0.id) }
+            for var s in servers { s.key = f.servers.first { $0.id == s.id }?.key ?? ""; if s.problem() == nil { Self.put(s, in: &f.servers, \.id) } }
+            for c in commands where c.problem == nil { Self.put(c, in: &f.commands, \.id) }
+            for g in groups where g.isFine { Self.put(g, in: &f.groups, \.id) }
+            f.folders = ((f.folders ?? []) + folders.filter(TermFolder.isFine)).filter { !withoutFolders.contains($0) }
+        }
+    }
+
     private static func put<T>(_ x: T, in list: inout [T], _ id: KeyPath<T, String>) {
         if let i = list.firstIndex(where: { $0[keyPath: id] == x[keyPath: id] }) { list[i] = x } else { list.append(x) }
     }
@@ -265,6 +281,7 @@ final class TermStore {
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         } catch { throw Failure.disk }
         file = next
+        Self.saved()
     }
 }
 

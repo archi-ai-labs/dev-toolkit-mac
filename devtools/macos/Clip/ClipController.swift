@@ -523,7 +523,7 @@ final class ClipController: NSObject {
     /// Checked on this Mac only (CommandRisk); the command is not logged.
     @discardableResult
     private func warnCommand(_ text: String, selected: Bool) -> Bool {
-        guard let d = CommandCheck.warning(text) else { return false }
+        guard !StepBack.on, let d = CommandCheck.warning(text) else { return false }
         guard text != badge.shownText else { return true }
         badge.show(text: text, label: d.kind, selectedAt: selected ? selectionWatcher.selectedAt : nil) { [weak self] in
             self?.translatePanel.showDecoded(source: text, d)
@@ -556,9 +556,11 @@ final class ClipController: NSObject {
         watcher.isStill(count) || lastCopy.map { $0.counts.contains(count) && $0.counts.contains(watcher.count) } ?? false
     }
 
+    /// ⌘C in another Mac's window is that Mac's (Tools/StepBack.swift).
+    func steppedBack() { listenForDouble() }
     private func listenForDouble() {
         copyKeys.onDouble = { [weak self] first in self?.copiedTwice(since: first) }
-        copyMemory.on ? copyKeys.start() : copyKeys.stop()
+        copyMemory.on && !StepBack.on ? copyKeys.start() : copyKeys.stop()
     }
 
     /// Something was copied. By itself that shows nothing; the card waits for the second press.

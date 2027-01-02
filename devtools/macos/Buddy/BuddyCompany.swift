@@ -127,7 +127,7 @@ import SwiftUI
         let content = InfoStrip(rows: rows, style: style, draw: draw, open: { [weak self] in self?.open($0) }, focus: focusUntil, focusFrom: focusFrom, hush: hush,
                                 tapFocus: { [weak self] in self?.menu() }, wide: wide, hover: { [weak self] in self?.pointer($0) })
         let new = strip == nil
-        if new { strip = BesidePanel(content, shadow: false) }
+        if new { strip = BesidePanel(content, shadow: false); strip?.steps = true }
         guard let strip else { return }
         let size = strip.show(content)
         if new || size != strip.frame.size {
@@ -197,6 +197,7 @@ import SwiftUI
         guard count > 0, let b = body else { dot?.close(); dot = nil; return }
         let content = MailDot(count: count, waiting: waiting) { [weak self] in self?.dotAct?() }
         let w = dot ?? BesidePanel(content, shadow: true)
+        w.steps = true
         w.setContentSize(w.show(content))
         w.setFrameOrigin(Self.dotSpot(w.frame.size, b))
         w.orderFrontRegardless()
@@ -252,7 +253,8 @@ import SwiftUI
         var m = BuddyMoment(now: Date().timeIntervalSince1970)
         m.typing = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 2
         m.away = away()
-        m.presenting = presenting()
+        m.presenting = presenting() || StepBack.on
+        m.watching = StepBack.on
         m.busy = notice != nil || chat?.free != true || chat?.choosing == true || view?.home != nil || moving || calling
         m.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         m.eased = Ease.now > .full
@@ -299,6 +301,7 @@ import SwiftUI
         return true
     }
 
+    var canSign: Bool { !calling && body != nil && area != nil }
     /// The sign beside the buddy for what you copied. One at a time, gone in six seconds.
     func sign(_ text: String, icon: String, act: @escaping () -> Void) {
         hideBadge()

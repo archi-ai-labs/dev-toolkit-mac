@@ -38,7 +38,7 @@ test('somebody who had Dev Buddy before: every link is there, and it opens on th
 test('somebody new: the start, the Mac, the clipboard and the settings that matter', () => {
   const r = shown({ simple: true, done: [], shown: [] }, 'start');
   assert.equal(r.home, 'start');
-  assert.deepEqual(r.seen.sort(), ['all', 'clip', 'clipset', 'health', 'set-about', 'set-app', 'set-keys', 'set-lang', 'set-perm', 'set-theme', 'start', 'sys']);
+  assert.deepEqual(r.seen.sort(), ['all', 'clip', 'clipset', 'health', 'set-about', 'set-app', 'set-keys', 'set-lang', 'set-macs', 'set-perm', 'set-theme', 'start', 'sys']);
 });
 test('a page opened by name stays, and the app is told once', () => {
   const r = shown({ simple: true, done: [], shown: ['vault'] }, 'habits', "startOpened('habits'); startOpened('habits'); startOpened('sys')");

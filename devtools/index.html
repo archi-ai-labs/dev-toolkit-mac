@@ -1710,7 +1710,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .kbtn[aria-current=page]{background:var(--rail-on);color:#fff}
 .kbtn:hover{background:var(--rail-hover);color:#fff}
 #set .set-block{display:none}
-#set[data-sec=app] #set-app,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem,#set[data-sec=voice] #set-voice{display:block}
+#set[data-sec=app] #set-app,#set[data-sec=macs] #set-macs,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem,#set[data-sec=voice] #set-voice{display:block}
 /* Settings › Usage: insight → numbers → daily chart → breakdowns → tables (analytics-order). Numbers only, no text the user selected. */
 .us-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
 .us-head h2{margin:0 auto 0 0}
@@ -1926,6 +1926,24 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .ab-part small{display:block;font-size:12px;color:var(--mute);overflow-wrap:anywhere}
 .set-block .help{margin:0 0 12px;color:var(--mute)}
 .set-choice{display:flex;flex-wrap:wrap;gap:8px}
+/* Settings › Sync */
+.macs-row{display:flex;align-items:center;gap:12px;padding:9px 0;min-height:32px}
+.macs-row>.i,.macs-row>.up-spin{flex:none;width:18px;height:18px;margin:0;align-self:center;color:var(--mute)}
+.macs-row>.i.ok{color:var(--acc)}.macs-row>.i.warn{color:var(--warn)}.macs-row>.i.bad{color:var(--bad)}
+.macs-t{flex:1;min-width:0}
+.macs-t b{font-weight:600}
+.macs-t small{display:block;margin-top:2px;font-size:12px;line-height:1.45;color:var(--mute)}
+.macs-t small .i{width:13px;height:13px;margin:0 5px 0 0;vertical-align:-2px}
+.macs-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.macs-back{place-items:stretch end;padding:12px}
+.ai-dlg.macs-side{display:flex;flex-direction:column;box-sizing:border-box;width:min(340px,calc(100vw - 24px));max-height:none}
+.macs-side h3{margin:14px 0 8px;font-size:12px;font-weight:600;color:var(--mute)}
+.macs-side .set-choice{flex-direction:column}
+.macs-side .set-choice button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:inherit;font:inherit}
+.macs-side .set-choice button:disabled{opacity:.5;cursor:default}
+.macs-side .set-choice small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+.macs-side .ai-dlg-acts{margin-top:auto;padding-top:14px}
+@media (max-width:600px){.macs-state{flex-wrap:wrap}.macs-state .macs-acts{box-sizing:border-box;width:100%;padding-left:30px;justify-content:flex-start}}
 .set-choice button[role=checkbox][aria-checked=false]{color:var(--mute)}
 .set-choice button[role=checkbox][aria-checked=true]{background:color-mix(in srgb,var(--acc) 16%,var(--field))}
 .lang-pair{display:flex;align-items:center;gap:8px}
@@ -2216,6 +2234,10 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <symbol id="i-bell" viewBox="0 0 16 16"><path d="M8 2a4 4 0 0 0-4 4c0 3.5-1.25 4.75-1.25 5.25h10.5C13.25 10.75 12 9.5 12 6a4 4 0 0 0-4-4zM6.5 13.5a1.6 1.6 0 0 0 3 0"/></symbol>
   <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
   <symbol id="i-bin" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 6v4M8 6v4M11 6v4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13 9.500A5.500 5.500 0 0 1 6.500 3 5.500 5.500 0 1 0 13 9.500Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path d="M5.500 3.500v9M10.500 3.500v9"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3.500M4 7l4-4 4 4"/></symbol>
+  <symbol id="i-two" viewBox="0 0 16 16"><path d="M9.500 8.500h-8V3h8M6.500 11v2h8V6h-8zM5.500 8.500v3M3.500 11.500h3"/></symbol>
   <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1"/></symbol>
   <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></symbol>
   <symbol id="i-id" viewBox="0 0 16 16"><rect x="1.75" y="3.5" width="12.5" height="9" rx="1.5"/><path d="M4.5 6.5v3M7 6.5v3h1.2a1.5 1.5 0 0 0 0-3z"/><path d="M11 6.5h1.5M11 9.5h1.5"/></symbol>
@@ -2318,6 +2340,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <a href="#settings" data-tab="set" data-g="set" data-sec="lang" hidden><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Language</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="theme" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Theme</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="macs" id="navMacs" hidden><svg class="i" aria-hidden="true"><use href="#i-two"/></svg>Sync</a>
   <span class="subnav-sep" data-g="set" hidden>Buddy and AI</span>
   <a href="#settings" data-tab="set" data-g="set" data-sec="lab" id="navLab" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>Experimental</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="gate" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Default gateway</a>
@@ -2799,6 +2822,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 <div class="ai-back" id="cnBack" data-no-tr hidden>
   <div class="ai-dlg cn-dlg" id="cnDlg" role="dialog" aria-modal="true" aria-labelledby="cnDlgT"></div>
 </div>
+<div class="ai-back macs-back" id="macsBack" data-no-tr hidden><div class="ai-dlg macs-side" id="macsSide" role="dialog" aria-modal="true" aria-labelledby="macsSideT"></div></div>
 <div class="ai-back" id="castBack" hidden>
   <div class="ai-dlg cast" id="castDlg" role="dialog" aria-modal="true" aria-labelledby="castTitle">
     <h2 id="castTitle" data-no-tr></h2>
@@ -3111,6 +3135,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <p class="us-note key-note" data-keep>Click the keys to change them. A shortcut needs Command, Option, Control or Shift.</p>
     <p class="set-err" id="setKeyErr" role="alert" hidden></p>
   </section>
+  <section class="set-block" id="set-macs" aria-labelledby="setMacsH" data-no-tr><h2 class="vh" id="setMacsH"></h2><div id="macsBody"></div></section>
   <section class="set-block" id="set-gate" aria-labelledby="setGateH">
     <h2 id="setGateH">Default gateway</h2>
     <div class="gate-live">
@@ -3427,6 +3452,7 @@ const LOC = LANG === 'vi' ? 'vi-VN' : 'en-GB';   // numbers and dates, same choi
 const plural = (n, one, many = one + 's') => n === 1 ? one : many;
 document.documentElement.lang = LANG;
 const VI_STATIC = {
+  "Sync": "Đồng bộ",
   "Start": "Bắt đầu", "Show everything": "Hiện tất cả", "What is shown": "Hiện những gì", "Only the basic pages": "Chỉ các trang cơ bản",
   "Mac, Clip and Settings; ⌘K still finds the rest": "Máy, Kho và Cài đặt; ⌘K vẫn tìm được phần còn lại", "Four things to try": "Bốn việc để thử", "See the start again": "Xem lại phần bắt đầu",
   "More about this": "Giải thích thêm",
@@ -4386,7 +4412,7 @@ function clipRail(st) {
    in the rail and the column until "Show everything". A page outside the basics opened from ⌘K or a link stays from then
    on. Someone who had Dev Buddy before has `simple` false: nothing is hidden, and this page is one press away in Settings. */
 const START = { simple: !!window.APP_START?.simple, done: new Set(window.APP_START?.done), shown: new Set(window.APP_START?.shown), open: null, copied: new Set() };
-const START_BASIC = new Set(['start', 'sys', 'health', 'clip', 'clipset', 'set-app', 'set-perm', 'set-lang', 'set-theme', 'set-keys', 'set-about']);
+const START_BASIC = new Set(['start', 'sys', 'health', 'clip', 'clipset', 'set-app', 'set-perm', 'set-lang', 'set-theme', 'set-keys', 'set-macs', 'set-about']);
 const START_STEPS = ['clip', 'translate', 'mac', 'open'];
 const startSend = body => appCtl()?.postMessage({ start: body }).catch(() => {});
 const homeTab = () => START.simple ? 'start' : 'home';
@@ -10469,7 +10495,7 @@ const palGo = (title, sub, icon, fn, words) => ({ title, sub, icon, key: L('Open
 /* Pages answer to their English and Vietnamese names, with or without marks, whatever language the page is in, and to
    a few words people use for what is on them. */
 const VI_EN = Object.fromEntries(Object.entries(VI_STATIC).map(([en, vi]) => [vi, en]));
-const PAL_ALSO = { sys: 'cpu gpu ram memory bộ nhớ nhiệt độ temperature mạng network wifi máy chậm slow', ports: 'port ports cổng localhost tunnel', health: 'battery pin ssd swap disk ổ cứng', clip: 'clipboard lịch sử chép copy',
+const PAL_ALSO = { macs: 'two macs hai máy pair ghép khớp share settings dùng chung synchronize screen sharing chia sẻ màn hình máy khác', sys: 'cpu gpu ram memory bộ nhớ nhiệt độ temperature mạng network wifi máy chậm slow', ports: 'port ports cổng localhost tunnel', health: 'battery pin ssd swap disk ổ cứng', clip: 'clipboard lịch sử chép copy',
   vault: 'password secret mật khẩu', ts: 'timestamp date ngày giờ', nowsess: 'claude session phiên', menubar: 'menubar icon biểu tượng', notice: 'notification history log alerts lịch sử thông báo bật tắt', keys: 'hotkey keyboard bàn phím', theme: 'dark light tối sáng', work: 'remote từ xa', now: 'quota claude' };
 const PAL_GRP = { dev: 'Dev developer tools công cụ', ai: 'AI', sys: 'Mac Máy', clip: 'Clip Kho clipboard', me: 'Personal Cá nhân', set: 'Settings Cài đặt' };
 const palBoth = t => [t, VI_STATIC[t], VI_EN[t]].filter(Boolean).join(' ');
@@ -10694,7 +10720,7 @@ const US_LABEL = {
   vault: () => L('Vault from ⌘⇧V', 'Két từ ⌘⇧V'), url: () => L('Widget or link', 'Widget hoặc link'), reopen: () => L('Dock', 'Dock'),
   decodePanel: () => L('Decode panel', 'Panel giải mã'), other: () => L('Other', 'Khác'), outside: () => L('Click outside or Esc', 'Click ra ngoài hoặc Esc'), pick: () => L('Picked a clip', 'Chọn một clip'),
   link: () => L('Opened a link', 'Mở link'), activityMonitor: () => L('Opened Activity Monitor', 'Mở Activity Monitor'), terminal: () => L('Opened the terminal', 'Mở terminal'), cmdW: () => L('⌘W', '⌘W'),
-  app: () => L('Closed by the app', 'App tự đóng'),
+  app: () => L('Closed by the app', 'App tự đóng'), unused: () => L('By itself, as nobody used it', 'Tự đóng vì không ai dùng'),
   clip: () => L('Pasted a clip', 'Dán một clip'), cancel: () => L('Cancelled', 'Huỷ'), empty: () => L('Nothing to show', 'Không có gì để hiện'),
   openVault: () => L('Opened the Vault page', 'Mở trang Két'), held: () => L('Held', 'Giữ phím'), sticky: () => L('Tapped', 'Bấm rồi thả'),
   page: () => L('Vault page', 'Trang Két'), bezel: () => L('⌘⇧V panel', 'Bảng ⌘⇧V'),
@@ -11764,6 +11790,7 @@ function heroSettings() {
   const theme = L(...(THEME_NAME[themeId()] || THEME_NAME.system));
   if (sec === 'theme') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Theme', 'Giao diện'), big: theme, word: true, subs: [] });
   else if (sec === 'keys') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Shortcuts', 'Phím tắt'), big: String(document.querySelectorAll('#set-keys .key-row').length), subs: [] });
+  else if (sec === 'macs') { heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Sync', 'Đồng bộ'), subs: [] }); macsLoad() }
   else if (sec === 'usage') { heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), empty: L('Loading…', 'Đang tải…'), subs: [] }); usageLoad(); memLoad() }
   else if (sec === 'gate') {
     heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Default gateway', 'Cổng mặc định'), big: ($('#gatePort') && $('#gatePort').value) || '4400', subs: [] });
@@ -12019,6 +12046,154 @@ document.addEventListener('keydown', e => {
    What was typed into the tools goes along; tabs and modes are remembered by the page already. */
 const KEEP_IN = '#dev,#ts,#json,#enc,#chain,#gen', keepFields = () => [...document.querySelectorAll(KEEP_IN)].flatMap(m => [...m.querySelectorAll('input[id],textarea[id]')]).concat($('#clipQ'), $('#vaultQ'));
 const keepVal = el => el.type === 'checkbox' ? el.checked : el.value;
+/* ================= Settings › Sync (macos/Sync/TwoMacs.swift) ================= */
+const MACS = { s: null, side: '', found: null, pick: '', leads: true, just: 0 };
+const macsBridge = () => window.webkit?.messageHandlers?.macs;
+async function macsSend(m) { try { const r = await macsBridge()?.postMessage(m); if (r && 'ready' in r) { MACS.s = r; macsPaint() } return r } catch { return null } }
+async function macsLoad() { if (macsBridge() && (document.body.dataset.tab === 'set' && setSec === 'macs' || MACS.side)) await macsSend({ read: true }) }
+window.macsLoad = macsLoad;
+const macsBtn = (act, text, pri, more = '') => `<button type="button" class="btn sm${pri ? ' pri' : ''}" data-macs="${act}"${more}>${esc(text)}</button>`;
+const macsIcon = (id, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const macsTime = at => { const d = new Date(at * 1000), today = d.toDateString() === new Date().toDateString(); return d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', hour12: false }) + (today ? '' : ', ' + d.toLocaleDateString(LOC, { day: 'numeric', month: 'numeric' })) };
+function macsState(s) {
+  const p = s.pair, n = (s.asked || p || {}).name, row = (icon, cls, title, sub, acts = '') =>
+    `<div class="macs-row macs-state">${icon === 'spin' ? '<span class="up-spin" aria-hidden="true"></span>' : macsIcon(icon, cls)}<div class="macs-t" role="status"><b>${esc(title)}</b>${sub && `<small>${esc(sub)}</small>`}</div>${acts && `<div class="macs-acts">${acts}</div>`}</div>`;
+  const stop = macsBtn('stop', L('Stop syncing', 'Dừng đồng bộ')), part = macsBtn('forget', L('End the pair', 'Bỏ ghép')), again = macsBtn('pick', L('Pair again', 'Ghép lại'));
+  if (s.asked) return row('i-two', '', L(`${n} wants to sync settings`, `${n} muốn đồng bộ cài đặt`),
+    s.asked.leads ? L(`${n} will take the settings of this Mac.`, `${n} sẽ lấy cài đặt của máy này.`) : L(`This Mac takes its settings. You can go back.`, `Máy này sẽ lấy cài đặt của ${n}, có thể quay lại.`),
+    macsBtn('no', L('No', 'Không')) + macsBtn('yes', L('Agree', 'Đồng ý'), true));
+  if (!s.ready) return row('i-two', '', p ? L(`Sync with ${n} is paused for now`, `Đang tạm ngừng đồng bộ với ${n}`) : L('Sync with another Mac', 'Đồng bộ với máy khác'),
+    s.buddy ? L('Right-click the buddy › Files from other buddies.', 'Bấm chuột phải vào nhân vật › Nhận file.') : L('The floating buddy has to be on.', 'Cần bật nhân vật nổi.'),
+    s.buddy ? '' : macsBtn('lab', L('Turn on the buddy', 'Bật nhân vật')));
+  if (!p) return row('i-two', '', L('Sync with another Mac', 'Đồng bộ với máy khác'), L('Change one Mac and the other follows.', 'Sửa ở một máy, máy kia tự đổi theo.'), macsBtn('pick', L('Choose a Mac', 'Chọn máy'), true));
+  if (p.stopped) return row('i-pause', '', L('Sync stopped', 'Đã dừng đồng bộ'), L('Each Mac keeps the settings it has now.', 'Mỗi máy giữ cài đặt hiện tại.'), part + macsBtn('undoAll', L('Back to before the pair', 'Về trước khi ghép')) + macsBtn('goOn', L('Sync again', 'Đồng bộ lại'), true));
+  if (MACS.now) return row('spin', '', L('Comparing the two Macs…', 'Đang kiểm tra hai máy…'), '', stop);
+  if (s.working && p.joining) return row('spin', '', L('Syncing…', 'Đang đồng bộ…'), '', stop);
+  const wait = p.waiting ? L(`${p.waiting} ${plural(p.waiting, 'change')} waiting to be sent.`, `${p.waiting} thay đổi đang chờ gửi.`) : MACS.just ? L('Open Dev Buddy on that Mac.', 'Hãy mở Dev Buddy ở máy đó.') : L('Goes on by itself later.', 'Sẽ tự đồng bộ tiếp.'), now = macsBtn('now', L('Try now', 'Thử lại ngay'));
+  switch (s.trouble) {
+    case 'away': return row('i-moon', '', L(`${n} is not reachable`, `Chưa liên lạc được với ${n}`), wait, now + stop);
+    case 'paused': return row('i-pause', '', L(`Sync is stopped on ${n}`, `${n} đã dừng đồng bộ`), L('Switch it on again there.', 'Hãy bật lại ở máy đó.'), stop);
+    case 'old': return row('i-up', 'warn', L(`${n} needs an update`, `${n} cần cập nhật`), L('Update Dev Buddy there.', 'Hãy cập nhật Dev Buddy ở máy đó.'), now + stop);
+    case 'stranger': return row('i-warn', 'bad', L('Could not sync', 'Chưa đồng bộ được'), L(`${n} is not recognised any more. Pair again.`, `Không nhận ra ${n} nữa. Hãy ghép lại.`), part + again);
+    case 'ended': return row('i-two', '', L(`${n} ended the pair`, `${n} đã bỏ ghép`), L('This Mac keeps the settings it has now.', 'Máy này giữ cài đặt hiện tại.'), part + again);
+    case 'failed': return row('i-warn', 'bad', L('Could not sync', 'Chưa đồng bộ được'), L('It is tried again by itself.', 'Máy sẽ tự thử lại.'), now + stop);
+  }
+  if (!p.last || p.joining) return row('spin', '', L('Syncing…', 'Đang đồng bộ…'), '', stop);
+  // Only what the other Mac confirmed is called the same.
+  const look = macsBtn('now', L('Check again', 'Kiểm tra lại')) + stop, all = Object.values(p.tally), sum = k => all.reduce((n, t) => n + t[k], 0), same = sum('count'), other = sum('other'), at = macsTime(p.checked);
+  if (p.waiting) return row('spin', '', L(`Sending ${p.waiting} ${plural(p.waiting, 'change')} to ${n}…`, `Đang gửi ${p.waiting} thay đổi sang ${n}…`), '', stop);
+  if (!p.checked || !p.same && !other) return row('i-two', '', L(`Waiting for ${n} to confirm`, `Đang chờ ${n} xác nhận`), '', look);
+  if (!p.same) return row('i-info', '', L(`Not all the same as ${n} yet`, `Chưa giống hết với ${n}`), L(`${other} of ${same + other} differ, ${at}`, `${other}/${same + other} mục chưa giống, lúc ${at}`), look);
+  if (!all.length) return row('i-two', '', L(`Paired with ${n}`, `Đã ghép với ${n}`), L('Nothing is switched on on both Macs yet.', 'Chưa có mục nào được bật ở cả hai máy.'), look);
+  const just = MACS.just === p.checked && Date.now() / 1000 - p.checked < 90;
+  return row('i-check', 'ok', L(`Synced with ${n}`, `Đã đồng bộ xong với ${n}`), just ? L(`Just checked: ${same} ${plural(same, 'item')} the same`, `Vừa kiểm tra: ${same} mục giống nhau`) : L(`${same} ${plural(same, 'item')} the same, ${at}`, `${same} mục giống nhau, lúc ${at}`), look);
+}
+// What a group came to, under its name: one short line.
+function macsGroup(s, id) {
+  const p = s.pair, t = p.tally[id], kept = p.held?.[id] || 0;
+  const stay = kept ? L(`${kept} with a password kept here`, `giữ lại ${kept} mục có mật khẩu`) : '';
+  const say = (icon, ...all) => { const text = all.filter(Boolean).join(', '); return text && `<small>${icon ? macsIcon(icon) : ''}${esc(text[0].toUpperCase() + text.slice(1))}</small>` };
+  if (p.stopped || !p.groups.includes(id)) return say('', stay);
+  if (!p.theirs.includes(id)) return say('', L(`Off on ${p.name}`, `${p.name} chưa bật`), stay);
+  if (p.joining || !t) return say('', L('Not confirmed yet', 'Chưa xác nhận'), stay);
+  if (t.other) return say('', L('Differs: ', 'Chưa giống: ') + t.names.join(', ') + (t.other > t.names.length ? L(` and ${t.other - t.names.length} more`, ` và ${t.other - t.names.length} mục nữa`) : ''), stay);
+  if (!t.count) return say('', L('Nothing yet', 'Chưa có gì'), stay);
+  return say('i-check', s.trouble ? L(`${t.count} the same at ${macsTime(p.checked)}`, `${t.count} mục giống nhau lúc ${macsTime(p.checked)}`) : L(`${t.count} the same`, `${t.count} mục giống nhau`), stay);
+}
+// What the first exchange brought here, one line for a group.
+function macsFirst(p, l) {
+  const title = l.names.join(', ') + (l.more ? L(` and ${l.more} more`, ` và ${l.more} mục nữa`) : '');
+  return `<div class="macs-row"><div class="macs-t">${esc(title)}<small>${esc(L(`From ${p.name}, ${macsTime(l.at)}`, `Từ ${p.name}, ${macsTime(l.at)}`))}</small></div>${l.back ? macsBtn('u-' + l.id, L('Undo', 'Hoàn tác'), false, ` aria-label="${esc(L('Undo', 'Hoàn tác') + ': ' + title)}"`) : ''}</div>`;
+}
+function macsPaint() {
+  const s = MACS.s; if (!s) return;
+  const held = document.activeElement?.closest?.('#macsBody,#macsSide') && document.activeElement.dataset.macs, p = s.pair;
+  const tgl = (act, title, sub, on, got = '') => `<div class="macs-row"><div class="macs-t">${esc(title)}${got}${sub ? `<small>${esc(sub)}</small>` : ''}</div><button type="button" class="tgl" role="switch" aria-checked="${!!on}" aria-label="${esc(title)}" data-macs="${act}"></button></div>`;
+  const block = (title, html) => `<div class="kblk"><h2>${esc(title)}</h2>${html}</div>`;
+  $('#setMacsH').textContent = L('Sync', 'Đồng bộ');
+  let h = macsState(s);
+  if (s.refused && !p && !s.asking && !s.asked) h += `<p class="set-err" role="alert">${esc({
+    old: L('That Mac needs a newer Dev Buddy first. Update it there, then pair again.', 'Máy đó cần bản Dev Buddy mới hơn. Hãy cập nhật ở máy đó rồi ghép lại.'),
+    ended: L('The other Mac did not agree, or is answering another question.', 'Máy kia chưa đồng ý, hoặc đang có lời mời khác.'),
+    away: L('That Mac did not answer. Is Dev Buddy open there?', 'Máy đó chưa trả lời. Dev Buddy ở máy đó có đang mở không?') }[s.refused] || L('That did not work. Try again in a moment.', 'Chưa ghép được. Hãy thử lại sau ít phút.'))}</p>`;
+  if (p) {
+    const one = (id, title, sub) => tgl('g-' + id, title, p.groups.includes(id) ? '' : sub, p.groups.includes(id), macsGroup(s, id));
+    h += block(L('What is synced', 'Đồng bộ những gì'), one('look', L('Look and language', 'Giao diện và ngôn ngữ')) + one('keys', L('Shortcuts', 'Phím tắt')) + one('buddy', L('Characters', 'Nhân vật')) +
+      one('commands', L('Saved commands', 'Lệnh đã lưu')) + one('servers', 'Server', L('Without passwords', 'Không kèm mật khẩu')));
+    // What the first exchange brought. A double that was put away has no name to show.
+    const lines = p.lines.filter(l => !l.first || l.names.length);
+    if (lines.length) h += block(L('Recent changes', 'Thay đổi gần đây'), lines.map(l => {
+      if (l.first) return macsFirst(p, l);
+      const from = l.theirs ? L(`From ${p.name}`, `Từ ${p.name}`) : L('From this Mac', 'Từ máy này');
+      return `<div class="macs-row"><div class="macs-t">${esc(l.clash ? L(`${l.title} was edited on both Macs`, `${l.title} được sửa ở cả hai máy`) : l.title)}<small>${esc(l.clash ? L(`Using the later one, from ${p.name}`, `Đang dùng bản của ${p.name}, sửa sau`) : `${from}, ${macsTime(l.at)}${l.gone ? L(', removed', ', đã xoá') : ''}`)}</small></div>${macsBtn('u-' + l.id, l.clash ? L('Use the one from here', 'Dùng bản máy này') : L('Undo', 'Hoàn tác'), false, ` aria-label="${esc((l.clash ? L('Use the one from here', 'Dùng bản máy này') : L('Undo', 'Hoàn tác')) + ': ' + l.title)}"`)}</div>` }).join(''));
+  }
+  h += block(L('Screen Sharing', 'Chia sẻ màn hình'), tgl('stepBack', L('Hide the buddy here while viewing another Mac', 'Ẩn nhân vật máy này khi xem máy khác'), L('Shortcuts go to that Mac too', 'Phím tắt cũng nhường cho máy đó'), s.stepBack));
+  h += `<div class="kblk"><p class="us-note" style="margin:0">${esc(L('Passwords, keys, the Vault and copy history are not sent. A password written in an unusual way inside a command may be missed.', 'Không gửi mật khẩu, khoá, Két, lịch sử sao chép. Mật khẩu viết kiểu lạ trong lệnh có thể không nhận ra.'))}</p></div>`;
+  $('#macsBody').innerHTML = h;
+  if (MACS.side && !s.asking && MACS.side === 'wait') macsSide('');   // answered, either way
+  if (s.asking && MACS.side === 'pick') MACS.side = 'wait';
+  macsSidePaint();
+  if (held) document.querySelector(`#macsBody [data-macs="${held}"],#macsSide [data-macs="${held}"]`)?.focus({ preventScroll: true });
+}
+function macsSide(to) {
+  const was = MACS.side; MACS.side = to; macsSidePaint();
+  if (!to && was) ($('#macsBody [data-macs=pick]') || $('#macsBody button'))?.focus({ preventScroll: true });
+}
+function macsSidePaint() {
+  $('#macsBack').hidden = !MACS.side; if (!MACS.side) return;
+  const s = MACS.s, got = MACS.found, mac = got?.find(m => m.id === MACS.pick), title = L('Pair with another Mac', 'Ghép với máy khác');
+  const radio = (act, on, text, sub, off) => `<button type="button" role="radio" aria-checked="${on}" data-macs="${act}"${off ? ' disabled' : ''}>${sub ? macsIcon('i-laptop') : ''}<span>${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+  let h = `<h2 id="macsSideT">${esc(title)}</h2>`, acts;
+  if (MACS.side === 'wait') {
+    h += `<div class="macs-row"><span class="up-spin" aria-hidden="true"></span><div class="macs-t" role="status"><b>${esc(L(`Waiting for ${s.asking || ''} to agree`, `Đang chờ ${s.asking || ''} đồng ý`))}</b></div></div><p class="us-note">${esc(L(`On ${s.asking || 'that Mac'}, open Settings › Sync and press Agree. Only this once.`, `Trên ${s.asking || 'máy kia'}, mở Cài đặt › Đồng bộ rồi bấm Đồng ý. Chỉ cần làm một lần.`))}</p>`;
+    acts = macsBtn('cancel', L('Cancel', 'Huỷ'));
+  } else {
+    h += `<h3 id="macsListH">${esc(L('Your Macs', 'Máy của bạn'))}</h3>`;
+    if (!got) h += `<div class="macs-row"><span class="up-spin" aria-hidden="true"></span><div class="macs-t" role="status">${esc(L('Looking for your Macs…', 'Đang tìm máy của bạn…'))}</div></div>`;
+    else if (!got.length) h += `<p class="us-note">${esc(L('No other Mac found. On the other Mac, open Dev Buddy with the buddy on, and sign in to the same Tailscale account.', 'Chưa thấy máy nào. Ở máy kia, hãy mở Dev Buddy, bật nhân vật và đăng nhập cùng tài khoản Tailscale.'))}</p>`;
+    else h += `<div class="set-choice" role="radiogroup" aria-labelledby="macsListH">${got.map(m => radio('m-' + m.id, m.id === MACS.pick, m.name, m.on ? m.mine ? L('On', 'Đang mở') : L('A friend', 'Bạn bè') : L('Dev Buddy is not open there', 'Dev Buddy chưa mở ở máy này'), !m.on)).join('')}</div>`;
+    if (mac) h += `<h3 id="macsFirstH">${esc(L('Start with the settings of', 'Lúc đầu lấy cài đặt của'))}</h3><div class="set-choice" role="radiogroup" aria-labelledby="macsFirstH">${radio('mine', MACS.leads, L('This Mac', 'Máy này'))}${radio('yours', !MACS.leads, mac.name)}</div><p class="us-note">${esc(L('Saved commands and characters of both Macs are kept.', 'Lệnh đã lưu và nhân vật của cả hai máy đều được giữ.'))}</p>`;
+    acts = macsBtn('close', L('Cancel', 'Huỷ')) + (got && !got.some(m => m.on) ? macsBtn('scan', L('Look again', 'Tìm lại')) : '') + macsBtn('ask', L('Pair the two', 'Ghép hai máy'), true, mac ? '' : ' disabled');
+  }
+  $('#macsSide').innerHTML = h + `<div class="ai-dlg-acts">${acts}</div>`;
+}
+async function macsScan() {
+  MACS.found = null; MACS.pick = ''; macsSide('pick'); $('#macsSide button')?.focus();
+  const r = await macsBridge().postMessage({ scan: true }).catch(() => null);
+  MACS.found = (r?.macs || []).map(m => ({ ...m, on: !!m.id, id: m.id || 'off-' + m.name })); MACS.pick = MACS.found.find(m => m.on)?.id || '';
+  if (MACS.side === 'pick') { macsSidePaint(); $('#macsSide [aria-checked=true]')?.focus() }
+}
+async function macsAct(a) {
+  const on = document.querySelector(`#macsBody [data-macs="${a}"]`)?.getAttribute('aria-checked') !== 'true';
+  if (a === 'pick' || a === 'scan') return macsScan();
+  if (a === 'close') return macsSide('');
+  if (a === 'lab') { setSec = 'lab'; return goTab('set') }
+  if (a === 'mine' || a === 'yours') { MACS.leads = a === 'mine'; macsSidePaint(); return $(`#macsSide [data-macs=${a}]`).focus() }
+  if (a.startsWith('m-')) { MACS.pick = a.slice(2); macsSidePaint(); return document.querySelector(`#macsSide [data-macs="${a}"]`).focus() }
+  if (a === 'ask') { const name = MACS.found.find(m => m.id === MACS.pick).name; MACS.s.asking = name; MACS.side = 'wait'; macsSidePaint(); $('#macsSide button').focus(); return macsSend({ ask: MACS.pick, leads: MACS.leads }) }
+  if (a === 'cancel') { macsSide(''); return macsSend({ cancel: true }) }
+  if (a === 'yes' || a === 'no') return macsSend({ answer: a === 'yes' });
+  if (a === 'stepBack') return macsSend({ stepBack: on });
+  if (a.startsWith('g-')) return macsSend({ group: a.slice(2), on });
+  if (a.startsWith('u-')) return macsSend({ undo: a.slice(2) });
+  if (a === 'now') {
+    MACS.now = true; macsPaint();
+    await Promise.all([macsSend({ now: true }), new Promise(r => setTimeout(r, 700))]);   // long enough to be seen
+    MACS.now = false; MACS.just = MACS.s.trouble ? 1 : MACS.s.pair?.checked || 0; macsPaint();
+    if (document.activeElement === document.body) $('#macsBody [data-macs=now]')?.focus({ preventScroll: true });
+    return;
+  }
+  return macsSend({ [a]: true });   // stop, goOn, undoAll, forget
+}
+for (const id of ['macsBody', 'macsSide']) $('#' + id).addEventListener('click', e => { const b = e.target.closest('[data-macs]'); if (b && !b.disabled) macsAct(b.dataset.macs) });
+$('#macsBack').addEventListener('mousedown', e => { if (e.target.id === 'macsBack' && MACS.side === 'pick') macsSide('') });
+$('#macsBack').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); return macsAct(MACS.side === 'wait' ? 'cancel' : 'close') }
+  const all = [...$('#macsSide').querySelectorAll('button:not(:disabled)')], i = all.indexOf(document.activeElement);
+  if (e.key === 'Tab' && all.length) { const end = e.shiftKey ? 0 : all.length - 1; if (i === end || i < 0) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus() } }
+  const g = document.activeElement.closest('[role=radiogroup]');
+  if (g && /^Arrow/.test(e.key)) { e.preventDefault(); const r = [...g.querySelectorAll('button:not(:disabled)')], k = r.indexOf(document.activeElement); r[(k + (/Down|Right/.test(e.key) ? 1 : r.length - 1)) % r.length].click() }
+});
 window.panelKeep = () => JSON.stringify({ sec: setSec, fields: Object.fromEntries(keepFields().map(el => [el.id, keepVal(el)])) });
 window.panelRestore = json => {
   const { sec, fields } = JSON.parse(json);
@@ -12630,6 +12805,7 @@ $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) { $('#navVault').remove(); $('#navCast').remove() }
 if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navNotice').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }
 if (!workCtl()) $('#navWork').remove();
+if (!macsBridge()) $('#navMacs').remove();
 if (!appCtl()) document.querySelector('.subnav [data-tab=menubar]').remove();
 </script>
 </body>

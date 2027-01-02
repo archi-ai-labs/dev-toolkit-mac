@@ -293,6 +293,10 @@ final class ShareHub: @unchecked Sendable {
     var nudge: @Sendable (SharePeer) async -> Nudged = { _ in .friend }
     var call: @Sendable (ShareChannel, SharePeer) async -> Void = { ch, _ in try? await ch.say(ShareMsg(t: "no", why: "friend")) }
 
+    /// Two Macs in step: words about the pair, and what the other one has.
+    var pair: @Sendable (SyncWord, SharePeer) async -> Bool = { _, _ in false }
+    var match = SyncDesk()
+
     static var receiving: Bool {
         get { UserDefaults.standard.object(forKey: "share.receive") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "share.receive") }
@@ -467,7 +471,9 @@ final class ShareHub: @unchecked Sendable {
             },
             react: { [self] ref, e, p in await react(ref, e, p) },
             nudge: { [self] p in await nudge(p) },
-            call: { [self] ch, p in await call(ch, p) })
+            call: { [self] ch, p in await call(ch, p) },
+            pair: { [self] w, p in await pair(w, p) },
+            match: match)
     }
 
     // MARK: Looking for Macs

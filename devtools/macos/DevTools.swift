@@ -294,6 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     let buddy = BuddyController()           // the experimental floating character (Buddy/), off by default
     let sys = SysBridge()
     let nowBridge = NowBridge()
+    let twoMacsBridge = TwoMacsBridge()
     let portsBridge = PortsBridge()
     let youtubeBridge = YouTubeBridge()
     let langBridge = LangBridge()
@@ -438,6 +439,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         sys.onTerminal = { [weak self] in self?.closePopover(reason: "terminal"); TermWindow.open() }
         ucc.add(sys, name: "sys")
+        ucc.addScriptMessageHandler(twoMacsBridge, contentWorld: .page, name: "macs")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
         ucc.addScriptMessageHandler(habitViewBridge, contentWorld: .page, name: "habitview")
         ucc.addScriptMessageHandler(habitTodayBridge, contentWorld: .page, name: "habits")
@@ -618,12 +620,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         Tunnel.shared.onOpen = { [weak self] in self?.sharedLinkOpened($0) }
         Tunnel.shared.ownPort = { AppSettings.gatewayPort }
         if !AppControl.isTestCopy { startFlick() }
+        if !AppControl.isTestCopy { startTwoMacs(); startStepBack() }   // before the buddy, which brings the connection
         if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
         if !AppControl.isTestCopy {   // off unless switched on there too
             PointerPet.shared.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
             PointerPet.shared.begin()
         }
-        AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
+        AppSettings.watch { [weak self] stored in self?.applyLive(stored); TwoMacs.shared.touched() }
         Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
         Release.onStep = { [weak self] in
             guard let self, let state = jsLiteral(Release.page) else { return }
@@ -1505,9 +1508,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let ramText = memory.map { Fmt.percent($0.usedPercent) } ?? "–"
         var r = barReading
         let openKey = HotkeyPrefs.isOn(HotkeyPrefs.open) ? "  (\(HotkeyPrefs.binding(HotkeyPrefs.open).label))" : "", look = BuddySettings.look
-        // Drawn again only when it would look different; and once a minute whatever happens, in case macOS changed around it.
+        // Drawn again only when it would look different, and for the numbers alone not at every reading.
         let shown = StatusImage.Shown(barLook, r, more: [look.character.rawValue, "\(look.tint)", openKey, "\(Lang.current)"]), now = ProcessInfo.processInfo.systemUptime
-        if shown == barShown, now - barShownAt < 60 { return }
+        guard StatusImage.isDue(shown, was: barShown, ago: now - barShownAt, every: statsInterval) else { return }
         barShown = shown; barShownAt = now
         (r.cpu, r.ram) = (shown.cpu, shown.ram)
         let image = StatusImage.make(barLook, r, face: barPortrait())
@@ -1660,13 +1663,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         popover.performClose(nil)
     }
 
+    // MARK: The panel that opened by itself (Tools/PanelAlone.swift)
+
+    private var alone = PanelAlone(), aloneTimer: Timer?, aloneMonitor: Any?
+
+    private func watchAlone(via: String) {
+        stopWatchingAlone()
+        alone.opened(via: via, reader: NSWorkspace.shared.isVoiceOverEnabled, at: ProcessInfo.processInfo.systemUptime)
+        guard alone.isWatching else { return }
+        // Only for this minute, and only events that come to this app anyway.
+        aloneMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseDragged, .keyDown, .flagsChanged, .scrollWheel,
+                                                                   .mouseMoved, .mouseEntered, .magnify, .swipe, .smartMagnify, .pressure]) { [weak self] e in
+            MainActor.assumeIsolated {
+                guard let self, let w = self.panelWindow, e.window === w else { return }
+                // The window with the keyboard hears of the pointer moving elsewhere too.
+                if e.type != .mouseMoved || NSMouseInRect(NSEvent.mouseLocation, w.frame, false) { self.alone.used() }
+            }
+            return e
+        }
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.lookAlone() } }
+        t.tolerance = 0.2
+        RunLoop.main.add(t, forMode: .common)
+        aloneTimer = t
+    }
+    private func stopWatchingAlone() {
+        aloneTimer?.invalidate(); aloneTimer = nil
+        if let m = aloneMonitor { NSEvent.removeMonitor(m); aloneMonitor = nil }
+        alone.used()
+    }
+    /// Whose window is on top, this app's aside.
+    private static func appBehind() -> NSRunningApplication? {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        for w in list where w[kCGWindowLayer as String] as? Int == 0 {
+            guard let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(), let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular else { continue }
+            return app
+        }
+        return nil
+    }
+    private var panelWindow: NSWindow? { popover.contentViewController?.view.window }
+
+    private func lookAlone() {
+        let look = PanelAlone.Look(pointer: panelWindow.map { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? false,
+                                   busy: PopupRoom.shared.busy || Release.step != .idle || Permissions.isWaiting, tab: popoverTabs.last)
+        let close = alone.look(look, at: ProcessInfo.processInfo.systemUptime)
+        guard close else { if !alone.isWatching { stopWatchingAlone() }; return }
+        closePopover(reason: PanelAlone.reason)
+        // The launch brought Dev Buddy to the front: the app behind has the keyboard again. Not by hiding this one, which would
+        // take Archi beside the pointer away too.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard NSApp.isActive, NSApp.keyWindow == nil, let app = Self.appBehind() else { return }
+            NSApp.yieldActivation(to: app)
+            app.activate(from: .current)
+        }
+    }
+
     /// The page switched tab while the popover is open (UsageBridge).
     func usageTab(_ tab: String) {
-        guard popoverOpenedAt != nil, popoverTabs.last != tab, popoverTabs.count < 40 else { return }
+        guard popoverOpenedAt != nil, popoverTabs.last != tab else { return }
+        alone.tabChanged(at: ProcessInfo.processInfo.systemUptime)
+        guard popoverTabs.count < 40 else { return }
         popoverTabs.append(tab)
     }
 
     private func logPopoverClose() {
+        stopWatchingAlone()
         guard let openedAt = popoverOpenedAt else { return }
         var seen: [String] = []
         for tab in popoverTabs where !seen.contains(tab) { seen.append(tab) }
@@ -1696,12 +1756,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             popoverTabs = []
             popoverCloseReason = nil
             UsageLog.shared.log("popover.open", ["via": via])
+            watchAlone(via: via)
             if home { web.evaluateJavaScript("window.homeOpen && homeOpen()") }   // a page just loaded starts there anyway
             web.evaluateJavaScript("document.body.dataset.tab") { [weak self] tab, _ in
                 guard let self, let tab = tab as? String, self.popoverTabs.isEmpty else { return }
                 self.popoverTabs = [tab]
             }
-        }
+        } else if via != PanelAlone.via { alone.used() }   // asked for while it is open already
         guard let b = item.button else { return }
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
@@ -2059,6 +2120,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     func runInPage(_ js: String) { if loaded { web.evaluateJavaScript(js) } else { pendingJS = js } }
 
+    /// The panel on one part of Settings.
+    func openSettings(_ part: String) {
+        guard let p = jsLiteral([part]) else { return }
+        show(via: "settings")
+        runInPage("setSec = \(p)[0]; goTab('set')")
+    }
     /// Fills a page tool with a value (window.openFromApp in index.html). The value goes in as a JSON string literal.
     func openTool(_ tool: String, _ value: String) {
         guard let args = jsLiteral([tool, value]) else { return }
@@ -2130,8 +2197,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let id = EventHotKeyID(signature: OSType(0x44455654), id: 1) // 'DEVT'
         let status = RegisterEventHotKey(binding.keyCode, binding.carbonMods, id, GetApplicationEventTarget(), 0, &ref)
         guard status == noErr, let ref else { return false }
+        if StepBack.on { UnregisterEventHotKey(ref); return true }   // free, and taken when the other Mac's window is gone
         hotKey = ref
         return true
+    }
+    /// Another Mac's window came to the front, or left it (Tools/StepBack.swift).
+    func steppedBack(_ on: Bool) {
+        flick.apply(on: FlickSign.isOn && !on)   // both out of KeyLoop meanwhile, and in again
+        clipController.steppedBack()
+        on ? HotKey.pause() : HotKey.resume()
+        if let hotKey { UnregisterEventHotKey(hotKey); self.hotKey = nil }
+        if !on { _ = registerOpen(HotkeyPrefs.binding(HotkeyPrefs.open)) }
+    }
+    /// Shortcuts from the other Mac (Sync/SyncSettings.swift). All are let go of first, so that two can trade places; one that
+    /// another app has on this Mac ends up off here.
+    func takeKeys(_ all: [String: (HotkeyBinding, Bool)]) {
+        let new = all.filter { HotkeyPrefs.binding($0) != $1.0 || HotkeyPrefs.isOn($0) != $1.1 }
+        let loose = new.filter { HotkeyPrefs.switchable.contains($0.key) }
+        for (id, b) in loose { HotkeyPrefs.set(id, on: false); _ = switched(id); HotkeyPrefs.save(id, b.0) }
+        for (id, b) in new where loose[id] == nil { _ = rebind(id, to: b.0) }
+        for (id, b) in loose where b.1 && !HotkeyPrefs.conflicts(id, b.0) {
+            HotkeyPrefs.set(id, on: true)
+            if !switched(id) { HotkeyPrefs.set(id, on: false); _ = switched(id) }
+        }
+        AppSettings.setHotkeys(HotkeyPrefs.snapshot())
+        web.evaluateJavaScript("window.APP_HOTKEYS = \(Self.hotkeyJSON()); if (window.loadHot) { HOT = loadHot(); paintKeys() }")
+    }
+    func takeFlick(_ on: Bool) { FlickSign.isOn = on; flick.apply(on: on && !StepBack.on) }
+    func takeBar(_ look: MenuBarLook) {
+        barLook = look; look.save()
+        if netDiskDue() { sampleNetAndDisk() }
+        updateStatusImage()
     }
 
     /// Swap the open-panel chord. A rejection from macOS puts the previous chord back and saves nothing.

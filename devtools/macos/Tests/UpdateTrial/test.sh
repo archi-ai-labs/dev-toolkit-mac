@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Presses the buttons of the trial (main.swift) by itself, off screen: check, download, cancel, wait, install, reopen. Five
-# made-up worlds at the same time, about 40 seconds. Deletes nothing: they stay in macOS's temporary folder.
+# made-up worlds at the same time, about 40 seconds, up to three minutes on a busy Mac. Deletes nothing: they stay in macOS's temporary folder.
 set -uo pipefail
 here=${0:A:h}
 tmp=$(mktemp -d -t dev-buddy-update-trial) && tmp=${tmp:A} || exit 1
@@ -12,7 +12,7 @@ world() {
   cat > "$d/support/press"; touch "$d/support/quiet"
   if [[ $n == source ]]; then plutil -insert TrialSource -bool YES "$d/home/Dev Buddy.app/Contents/Info.plist"; codesign --force -s - "$d/home/Dev Buddy.app" 2>/dev/null; fi
   open -g "$d/home/Dev Buddy.app"
-  for _ in {1..300}; do if [[ ! -s "$d/support/press" ]]; then break; fi; sleep 0.2; done
+  for _ in {1..900}; do if [[ ! -s "$d/support/press" ]]; then break; fi; sleep 0.2; done
   sleep 0.5
   local at=1 want bad=
   local -a lines=("${(@f)$(<"$d/support/log")}")
