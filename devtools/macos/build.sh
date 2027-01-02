@@ -163,8 +163,10 @@ suite "$tmp/run-perm-tests" -- -target $app_target "$here"/Lang.swift "$here"/To
 # Who is new to Dev Buddy, and the language they start in (Tools/FirstRun.swift). To see it: Tests/FirstRun/run.sh.
 suite "$tmp/run-firstrun-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Tools/FirstRun.swift "$here/Tests/FirstRun/main.swift"
 
+# Two Macs in step (Sync/SyncCore.swift): whose edit wins, what is never sent or removed, back to before.
+suite "$tmp/run-sync-tests" -- -target $app_target "$here"/Sync/SyncCore.swift "$here"/Sync/SyncSecret.swift "$here/Tests/Sync/main.swift"
 # Buddy to buddy (Buddy/ShareWire.swift, ShareTalk.swift): pairing, keys, sealed frames, file names and attacks, over a pipe.
-suite "$tmp/run-share-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here"/Buddy/ShareCall.swift "$here"/Buddy/CallAudio.swift "$here"/Buddy/ShareChat.swift "$here"/Buddy/BuddyStorage.swift "$here/Tests/Share/main.swift"
+suite "$tmp/run-share-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here"/Buddy/ShareCall.swift "$here"/Buddy/CallAudio.swift "$here"/Buddy/ShareChat.swift "$here"/Buddy/BuddyStorage.swift "$here"/Sync/SyncCore.swift "$here"/Sync/SyncWire.swift "$here"/Sync/SyncPair.swift "$here/Tests/Share/main.swift"
 
 # The fill-in form (Clip/FormSheet.swift) and what steps aside for a popup (Tools/PopupRoom.swift): built, never shown.
 # `run-form-tests --shots DIR` draws the form in every theme.
@@ -224,7 +226,7 @@ SWIFT
 typeset -a app_flags=(-O -j8 -module-name DevTools -target $app_target \
   -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration)
-typeset -a app_sources=("$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/{Stats,Now,Tools,Clip,Typing,Health,Buddy,Habits,Agent,AgentHost,Term,Pointer}/*.swift)
+typeset -a app_sources=("$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/{Stats,Now,Tools,Clip,Typing,Health,Buddy,Habits,Agent,AgentHost,Term,Pointer,Sync}/*.swift)
 if [[ -n "$all_tests" ]]; then
   swiftc $app_flags "${app_sources[@]}" "$tmp/Tones.swift" "$tmp/NowConfig.swift" -o "$tmp/DevTools"
 else

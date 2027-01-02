@@ -548,4 +548,82 @@ check(abs(ShareETA.seconds(size: 100_000_000, rate: 10_000_000, rtt: 0.05) - 10.
 check(ShareETA.words(1) == L("under 2 seconds", "dưới 2 giây") && ShareETA.words(45) == L("about 45 seconds", "khoảng 45 giây") && ShareETA.words(7200 + 600) == L("about 2 h 10 min", "khoảng 2 giờ 10 phút"),
       "time in words")
 
+// MARK: Two Macs in step (Sync/): the pair and the exchange over the sealed pipe
+
+/// A Mac with its settings; what it says goes through a greeting and sealed frames to the other one.
+@MainActor final class Desk: SyncSource, SyncRoad {
+    let who: ShareMe, pair_: URL
+    var has: [String: Data], other: Desk?, off = false, older = false
+    lazy var pair = SyncPair(source: self, file: pair_, asksFor: asksFor)
+    var asksFor = 600.0
+    init(_ w: ShareMe, _ h: [String: Data]) {
+        who = w; has = h
+        pair_ = FileManager.default.temporaryDirectory.appendingPathComponent("sync-\(UUID().uuidString).json")
+    }
+    var me: String { who.id }
+    var mac: SyncBook.Mac { .init(id: me, name: who.name, host: "", route: "LAN", mine: true) }
+    func now() -> SyncNow { var n = SyncNow(); for g in SyncGroup.allCases { n.groups[g] = has.filter { SyncGroup.of($0.key) == g } }; return n }
+    func apply(_ c: [String: Data?]) { for (k, v) in c { has[k] = v } }
+    func find(_ id: String) async -> SyncBook.Mac? { nil }
+
+    private func line(_ m: SyncBook.Mac) async throws -> ShareChannel {
+        guard let other, !off, !other.off else { throw ShareError.closed }
+        let (a, b) = duplex(), me = who, them = other.who, pair = other.pair, old = other.older
+        Task {
+            guard let first = try? await ShareTalk.hear(b), let (ch, p) = try? await ShareTalk.helloAsServer(b, first: first, me: them) else { return b.close() }
+            if old { _ = try? await ch.hear("ping"); try? await ch.say(ShareMsg(t: "pong", v: 2)); return b.close() }
+            var box = ShareTalk.Inbox(room: { nil }, decide: { _, _ in false }, start: { throw ShareError.closed }, keep: { _, _ in throw ShareError.closed })
+            box.pair = { w, p in await pair.heard(w, from: .init(id: p.id, name: p.name, host: "", route: "LAN", mine: true)) }
+            box.match = SyncDesk(may: { p in await pair.may(p.id) }, take: { d, p in await pair.take(d, from: p.id) }, done: { p in await pair.done(p.id) })
+            _ = try? await ShareTalk.receive(ch, from: p, inbox: box)
+            b.close()
+        }
+        return try await ShareTalk.helloAsClient(a, me: me, expect: m.id).0
+    }
+    func pair(_ m: SyncBook.Mac, _ w: SyncWord) async throws { let ch = try await line(m); defer { ch.line.close() }; try await ShareTalk.pair(ch, w) }
+    func match(_ m: SyncBook.Mac, _ d: Data, take: @escaping @MainActor (Data) -> Bool) async throws {
+        let ch = try await line(m); defer { ch.line.close() }
+        try await ShareTalk.match(ch, send: d) { await take($0) }
+    }
+}
+func t(_ s: String) -> Data { Data("\"\(s)\"".utf8) }
+@MainActor func syncChecks() async {
+    let big = String(repeating: "x", count: 100_000)
+    let a = Desk(alice, ["look.theme": t("smoke"), "command.1": t(big), "command.2": t(big + "2"), "command.3": t(big + "3")]), b = Desk(bob, ["look.theme": t("paper"), "command.9": t("df")])
+    a.other = b; b.other = a; a.pair.road = a; b.pair.road = b
+    check(a.pair.heard(.yes, from: b.mac) == false && a.pair.book == nil, "a yes nobody asked for makes no pair")
+    check(a.pair.take(SyncPack().data(), from: b.me) == nil && a.pair.may(b.me) == "pair", "no pair, no exchange")
+    await a.pair.ask(b.mac, leads: true)
+    check(b.pair.asked?.mac.id == a.me && b.pair.asked?.leads == false && b.pair.book == nil, "asked, and nothing happens before the yes")
+    check(a.pair.heard(.yes, from: .init(id: "someone-else-0000", name: "Bob Mac", host: "", route: "LAN", mine: true)) == false, "a yes from another Mac of the same name")
+    await b.pair.answer(true)
+    check(a.pair.book?.mac.id == b.me && b.pair.book?.mac.id == a.me, "a pair on both")
+    await a.pair.run()
+    check(a.has == b.has && a.has["look.theme"] == t("smoke") && a.has["command.9"] == t("df"), "in step, in more than one frame")
+    check(a.pair.trouble == nil && a.pair.book?.joining == false && a.pair.waiting == 0, "and quiet")
+    check(a.pair.may("someone-else-0000") == "pair", "a third Mac is not let in")
+    b.off = true; a.has["look.theme"] = t("dial"); await a.pair.run()
+    check(a.pair.trouble == .away && a.pair.waiting == 1, "the other Mac is off: it waits")
+    b.off = false; await b.pair.run(); try? await Task.sleep(for: .seconds(0.2))   // the last word is on its way
+    check(b.has["look.theme"] == t("dial") && a.pair.waiting == 0 && a.pair.trouble == nil, "back again, whoever calls")
+    b.pair.stop(); await a.pair.run(); check(a.pair.trouble == .paused, "stopped there")
+    b.has["look.theme"] = t("dusk"); b.pair.look(); b.pair.goOn(); await b.pair.run(); check(a.has["look.theme"] == t("dusk"), "an edit from while it was stopped goes over")
+    a.pair.undo(a.pair.book!.lines[0].id); await a.pair.run(); check(b.has["look.theme"] == t("dial") && a.has == b.has, "taken back on both")
+    b.older = true; await a.pair.run(); check(a.pair.trouble == .old, "an older Dev Buddy is told apart"); b.older = false
+    check(a.pair.take(Data("{}".utf8), from: b.me) == nil && a.has == b.has, "rubbish from the pair changes nothing")
+    let again = SyncPair(source: a, file: a.pair_); check(again.book == a.pair.book, "kept on disk")
+    check((try? FileManager.default.attributesOfItem(atPath: a.pair_.path)[.posixPermissions] as? Int) == 0o600, "for this user only")
+    b.pair.undoAll(); check(b.has == ["look.theme": t("paper"), "command.9": t("df")] && b.pair.book == nil, "as before the pair")
+    await a.pair.run(); check(a.pair.trouble == .ended, "and the other Mac is told")
+    a.pair.forget(); check(!FileManager.default.fileExists(atPath: a.pair_.path), "nothing left")
+    await a.pair.ask(b.mac, leads: false); check(b.pair.asked?.leads == true, "start from the other one")
+    await b.pair.answer(false); check(a.pair.asking == nil && a.pair.book == nil && a.pair.refused == .ended, "a no")
+    await a.pair.ask(b.mac, leads: true); a.pair.cancelAsk(); try? await Task.sleep(for: .seconds(0.2)); check(b.pair.asked == nil, "taken back before the answer")
+    let c = Desk(alice, [:]), e = Desk(bob, [:]); c.asksFor = 0.3; e.asksFor = 0.3; c.other = e; e.other = c; c.pair.road = c; e.pair.road = e
+    await c.pair.ask(e.mac, leads: true); check(c.pair.asking != nil && e.pair.asked != nil, "waiting")
+    try? await Task.sleep(for: .seconds(0.6)); check(c.pair.asking == nil && c.pair.refused == .away && e.pair.asked == nil, "nobody answered: the question goes on both")
+    check(e.pair.heard(.yes, from: c.mac) == false && c.pair.heard(.yes, from: e.mac) == false && c.pair.book == nil, "and a late yes makes no pair")
+}
+await syncChecks()
+
 print(failed == 0 ? "OK — \(passed) share checks passed" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

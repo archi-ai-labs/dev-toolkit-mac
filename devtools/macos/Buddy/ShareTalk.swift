@@ -199,6 +199,9 @@ enum ShareTalk {
         var nudge: @Sendable (SharePeer) async -> Nudged = { _ in .friend }
         /// A call: takes the connection over until the call ends.
         var call: @Sendable (ShareChannel, SharePeer) async -> Void = { ch, _ in try? await ch.say(ShareMsg(t: "no", why: "friend")) }
+        /// Two Macs in step (Sync/SyncWire.swift): a word about the pair, and everything the other Mac has.
+        var pair: @Sendable (SyncWord, SharePeer) async -> Bool = { _, _ in false }
+        var match = SyncDesk()
     }
 
     /// What became of a message: shown, held until the person lets that Mac write, or turned down.
@@ -217,7 +220,7 @@ enum ShareTalk {
             case .data, .voice: throw ShareError.garbled
             case .msg:
                 guard let m = ShareMsg.read(body, max: ShareWire.msgMax) else { throw ShareError.garbled }
-                if m.t == "ping" { try await ch.say(ShareMsg(t: "pong", v: ShareWire.calls)); continue }
+                if m.t == "ping" { try await ch.say(ShareMsg(t: "pong", v: ShareWire.sync)); continue }
                 if m.t == "nudge" {
                     switch await inbox.nudge(peer) {
                     case .shown: try await ch.say(ShareMsg(t: "ok"))
@@ -227,6 +230,12 @@ enum ShareTalk {
                     return nil
                 }
                 if m.t == "call" { await inbox.call(ch, peer); return nil }
+                if m.t == "pair" {
+                    let taken = if let w = m.text.flatMap(SyncWord.init) { await inbox.pair(w, peer) } else { false }
+                    try await ch.say(taken ? ShareMsg(t: "ok") : ShareMsg(t: "no", why: "no"))
+                    return nil
+                }
+                if m.t == "match" { try await answer(ch, m, from: peer, desk: inbox.match); return nil }
                 if m.t == "say" {
                     let text = ShareText.clean(m.text ?? "")
                     guard !text.isEmpty else { throw ShareError.garbled }

@@ -17,7 +17,7 @@ case "$do" in
 build)
   src="$out/src"; [[ -e "$src" ]] && mv "$src" "$out/src.old-$(date +%s)"
   mkdir -p "$src" "$app/Contents/MacOS" "$app/Contents/Resources" "$home"
-  cp -R "$mac"/{Stats,Now,Tools,Clip,Typing,Health,Buddy,Habits,Agent,AgentHost,Term,Pointer} "$mac/DevTools.swift" "$mac/Lang.swift" "$src/"
+  cp -R "$mac"/{Stats,Now,Tools,Clip,Typing,Health,Buddy,Habits,Agent,AgentHost,Term,Pointer,Sync} "$mac/DevTools.swift" "$mac/Lang.swift" "$src/"
   # Names shared by every Dev Buddy on this Mac: the Keychain's and launchd's. Each must be found, or the build stops.
   rename() { grep -qF "$2" "$src/$1" || { print -u2 "not found in $1: $2"; exit 1; }; sed -i '' "s|$2|$3|g" "$src/$1" }
   rename Clip/Vault.swift '"local.devtools.vault"' '"local.devtools.trial.vault"'
@@ -50,7 +50,7 @@ build)
 PLIST
   cd "$src"
   swiftc ${=OPT:--O} -j8 -target arm64-apple-macos26.0 -o "$bin" "${TRY:-$here/try/main.swift}" DevTools.swift Lang.swift Tones.swift NowConfig.swift \
-    {Stats,Now,Tools,Clip,Typing,Health,Buddy,Habits,Agent,AgentHost,Term}/*.swift Pointer/*.swift \
+    {Stats,Now,Tools,Clip,Typing,Health,Buddy,Habits,Agent,AgentHost,Term}/*.swift Pointer/*.swift Sync/*.swift \
     -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
     -framework CoreWLAN -framework IOKit -framework SystemConfiguration
   codesign --force -s - "$app" ;;

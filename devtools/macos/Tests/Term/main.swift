@@ -286,6 +286,18 @@ do {
     check(!again.folders.contains("Khác") && again.commands.count == 3 && again.commands.first { $0.id == "d" }?.group == "", "removed: its commands stay, in no group")
     try Data(#"{"version":1,"servers":[],"groups":[],"recent":[],"commands":[],"folders":["ok","a\u0007b"]}"#.utf8).write(to: file)
     check(TermStore(folder: home).isLocked, "a name that cannot be used is not dropped from the file")
+    let locked = TermStore(folder: home)
+    check((try? locked.follow(commands: [TermCommand(id: "x", text: "ls")])) == nil && locked.isLocked, "what the other Mac has is not written over a file that cannot be read")
+    // From the other Mac of a pair (Sync/): in one save, and the key of a server stays this Mac's own.
+    try FileManager.default.removeItem(at: file)
+    let two = TermStore(folder: home)
+    try two.follow(servers: [TermServer(id: "s", name: "Web", address: "web.example", user: "me", key: "/their/key")], commands: [TermCommand(id: "x", text: "ls", group: "Tệp"), TermCommand(id: "y", text: "a\u{7}b")], folders: ["Tệp", "a\u{7}b"])
+    check(two.servers.first?.key == "" && two.commands.map(\.id) == ["x"] && two.folders == ["Tệp"], "taken, without their key and without what will not do")
+    var mine = two.servers[0]; mine.key = "~/.ssh/mine"; try two.put(mine)
+    try two.follow(servers: [TermServer(id: "s", name: "Web 2", address: "web.example", user: "me")], without: ["command.x"], withoutFolders: ["Tệp"])
+    let after = TermStore(folder: home)
+    check(after.servers.first?.name == "Web 2" && after.servers.first?.key == "~/.ssh/mine", "a renamed server keeps the key it has here")
+    check(after.commands.isEmpty && after.folders.isEmpty && !after.isLocked, "and what was removed there goes")
 } catch { check(false, "\(error)") }
 do {
     let all = ["Docker", "Dự án", "Git", "Kho đồ án"]

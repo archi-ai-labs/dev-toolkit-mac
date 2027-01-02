@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hai máy: bản phác thảo</title>
+<!-- A sketch with made-up data. The frame copies the Smoke theme of devtools/index.html; only the "Hai máy" page is new. -->
+<style>
+:root{--ink:#fff;--mute:#D6DBE0;--faint:#BCC3CA;--surface:#FFFFFF0F;--line:#FFFFFF24;--rule:#FFFFFF1A;--hover:#FFFFFF14;--chip:#FFFFFF1F;--field:#0000002E;--pop:#2A3138;--acc:#F1F2F0;--acc-ink:#16181B;--ok:#B0F2CB;--warn:#FFD684;--bad:#FFC4BC}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font:13px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:radial-gradient(900px 600px at 12% 0,#3b454d,transparent 70%),radial-gradient(900px 700px at 92% 90%,#343a44,transparent 70%),#1b2025;padding:36px 24px 56px}
+main{width:min(1024px,100%);margin:auto}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}h2,h3,p{margin:0}
+.lead{color:var(--mute);margin-bottom:24px;font-size:14px}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pick button{border:0;border-radius:10px;background:var(--surface);padding:7px 12px;color:var(--mute)}
+.pick button[aria-pressed=true]{background:#FFFFFF2E;color:#fff;font-weight:600}
+.app{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center}
+.rail{height:392px;border-radius:26px;background:#14181ccc;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0}
+.rail i{width:36px;height:36px;border-radius:13px;display:grid;place-items:center;color:var(--mute)}.rail i.on{background:#FFFFFF26;color:#fff}.rail i:last-child{margin-top:auto}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sheet{height:640px;border-radius:22px;overflow:hidden;background:#171c21e6;border:1px solid var(--line);display:grid;grid-template-columns:172px minmax(0,1fr);position:relative;box-shadow:0 24px 60px -24px #000a}
+.nav{background:#00000029;padding:16px 8px;overflow:auto}
+.nav h2{font-size:17px;padding:0 10px 12px}
+.nav b{display:block;font-size:13.5px;margin:10px 10px 0;padding:12px 0 5px;border-top:1px solid var(--line)}
+.nav a{display:flex;gap:9px;align-items:center;height:32px;padding:0 10px;border-radius:15px;color:var(--mute)}.nav a.on{background:var(--chip);color:#fff;font-weight:600}
+.page{display:flex;flex-direction:column;min-width:0;min-height:0}
+.head{height:52px;flex:none;display:flex;align-items:center;padding:0 20px;font-weight:650;font-size:15px;border-bottom:1px solid var(--rule)}
+.body{padding:16px 20px 24px;overflow:auto;display:grid;gap:16px;align-content:start}
+.card{background:var(--surface);border-radius:16px;padding:16px}.card>h3{font-size:14px;margin-bottom:8px}
+.state{display:flex;gap:12px;align-items:center}.state .t{flex:1;min-width:0}.state b{font-size:15px}.state p{color:var(--mute);margin-top:2px;text-wrap:pretty}
+.mark{width:32px;height:32px;border-radius:12px;background:var(--chip);display:grid;place-items:center;flex:none}
+.mark.ok{color:var(--ok)}.mark.warn{color:var(--warn)}.mark.bad{color:var(--bad)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 13px;font-weight:500;white-space:nowrap}.btn:hover{background:var(--hover)}.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.row{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 0;border-top:1px solid var(--rule)}.row:first-of-type{border-top:0}.row .t{flex:1;min-width:0}.row small{display:block;font-size:12.5px;color:var(--faint)}
+.tgl{width:34px;height:20px;border-radius:10px;border:1px solid #ffffff66;background:none;position:relative;flex:none;padding:0}.tgl::before{content:"";position:absolute;inset:-12px -5px}.tgl::after{content:"";position:absolute;width:14px;height:14px;border-radius:7px;background:var(--mute);top:2px;left:2px;transition:left .15s}.tgl[aria-checked=true]{background:var(--acc);border-color:var(--acc)}.tgl[aria-checked=true]::after{left:16px;background:var(--acc-ink)}
+.stay{display:flex;gap:10px;color:var(--mute);padding:0 4px}.stay svg{margin-top:2px}
+.spin{width:18px;height:18px;border-radius:50%;border:2px solid #ffffff33;border-top-color:#fff;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:4s}.tgl::after{transition:none}}
+.side{position:absolute;inset:0 0 0 auto;width:340px;background:#20272d;border-left:1px solid var(--line);display:flex;flex-direction:column;box-shadow:-24px 0 48px -24px #000a}
+.side header{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;font-weight:650;font-size:15px;flex:none}.side header button{border:0;background:none;width:32px;height:32px;border-radius:10px;font-size:20px;line-height:1}.side header button:hover{background:var(--hover)}
+.side .in{flex:1;padding:12px 20px;overflow:auto;display:grid;gap:24px;align-content:start}.side h3{font-size:13px;margin-bottom:8px;color:var(--mute);font-weight:600}
+.side footer{padding:14px 20px 20px;border-top:1px solid var(--rule)}.side footer .btn{width:100%;padding:9px}
+.mac{display:flex;width:100%;gap:12px;align-items:center;text-align:left;padding:11px 12px;border-radius:12px;border:1px solid transparent;background:var(--surface);margin-bottom:8px}.mac[aria-checked=true]{border-color:#ffffff8c;background:var(--chip)}.mac small{display:block;color:var(--faint);font-size:12.5px}.mac:disabled{opacity:.55;cursor:default}
+.seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:12px;background:var(--field)}.seg button{border:0;background:none;border-radius:9px;padding:7px;color:var(--mute)}.seg button[aria-checked=true]{background:var(--chip);color:#fff;font-weight:600}
+.help{color:var(--faint);margin-top:8px;font-size:12.5px}
+#over{display:contents}
+.foot{position:absolute;left:192px;right:20px;bottom:18px;background:var(--pop);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:10px;align-items:center}.foot span{flex:1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}.two figure{margin:0;background:var(--surface);border-radius:16px;padding:16px}.two svg{width:100%;height:auto;stroke-width:1.2}.two figcaption{margin-top:10px;color:var(--mute)}.two figcaption b{color:#fff}
+.sec{font-size:17px;margin:40px 0 0}
+@media(max-width:760px){body{padding:20px 12px}.two{grid-template-columns:1fr}.app{grid-template-columns:1fr}.rail,.nav{display:none}.sheet{grid-template-columns:1fr}.side{width:min(340px,100%)}.foot{left:12px;right:12px;flex-wrap:wrap}.state{flex-wrap:wrap}}
+</style></head><body><main>
+<h1>Cài đặt › Hai máy</h1><p class="lead">Chỉ thêm trang này, các trang đang có giữ nguyên. Tên máy và số liệu là giả. Bấm để xem từng lúc:</p>
+<div class="pick" id="pick"></div>
+<div class="app"><div class="rail" aria-hidden="true" id="rail"></div>
+<div class="sheet"><nav class="nav" aria-label="Cài đặt" id="nav"></nav><section class="page"><div class="head">Hai máy</div><div class="body" id="body"></div></section><div id="over"></div></div></div>
+<h2 class="sec">Khi xem máy kia qua Chia sẻ màn hình</h2>
+<div class="two" id="two"></div>
+</main><script>
+const I={mac:'<path d="M3 3.5h10v7H3zM1.5 12.5h13"/>',two:'<path d="M1.5 3h8v5.5h-8zM6.5 11v2h8V7.5h-2.500"/>',lock:'<path d="M3.500 7h9v6.500h-9zM5.500 7V5a2.500 2.500 0 0 1 5 0v2"/>',ok:'<path d="m3.500 8.500 3 3 6-7"/>',moon:'<path d="M13 9.500A5.500 5.500 0 0 1 6.500 3 5.500 5.500 0 1 0 13 9.500Z"/>',up:'<path d="M8 13V3.500M4 7l4-4 4 4"/>',warn:'<path d="M8 2l6.500 11.500h-13zM8 6.500v3.500M8 12v.2"/>',text:'<path d="M3 4h10M3 8h10M3 12h6"/>',star:'<path d="M8 2v12M2 8h12M4.500 4.500l7 7M11.500 4.500l-7 7"/>',key:'<circle cx="5" cy="8" r="2.500"/><path d="M7.500 8H14v2.500M11.500 8v2"/>',info:'<circle cx="8" cy="8" r="6"/><path d="M8 7.500V11M8 5v.2"/>',set:'<path d="M2 5h6M12 5h2M2 11h2M8 11h6"/><circle cx="10" cy="5" r="1.700"/><circle cx="6" cy="11" r="1.700"/>',find:'<circle cx="7" cy="7" r="4"/><path d="m10 10 3.500 3.500"/>',term:'<path d="M2 3h12v10H2zM4.500 6l2 2-2 2M8.500 10h3"/>'}
+const i=n=>`<svg viewBox="0 0 16 16" aria-hidden="true">${I[n]}</svg>`
+rail.innerHTML=['mac','text','star','term','find'].map(n=>`<i>${i(n)}</i>`).join('')+`<i class="on">${i('set')}</i>`
+nav.innerHTML='<h2>Cài đặt</h2><b>Ứng dụng</b>'+[['mac','Chung'],['lock','Quyền'],['text','Ngôn ngữ'],['star','Giao diện'],['key','Phím tắt'],['two','Hai máy',1]].map(a=>`<a class="${a[2]?'on':''}">${i(a[0])}${a[1]}</a>`).join('')+'<b>Buddy và AI</b>'+[['star','Thử nghiệm'],['set','Cổng mặc định'],['text','Giọng đọc']].map(a=>`<a>${i(a[0])}${a[1]}</a>`).join('')+'<b>Thông tin</b>'+[['text','Mức dùng'],['info','Giới thiệu']].map(a=>`<a>${i(a[0])}${a[1]}</a>`).join('')
+const btn=(t,go,p)=>`<button class="btn ${p?'pri':''}" ${go?`data-go="${go}"`:''}>${t}</button>`
+const state=(m,c,t,p,b='')=>`<div class="card state"><span class="mark ${c}">${m=='spin'?'<i class="spin"></i>':i(m)}</span><div class="t" role="status"><b>${t}</b><p>${p}</p></div>${b}</div>`
+const tgl=(t,s,on)=>`<div class="row"><div class="t">${t}${s?`<small>${s}</small>`:''}</div><button class="tgl" role="switch" aria-checked="${!!on}" aria-label="${t}"></button></div>`
+const share=`<div class="card"><h3>Chia sẻ màn hình</h3>${tgl('Máy này lùi lại khi đang xem máy khác','Nhân vật, thẻ và phím tắt chỉ còn ở máy được xem',1)}</div>`
+const what=`<div class="card"><h3>Dùng chung</h3>${tgl('Giao diện và ngôn ngữ','',1)+tgl('Phím tắt','',1)+tgl('Nhân vật','',1)+tgl('Lệnh đã lưu','Lệnh có mật khẩu hoặc khoá bên trong thì không gửi',1)+tgl('Server','Tên, địa chỉ, tên đăng nhập. Không gồm mật khẩu và khoá',0)}</div>`
+const stay=`<div class="stay">${i('lock')}<p>Mật khẩu, khoá, Két và lịch sử sao chép luôn nằm riêng ở từng máy.</p></div>`
+const last=(rows)=>`<div class="card"><h3>Thay đổi gần đây</h3>${rows.map(r=>`<div class="row"><div class="t">${r[0]}<small>${r[1]}</small></div>${btn(r[2])}</div>`).join('')}</div>`
+const usual=[['Phím mở lịch sử sao chép','Từ Mac mini, 14:32','Hoàn tác'],['Lệnh “Xem log”','Từ máy này, 14:10','Hoàn tác']]
+const start=state('two','','Dùng chung cài đặt với máy khác','Sửa ở một máy, máy kia tự đổi theo. Gửi thẳng giữa hai máy, không cần tài khoản.',btn('Chọn máy','pick',1))
+const side=(t,b,f)=>`<aside class="side" aria-label="${t}"><header><button data-go="none" aria-label="Quay lại">‹</button>${t}</header><div class="in">${b}</div><footer>${f}</footer></aside>`
+const S={
+none:['Chưa ghép',start+share+stay],
+pick:['Chọn máy',start+share+stay,side('Ghép với máy khác',`<div><h3>Máy của bạn</h3><div role="radiogroup" aria-label="Máy của bạn"><button class="mac" role="radio" aria-checked="true">${i('mac')}<span>Mac mini<small>Đang mở</small></span></button><button class="mac" role="radio" aria-checked="false" disabled>${i('mac')}<span>MacBook cũ<small>Đang tắt</small></span></button></div></div><div><h3>Lúc đầu lấy cài đặt của</h3><div class="seg" role="radiogroup" aria-label="Lúc đầu lấy cài đặt của"><button role="radio" aria-checked="true">Máy này</button><button role="radio" aria-checked="false">Mac mini</button></div><p class="help">Lệnh đã lưu và nhân vật của cả hai máy đều được giữ.</p></div>`,btn('Ghép hai máy','wait',1))],
+wait:['Chờ đồng ý',start+share+stay,side('Ghép với máy khác',`<div class="state"><i class="spin"></i><div class="t" role="status"><b>Đang chờ Mac mini đồng ý</b></div></div><p style="color:var(--mute)">Trên Mac mini, mở Cài đặt › Hai máy rồi bấm Đồng ý. Chỉ cần làm một lần.</p>`,btn('Huỷ','none'))],
+ask:['Ở máy kia',state('two','','MacBook muốn dùng chung cài đặt','Máy này sẽ lấy cài đặt của MacBook. Bản hiện tại được giữ để quay lại.',btn('Không','none')+btn('Đồng ý','ok',1))+share+stay],
+ok:['Đã khớp',state('ok','ok','Đã khớp với Mac mini','Lần cuối lúc 14:32',btn('Dừng','stop'))+what+last(usual)+share+stay],
+off:['Máy kia tắt',state('moon','','Mac mini đang tắt','2 thay đổi đang chờ, sẽ tự gửi khi máy đó mở lại.',btn('Dừng','stop'))+what+last(usual)+share+stay],
+old:['Máy kia bản cũ',state('up','warn','Mac mini cần cập nhật','Máy đó đang dùng 1.45.0, cần từ 1.46.0. Cập nhật xong hai máy tự khớp.',btn('Dừng','stop'))+what+share+stay],
+bad:['Bị lỗi',state('warn','bad','Chưa khớp được','Không nhận ra Mac mini nữa nên chưa gửi gì. Nếu bạn vừa cài lại máy đó, hãy ghép lại.',btn('Ghép lại','pick'))+what+share+stay],
+both:['Sửa cả hai nơi',state('ok','ok','Đã khớp với Mac mini','Lần cuối lúc 14:32',btn('Dừng','stop'))+last([['Lệnh “Xem log” được sửa ở cả hai máy','Đang dùng bản của Mac mini vì sửa sau','Dùng bản máy này'],usual[0]])+what+share+stay],
+stop:['Vừa dừng',start+share+stay,`<div class="foot" role="status"><span>Đã dừng. Mỗi máy giữ cài đặt hiện tại.</span>${btn('Về trước khi ghép')}${btn('Hoàn tác','ok')}</div>`]}
+function show(k){if(!S[k])k='none';body.innerHTML=S[k][1];over.innerHTML=S[k][2]||'';body.scrollTop=0;pick.innerHTML=Object.keys(S).map(x=>`<button data-go="${x}" aria-pressed="${x==k}">${S[x][0]}</button>`).join('');history.replaceState(0,'','#'+k)}
+const body=document.getElementById('body'),over=document.getElementById('over'),pick=document.getElementById('pick')
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.go){const p=b.parentNode==pick;show(b.dataset.go);if(p)pick.querySelector('[aria-pressed=true]').focus()}else if(b.classList.contains('tgl'))b.setAttribute('aria-checked',b.getAttribute('aria-checked')!='true');else if(b.getAttribute('role')=='radio')[...b.parentNode.children].forEach(x=>x.setAttribute('aria-checked',x==b))}
+const bud=(x,y,o)=>`<g transform="translate(${x} ${y})" opacity="${o}"><rect width="26" height="20" rx="7" fill="#aeb8c0" stroke="none"/><path d="M9 8v4M17 8v4" stroke="#1b2025" stroke-width="2"/></g>`
+const cur=(x,y,o)=>`<path opacity="${o}" transform="translate(${x} ${y})" d="M0 0v15l4-4h6z" fill="#fff" stroke="#1b2025"/>`
+const card=(x,y,o)=>`<g opacity="${o}"><rect x="${x}" y="${y}" width="66" height="24" rx="8" fill="#4a545c" stroke="#ffffff55"/><path d="M${x+10} ${y+12}h46" stroke="#fff"/></g>`
+const scene=a=>`<svg viewBox="0 0 440 250" role="img" aria-label="${a?'Hai nhân vật, hai bạn theo chuột, hai thông báo':'Một nhân vật, một bạn theo chuột, một thông báo'}"><rect x="6" y="6" width="428" height="222" rx="14" fill="#11151a" stroke="#ffffff38"/><path d="M180 242h80" stroke="#ffffff55" stroke-width="3"/><text x="22" y="28" fill="#BCC3CA" stroke="none" font-size="12">Máy đang ngồi</text><rect x="44" y="42" width="300" height="164" rx="10" fill="#2c353c" stroke="#ffffff55"/><text x="58" y="63" fill="#D6DBE0" stroke="none" font-size="12">Máy được xem</text>${cur(160,112,1)}${bud(176,126,1)}${card(264,54,1)}${bud(304,172,1)}${a?bud(206,132,1)+card(356,20,1)+bud(394,194,1):''}</svg>`
+two.innerHTML=`<figure>${scene(1)}<figcaption><b>Bây giờ:</b> nhân vật, bạn theo chuột và thông báo hiện hai lần.</figcaption></figure><figure>${scene(0)}<figcaption><b>Sau khi làm:</b> máy đang ngồi tự lùi lại, rời cửa sổ là hiện lại.</figcaption></figure>`
+show(location.hash.slice(1)||'ok')
+</script></body></html>
