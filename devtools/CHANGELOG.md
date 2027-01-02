@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.45.0] — 2027-01-02
+
 ### Fixed
 
 - **Check for updates finds the new version when GitHub has had enough questions from your network.** It then asks GitHub's website, as the
