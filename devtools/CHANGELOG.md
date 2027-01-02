@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.46.0] — 2027-01-02
+
 ### Added
 
 - **Sync between two of your Macs.** Settings › Sync pairs this Mac with another one of yours: look and language, shortcuts, characters and saved commands
