@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.44.0] — 2027-01-02
+
 ### Fixed
 
 - **Installing no longer stops when GitHub has had enough questions.** GitHub's list of versions answers 60 times an hour for a whole network;
