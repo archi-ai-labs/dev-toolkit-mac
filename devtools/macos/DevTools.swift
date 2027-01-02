@@ -1505,9 +1505,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let ramText = memory.map { Fmt.percent($0.usedPercent) } ?? "–"
         var r = barReading
         let openKey = HotkeyPrefs.isOn(HotkeyPrefs.open) ? "  (\(HotkeyPrefs.binding(HotkeyPrefs.open).label))" : "", look = BuddySettings.look
-        // Drawn again only when it would look different; and once a minute whatever happens, in case macOS changed around it.
+        // Drawn again only when it would look different, and for the numbers alone not at every reading.
         let shown = StatusImage.Shown(barLook, r, more: [look.character.rawValue, "\(look.tint)", openKey, "\(Lang.current)"]), now = ProcessInfo.processInfo.systemUptime
-        if shown == barShown, now - barShownAt < 60 { return }
+        guard StatusImage.isDue(shown, was: barShown, ago: now - barShownAt, every: statsInterval) else { return }
         barShown = shown; barShownAt = now
         (r.cpu, r.ram) = (shown.cpu, shown.ram)
         let image = StatusImage.make(barLook, r, face: barPortrait())

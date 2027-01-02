@@ -1,4 +1,5 @@
 import AppKit
+import os
 
 /// Menu bar image for Dev Buddy, drawn as MenuBarLook says. As it comes:
 ///   {  CPU  11%  |  CLAUDE  }
@@ -34,6 +35,21 @@ enum StatusImage {
             (down, up) = net ? (amount(r.down), amount(r.up)) : ("", "")
             (free, full) = disk ? (amount(r.free), r.full?.rounded()) : ("", nil)
         }
+        /// The same but for how much this Mac's numbers are. A number that appears or goes is not the same.
+        func onlyNumbersDiffer(from o: Shown) -> Bool {
+            func there(_ s: Shown) -> [Bool] { [s.cpu != nil, s.ram != nil, s.full != nil] + [s.down, s.up, s.free].map { $0 != StatusImage.amount(nil) } }
+            return look == o.look && levels == o.levels && badge == o.badge && more == o.more && there(self) == there(o)
+        }
+    }
+
+    /// Seconds a number stays, about: each change makes macOS draw the item and the bar again, and nobody reads them faster.
+    static let pace = 5.0
+    /// Whether the item is drawn again now. `was`: what it shows, drawn `ago` seconds ago. `every`: how often the Mac is measured.
+    /// A level, its colour, Claude's part, the look, the language and the buddy never wait.
+    static func isDue(_ new: Shown, was: Shown?, ago: Double, every: Double) -> Bool {
+        guard let was, ago < 60 else { return true }   // once a minute whatever happens, in case macOS changed around it
+        if new == was { return false }
+        return !new.onlyNumbersDiffer(from: was) || every >= pace || ago >= pace - 0.4   // a tick may come a little early
     }
 
     static let height: CGFloat = 18
@@ -52,7 +68,16 @@ enum StatusImage {
     static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .bold)
     static let largeFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
 
-    private static func wide(_ t: String, _ f: NSFont, kern: CGFloat = 0) -> CGFloat { (t as NSString).size(withAttributes: [.font: f, .kern: kern]).width }
+    private struct Words: Hashable { let text: String, font: ObjectIdentifier, kern: CGFloat }
+    private static let widths = OSAllocatedUnfairLock(initialState: [Words: CGFloat]())
+    /// Measured once for each text: the same few labels and numbers come back all day.
+    private static func wide(_ t: String, _ f: NSFont, kern: CGFloat = 0) -> CGFloat {
+        let key = Words(text: t, font: ObjectIdentifier(f), kern: kern)   // the three fonts above live as long as the app
+        if let w = widths.withLock({ $0[key] }) { return w }
+        let w = (t as NSString).size(withAttributes: [.font: f, .kern: kern]).width
+        widths.withLock { if $0.count > 400 { $0.removeAll() }; $0[key] = w }
+        return w
+    }
 
     /// "12 KB", "0.5 MB", "120 MB"; short: "12K", "0.5M". 1000-based like Finder.
     static func amount(_ v: Double?, short: Bool = false) -> String {
@@ -247,7 +272,7 @@ enum StatusImage {
         let coloured = cells.contains { $0.coloured } || icon == .face
         // Template: black = full opacity, macOS tints it. Otherwise labelColor, resolved while the button draws.
         let template = !coloured && !plain, ink: NSColor = template ? .black : .labelColor
-        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { rect in
+        func paint(_ rect: NSRect) {
             let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular).applying(.init(paletteColors: [ink]))
             func symbol(_ name: String, _ draw: (NSImage, CGFloat) -> Void) {
                 guard let g = NSImage(systemSymbolName: name, accessibilityDescription: "Dev Buddy")?.withSymbolConfiguration(config) else { return }
@@ -255,7 +280,7 @@ enum StatusImage {
             }
             if alone {   // nothing to show: the braces hold an ellipsis
                 symbol("ellipsis.curlybraces") { g, y in g.draw(in: NSRect(x: (rect.width - g.size.width) / 2, y: y, width: g.size.width, height: g.size.height)) }
-                return true
+                return
             }
             switch icon {
             case .hug:   // `{` on the left and `}` on the right: each is one half of the curlybraces symbol, clipped
@@ -286,8 +311,9 @@ enum StatusImage {
                 c.draw(x, ink)
                 x += c.width
             }
-            return true
         }
+        let once = DrawnOnce(follows: !template)
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { rect in once.draw(rect, paint); return true }
         image.isTemplate = template
         return image
     }

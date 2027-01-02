@@ -245,6 +245,108 @@ do {
     check(shown(base, Look([.mac], .none, .num)) != shown(base) && shown(base, look, ["vi"]) != shown(base, look, ["en"]), "another look or language is drawn again")
 }
 
+// MARK: The same pixels as before, drawn once
+
+/// What macOS does with the item, without a window: at 1x as a button's picture. A button without a window knows no other scale,
+/// so at 2x the image is drawn by itself, as the button does it on such a screen.
+func asked(_ im: NSImage, _ appearance: NSAppearance.Name, _ scale: CGFloat) -> [UInt8] {
+    let w = Int(im.size.width * scale), h = Int(im.size.height * scale)
+    guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: w * 4, bitsPerPixel: 32) else { return [] }
+    rep.size = im.size
+    if scale != 1 {
+        NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            im.draw(in: NSRect(origin: .zero, size: im.size))
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        return Array(UnsafeBufferPointer(start: rep.bitmapData, count: w * 4 * h))
+    }
+    let b = NSButton(frame: NSRect(origin: .zero, size: im.size))
+    b.isBordered = false; b.imagePosition = .imageOnly; b.image = im; b.appearance = NSAppearance(named: appearance)
+    b.cacheDisplay(in: b.bounds, to: rep)
+    return Array(UnsafeBufferPointer(start: rep.bitmapData, count: w * 4 * h))
+}
+let bars: [NSAppearance.Name] = [.aqua, .darkAqua, .vibrantLight, .vibrantDark, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]
+do {
+    let readings = [("calm", full), ("warm", state(.warm, .hot, disk: .warm, claude: .warm, at: 0.3)), ("hot", state(.hot, .normal, disk: .hot, claude: .hot, at: 0.8, used: 90)), ("down", down)]
+    var looks = Look.sets.map(\.look) + Look.Icon.allCases.flatMap { i in [Look.Style.num, .bar, .block, .short].map { Look(Look.Part.allCases, i, $0) } }
+    for p in Look.Part.allCases { for s in p.styles { for on in [true, false] { var l = Look([p: s], .lead); l.numbers = on; looks.append(l) } } }
+    var compared = 0, empty = 0, wrong: [String] = []
+    for look in looks { for (name, r) in readings {
+        let new = StatusImage.make(look, r, face: face), was = OldStatusImage.make(look, r, face: face)
+        if new.size != was.size || new.isTemplate != was.isTemplate { wrong.append("\(name) \(look): size or template") }
+        for (i, bar) in bars.enumerated() where i < 2 || compared % 5 == 0 { for scale in [1.0, 2.0] as [CGFloat] {
+            let a = asked(new, bar, scale)
+            if a != asked(was, bar, scale) || a != asked(new, bar, scale) { wrong.append("\(name) \(look) \(bar.rawValue) at \(scale)x") }
+            if !a.contains(where: { $0 != 0 }) { empty += 1 }
+            compared += 1
+        } }
+        for dark in [false, true] { for scale in [1.0, 2.0] as [CGFloat] {
+            if StatusImage.png(look, r, face: face, dark: dark, scale: scale) != OldStatusImage.png(look, r, face: face, dark: dark, scale: scale) { wrong.append("\(name) \(look) page, dark \(dark) at \(scale)x") }
+            compared += 1
+        } }
+    } }
+    check(wrong.isEmpty, "\(wrong.count) pictures changed: \(wrong.prefix(5))")
+    check(empty == 0 && compared > 1000, "\(compared) pictures were held against the old ones, \(empty) of them empty")
+
+    // One picture on all of them in turn, as when the Mac goes dark or the bar moves to another screen.
+    let one = StatusImage.make(usual, hot, face: face)
+    let turns = [(NSAppearance.Name.aqua, 1.0), (.darkAqua, 1.0), (.darkAqua, 2.0), (.aqua, 2.0), (.aqua, 1.0)] as [(NSAppearance.Name, CGFloat)]
+    check(turns.allSatisfy { asked(one, $0, $1) == asked(OldStatusImage.make(usual, hot, face: face), $0, $1) }, "the same image follows light, dark and the scale of the screen")
+    check(asked(one, .aqua, 1) != asked(one, .darkAqua, 1), "and they do look different")
+
+    // How often it is really drawn.
+    func count(_ follows: Bool, _ ways: [(NSAppearance.Name, CGFloat)]) -> Int {
+        let once = DrawnOnce(follows: follows), im = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { r in once.draw(r) { NSColor.labelColor.setFill(); $0.fill() }; return true }
+        for (a, s) in ways { _ = asked(im, a, s); im.recache() }
+        return once.times
+    }
+    check(count(true, [(.aqua, 2), (.aqua, 2), (.aqua, 2)]) == 1, "asked three times, drawn once")
+    check(count(true, [(.aqua, 2), (.darkAqua, 2), (.aqua, 1), (.aqua, 2)]) == 3, "once more for dark and for another scale")
+    var scales: [CGFloat] = []
+    let seen = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { _ in scales.append(NSGraphicsContext.current!.cgContext.ctm.a); return true }
+    for s in [1.0, 2.0] as [CGFloat] { _ = asked(seen, .aqua, s); seen.recache() }
+    check(scales == [1, 2], "these are both kinds of screen: \(scales)")
+    check(count(false, [(.aqua, 2), (.darkAqua, 2)]) == 1, "a template is the same in both")
+}
+
+// MARK: How often the numbers change
+
+do {
+    func shown(_ r: StatusImage.Reading, _ look: Look = usual, _ more: [String] = ["archi", "en"]) -> StatusImage.Shown { StatusImage.Shown(look, r, more: more) }
+    func due(_ r: StatusImage.Reading, _ ago: Double, every: Double = 2, look: Look = usual, more: [String] = ["archi", "en"], was: StatusImage.Reading = full) -> Bool {
+        StatusImage.isDue(shown(r, look, more), was: shown(was), ago: ago, every: every)
+    }
+    var busy = full; busy.cpu = 64; busy.ram = 70
+    check(!due(busy, 2) && !due(busy, 4) && due(busy, 6), "numbers alone: not at each reading, but after five seconds")
+    check(due(busy, 4.7, every: 1) && !due(busy, 4.2, every: 1), "measured each second: the fifth one, early or not")
+    check(due(busy, 4, every: 5) && due(busy, 5, every: 5), "a slower Scan Speed stays as it is")
+    check(!due(full, 30) && due(full, 60), "nothing new: only once a minute")
+    check(StatusImage.isDue(shown(full), was: nil, ago: 0, every: 2), "the first one at once")
+    let now: [(String, (inout StatusImage.Reading) -> Void)] = [
+        ("cpu level", { $0.cpuLevel = .hot }), ("ram level", { $0.ramLevel = .warm }), ("quota", { $0.badge?.quotaText = "12%·42%" }), ("waiting", { $0.badge?.waiting = 1 }),
+        ("server gone", { $0.badge?.live = false }), ("NOW off", { $0.badge = nil }), ("a number that goes", { $0.cpu = nil })]
+    for (name, change) in now {
+        var r = busy; change(&r)
+        check(due(r, 0.1), "\(name): at once")
+        check(StatusImage.isDue(shown(busy), was: shown(r), ago: 0.1, every: 2), "\(name), and back: at once")
+    }
+    check(due(full, 0.1, look: Look([.mac], .lead)) && due(full, 0.1, more: ["cat", "en"]) && due(full, 0.1, more: ["archi", "vi"]), "the look, the buddy and the language: at once")
+    let all = Look(Look.Part.allCases)
+    var net = full; net.down = 9_900_000; net.free = 120e9; net.full = 66
+    check(!StatusImage.isDue(shown(net, all), was: shown(full, all), ago: 2, every: 2) && StatusImage.isDue(shown(net, all), was: shown(full, all), ago: 6, every: 2), "speeds and disk wait too")
+    net.full = 97
+    check(StatusImage.isDue(shown(net, all), was: shown(full, all), ago: 0.1, every: 2) == (net.diskLevel != full.diskLevel), "unless the disk warns")
+    // A minute of a busy Mac, measured every two seconds.
+    var at = -100.0, was: StatusImage.Shown?, times = 0
+    for s in stride(from: 0.0, to: 60, by: 2) {
+        var r = full; r.cpu = 20 + s
+        if StatusImage.isDue(shown(r), was: was, ago: s - at, every: 2) { was = shown(r); at = s; times += 1 }
+    }
+    check(times == 10, "ten pictures a minute instead of thirty: \(times)")
+}
+
 if let i = CommandLine.arguments.firstIndex(of: "--shots") {
     let dir = URL(fileURLWithPath: CommandLine.arguments[i + 1])
     for (n, s) in [("retina", 2.0), ("plain", 1.0)] { for dark in [false, true] {

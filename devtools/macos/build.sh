@@ -107,7 +107,7 @@ suite live "$tmp/run-tests" -- -target $target "$here"/Stats/Stats.swift "$here"
 # NOW's status colours are read from its stylesheet (Now/make-tones.py stops the build if it can't); the app has the same file.
 now_root=${here:h:h}/now
 python3 "$here/Now/make-tones.py" "$now_root/public/styles.css" > "$tmp/Tones.swift"
-suite "$tmp/run-menubar-tests" -- -target $app_target "$here/Lang.swift" "$tmp/Tones.swift" "$here"/Now/NowBadge.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/MenuBarLook.swift "$here"/Stats/StatusImage.swift "$here/Tests/MenuBar/main.swift"
+suite "$tmp/run-menubar-tests" -- -target $app_target "$here/Lang.swift" "$tmp/Tones.swift" "$here"/Now/NowBadge.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/MenuBarLook.swift "$here"/Stats/StatusImage.swift "$here"/Stats/DrawnOnce.swift "$here"/Tests/MenuBar/*.swift
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
 suite "$tmp/run-clip-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
   "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/OpenRouterAPI.swift "$here"/Clip/AiProxyAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/PublicVault.swift "$here"/Clip/SavedCharacter.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift \
