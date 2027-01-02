@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **One buddy while you look at another Mac.** With Screen Sharing or Remote Desktop in front, this Mac hides its buddy, its pointer companion and
+  its words and lets go of its shortcuts, so that they reach the other Mac. They return when that window leaves the front, closes or crashes. A reminder
+  you set, a call and a file somebody sends still show here. Only the Mac you sit at needs this version. On by default; the switch is in
+  Settings › Sync.
+
 ### Changed
 
 - **Dev Buddy works less while its panel is closed.** The numbers in the menu bar now change about every 5 seconds; before it was every 2. A

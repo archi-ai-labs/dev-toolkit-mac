@@ -4,7 +4,7 @@ import SwiftUI
 // The two small windows that keep the buddy company: the strip of numbers and the speech bubble.
 
 /// Never takes the keyboard, follows the buddy to every Space.
-final class BesidePanel<Content: View>: NSPanel {
+final class BesidePanel<Content: View>: NSPanel, StepsBack {
     /// Buttons answer the first click although Dev Buddy is not the active app.
     private final class Host: NSHostingView<Content> {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -27,6 +27,12 @@ final class BesidePanel<Content: View>: NSPanel {
         contentView = host
     }
     override var canBecomeKey: Bool { false }
+    /// Goes with the buddy while another Mac's window is in front.
+    var steps = false
+    func reallyOrderFront() { super.orderFrontRegardless() }
+    override func orderFrontRegardless() { if !steps || !StepBack.shared.holds(self) { super.orderFrontRegardless() } }
+    override func orderOut(_ sender: Any?) { StepBack.shared.forget(self); super.orderOut(sender) }
+    override func close() { StepBack.shared.forget(self); super.close() }
     func show(_ content: Content) -> CGSize {
         guard let host = contentView as? Host else { return .zero }
         host.rootView = content

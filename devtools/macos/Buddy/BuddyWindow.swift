@@ -2,7 +2,7 @@ import AppKit
 import UniformTypeIdentifiers
 
 /// The floating window. Never becomes the active app and joins every Space.
-final class BuddyPanel: NSPanel {
+final class BuddyPanel: NSPanel, StepsBack {
     init() {
         super.init(contentRect: CGRect(origin: .zero, size: BuddyArt.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isFloatingPanel = true
@@ -17,6 +17,11 @@ final class BuddyPanel: NSPanel {
         becomesKeyOnlyIfNeeded = true
     }
     override var canBecomeKey: Bool { false }
+    var steps: Bool { true }
+    func reallyOrderFront() { super.orderFrontRegardless() }
+    override func orderFrontRegardless() { if !StepBack.shared.holds(self) { super.orderFrontRegardless() } }
+    override func orderOut(_ sender: Any?) { StepBack.shared.forget(self); super.orderOut(sender) }
+    override func close() { StepBack.shared.forget(self); super.close() }
 }
 
 /// Something dropped on the buddy.

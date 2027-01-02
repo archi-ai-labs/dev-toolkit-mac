@@ -1710,7 +1710,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .kbtn[aria-current=page]{background:var(--rail-on);color:#fff}
 .kbtn:hover{background:var(--rail-hover);color:#fff}
 #set .set-block{display:none}
-#set[data-sec=app] #set-app,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem,#set[data-sec=voice] #set-voice{display:block}
+#set[data-sec=app] #set-app,#set[data-sec=macs] #set-macs,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem,#set[data-sec=voice] #set-voice{display:block}
 /* Settings › Usage: insight → numbers → daily chart → breakdowns → tables (analytics-order). Numbers only, no text the user selected. */
 .us-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
 .us-head h2{margin:0 auto 0 0}
@@ -1926,6 +1926,10 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .ab-part small{display:block;font-size:12px;color:var(--mute);overflow-wrap:anywhere}
 .set-block .help{margin:0 0 12px;color:var(--mute)}
 .set-choice{display:flex;flex-wrap:wrap;gap:8px}
+/* Settings › Sync */
+.macs-row{display:flex;align-items:center;gap:12px;padding:9px 0;min-height:32px}
+.macs-t{flex:1;min-width:0}
+.macs-t small{display:block;margin-top:2px;font-size:12px;line-height:1.45;color:var(--mute)}
 .set-choice button[role=checkbox][aria-checked=false]{color:var(--mute)}
 .set-choice button[role=checkbox][aria-checked=true]{background:color-mix(in srgb,var(--acc) 16%,var(--field))}
 .lang-pair{display:flex;align-items:center;gap:8px}
@@ -2216,6 +2220,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <symbol id="i-bell" viewBox="0 0 16 16"><path d="M8 2a4 4 0 0 0-4 4c0 3.5-1.25 4.75-1.25 5.25h10.5C13.25 10.75 12 9.5 12 6a4 4 0 0 0-4-4zM6.5 13.5a1.6 1.6 0 0 0 3 0"/></symbol>
   <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
   <symbol id="i-bin" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 6v4M8 6v4M11 6v4"/></symbol>
+  <symbol id="i-two" viewBox="0 0 16 16"><path d="M9.500 8.500h-8V3h8M6.500 11v2h8V6h-8zM5.500 8.500v3M3.500 11.500h3"/></symbol>
   <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1"/></symbol>
   <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></symbol>
   <symbol id="i-id" viewBox="0 0 16 16"><rect x="1.75" y="3.5" width="12.5" height="9" rx="1.5"/><path d="M4.5 6.5v3M7 6.5v3h1.2a1.5 1.5 0 0 0 0-3z"/><path d="M11 6.5h1.5M11 9.5h1.5"/></symbol>
@@ -2318,6 +2323,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <a href="#settings" data-tab="set" data-g="set" data-sec="lang" hidden><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Language</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="theme" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Theme</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="macs" id="navMacs" hidden><svg class="i" aria-hidden="true"><use href="#i-two"/></svg>Sync</a>
   <span class="subnav-sep" data-g="set" hidden>Buddy and AI</span>
   <a href="#settings" data-tab="set" data-g="set" data-sec="lab" id="navLab" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>Experimental</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="gate" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Default gateway</a>
@@ -3111,6 +3117,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <p class="us-note key-note" data-keep>Click the keys to change them. A shortcut needs Command, Option, Control or Shift.</p>
     <p class="set-err" id="setKeyErr" role="alert" hidden></p>
   </section>
+  <section class="set-block" id="set-macs" aria-labelledby="setMacsH" data-no-tr><h2 class="vh" id="setMacsH"></h2><div id="macsBody"></div></section>
   <section class="set-block" id="set-gate" aria-labelledby="setGateH">
     <h2 id="setGateH">Default gateway</h2>
     <div class="gate-live">
@@ -3427,6 +3434,7 @@ const LOC = LANG === 'vi' ? 'vi-VN' : 'en-GB';   // numbers and dates, same choi
 const plural = (n, one, many = one + 's') => n === 1 ? one : many;
 document.documentElement.lang = LANG;
 const VI_STATIC = {
+  'Sync': 'Đồng bộ',
   "Start": "Bắt đầu", "Show everything": "Hiện tất cả", "What is shown": "Hiện những gì", "Only the basic pages": "Chỉ các trang cơ bản",
   "Mac, Clip and Settings; ⌘K still finds the rest": "Máy, Kho và Cài đặt; ⌘K vẫn tìm được phần còn lại", "Four things to try": "Bốn việc để thử", "See the start again": "Xem lại phần bắt đầu",
   "More about this": "Giải thích thêm",
@@ -4386,7 +4394,7 @@ function clipRail(st) {
    in the rail and the column until "Show everything". A page outside the basics opened from ⌘K or a link stays from then
    on. Someone who had Dev Buddy before has `simple` false: nothing is hidden, and this page is one press away in Settings. */
 const START = { simple: !!window.APP_START?.simple, done: new Set(window.APP_START?.done), shown: new Set(window.APP_START?.shown), open: null, copied: new Set() };
-const START_BASIC = new Set(['start', 'sys', 'health', 'clip', 'clipset', 'set-app', 'set-perm', 'set-lang', 'set-theme', 'set-keys', 'set-about']);
+const START_BASIC = new Set(['start', 'sys', 'health', 'clip', 'clipset', 'set-app', 'set-perm', 'set-lang', 'set-theme', 'set-keys', 'set-macs', 'set-about']);
 const START_STEPS = ['clip', 'translate', 'mac', 'open'];
 const startSend = body => appCtl()?.postMessage({ start: body }).catch(() => {});
 const homeTab = () => START.simple ? 'start' : 'home';
@@ -10469,7 +10477,7 @@ const palGo = (title, sub, icon, fn, words) => ({ title, sub, icon, key: L('Open
 /* Pages answer to their English and Vietnamese names, with or without marks, whatever language the page is in, and to
    a few words people use for what is on them. */
 const VI_EN = Object.fromEntries(Object.entries(VI_STATIC).map(([en, vi]) => [vi, en]));
-const PAL_ALSO = { sys: 'cpu gpu ram memory bộ nhớ nhiệt độ temperature mạng network wifi máy chậm slow', ports: 'port ports cổng localhost tunnel', health: 'battery pin ssd swap disk ổ cứng', clip: 'clipboard lịch sử chép copy',
+const PAL_ALSO = { macs: 'two macs hai máy screen sharing chia sẻ màn hình máy khác', sys: 'cpu gpu ram memory bộ nhớ nhiệt độ temperature mạng network wifi máy chậm slow', ports: 'port ports cổng localhost tunnel', health: 'battery pin ssd swap disk ổ cứng', clip: 'clipboard lịch sử chép copy',
   vault: 'password secret mật khẩu', ts: 'timestamp date ngày giờ', nowsess: 'claude session phiên', menubar: 'menubar icon biểu tượng', notice: 'notification history log alerts lịch sử thông báo bật tắt', keys: 'hotkey keyboard bàn phím', theme: 'dark light tối sáng', work: 'remote từ xa', now: 'quota claude' };
 const PAL_GRP = { dev: 'Dev developer tools công cụ', ai: 'AI', sys: 'Mac Máy', clip: 'Clip Kho clipboard', me: 'Personal Cá nhân', set: 'Settings Cài đặt' };
 const palBoth = t => [t, VI_STATIC[t], VI_EN[t]].filter(Boolean).join(' ');
@@ -11764,6 +11772,7 @@ function heroSettings() {
   const theme = L(...(THEME_NAME[themeId()] || THEME_NAME.system));
   if (sec === 'theme') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Theme', 'Giao diện'), big: theme, word: true, subs: [] });
   else if (sec === 'keys') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Shortcuts', 'Phím tắt'), big: String(document.querySelectorAll('#set-keys .key-row').length), subs: [] });
+  else if (sec === 'macs') { heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Sync', 'Đồng bộ'), subs: [] }); macsLoad() }
   else if (sec === 'usage') { heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), empty: L('Loading…', 'Đang tải…'), subs: [] }); usageLoad(); memLoad() }
   else if (sec === 'gate') {
     heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Default gateway', 'Cổng mặc định'), big: ($('#gatePort') && $('#gatePort').value) || '4400', subs: [] });
@@ -12019,6 +12028,16 @@ document.addEventListener('keydown', e => {
    What was typed into the tools goes along; tabs and modes are remembered by the page already. */
 const KEEP_IN = '#dev,#ts,#json,#enc,#chain,#gen', keepFields = () => [...document.querySelectorAll(KEEP_IN)].flatMap(m => [...m.querySelectorAll('input[id],textarea[id]')]).concat($('#clipQ'), $('#vaultQ'));
 const keepVal = el => el.type === 'checkbox' ? el.checked : el.value;
+/* ================= Settings › Sync (macos/Tools/StepBack.swift) ================= */
+const macsBridge = () => window.webkit?.messageHandlers?.macs;
+async function macsLoad(m = {}) {
+  const s = await macsBridge()?.postMessage(m).catch(() => null); if (!s) return;
+  const held = document.activeElement?.id === 'macsStep', title = L('This Mac steps back while you look at another Mac', 'Máy này lùi lại khi đang xem máy khác');
+  $('#setMacsH').textContent = L('Sync', 'Đồng bộ');
+  $('#macsBody').innerHTML = `<div class="kblk"><h2>${esc(L('Screen Sharing', 'Chia sẻ màn hình'))}</h2><div class="macs-row"><div class="macs-t">${esc(title)}<small>${esc(L('Buddy, pointer companion and shortcuts are then only those of the Mac you look at', 'Nhân vật, bạn theo chuột và phím tắt chỉ còn ở máy được xem'))}</small></div><button type="button" class="tgl" role="switch" id="macsStep" aria-checked="${!!s.stepBack}" aria-label="${esc(title)}"></button></div></div>`;
+  $('#macsStep').onclick = () => macsLoad({ stepBack: !s.stepBack });
+  if (held) $('#macsStep').focus({ preventScroll: true });
+}
 window.panelKeep = () => JSON.stringify({ sec: setSec, fields: Object.fromEntries(keepFields().map(el => [el.id, keepVal(el)])) });
 window.panelRestore = json => {
   const { sec, fields } = JSON.parse(json);
@@ -12630,6 +12649,7 @@ $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) { $('#navVault').remove(); $('#navCast').remove() }
 if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navNotice').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }
 if (!workCtl()) $('#navWork').remove();
+if (!macsBridge()) $('#navMacs').remove();
 if (!appCtl()) document.querySelector('.subnav [data-tab=menubar]').remove();
 </script>
 </body>

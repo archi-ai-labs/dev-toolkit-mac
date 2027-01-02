@@ -2640,5 +2640,44 @@ do {
     s.draw(Bolt.length); check(s.done && !s.panel.isVisible, "tia sét: xong là đóng")
 }
 
+// MARK: Another Mac's window in front (Tools/StepBack.swift). Made-up apps; no window is shown.
+_ = NSApplication.shared
+func pass(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+MainActor.assumeIsolated {
+    var front: String? = "com.apple.finder", told: [Bool] = []
+    let wasFront = StepBack.front, wasWanted = UserDefaults.standard.object(forKey: "stepBack")
+    UserDefaults.standard.removeObject(forKey: "stepBack")
+    StepBack.front = { front }; StepBack.sure = 0.2
+    let s = StepBack.shared, w = BuddyPanel()
+    s.changed = [{ told.append($0) }]
+    s.begin(["com.apple.screensharing"])
+    check(!StepBack.on, "app thường đứng trước thì không lùi"); check(KeyLoop.shared.every == nil, "và không có nhịp nào chạy")
+    front = "com.apple.ScreenSharing"; s.look(); front = "com.apple.finder"; s.look(); pass(0.6)
+    check(!StepBack.on && told.isEmpty, "⌘Tab lướt qua thì không đổi gì")
+    front = "com.apple.ScreenSharing"; s.look(); check(!StepBack.on, "chờ một chút"); pass(0.6)
+    check(StepBack.on && told == [true], "đứng trước đủ lâu thì lùi lại")
+    check(KeyLoop.shared.every == StepBack.sure, "chỉ lúc đang lùi mới nhìn lại theo nhịp")
+    if StepBack.on { w.orderFrontRegardless() }; check(!w.isVisible && s.holds(w), "nhân vật chưa hiện lúc này")
+    s.forget(w)   // so that the test shows no window
+    for (gone, why) in [(String?.none, "app kia bị tắt ngang hoặc ẩn đi"), ("com.apple.finder", "về app khác mà không có thông báo")] {
+        front = gone; pass(0.6); check(!StepBack.on && told.last == false, "tự trở lại khi \(why)")
+        check(KeyLoop.shared.every == nil, "trở lại rồi thì không còn nhịp nào chạy")
+        front = "com.apple.ScreenSharing"; s.look(); pass(0.6); check(StepBack.on, "rồi lại lùi được")
+    }
+    s.set(wanted: false); check(!StepBack.on && told.last == false, "tắt công tắc thì trở lại ngay")
+    s.look(); pass(0.6); check(!StepBack.on, "và không lùi nữa")
+    UserDefaults.standard.set(wasWanted, forKey: "stepBack"); front = nil; s.look(); StepBack.front = wasFront; s.changed = []
+}
+do {
+    var m = BuddyMoment(now: 10_000); m.presenting = true; m.watching = true
+    let manners = BuddyManners(level: .balanced)
+    check(manners.verdict(.reminder, m) == .now(.badge), "lời hẹn giờ vẫn hiện dấu nhỏ khi đang xem máy khác")
+    check(!manners.hushed(m), "cuộc gọi vẫn đổ chuông khi đang xem máy khác"); m.watching = false; check(manners.hushed(m), "trình chiếu thì vẫn im như cũ"); m.watching = true
+    var h = BuddyHerald(manners: manners, news: BuddyNews(told: [:])); h.post(.done, title: "Xong", detail: "", now: 10_000)
+    for t in stride(from: 10_000.0, through: 24_400, by: 60) { m.now = t; _ = h.next(BuddyFacts(), wants: [], m) }
+    m.presenting = false; m.watching = false; m.now = 24_410
+    check(h.next(BuddyFacts(), wants: [], m)?.title == "Xong", "bốn tiếng sau trở lại vẫn được nghe việc đã xong")
+}
+
 print("Buddy: \(passed) đúng, \(failed) sai")
 exit(failed == 0 ? 0 : 1)

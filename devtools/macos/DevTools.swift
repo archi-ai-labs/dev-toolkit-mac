@@ -294,6 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     let buddy = BuddyController()           // the experimental floating character (Buddy/), off by default
     let sys = SysBridge()
     let nowBridge = NowBridge()
+    let twoMacsBridge = TwoMacsBridge()
     let portsBridge = PortsBridge()
     let youtubeBridge = YouTubeBridge()
     let langBridge = LangBridge()
@@ -438,6 +439,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         sys.onTerminal = { [weak self] in self?.closePopover(reason: "terminal"); TermWindow.open() }
         ucc.add(sys, name: "sys")
+        ucc.addScriptMessageHandler(twoMacsBridge, contentWorld: .page, name: "macs")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
         ucc.addScriptMessageHandler(habitViewBridge, contentWorld: .page, name: "habitview")
         ucc.addScriptMessageHandler(habitTodayBridge, contentWorld: .page, name: "habits")
@@ -617,7 +619,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if !AppControl.isTestCopy { Tunnel.stopLeftover(); quitOnTerm() }
         Tunnel.shared.onOpen = { [weak self] in self?.sharedLinkOpened($0) }
         Tunnel.shared.ownPort = { AppSettings.gatewayPort }
-        if !AppControl.isTestCopy { startFlick() }
+        if !AppControl.isTestCopy { startFlick(); startStepBack() }
         if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
         if !AppControl.isTestCopy {   // off unless switched on there too
             PointerPet.shared.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
@@ -2188,8 +2190,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let id = EventHotKeyID(signature: OSType(0x44455654), id: 1) // 'DEVT'
         let status = RegisterEventHotKey(binding.keyCode, binding.carbonMods, id, GetApplicationEventTarget(), 0, &ref)
         guard status == noErr, let ref else { return false }
+        if StepBack.on { UnregisterEventHotKey(ref); return true }   // free, and taken when the other Mac's window is gone
         hotKey = ref
         return true
+    }
+
+    /// Another Mac's window came to the front, or left it (Tools/StepBack.swift).
+    func steppedBack(_ on: Bool) {
+        flick.apply(on: FlickSign.isOn && !on)   // both out of KeyLoop meanwhile, and in again
+        clipController.steppedBack()
+        on ? HotKey.pause() : HotKey.resume()
+        if let hotKey { UnregisterEventHotKey(hotKey); self.hotKey = nil }
+        if !on { _ = registerOpen(HotkeyPrefs.binding(HotkeyPrefs.open)) }
     }
 
     /// Swap the open-panel chord. A rejection from macOS puts the previous chord back and saves nothing.

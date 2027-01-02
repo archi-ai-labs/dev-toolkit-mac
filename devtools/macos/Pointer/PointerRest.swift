@@ -5,13 +5,16 @@ enum PointerRest: Equatable {
     case still
     /// The Mac was in trouble for so long that the companion went away.
     case heavy
+    /// Another Mac's window is in front (Tools/StepBack.swift): that Mac draws its own.
+    case watching
     /// This Mac cannot draw the companion.
     case cannotDraw
 
     /// nil: nothing keeps it away, the dot and the companion may show. `draws` is asked last: finding out costs something.
-    static func now(still: Bool, away: Bool, draws: () -> Bool) -> PointerRest? {
+    static func now(still: Bool, away: Bool, watching: Bool = false, draws: () -> Bool) -> PointerRest? {
         if still { return .still }
         if away { return .heavy }
+        if watching { return .watching }
         return draws() ? nil : .cannotDraw
     }
 }
