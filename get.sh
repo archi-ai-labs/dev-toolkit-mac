@@ -29,6 +29,7 @@ main() {
   local bundle_id="local.devtools.menubar"
   local certificate="ff805519d4b36dc03a99d78cca66aba341d83b5d"   # SHA-1 of the release certificate, see package.sh
   local releases="${DEVTOOLS_RELEASES:-https://api.github.com/repos/$repo/releases?per_page=30}"   # tests point it at a file
+  local pages="${DEVTOOLS_PAGES:-https://github.com/$repo}"   # the website, asked when the address above refuses; tests too
   local app="${DEVTOOLS_APP:-$HOME/Applications/Dev Buddy.app}"
   local support="${DEVTOOLS_SUPPORT:-$HOME/Library/Application Support/Dev Tools}"
   local previous="$support/Previous version"
@@ -53,7 +54,7 @@ main() {
   # curl's own reasons: 22 GitHub answered with an error, 23 the file could not be written.
   fetched() {
     case $1 in
-      22) stop "GitHub refused to answer. Try again in an hour." 7 ;;
+      22) stop "GitHub refused to answer: too many questions came from this network. Try again in an hour, or now over another network, such as a phone's hotspot." 7 ;;
       23) stop "There is not enough free space on this Mac." 8 ;;
       *) stop "$2" 3 ;;
     esac
@@ -87,7 +88,16 @@ main() {
   local -a patience=(--connect-timeout 20 --speed-limit 1000 --speed-time 30)
 
   # The list is newest first. The repository also releases NOW (v*) and its plugin, so only devtools--v* counts.
-  curl -fsSL $patience "$releases" -o "$work/releases.json" || fetched $? "GitHub could not be reached. Check the network and try again."
+  # That address answers only 60 questions an hour from one network, shared by everybody on it. The feed of the website has no
+  # such limit: its versions are written down the way the list has them. Only for the real list, or a test that asks for it.
+  curl -fsSL $patience "$releases" -o "$work/releases.json" 2>"$work/refused" || {
+    local code=$?
+    [[ $code == 22 && ( -n "${DEVTOOLS_PAGES:-}" || "$releases" == https://api.github.com/* ) ]] \
+      && curl -fsSL $patience "$pages/releases.atom" -o "$work/releases.atom" 2>>"$work/refused" \
+      && sed -nE 's|.*href="[^"]*/releases/tag/devtools--v([0-9.]+)".*|"browser_download_url": "'"$pages"'/releases/download/devtools--v\1/Dev-Buddy-\1.zip"|p' "$work/releases.atom" > "$work/releases.json" \
+      && [[ -s "$work/releases.json" ]] \
+      || { cat "$work/refused" >&2; fetched $code "GitHub could not be reached. Check the network and try again."; }
+  }
   local wanted='[^"/]*'
   [[ -z "${DEVTOOLS_VERSION:-}" ]] || wanted=${DEVTOOLS_VERSION//./\\.}
   local url=$(grep -oE '"browser_download_url": *"[^"]*/devtools--v'"$wanted"'/Dev-(Buddy|Tools)-[^"/]*\.zip"' "$work/releases.json" | head -1 | cut -d'"' -f4 || true)

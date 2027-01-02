@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Installing no longer stops when GitHub has had enough questions.** GitHub's list of versions answers 60 times an hour for a whole network;
+  after that the installer finds the newest version on GitHub's website, which has no such limit.
+
 ## [1.43.0] — 2027-01-02
 
 ### Added
