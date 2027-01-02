@@ -119,7 +119,7 @@ struct CopySense {
     var sense = CopySense()
     /// Tests put made-up numbers here; the app then goes by them alone.
     static var made: (() -> CopyDoubleCount.Look)?
-    private var double = CopyDouble(), count = CopyDoubleCount(), mayAsk = false, asked = -10.0, timer: Timer?, fast = false
+    private var double = CopyDouble(), count = CopyDoubleCount(), mayAsk = false, asked = -10.0, running = false, fast = false
     private var key = CopyKeys.keyOfC(), layout: NSObjectProtocol?
     /// Dev Buddy's own ⌘C: when, and what it changed. For `ownTime` after it only the hands count; macOS shows it among all keys.
     private var own = OwnCopy(), ownAt = -10.0
@@ -129,7 +129,8 @@ struct CopySense {
 
     /// `key`: tests listen for a key that does nothing.
     func start(key: CGKeyCode? = nil) {
-        guard timer == nil else { return }
+        guard !running else { return }
+        running = true
         if let key { self.key = key } else {
             self.key = Self.keyOfC()
             layout = DistributedNotificationCenter.default().addObserver(forName: .init(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main) { [weak self] _ in
@@ -139,18 +140,15 @@ struct CopySense {
         look(fast: false)
     }
     func stop() {
-        timer?.invalidate(); timer = nil; double = CopyDouble(); count = CopyDoubleCount()
+        KeyLoop.shared.leave(self); running = false; double = CopyDouble(); count = CopyDoubleCount()
         if let layout { DistributedNotificationCenter.default().removeObserver(layout) }
         layout = nil
     }
 
     /// 25 looks a second for ⌘, which is down well before C; 100 while it is, and for the moment in which the second press may come.
     private func look(fast: Bool) {
-        timer?.invalidate(); self.fast = fast
-        let t = Timer(timeInterval: fast ? 0.01 : 0.04, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
-        t.tolerance = fast ? 0.001 : 0.008
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
+        self.fast = fast
+        KeyLoop.shared.join(self, every: fast ? 0.01 : 0.04, slack: fast ? 0.001 : 0.008) { [weak self] in self?.look() }
     }
     /// Looks now, also between two looks of the timer and when it does not run.
     private func look() {
@@ -175,7 +173,7 @@ struct CopySense {
             first = count.feed(n, at: now)
         }
         let busy = command || made != nil || (mayAsk ? double.isOpen(at: now) : count.isOpen(at: now))
-        if timer != nil, busy != fast { look(fast: busy) }
+        if running, busy != fast { look(fast: busy) }
         if let first { onDouble(first) }
     }
 

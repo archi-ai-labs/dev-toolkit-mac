@@ -9,6 +9,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Dev Buddy works less while its panel is closed.** The numbers in the menu bar now change about every 5 seconds; before it was every 2. A
+  warning, its colour and the "!", Claude's part, and a change of look, language or buddy still show at once. The Mac is measured as often as
+  before, and the open panel and its charts keep their pace. A Scan Speed of 5 seconds stays as it is.
+- The item in the menu bar looks exactly the same, and is drawn once for each change instead of about three times.
+- **The panel that opens by itself after a start or an update closes by itself** after a minute when nobody used it. The pointer over it, a
+  click, a key, scrolling or another tab keeps it open, and so does an update, a permission or the guide of the first days. A panel you
+  opened never closes this way. Settings › Usage counts it as "By itself, as nobody used it".
+- ⌘C C and the ⌥⌘ flick share one timer instead of two. They react as fast as before.
+- The habit rules leave memory after 5 minutes without use, about 4 MB, and are back with the next question.
+
 ## [1.45.0] — 2027-01-02
 
 ### Fixed
