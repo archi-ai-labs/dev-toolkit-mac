@@ -18,6 +18,28 @@ let pinned = ISO8601DateFormatter().date(from: "2026-12-20T14:00:00Z")!
 // The core
 check(HabitCore(script: "var x = ;") == nil, "a broken script gives no core")
 check(HabitCore(script: "var HabitCore = {}") == nil, "a script without run gives no core")
+
+// Let go when nobody asks for a while, and back with the next question.
+do {
+    func spin(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("habits-rest-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let resting = HabitCore(script: script, rest: 0.3)!
+    let store = HabitStore(core: resting, directory: dir, clock: { pinned })
+    check(store.apply("upsertIdentity", input: ["statement": "a reader"]) == .changed, "a goal is added")
+    let doc = store.document, file = try? Data(contentsOf: store.url)
+    spin(0.15); _ = store.today(); spin(0.2)
+    check(resting.isLoaded, "a question in between keeps the rules")
+    spin(0.4)
+    check(!resting.isLoaded, "they go after a while without one")
+    check(store.document == doc && (try? Data(contentsOf: store.url)) == file, "the habits and their file are as they were")
+    check(store.today().body != nil && resting.isLoaded, "the next question has its answer at once")
+    spin(0.6)
+    check(!resting.isLoaded && resting.commandNames == core.commandNames, "and again, with the same commands")
+    let fresh = HabitStore(core: core, directory: dir, clock: { pinned })
+    check(fresh.document == doc && fresh.state == .ready, "another copy reads the same habits")
+    check(core.isLoaded, "without a time to rest they stay")
+}
 check(core.commandNames.contains("createHabitFromDraft") && core.commandNames.contains("logDay"), "commands are listed")
 guard let demo = core.demo(now: now).body.flatMap(habitDocument) else { print("FAIL demo"); exit(1) }
 let habits = core.today(demo, now: now).body?["habits"] as? [[String: Any]] ?? []
