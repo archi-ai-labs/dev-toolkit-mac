@@ -87,7 +87,11 @@ t_real() { start real; release $c 1.39.0 good local.devtools.menubar; run "$new"
 t_folder() { start folder; release $c 1.39.0 good; chmod 555 "$tmp/$c/home"; get "$new"; r=$?; chmod 755 "$tmp/$c/home"
   check "[[ \$r == 5 && $kept ]] && alive \$h && ! grep -q Downloading \"\$tmp/\$c/log\"" "a folder that may not be written to is said before the download"; }
 t_offline() { start offline; list=http://127.0.0.1:9/ get "$new"; r=$?; check '[[ $r == 3 ]] && alive $h' "no network"; }
-t_limit() { start limit; list=$http/limit get "$new"; r=$?; check '[[ $r == 7 ]] && alive $h' "GitHub refuses"; }
+t_limit() { start limit; DEVTOOLS_PAGES=$http/limit list=$http/limit get "$new"; r=$?; check '[[ $r == 7 ]] && alive $h' "GitHub refuses"; }
+t_feed() { start feed; release $c 1.39.0 good; local p="$tmp/$c/pages"; mkdir -p "$p/releases/download"; mv "$tmp/$c/devtools--v1.39.0" "$p/releases/download/"
+  for v in v9.0.0 devtools--v1.39.0 devtools--v1.38.0; do print -r -- '<link rel="alternate" type="text/html" href="https://github.com/x/y/releases/tag/'$v'"/>'; done > "$p/releases.atom"
+  DEVTOOLS_PAGES="file://$p" list=$http/limit get "$new"; r=$?
+  check '[[ $r == 0 && $(version $h) == 1.39.0 ]] && alive $h' "GitHub refuses the list: the newest version is found on its website"; }
 t_gone() { start gone; release $c 1.39.0 good; DEVTOOLS_VERSION=1.40.0 get "$new"; r=$?
   check "[[ \$r == 6 && $kept ]] && alive \$h" "only the version that was offered is installed"; }
 talking() { mkdir -p "$tmp/$c/talk"; DEVTOOLS_TALK="$tmp/$c/talk" DEVTOOLS_PID=$1 DEVTOOLS_VERSION=1.39.0 get "$new"; }
@@ -120,7 +124,7 @@ cat > "$tmp/web.py" <<'PY'
 import http.server, sys, time
 class H(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
-        if self.path == '/limit': self.send_response(403); self.end_headers(); return
+        if self.path.startswith('/limit'): self.send_response(403); self.end_headers(); return
         self.send_response(200); self.send_header('Content-Length', '9000000'); self.end_headers()
         try:
             while True: self.wfile.write(b'0' * 20000); self.wfile.flush(); time.sleep(.1)
@@ -133,10 +137,10 @@ for _ in {1..50}; do if [[ -s "$tmp/port" ]]; then break; fi; sleep 0.1; done
 http="http://127.0.0.1:$(<"$tmp/port")"
 
 typeset -a jobs_=()
-for t in first update crash junk quit sum signer real folder offline limit gone gate orphan cancel full; do ( t_$t ) > "$tmp/$t.out" 2>&1 & jobs_+=($!); done
+for t in first update crash junk quit sum signer real folder offline limit feed gone gate orphan cancel full; do ( t_$t ) > "$tmp/$t.out" 2>&1 & jobs_+=($!); done
 for v in 1.27.0 1.30.0 1.35.0 1.38.0; do ( t_old $v ) > "$tmp/old$v.out" 2>&1 & jobs_+=($!); done
 wait $jobs_
-expected=23
+expected=24
 cat "$tmp"/*.out | grep -v '^ok'
 good=$(cat "$tmp"/*.out | grep -c '^ok')
 if (( good == expected )); then echo "OK — $good update checks passed"; else echo "update: $good of $expected passed ($tmp)"; exit 1; fi
