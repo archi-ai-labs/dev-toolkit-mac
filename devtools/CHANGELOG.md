@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Check for updates finds the new version when GitHub has had enough questions from your network.** It then asks GitHub's website, as the
+  installer does since 1.44.0. Only when that refuses too does it say until when to wait.
+
 ## [1.44.0] — 2027-01-02
 
 ### Fixed

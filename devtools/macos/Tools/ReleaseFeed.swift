@@ -42,6 +42,16 @@ enum ReleaseFeed {
         }
     }
 
+    /// The same out of the feed of GitHub's website, asked when the list is refused: it has no limit of questions an hour. It knows
+    /// neither the line that says what is new nor the size, and does not tell a prerelease apart (this project makes none).
+    static func website(_ data: Data) -> [Item] {
+        String(decoding: data, as: UTF8.self).matches(of: #/href="[^"]*/releases/tag/devtools--v([0-9.]+)"/#).map { Item(version: String($0.1)) }
+    }
+    /// What the last answer knew about this version stays when the new one comes without it.
+    static func filled(_ new: Item, summary: [String: String], size: Int) -> Item {
+        Item(version: new.version, summary: new.summary.isEmpty ? summary : new.summary, size: new.size == 0 ? size : new.size)
+    }
+
     /// The version that just replaced an older one, to say so once. `last` is the version that was open before; copies up to
     /// 1.38 did not note it, but a daily check shows that one was here. A first install has neither.
     static func landed(on current: String, last: String?, checkedBefore: Bool) -> Bool {

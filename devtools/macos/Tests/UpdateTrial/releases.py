@@ -8,7 +8,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         net, build = say('net', 'ok'), say('build', 'good')
         if net == 'off': self.close_connection = True; self.connection.close(); return
-        if net == 'limit':
+        if net == 'limit' or net == 'busy' and self.path == '/list':
             self.send_response(403); self.send_header('x-ratelimit-remaining', '0'); self.send_header('x-ratelimit-reset', str(int(time.time()) + 1500)); self.end_headers(); return
         made = os.path.join(folder, '..', 'releases', 'crash' if build == 'crash' else 'good')
         name = 'Dev-Buddy-1.39.0.zip'
@@ -18,6 +18,7 @@ class H(http.server.BaseHTTPRequestHandler):
             def one(v, news): return {'tag_name': 'devtools--v' + v, 'body': news, 'assets': [{'name': f'Dev-Buddy-{v}.zip', 'size': os.path.getsize(f'{made}/{name}'), 'browser_download_url': f'{here}{v}/Dev-Buddy-{v}.zip'}]}
             news = '<!-- summary en: One button tells whether there is a new version. --><!-- summary vi: Bấm một nút là biết có bản mới, rồi bấm để tải và cài. -->'
             body = json.dumps(([] if build == 'none' else [one('1.39.0', news)]) + [one('1.38.0', '')]).encode()
+        elif self.path == '/releases.atom': body = b'<link rel="alternate" href="https://github.com/a/b/releases/tag/devtools--v1.39.0"/>'
         elif self.path.endswith('.sha256') and build == 'sum': body = b'0000  x\n'
         else:
             try: body = open(os.path.join(made, os.path.basename(self.path)), 'rb').read()

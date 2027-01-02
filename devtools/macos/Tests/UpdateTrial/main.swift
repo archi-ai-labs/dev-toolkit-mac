@@ -31,7 +31,9 @@ final class Trial: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScri
         server.arguments = ["-I", Bundle.main.path(forResource: "releases", ofType: "py")!, folder.path, String(getpid())]
         let out = Pipe(); server.standardOutput = out
         try! server.run()
-        Release.list = "http://127.0.0.1:\(String(decoding: out.fileHandleForReading.availableData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))/list"
+        let site = "http://127.0.0.1:\(String(decoding: out.fileHandleForReading.availableData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))"
+        Release.list = site + "/list"; Release.feed = site + "/releases.atom"
+        setenv("DEVTOOLS_PAGES", site, 1)   // for get.sh
         Release.holds = { read("terminal") == "1" ? [["kind": "program", "name": "npm"], ["kind": "server", "name": "may-chu-thu"]] : [] }
         Release.onChange = { [weak self] in self?.note(); self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
         Release.onStep = { [weak self] in
@@ -92,7 +94,7 @@ final class Trial: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScri
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 660), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         w.title = "Bản thử cập nhật Dev Buddy \(Release.current)"; w.isReleasedWhenClosed = false
         let row = NSStackView(); row.spacing = 10; row.edgeInsets = NSEdgeInsets(top: 0, left: 20, bottom: 0, right: 20)
-        for (label, file, names, values) in [("Mạng", "net", ["bình thường", "mất mạng", "GitHub từ chối"], ["ok", "off", "limit"]),
+        for (label, file, names, values) in [("Mạng", "net", ["bình thường", "mất mạng", "GitHub từ chối", "chỉ từ chối danh sách"], ["ok", "off", "limit", "busy"]),
                                              ("Bản mới", "build", ["tốt", "không mở được", "file hỏng", "chưa có"], ["good", "crash", "sum", "none"]),
                                              ("Terminal", "terminal", ["không chạy gì", "đang chạy npm"], ["0", "1"])] {
             let p = NSPopUpButton(); p.addItems(withTitles: names); p.selectItem(at: values.firstIndex(of: read(file)) ?? 0); p.target = self; p.action = #selector(pick(_:))
