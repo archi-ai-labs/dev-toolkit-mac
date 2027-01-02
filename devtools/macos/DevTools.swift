@@ -294,6 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     let buddy = BuddyController()           // the experimental floating character (Buddy/), off by default
     let sys = SysBridge()
     let nowBridge = NowBridge()
+    let twoMacsBridge = TwoMacsBridge()
     let portsBridge = PortsBridge()
     let youtubeBridge = YouTubeBridge()
     let langBridge = LangBridge()
@@ -438,6 +439,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         sys.onTerminal = { [weak self] in self?.closePopover(reason: "terminal"); TermWindow.open() }
         ucc.add(sys, name: "sys")
+        ucc.addScriptMessageHandler(twoMacsBridge, contentWorld: .page, name: "macs")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
         ucc.addScriptMessageHandler(habitViewBridge, contentWorld: .page, name: "habitview")
         ucc.addScriptMessageHandler(habitTodayBridge, contentWorld: .page, name: "habits")
@@ -618,12 +620,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         Tunnel.shared.onOpen = { [weak self] in self?.sharedLinkOpened($0) }
         Tunnel.shared.ownPort = { AppSettings.gatewayPort }
         if !AppControl.isTestCopy { startFlick() }
+        if !AppControl.isTestCopy { startTwoMacs(); startStepBack() }   // before the buddy, which brings the connection
         if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
         if !AppControl.isTestCopy {   // off unless switched on there too
             PointerPet.shared.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
             PointerPet.shared.begin()
         }
-        AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
+        AppSettings.watch { [weak self] stored in self?.applyLive(stored); TwoMacs.shared.touched() }
         Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
         Release.onStep = { [weak self] in
             guard let self, let state = jsLiteral(Release.page) else { return }
@@ -2117,6 +2120,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     func runInPage(_ js: String) { if loaded { web.evaluateJavaScript(js) } else { pendingJS = js } }
 
+    /// The panel on one part of Settings.
+    func openSettings(_ part: String) {
+        guard let p = jsLiteral([part]) else { return }
+        show(via: "settings")
+        runInPage("setSec = \(p)[0]; goTab('set')")
+    }
     /// Fills a page tool with a value (window.openFromApp in index.html). The value goes in as a JSON string literal.
     func openTool(_ tool: String, _ value: String) {
         guard let args = jsLiteral([tool, value]) else { return }
@@ -2188,8 +2197,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let id = EventHotKeyID(signature: OSType(0x44455654), id: 1) // 'DEVT'
         let status = RegisterEventHotKey(binding.keyCode, binding.carbonMods, id, GetApplicationEventTarget(), 0, &ref)
         guard status == noErr, let ref else { return false }
+        if StepBack.on { UnregisterEventHotKey(ref); return true }   // free, and taken when the other Mac's window is gone
         hotKey = ref
         return true
+    }
+    /// Another Mac's window came to the front, or left it (Tools/StepBack.swift).
+    func steppedBack(_ on: Bool) {
+        flick.apply(on: FlickSign.isOn && !on)   // both out of KeyLoop meanwhile, and in again
+        clipController.steppedBack()
+        on ? HotKey.pause() : HotKey.resume()
+        if let hotKey { UnregisterEventHotKey(hotKey); self.hotKey = nil }
+        if !on { _ = registerOpen(HotkeyPrefs.binding(HotkeyPrefs.open)) }
+    }
+    /// Shortcuts from the other Mac (Sync/SyncSettings.swift). All are let go of first, so that two can trade places; one that
+    /// another app has on this Mac ends up off here.
+    func takeKeys(_ all: [String: (HotkeyBinding, Bool)]) {
+        let new = all.filter { HotkeyPrefs.binding($0) != $1.0 || HotkeyPrefs.isOn($0) != $1.1 }
+        let loose = new.filter { HotkeyPrefs.switchable.contains($0.key) }
+        for (id, b) in loose { HotkeyPrefs.set(id, on: false); _ = switched(id); HotkeyPrefs.save(id, b.0) }
+        for (id, b) in new where loose[id] == nil { _ = rebind(id, to: b.0) }
+        for (id, b) in loose where b.1 && !HotkeyPrefs.conflicts(id, b.0) {
+            HotkeyPrefs.set(id, on: true)
+            if !switched(id) { HotkeyPrefs.set(id, on: false); _ = switched(id) }
+        }
+        AppSettings.setHotkeys(HotkeyPrefs.snapshot())
+        web.evaluateJavaScript("window.APP_HOTKEYS = \(Self.hotkeyJSON()); if (window.loadHot) { HOT = loadHot(); paintKeys() }")
+    }
+    func takeFlick(_ on: Bool) { FlickSign.isOn = on; flick.apply(on: on && !StepBack.on) }
+    func takeBar(_ look: MenuBarLook) {
+        barLook = look; look.save()
+        if netDiskDue() { sampleNetAndDisk() }
+        updateStatusImage()
     }
 
     /// Swap the open-panel chord. A rejection from macOS puts the previous chord back and saves nothing.

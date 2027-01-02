@@ -89,7 +89,7 @@ suites_done() {
 }
 
 # Floating buddy (Buddy/): eyes, providers and every safety rule of agent mode, with a fake screen, mouse and model.
-opt=$quick suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/Buddy3D.swift "$here"/Buddy/BuddyCat3D.swift "$here"/Buddy/BuddyArchi.swift "$here"/Buddy/BuddyArt.swift "$here"/Stats/EaseOff.swift "$here"/Buddy/BuddyWindow.swift "$here"/Buddy/BuddyBolt.swift "$here"/Buddy/BuddyHoliday.swift "$here"/Buddy/BuddyHolidayArt.swift "$here"/Buddy/BuddyHolidayStage.swift \
+opt=$quick suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/Buddy3D.swift "$here"/Buddy/BuddyCat3D.swift "$here"/Buddy/BuddyArchi.swift "$here"/Buddy/BuddyArt.swift "$here"/Stats/EaseOff.swift "$here"/Tools/StepBack.swift "$here"/Clip/KeyLoop.swift "$here"/Buddy/BuddyWindow.swift "$here"/Buddy/BuddyBolt.swift "$here"/Buddy/BuddyHoliday.swift "$here"/Buddy/BuddyHolidayArt.swift "$here"/Buddy/BuddyHolidayStage.swift \
   "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyShape.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Tools/PermissionRules.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Buddy/BuddyOutside.swift "$here"/Buddy/ReadWeb.swift "$here"/Buddy/BuddyPapers.swift "$here"/Buddy/BuddyPictureShelf.swift "$here"/Buddy/BuddyToday.swift "$here"/Buddy/BuddyDayLight.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
 
 # The reader (Buddy/Read*.swift): a page to a tree, a tree to an article or a plain no, and which addresses are never asked.
@@ -163,8 +163,10 @@ suite "$tmp/run-perm-tests" -- -target $app_target "$here"/Lang.swift "$here"/To
 # Who is new to Dev Buddy, and the language they start in (Tools/FirstRun.swift). To see it: Tests/FirstRun/run.sh.
 suite "$tmp/run-firstrun-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/SupportFolder.swift "$here"/Tools/FirstRun.swift "$here/Tests/FirstRun/main.swift"
 
+# Two Macs in step (Sync/SyncCore.swift): whose edit wins, what is never sent or removed, back to before.
+suite "$tmp/run-sync-tests" -- -target $app_target "$here"/Sync/SyncCore.swift "$here"/Sync/SyncSecret.swift "$here/Tests/Sync/main.swift"
 # Buddy to buddy (Buddy/ShareWire.swift, ShareTalk.swift): pairing, keys, sealed frames, file names and attacks, over a pipe.
-suite "$tmp/run-share-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here"/Buddy/ShareCall.swift "$here"/Buddy/CallAudio.swift "$here"/Buddy/ShareChat.swift "$here"/Buddy/BuddyStorage.swift "$here/Tests/Share/main.swift"
+suite "$tmp/run-share-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here"/Buddy/ShareCall.swift "$here"/Buddy/CallAudio.swift "$here"/Buddy/ShareChat.swift "$here"/Buddy/BuddyStorage.swift "$here"/Sync/SyncCore.swift "$here"/Sync/SyncWire.swift "$here"/Sync/SyncPair.swift "$here/Tests/Share/main.swift"
 
 # The fill-in form (Clip/FormSheet.swift) and what steps aside for a popup (Tools/PopupRoom.swift): built, never shown.
 # `run-form-tests --shots DIR` draws the form in every theme.
@@ -224,7 +226,7 @@ SWIFT
 typeset -a app_flags=(-O -j8 -module-name DevTools -target $app_target \
   -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration)
-typeset -a app_sources=("$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/{Stats,Now,Tools,Clip,Typing,Health,Buddy,Habits,Agent,AgentHost,Term,Pointer}/*.swift)
+typeset -a app_sources=("$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/{Stats,Now,Tools,Clip,Typing,Health,Buddy,Habits,Agent,AgentHost,Term,Pointer,Sync}/*.swift)
 if [[ -n "$all_tests" ]]; then
   swiftc $app_flags "${app_sources[@]}" "$tmp/Tones.swift" "$tmp/NowConfig.swift" -o "$tmp/DevTools"
 else

@@ -1475,6 +1475,8 @@ final class SavedMemory: AgentMemory {
     private(set) var company: BuddyCompany?
     /// Reminders, focus, finished commands, the clipboard, ports, moods, hats, petting, drops, strolls (BuddyLife.swift).
     private(set) var life: BuddyLife?
+    /// Hide with the buddy while another Mac's window is in front, and come back with it (Tools/StepBack.swift).
+    var hides: [NSWindow] { [talk, todayWindow.window, options].compactMap { $0 as NSWindow? } }
     private var share: BuddyShare?
     private var brief: BuddyBrief?
     private var reader: BuddyReader?
@@ -1942,7 +1944,7 @@ final class SavedMemory: AgentMemory {
         guard let life, let view, let panel else { return .notNow }
         guard let talk, talk.isVisible else { return life.show(scene) }
         if view.staging { return .already }
-        if Self.presenting() { return .presenting }
+        if Self.presenting() || StepBack.on { return .presenting }
         guard view.canPlay(asked: true) else { return .notNow }
         if let area = (panel.screen ?? NSScreen.main)?.visibleFrame,
            let b = HolidayRoom.beside(talk.frame, buddy: panel.frame, area: area, zoom: view.zoom, spot: { BesidePlace.chat(talk.frame.size, buddy: $0, strip: nil, area: area) }) {

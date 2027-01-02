@@ -18,6 +18,8 @@ enum ShareWire {
     static let version = 1
     /// Said in "pong" from 1.29 on: this Mac knows pings and calls (ShareCall.swift). Older ones say nothing.
     static let calls = 2
+    /// From 1.46 on: two Macs in step (Sync/).
+    static let sync = 3
     /// Before both sides proved the key: small JSON only.
     static let plainMax = 4096
     /// A piece of a file.

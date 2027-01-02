@@ -24,9 +24,12 @@ import CryptoKit
     private var answer: ((Bool) -> Void)?
     private var lastWord = Date.distantPast
     var onChange: () -> Void = {}
+    /// The other Mac of the pair is reached over the same port (Sync/TwoMacs.swift).
+    private let road: HubRoad
 
     init(company: BuddyCompany) {
         self.company = company
+        road = HubRoad(hub)
         messages = BuddyMessages(company: company, hub: hub)
         calls = BuddyCalls(company: company, hub: hub, messages: messages)
         messages.calls = calls
@@ -42,6 +45,7 @@ import CryptoKit
             return await messages.incoming(text, id: id, p)
         }
         hub.react = { [weak messages] ref, e, p in await messages?.reacted(ref, e, p) ?? false }
+        TwoMacs.shared.join(road)
         hub.refresh()
         company.follow = { [weak self] in self?.place(); self?.calls.place() }
         // The sheet grows and shrinks with what it says, and stays beside the buddy.
@@ -58,6 +62,7 @@ import CryptoKit
         answer?(false); answer = nil
         calls.stop()
         messages.stop()
+        TwoMacs.shared.leave(road)
         hub.shutdown()
         window?.close(); window = nil
         company?.follow = nil

@@ -98,6 +98,8 @@ struct BuddyMoment: Equatable {
     /// A call or a slide show in front, or the screen mirrored: others may be looking. Full screen alone is not it:
     /// people code in full screen.
     var presenting = false
+    /// It is another Mac's window that is in front: nobody else is looking, so a call still rings (Tools/StepBack.swift).
+    var watching = false
     /// Being dragged, the chat at work, or words already up.
     var busy = false
     var reduceMotion = false
@@ -163,7 +165,7 @@ struct BuddyManners: Equatable {
 
     /// You asked for quiet, are focusing, or others may be looking: a ping or a call from another buddy leaves a mark
     /// and makes no sound (BuddyCalls).
-    func hushed(_ m: BuddyMoment) -> Bool { level == .quiet || snoozed > m.now || focus > m.now || m.presenting }
+    func hushed(_ m: BuddyMoment) -> Bool { level == .quiet || snoozed > m.now || focus > m.now || m.presenting && !m.watching }
 
     /// It was said. Only words count against the gap and the budget; a face or a small sign does not.
     mutating func said(_ c: BuddyCue, _ form: Form, now: Double) {
@@ -242,6 +244,8 @@ struct BuddyHerald {
     /// The next thing to say, or nil. Call it whenever things may have changed; it says at most one thing.
     mutating func next(_ f: BuddyFacts, wants: Set<NewsTopic>, _ m: BuddyMoment) -> Word? {
         let t = m.now
+        // While you look at another Mac nothing gets too old: it is all said when you are back.
+        if m.watching { for i in queue.indices { queue[i].at = max(queue[i].at, t - Self.keeps(queue[i].cue) / 2) } }
         queue.removeAll { t - $0.at > Self.keeps($0.cue) }
         // Your own things first, then what needs you.
         for i in queue.indices.sorted(by: { (queue[$0].cue.kind == .asked ? 0 : 1, queue[$0].at) < (queue[$1].cue.kind == .asked ? 0 : 1, queue[$1].at) }) {

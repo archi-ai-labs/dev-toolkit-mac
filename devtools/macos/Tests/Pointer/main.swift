@@ -59,6 +59,7 @@ do {
     var asked = 0
     func rest(_ still: Bool, _ away: Bool, _ draws: Bool) -> PointerRest? { PointerRest.now(still: still, away: away) { asked += 1; return draws } }
     check(rest(false, false, true) == nil && asked == 1, "nothing in the way: the dot and the companion")
+    check(PointerRest.now(still: false, away: false, watching: true) { false } == .watching, "another Mac's window in front: that Mac draws its own")
     check(rest(true, false, true) == .still && rest(false, true, true) == .heavy && rest(true, true, false) == .still && asked == 1, "Reduce Motion, or gone from a Mac in trouble: the arrow stays, and nothing is drawn to find out")
     check(rest(false, false, false) == .cannotDraw, "what cannot be drawn leaves the arrow alone")
 }
