@@ -180,6 +180,13 @@ import AppKit
 
     // MARK: In words
 
+    /// An item inside a line that already names its group: only its own name.
+    static func name(_ key: String, _ v: Data?) -> String {
+        guard SyncGroup.isList(key) else { return title(key, v) }
+        let o = v.flatMap(value) as? [String: Any]
+        let n = SyncGroup.kind(key) == "folder" ? String(key.dropFirst(7)) : ["name", "text"].lazy.compactMap { o?[$0] as? String }.first { !$0.isEmpty } ?? title(key, v)
+        return n.count > 40 ? n.prefix(39) + "…" : n
+    }
     /// What a line on the page is about.
     static func title(_ key: String, _ v: Data?) -> String {
         let id = String(key.dropFirst(SyncGroup.kind(key).count + 1))

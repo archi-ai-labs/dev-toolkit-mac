@@ -14,7 +14,7 @@ import Foundation
 @MainActor protocol SyncRoad: AnyObject {
     var me: String { get }
     func pair(_ m: SyncBook.Mac, _ w: SyncWord) async throws
-    func match(_ m: SyncBook.Mac, _ d: Data, take: @escaping @MainActor (Data) -> Bool) async throws
+    func match(_ m: SyncBook.Mac, _ d: Data, take: @escaping @MainActor (Data) -> Data?) async throws
     /// Where that Mac is now, when it does not answer where it was.
     func find(_ id: String) async -> SyncBook.Mac?
 }
@@ -34,6 +34,8 @@ import Foundation
     /// Why the last request came to nothing.
     private(set) var refused: Trouble?, said: String?
     var onChange: () -> Void = {}
+    /// The first exchange is over, told once: the other Mac's name, how many are the same there and here, how many are not.
+    var onFirst: (_ name: String, _ same: Int, _ other: Int) -> Void = { _, _, _ in }
     private let asksFor: Double
 
     private var again = false, fails = 0, next: DispatchWorkItem?, sent: SyncPack?
@@ -145,13 +147,40 @@ import Foundation
             soon([.old, .stranger, .ended].contains(trouble) ? 900 : min(30 * Double(fails), 300))
         }
     }
+    /// Asked for on the page: both Macs compare anew. Waits for an exchange that is under way, which may have begun before.
+    func check() async {
+        for _ in 0..<300 where working { try? await Task.sleep(for: .seconds(0.1)) }
+        await run()
+    }
     private func once(_ road: SyncRoad) async throws {
         look()
         guard let b = book else { throw ShareError.cancelled }
         let p = b.pack(app: Self.app, now: source.now())
         var q: SyncPack?
-        try await road.match(b.mac, p.data()) { [self] d in q = absorb(d, from: b.mac.id); return q != nil }
-        if let q, book?.mac.id == b.mac.id { book?.settled(q, at: clock()); save() }
+        try await road.match(b.mac, p.data()) { [self] d in
+            q = absorb(d, from: b.mac.id)
+            return q == nil ? nil : book?.marks(source.now()).data()
+        }
+        if let q, book?.mac.id == b.mac.id { settle(q, q.marks) }
+    }
+    /// Both Macs have `p`; `marks` is what the other one says it has.
+    private func settle(_ p: SyncPack, _ marks: SyncMarks?) {
+        guard book != nil else { return }
+        let now = source.now()
+        book!.settled(p, at: clock())
+        if let marks { book!.confirmed(marks, at: clock()) }
+        tell(now)
+        save()
+    }
+    /// At once when all is the same. When it is not, the last of it may be on its way: a little later, as it is then.
+    private func tell(_ now: SyncNow, late: Bool = false) {
+        if let n = book?.news(now, late: late), let b = book { save(); onFirst(b.mac.name, n.same, n.other) }
+        guard !late, book?.untold == true else { return }
+        let id = book!.mac.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in MainActor.assumeIsolated {
+            guard let self, self.book?.mac.id == id else { return }
+            self.tell(self.source.now(), late: true)
+        } }
     }
     private func absorb(_ d: Data, from id: String) -> SyncPack? {
         guard let p = SyncPack.read(d), book?.mac.id == id else { return nil }
@@ -181,13 +210,15 @@ import Foundation
     func may(_ id: String) -> String? { book.map { $0.mac.id != id ? "pair" : $0.stopped ? "stop" : nil } ?? "pair" }
     func take(_ d: Data, from id: String) -> Data? {
         guard may(id) == nil, absorb(d, from: id) != nil, let b = book else { return nil }
-        let p = b.pack(app: Self.app, now: source.now())
+        let now = source.now()
+        var p = b.pack(app: Self.app, now: now)
+        p.marks = b.marks(now)
         sent = p
         return p.data()
     }
-    func done(_ id: String) {
+    func done(_ d: Data, from id: String) {
         guard book?.mac.id == id, let p = sent else { return }
-        sent = nil; book?.settled(p, at: clock()); save()
+        sent = nil; settle(p, SyncMarks.read(d))
         trouble = nil; fails = 0; onChange()
     }
 
@@ -202,7 +233,7 @@ import Foundation
     func stop() { book?.stopped = true; trouble = nil; save(); onChange() }
     func goOn() { book?.stopped = false; save(); onChange(); soon(0.1) }
     func undo(_ id: String) {
-        guard let c = book?.undo(id) else { return }
+        guard let c = book?.undo(id, source.now()) else { return }
         book!.forget(line: id); source.apply(c); look(); onChange()
     }
     /// As before the pair, and the pair is over.

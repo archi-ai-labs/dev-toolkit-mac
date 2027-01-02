@@ -574,14 +574,14 @@ check(ShareETA.words(1) == L("under 2 seconds", "dưới 2 giây") && ShareETA.w
             if old { _ = try? await ch.hear("ping"); try? await ch.say(ShareMsg(t: "pong", v: 2)); return b.close() }
             var box = ShareTalk.Inbox(room: { nil }, decide: { _, _ in false }, start: { throw ShareError.closed }, keep: { _, _ in throw ShareError.closed })
             box.pair = { w, p in await pair.heard(w, from: .init(id: p.id, name: p.name, host: "", route: "LAN", mine: true)) }
-            box.match = SyncDesk(may: { p in await pair.may(p.id) }, take: { d, p in await pair.take(d, from: p.id) }, done: { p in await pair.done(p.id) })
+            box.match = SyncDesk(may: { p in await pair.may(p.id) }, take: { d, p in await pair.take(d, from: p.id) }, done: { d, p in await pair.done(d, from: p.id) })
             _ = try? await ShareTalk.receive(ch, from: p, inbox: box)
             b.close()
         }
         return try await ShareTalk.helloAsClient(a, me: me, expect: m.id).0
     }
     func pair(_ m: SyncBook.Mac, _ w: SyncWord) async throws { let ch = try await line(m); defer { ch.line.close() }; try await ShareTalk.pair(ch, w) }
-    func match(_ m: SyncBook.Mac, _ d: Data, take: @escaping @MainActor (Data) -> Bool) async throws {
+    func match(_ m: SyncBook.Mac, _ d: Data, take: @escaping @MainActor (Data) -> Data?) async throws {
         let ch = try await line(m); defer { ch.line.close() }
         try await ShareTalk.match(ch, send: d) { await take($0) }
     }
@@ -593,6 +593,8 @@ func t(_ s: String) -> Data { Data("\"\(s)\"".utf8) }
     a.other = b; b.other = a; a.pair.road = a; b.pair.road = b
     check(a.pair.heard(.yes, from: b.mac) == false && a.pair.book == nil, "a yes nobody asked for makes no pair")
     check(a.pair.take(SyncPack().data(), from: b.me) == nil && a.pair.may(b.me) == "pair", "no pair, no exchange")
+    var said: [String] = []
+    a.pair.onFirst = { said.append("a \($0) \($1) \($2)") }; b.pair.onFirst = { said.append("b \($0) \($1) \($2)") }
     await a.pair.ask(b.mac, leads: true)
     check(b.pair.asked?.mac.id == a.me && b.pair.asked?.leads == false && b.pair.book == nil, "asked, and nothing happens before the yes")
     check(a.pair.heard(.yes, from: .init(id: "someone-else-0000", name: "Bob Mac", host: "", route: "LAN", mine: true)) == false, "a yes from another Mac of the same name")
@@ -601,11 +603,17 @@ func t(_ s: String) -> Data { Data("\"\(s)\"".utf8) }
     await a.pair.run()
     check(a.has == b.has && a.has["look.theme"] == t("smoke") && a.has["command.9"] == t("df"), "in step, in more than one frame")
     check(a.pair.trouble == nil && a.pair.book?.joining == false && a.pair.waiting == 0, "and quiet")
+    try? await Task.sleep(for: .seconds(0.2))
+    check(said.sorted() == ["a \(b.who.name) 5 0", "b \(a.who.name) 5 0"], "both Macs say once that the first exchange is over: \(said)")
+    check(a.pair.book!.same(a.now()) && b.pair.book!.same(b.now()), "each confirmed by the other over the wire")
+    let before = a.pair.book!.checked!; await a.pair.check(); check(a.pair.book!.checked! > before && !a.pair.working, "checked again")
     check(a.pair.may("someone-else-0000") == "pair", "a third Mac is not let in")
     b.off = true; a.has["look.theme"] = t("dial"); await a.pair.run()
     check(a.pair.trouble == .away && a.pair.waiting == 1, "the other Mac is off: it waits")
+    check(!a.pair.book!.same(a.now()), "and is not called the same")
     b.off = false; await b.pair.run(); try? await Task.sleep(for: .seconds(0.2))   // the last word is on its way
     check(b.has["look.theme"] == t("dial") && a.pair.waiting == 0 && a.pair.trouble == nil, "back again, whoever calls")
+    check(a.pair.book!.same(a.now()) && b.pair.book!.same(b.now()) && said.count == 2, "the same again, with no further notice")
     b.pair.stop(); await a.pair.run(); check(a.pair.trouble == .paused, "stopped there")
     b.has["look.theme"] = t("dusk"); b.pair.look(); b.pair.goOn(); await b.pair.run(); check(a.has["look.theme"] == t("dusk"), "an edit from while it was stopped goes over")
     a.pair.undo(a.pair.book!.lines[0].id); await a.pair.run(); check(b.has["look.theme"] == t("dial") && a.has == b.has, "taken back on both")

@@ -301,6 +301,7 @@ import SwiftUI
         return true
     }
 
+    var canSign: Bool { !calling && body != nil && area != nil }
     /// The sign beside the buddy for what you copied. One at a time, gone in six seconds.
     func sign(_ text: String, icon: String, act: @escaping () -> Void) {
         hideBadge()

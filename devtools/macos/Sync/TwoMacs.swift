@@ -18,7 +18,7 @@ import WebKit
         let ch = try await open(m); defer { ch.line.close() }
         try await ShareTalk.pair(ch, w)
     }
-    func match(_ m: SyncBook.Mac, _ d: Data, take: @escaping @MainActor (Data) -> Bool) async throws {
+    func match(_ m: SyncBook.Mac, _ d: Data, take: @escaping @MainActor (Data) -> Data?) async throws {
         let ch = try await open(m); defer { ch.line.close() }
         try await ShareTalk.match(ch, send: d) { await take($0) }
     }
@@ -42,7 +42,7 @@ import WebKit
             guard p.trust == .mine || p.trust == .friend else { return false }
             return await pair.heard(w, from: .init(id: p.id, name: p.device ?? p.name, host: p.host, route: p.route, mine: p.trust == .mine))
         }
-        hub.match = SyncDesk(may: { p in await pair.may(p.id) }, take: { d, p in await pair.take(d, from: p.id) }, done: { p in await pair.done(p.id) })
+        hub.match = SyncDesk(may: { p in await pair.may(p.id) }, take: { d, p in await pair.take(d, from: p.id) }, done: { d, p in await pair.done(d, from: p.id) })
     }
 }
 
@@ -79,13 +79,26 @@ import WebKit
         if let r = pair.refused { out["refused"] = r.rawValue }
         if let t = pair.trouble { out["trouble"] = t.rawValue }
         if let b = pair.book {
+            let now = settings.now(), tally = b.tally(now)
             out["pair"] = [
-                "name": b.mac.name, "stopped": b.stopped, "last": b.last ?? 0, "waiting": pair.waiting, "joining": b.joining, "held": Dictionary(grouping: settings.now().held.filter { !$0.hasPrefix("folder.") && !$0.hasPrefix("station.") }) { SyncGroup.of($0)?.rawValue ?? "" }.mapValues(\.count),
+                "name": b.mac.name, "stopped": b.stopped, "last": b.last ?? 0, "waiting": pair.waiting, "joining": b.joining, "held": Dictionary(grouping: now.held.filter { !$0.hasPrefix("folder.") && !$0.hasPrefix("station.") }) { SyncGroup.of($0)?.rawValue ?? "" }.mapValues(\.count),
                 "groups": b.groups.map(\.rawValue), "theirs": b.theirGroups ?? SyncGroup.allCases.map(\.rawValue),
-                "lines": b.lines.map { ["id": $0.id, "title": SyncSettings.title($0.key, $0.after ?? $0.before), "at": $0.at, "theirs": $0.theirs, "gone": $0.after == nil, "clash": $0.clash] as [String: Any] },
+                "checked": b.checked ?? 0, "same": b.same(now),
+                // Each group against what the other Mac confirmed; a group that is missing was not confirmed.
+                "tally": Dictionary(uniqueKeysWithValues: tally.map { g, t in
+                    (g.rawValue, ["count": t.same, "other": t.other.count, "names": t.other.prefix(3).map { SyncSettings.title($0, now[$0] ?? b.items[$0]?.v) }] as [String: Any])
+                }),
+                "lines": b.lines.map(Self.line),
             ] as [String: Any]
         }
         return out
+    }
+    private static func line(_ l: SyncLine) -> [String: Any] {
+        guard let parts = l.parts else {
+            return ["id": l.id, "title": SyncSettings.title(l.key, l.after ?? l.before), "at": l.at, "theirs": l.theirs, "gone": l.after == nil, "clash": l.clash]
+        }
+        let live = parts.filter { $0.after != nil }
+        return ["id": l.id, "first": l.key, "at": l.at, "theirs": l.theirs, "names": live.prefix(3).map { SyncSettings.name($0.key, $0.after) }, "more": max(live.count - 3, 0), "back": !l.back.isEmpty]
     }
     private var found: [SyncBook.Mac] = []
 
@@ -101,7 +114,7 @@ import WebKit
         if let g = (b["group"] as? String).flatMap(SyncGroup.init), let on = b["on"] as? Bool { pair.set(g, on) }
         if b["stop"] != nil { pair.stop() }
         if b["goOn"] != nil { pair.goOn() }
-        if b["now"] != nil { await pair.run() }
+        if b["now"] != nil { await pair.check() }
         if let id = b["undo"] as? String { pair.undo(id) }
         if b["undoAll"] != nil { pair.undoAll() }
         if b["forget"] != nil { pair.forget() }
@@ -138,7 +151,20 @@ extension AppDelegate {
             }
             asked = now?.id
         }
+        two.pair.onFirst = { [weak self] name, same, other in self?.tellSynced(name, same, other) }
         two.start()
+    }
+    /// The one notice of a pair: the first exchange is over. It waits while the buddy is out of sight or keeps quiet (a call,
+    /// another Mac's window in front), for up to a quarter of an hour; the page says it in any case.
+    private func tellSynced(_ name: String, _ same: Int, _ other: Int, tries: Int = 180) {
+        guard TwoMacs.shared.pair.book?.stopped == false else { return }
+        guard !StepBack.on, let c = buddy.company, c.canSign else {
+            if tries > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in MainActor.assumeIsolated { self?.tellSynced(name, same, other, tries: tries - 1) } } }
+            return
+        }
+        c.sign(other == 0 ? L("Synced with \(name): \(same) \(same == 1 ? "item" : "items")", "Đã đồng bộ xong với \(name): \(same) mục")
+                          : L("Synced with \(name): \(other) not the same yet", "Đã đồng bộ với \(name), còn \(other) mục chưa giống"),
+               icon: other == 0 ? "checkmark.circle" : "exclamationmark.circle") { [weak self] in self?.openTwoMacs() }
     }
     func openTwoMacs() { openSettings("macs") }
 }

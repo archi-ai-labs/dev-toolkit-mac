@@ -1933,6 +1933,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .macs-t{flex:1;min-width:0}
 .macs-t b{font-weight:600}
 .macs-t small{display:block;margin-top:2px;font-size:12px;line-height:1.45;color:var(--mute)}
+.macs-t small .i{width:13px;height:13px;margin:0 5px 0 0;vertical-align:-2px}
 .macs-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .macs-back{place-items:stretch end;padding:12px}
 .ai-dlg.macs-side{display:flex;flex-direction:column;box-sizing:border-box;width:min(340px,calc(100vw - 24px));max-height:none}
@@ -12046,7 +12047,7 @@ document.addEventListener('keydown', e => {
 const KEEP_IN = '#dev,#ts,#json,#enc,#chain,#gen', keepFields = () => [...document.querySelectorAll(KEEP_IN)].flatMap(m => [...m.querySelectorAll('input[id],textarea[id]')]).concat($('#clipQ'), $('#vaultQ'));
 const keepVal = el => el.type === 'checkbox' ? el.checked : el.value;
 /* ================= Settings › Sync (macos/Sync/TwoMacs.swift) ================= */
-const MACS = { s: null, side: '', found: null, pick: '', leads: true };
+const MACS = { s: null, side: '', found: null, pick: '', leads: true, just: 0 };
 const macsBridge = () => window.webkit?.messageHandlers?.macs;
 async function macsSend(m) { try { const r = await macsBridge()?.postMessage(m); if (r && 'ready' in r) { MACS.s = r; macsPaint() } return r } catch { return null } }
 async function macsLoad() { if (macsBridge() && (document.body.dataset.tab === 'set' && setSec === 'macs' || MACS.side)) await macsSend({ read: true }) }
@@ -12056,33 +12057,58 @@ const macsIcon = (id, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><us
 const macsTime = at => { const d = new Date(at * 1000), today = d.toDateString() === new Date().toDateString(); return d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', hour12: false }) + (today ? '' : ', ' + d.toLocaleDateString(LOC, { day: 'numeric', month: 'numeric' })) };
 function macsState(s) {
   const p = s.pair, n = (s.asked || p || {}).name, row = (icon, cls, title, sub, acts = '') =>
-    `<div class="macs-row macs-state">${icon === 'spin' ? '<span class="up-spin" aria-hidden="true"></span>' : macsIcon(icon, cls)}<div class="macs-t" role="status"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${acts && `<div class="macs-acts">${acts}</div>`}</div>`;
+    `<div class="macs-row macs-state">${icon === 'spin' ? '<span class="up-spin" aria-hidden="true"></span>' : macsIcon(icon, cls)}<div class="macs-t" role="status"><b>${esc(title)}</b>${sub && `<small>${esc(sub)}</small>`}</div>${acts && `<div class="macs-acts">${acts}</div>`}</div>`;
   const stop = macsBtn('stop', L('Stop syncing', 'Dừng đồng bộ')), part = macsBtn('forget', L('End the pair', 'Bỏ ghép')), again = macsBtn('pick', L('Pair again', 'Ghép lại'));
   if (s.asked) return row('i-two', '', L(`${n} wants to sync settings`, `${n} muốn đồng bộ cài đặt`),
-    s.asked.leads ? L(`${n} will take the settings of this Mac.`, `${n} sẽ lấy cài đặt của máy này.`) : L(`This Mac will take the settings of ${n}. Yours are kept, to go back to.`, `Máy này sẽ lấy cài đặt của ${n}. Bản hiện tại được giữ để quay lại.`),
+    s.asked.leads ? L(`${n} will take the settings of this Mac.`, `${n} sẽ lấy cài đặt của máy này.`) : L(`This Mac takes its settings. You can go back.`, `Máy này sẽ lấy cài đặt của ${n}, có thể quay lại.`),
     macsBtn('no', L('No', 'Không')) + macsBtn('yes', L('Agree', 'Đồng ý'), true));
   if (!s.ready) return row('i-two', '', p ? L(`Sync with ${n} is paused for now`, `Đang tạm ngừng đồng bộ với ${n}`) : L('Sync with another Mac', 'Đồng bộ với máy khác'),
-    s.buddy ? L('Needs the buddy to take files from other Macs: right-click it › Files from other buddies.', 'Cần cho phép nhân vật nhận file từ máy khác: bấm chuột phải vào nhân vật › Nhận file.') : L('Needs the floating buddy, which holds the connection between the two Macs.', 'Cần bật nhân vật nổi, vì hai máy nối với nhau qua nhân vật.'),
+    s.buddy ? L('Right-click the buddy › Files from other buddies.', 'Bấm chuột phải vào nhân vật › Nhận file.') : L('The floating buddy has to be on.', 'Cần bật nhân vật nổi.'),
     s.buddy ? '' : macsBtn('lab', L('Turn on the buddy', 'Bật nhân vật')));
-  if (!p) return row('i-two', '', L('Sync with another Mac', 'Đồng bộ với máy khác'), L('Change something on one Mac and the other follows. Straight from Mac to Mac, no account.', 'Sửa ở một máy, máy kia tự đổi theo. Gửi thẳng giữa hai máy, không cần tài khoản.'), macsBtn('pick', L('Choose a Mac', 'Chọn máy'), true));
+  if (!p) return row('i-two', '', L('Sync with another Mac', 'Đồng bộ với máy khác'), L('Change one Mac and the other follows.', 'Sửa ở một máy, máy kia tự đổi theo.'), macsBtn('pick', L('Choose a Mac', 'Chọn máy'), true));
   if (p.stopped) return row('i-pause', '', L('Sync stopped', 'Đã dừng đồng bộ'), L('Each Mac keeps the settings it has now.', 'Mỗi máy giữ cài đặt hiện tại.'), part + macsBtn('undoAll', L('Back to before the pair', 'Về trước khi ghép')) + macsBtn('goOn', L('Sync again', 'Đồng bộ lại'), true));
-  if (s.working && (p.joining || MACS.now)) return row('spin', '', L('Syncing…', 'Đang đồng bộ…'), L('Takes a few seconds.', 'Mất vài giây.'), stop);
-  const wait = p.waiting ? L(`${p.waiting} ${plural(p.waiting, 'change')} waiting, sent when that Mac is back.`, `${p.waiting} thay đổi đang chờ, sẽ tự gửi khi máy đó mở lại.`) : L('Syncs again by itself when that Mac is back.', 'Sẽ tự đồng bộ tiếp khi máy đó mở lại.'), now = macsBtn('now', L('Try now', 'Thử lại ngay'));
+  if (MACS.now) return row('spin', '', L('Comparing the two Macs…', 'Đang kiểm tra hai máy…'), '', stop);
+  if (s.working && p.joining) return row('spin', '', L('Syncing…', 'Đang đồng bộ…'), '', stop);
+  const wait = p.waiting ? L(`${p.waiting} ${plural(p.waiting, 'change')} waiting to be sent.`, `${p.waiting} thay đổi đang chờ gửi.`) : MACS.just ? L('Open Dev Buddy on that Mac.', 'Hãy mở Dev Buddy ở máy đó.') : L('Goes on by itself later.', 'Sẽ tự đồng bộ tiếp.'), now = macsBtn('now', L('Try now', 'Thử lại ngay'));
   switch (s.trouble) {
     case 'away': return row('i-moon', '', L(`${n} is not reachable`, `Chưa liên lạc được với ${n}`), wait, now + stop);
-    case 'paused': return row('i-pause', '', L(`Sync is stopped on ${n}`, `${n} đã dừng đồng bộ`), L('Goes on when it is switched on again there.', 'Sẽ đồng bộ tiếp khi bật lại ở máy đó.'), stop);
-    case 'old': return row('i-up', 'warn', L(`${n} needs an update`, `${n} cần cập nhật`), L('Update Dev Buddy on that Mac; then the two sync by themselves.', 'Cập nhật Dev Buddy ở máy đó, xong hai máy tự đồng bộ.'), now + stop);
-    case 'stranger': return row('i-warn', 'bad', L('Could not sync', 'Chưa đồng bộ được'), L(`${n} is not recognised any more, so nothing was sent. If one of the two was set up again, pair them again.`, `Không nhận ra ${n} nữa nên chưa gửi gì. Nếu bạn vừa cài lại một trong hai máy, hãy ghép lại.`), part + again);
+    case 'paused': return row('i-pause', '', L(`Sync is stopped on ${n}`, `${n} đã dừng đồng bộ`), L('Switch it on again there.', 'Hãy bật lại ở máy đó.'), stop);
+    case 'old': return row('i-up', 'warn', L(`${n} needs an update`, `${n} cần cập nhật`), L('Update Dev Buddy there.', 'Hãy cập nhật Dev Buddy ở máy đó.'), now + stop);
+    case 'stranger': return row('i-warn', 'bad', L('Could not sync', 'Chưa đồng bộ được'), L(`${n} is not recognised any more. Pair again.`, `Không nhận ra ${n} nữa. Hãy ghép lại.`), part + again);
     case 'ended': return row('i-two', '', L(`${n} ended the pair`, `${n} đã bỏ ghép`), L('This Mac keeps the settings it has now.', 'Máy này giữ cài đặt hiện tại.'), part + again);
-    case 'failed': return row('i-warn', 'bad', L('Could not sync', 'Chưa đồng bộ được'), L('The exchange broke off. It is tried again by itself; nothing was lost.', 'Việc trao đổi bị đứt giữa chừng. Máy sẽ tự thử lại, không mất gì.'), now + stop);
+    case 'failed': return row('i-warn', 'bad', L('Could not sync', 'Chưa đồng bộ được'), L('It is tried again by itself.', 'Máy sẽ tự thử lại.'), now + stop);
   }
-  if (!p.last) return row('spin', '', L('Syncing…', 'Đang đồng bộ…'), L('Takes a few seconds.', 'Mất vài giây.'), stop);
-  return row('i-check', 'ok', L(`Synced with ${n}`, `Đã đồng bộ với ${n}`), L(`Last at ${macsTime(p.last)}`, `Lần cuối lúc ${macsTime(p.last)}`), stop);
+  if (!p.last || p.joining) return row('spin', '', L('Syncing…', 'Đang đồng bộ…'), '', stop);
+  // Only what the other Mac confirmed is called the same.
+  const look = macsBtn('now', L('Check again', 'Kiểm tra lại')) + stop, all = Object.values(p.tally), sum = k => all.reduce((n, t) => n + t[k], 0), same = sum('count'), other = sum('other'), at = macsTime(p.checked);
+  if (p.waiting) return row('spin', '', L(`Sending ${p.waiting} ${plural(p.waiting, 'change')} to ${n}…`, `Đang gửi ${p.waiting} thay đổi sang ${n}…`), '', stop);
+  if (!p.checked || !p.same && !other) return row('i-two', '', L(`Waiting for ${n} to confirm`, `Đang chờ ${n} xác nhận`), '', look);
+  if (!p.same) return row('i-info', '', L(`Not all the same as ${n} yet`, `Chưa giống hết với ${n}`), L(`${other} of ${same + other} differ, ${at}`, `${other}/${same + other} mục chưa giống, lúc ${at}`), look);
+  if (!all.length) return row('i-two', '', L(`Paired with ${n}`, `Đã ghép với ${n}`), L('Nothing is switched on on both Macs yet.', 'Chưa có mục nào được bật ở cả hai máy.'), look);
+  const just = MACS.just === p.checked && Date.now() / 1000 - p.checked < 90;
+  return row('i-check', 'ok', L(`Synced with ${n}`, `Đã đồng bộ xong với ${n}`), just ? L(`Just checked: ${same} ${plural(same, 'item')} the same`, `Vừa kiểm tra: ${same} mục giống nhau`) : L(`${same} ${plural(same, 'item')} the same, ${at}`, `${same} mục giống nhau, lúc ${at}`), look);
+}
+// What a group came to, under its name: one short line.
+function macsGroup(s, id) {
+  const p = s.pair, t = p.tally[id], kept = p.held?.[id] || 0;
+  const stay = kept ? L(`${kept} with a password kept here`, `giữ lại ${kept} mục có mật khẩu`) : '';
+  const say = (icon, ...all) => { const text = all.filter(Boolean).join(', '); return text && `<small>${icon ? macsIcon(icon) : ''}${esc(text[0].toUpperCase() + text.slice(1))}</small>` };
+  if (p.stopped || !p.groups.includes(id)) return say('', stay);
+  if (!p.theirs.includes(id)) return say('', L(`Off on ${p.name}`, `${p.name} chưa bật`), stay);
+  if (p.joining || !t) return say('', L('Not confirmed yet', 'Chưa xác nhận'), stay);
+  if (t.other) return say('', L('Differs: ', 'Chưa giống: ') + t.names.join(', ') + (t.other > t.names.length ? L(` and ${t.other - t.names.length} more`, ` và ${t.other - t.names.length} mục nữa`) : ''), stay);
+  if (!t.count) return say('', L('Nothing yet', 'Chưa có gì'), stay);
+  return say('i-check', s.trouble ? L(`${t.count} the same at ${macsTime(p.checked)}`, `${t.count} mục giống nhau lúc ${macsTime(p.checked)}`) : L(`${t.count} the same`, `${t.count} mục giống nhau`), stay);
+}
+// What the first exchange brought here, one line for a group.
+function macsFirst(p, l) {
+  const title = l.names.join(', ') + (l.more ? L(` and ${l.more} more`, ` và ${l.more} mục nữa`) : '');
+  return `<div class="macs-row"><div class="macs-t">${esc(title)}<small>${esc(L(`From ${p.name}, ${macsTime(l.at)}`, `Từ ${p.name}, ${macsTime(l.at)}`))}</small></div>${l.back ? macsBtn('u-' + l.id, L('Undo', 'Hoàn tác'), false, ` aria-label="${esc(L('Undo', 'Hoàn tác') + ': ' + title)}"`) : ''}</div>`;
 }
 function macsPaint() {
   const s = MACS.s; if (!s) return;
   const held = document.activeElement?.closest?.('#macsBody,#macsSide') && document.activeElement.dataset.macs, p = s.pair;
-  const tgl = (act, title, sub, on) => `<div class="macs-row"><div class="macs-t">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</div><button type="button" class="tgl" role="switch" aria-checked="${!!on}" aria-label="${esc(title)}" data-macs="${act}"></button></div>`;
+  const tgl = (act, title, sub, on, got = '') => `<div class="macs-row"><div class="macs-t">${esc(title)}${got}${sub ? `<small>${esc(sub)}</small>` : ''}</div><button type="button" class="tgl" role="switch" aria-checked="${!!on}" aria-label="${esc(title)}" data-macs="${act}"></button></div>`;
   const block = (title, html) => `<div class="kblk"><h2>${esc(title)}</h2>${html}</div>`;
   $('#setMacsH').textContent = L('Sync', 'Đồng bộ');
   let h = macsState(s);
@@ -12091,17 +12117,18 @@ function macsPaint() {
     ended: L('The other Mac did not agree, or is answering another question.', 'Máy kia chưa đồng ý, hoặc đang có lời mời khác.'),
     away: L('That Mac did not answer. Is Dev Buddy open there?', 'Máy đó chưa trả lời. Dev Buddy ở máy đó có đang mở không?') }[s.refused] || L('That did not work. Try again in a moment.', 'Chưa ghép được. Hãy thử lại sau ít phút.'))}</p>`;
   if (p) {
-    const one = (id, title, sub) => tgl('g-' + id, title, p.groups.includes(id) && !p.theirs.includes(id) ? L(`Not switched on on ${p.name} yet`, `${p.name} chưa bật mục này`) : sub, p.groups.includes(id));
-    const stay = (id, en, vi) => { const n = p.held?.[id]; return n ? L(`${n} ${plural(n, en)} that ${n === 1 ? 'looks' : 'look'} like having a password or key ${n === 1 ? 'stays' : 'stay'} on this Mac. An unusual way of writing one may be missed`, `${n} ${vi} trông như có mật khẩu hoặc khoá nên ở lại máy này. Kiểu viết lạ có thể không nhận ra`) : '' };
-    h += block(L('What is synced', 'Đồng bộ những gì'), one('look', L('Look and language', 'Giao diện và ngôn ngữ')) + one('keys', L('Shortcuts', 'Phím tắt')) + one('buddy', L('Characters', 'Nhân vật'), stay('buddy', 'character', 'nhân vật')) +
-      one('commands', L('Saved commands', 'Lệnh đã lưu'), stay('commands', 'command', 'lệnh') || L('One that looks like it has a password or key in it stays on this Mac. An unusual way of writing one may be missed', 'Lệnh trông như có mật khẩu hoặc khoá thì ở lại máy này. Kiểu viết lạ có thể không nhận ra')) +
-      one('servers', 'Server', stay('servers', 'server', 'server') || L('Name, address, user name, note. Saved passwords and key files are not sent', 'Tên, địa chỉ, tên đăng nhập, ghi chú. Không gửi mật khẩu đã lưu và file khoá')));
-    if (p.lines.length) h += block(L('Recent changes', 'Thay đổi gần đây'), p.lines.map(l => {
+    const one = (id, title, sub) => tgl('g-' + id, title, p.groups.includes(id) ? '' : sub, p.groups.includes(id), macsGroup(s, id));
+    h += block(L('What is synced', 'Đồng bộ những gì'), one('look', L('Look and language', 'Giao diện và ngôn ngữ')) + one('keys', L('Shortcuts', 'Phím tắt')) + one('buddy', L('Characters', 'Nhân vật')) +
+      one('commands', L('Saved commands', 'Lệnh đã lưu')) + one('servers', 'Server', L('Without passwords', 'Không kèm mật khẩu')));
+    // What the first exchange brought. A double that was put away has no name to show.
+    const lines = p.lines.filter(l => !l.first || l.names.length);
+    if (lines.length) h += block(L('Recent changes', 'Thay đổi gần đây'), lines.map(l => {
+      if (l.first) return macsFirst(p, l);
       const from = l.theirs ? L(`From ${p.name}`, `Từ ${p.name}`) : L('From this Mac', 'Từ máy này');
-      return `<div class="macs-row"><div class="macs-t">${esc(l.clash ? L(`${l.title} was edited on both Macs`, `${l.title} được sửa ở cả hai máy`) : l.title)}<small>${esc(l.clash ? L(`The one from ${p.name} is used: it is the later one`, `Đang dùng bản của ${p.name} vì sửa sau`) : `${from}, ${macsTime(l.at)}${l.gone ? L(', removed', ', đã xoá') : ''}`)}</small></div>${macsBtn('u-' + l.id, l.clash ? L('Use the one from here', 'Dùng bản máy này') : L('Undo', 'Hoàn tác'), false, ` aria-label="${esc((l.clash ? L('Use the one from here', 'Dùng bản máy này') : L('Undo', 'Hoàn tác')) + ': ' + l.title)}"`)}</div>` }).join(''));
+      return `<div class="macs-row"><div class="macs-t">${esc(l.clash ? L(`${l.title} was edited on both Macs`, `${l.title} được sửa ở cả hai máy`) : l.title)}<small>${esc(l.clash ? L(`Using the later one, from ${p.name}`, `Đang dùng bản của ${p.name}, sửa sau`) : `${from}, ${macsTime(l.at)}${l.gone ? L(', removed', ', đã xoá') : ''}`)}</small></div>${macsBtn('u-' + l.id, l.clash ? L('Use the one from here', 'Dùng bản máy này') : L('Undo', 'Hoàn tác'), false, ` aria-label="${esc((l.clash ? L('Use the one from here', 'Dùng bản máy này') : L('Undo', 'Hoàn tác')) + ': ' + l.title)}"`)}</div>` }).join(''));
   }
-  h += block(L('Screen Sharing', 'Chia sẻ màn hình'), tgl('stepBack', L('This Mac steps back while you look at another Mac', 'Máy này lùi lại khi đang xem máy khác'), L('Buddy, pointer companion and shortcuts are then only those of the Mac you look at', 'Nhân vật, bạn theo chuột và phím tắt chỉ còn ở máy được xem'), s.stepBack));
-  h += `<div class="kblk"><p class="us-note" style="margin:0">${esc(L('Saved passwords, key files, the Vault and the copy history always stay on each Mac.', 'Mật khẩu đã lưu, file khoá, Két và lịch sử sao chép luôn nằm riêng ở từng máy.'))}</p></div>`;
+  h += block(L('Screen Sharing', 'Chia sẻ màn hình'), tgl('stepBack', L('Hide the buddy here while viewing another Mac', 'Ẩn nhân vật máy này khi xem máy khác'), L('Shortcuts go to that Mac too', 'Phím tắt cũng nhường cho máy đó'), s.stepBack));
+  h += `<div class="kblk"><p class="us-note" style="margin:0">${esc(L('Passwords, keys, the Vault and copy history are not sent. A password written in an unusual way inside a command may be missed.', 'Không gửi mật khẩu, khoá, Két, lịch sử sao chép. Mật khẩu viết kiểu lạ trong lệnh có thể không nhận ra.'))}</p></div>`;
   $('#macsBody').innerHTML = h;
   if (MACS.side && !s.asking && MACS.side === 'wait') macsSide('');   // answered, either way
   if (s.asking && MACS.side === 'pick') MACS.side = 'wait';
@@ -12149,7 +12176,13 @@ async function macsAct(a) {
   if (a === 'stepBack') return macsSend({ stepBack: on });
   if (a.startsWith('g-')) return macsSend({ group: a.slice(2), on });
   if (a.startsWith('u-')) return macsSend({ undo: a.slice(2) });
-  if (a === 'now') { MACS.now = true; MACS.s.working = true; macsPaint(); await macsSend({ now: true }); MACS.now = false; return macsPaint() }
+  if (a === 'now') {
+    MACS.now = true; macsPaint();
+    await Promise.all([macsSend({ now: true }), new Promise(r => setTimeout(r, 700))]);   // long enough to be seen
+    MACS.now = false; MACS.just = MACS.s.trouble ? 1 : MACS.s.pair?.checked || 0; macsPaint();
+    if (document.activeElement === document.body) $('#macsBody [data-macs=now]')?.focus({ preventScroll: true });
+    return;
+  }
   return macsSend({ [a]: true });   // stop, goOn, undoAll, forget
 }
 for (const id of ['macsBody', 'macsSide']) $('#' + id).addEventListener('click', e => { const b = e.target.closest('[data-macs]'); if (b && !b.disabled) macsAct(b.dataset.macs) });

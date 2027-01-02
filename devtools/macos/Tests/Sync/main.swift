@@ -30,10 +30,21 @@ func meet(_ a: Mac, _ b: Mac, cut: Bool = false) {
     a.book.look(a.now, at: a.clock); b.book.look(b.now, at: b.clock)
     let p = SyncPack.read(a.book.pack(app: "1", now: a.now).data())!
     b.apply(b.book.take(p, now: b.now, at: b.clock))
-    let q = SyncPack.read(b.book.pack(app: "1", now: b.now).data())!
+    var r = b.book.pack(app: "1", now: b.now); r.marks = b.book.marks(b.now)
+    let q = SyncPack.read(r.data())!
     a.apply(a.book.take(q, now: a.now, at: a.clock))
-    a.book.settled(q, at: a.clock)
-    if !cut { b.book.settled(q, at: b.clock) }
+    let end = a.book.marks(a.now).data()
+    a.book.settled(q, at: a.clock); a.book.confirmed(q.marks!, at: a.clock)
+    wire += [p.data(), q.data(), end]
+    if !cut { b.book.settled(q, at: b.clock); b.book.confirmed(SyncMarks.read(end)!, at: b.clock) }
+}
+/// Every byte that left either Mac, and the same with the base64 of the values taken apart.
+var wire: [Data] = []
+func told(_ s: String) -> Bool {
+    wire.contains { w in
+        if String(decoding: w, as: UTF8.self).replacingOccurrences(of: "\\/", with: "/").contains(s) { return true }
+        return (SyncPack.read(w)?.items.values.compactMap(\.v) ?? []).contains { String(decoding: $0, as: UTF8.self).contains(s) }
+    }
 }
 /// The first exchanges, as the app makes them: until nothing is new.
 func join(_ a: Mac, _ b: Mac) { for _ in 0..<4 { meet(a, b) } }
@@ -54,7 +65,12 @@ do {
     check(a.has["keys.clip"] == d("v"), "what only the other Mac has is kept")
     check(a.has["command.9"] != nil && a.has["command.2"] != nil, "commands of both")
     check(a.has.values.filter { String(decoding: $0, as: UTF8.self).contains("\"ls\"") }.count == 1, "the same command on both is there once")
-    check(a.book.lines.isEmpty && b.book.lines.isEmpty, "joining is not a list of edits")
+    check((a.book.lines + b.book.lines).allSatisfy { $0.parts != nil }, "joining is not a list of edits")
+    let look = b.book.lines.first { $0.key == "look" }
+    check(look?.theirs == true && look?.parts == [.init(key: "look.theme", before: d("paper"), after: d("smoke"))], "it is listed by group: the theme came from the other Mac")
+    check(b.book.lines.first { $0.key == "commands" && $0.theirs }?.parts?.map(\.key) == ["command.1", "command.2", "command.8"], "commands that came, and the double that went")
+    check(a.book.lines.first { $0.key == "commands" && $0.theirs }?.parts?.map(\.key) == ["command.9"] && a.book.lines.contains { $0.key == "look" } == false, "only what came is listed on the other Mac")
+    check(a.book.lines.first { $0.key == "commands" && $0.theirs }?.back.isEmpty == true, "commands that came are not taken back from here: that would remove them over there")
     check(a.book.waiting(a.now) == 0 && b.book.waiting(b.now) == 0, "nothing waits")
     let c = b.book.undoAll(b.now); b.apply(c)
     check(b.has == ["look.theme": d("paper"), "keys.clip": d("v"), "command.8": command("8", "ls"), "command.9": command("9", "df")], "back to before the pair")
@@ -99,7 +115,7 @@ do {
 do {
     let (a, b) = two(["look.theme": d("x")], [:]); join(a, b)
     for s in ["1", "12", "123"] { a.edit("look.theme", d(s)) }
-    check(a.book.lines.count == 1 && a.book.lines[0].before == d("x"), "one line for a run of edits")
+    check(a.book.lines.filter { $0.parts == nil }.count == 1 && a.book.lines[0].before == d("x"), "one line for a run of edits")
 }
 
 // MARK: What must never happen
@@ -176,6 +192,82 @@ do {
     }
     check(true, "random edits")
 }
+
+// MARK: Are they the same? Only what the other Mac confirmed
+do {
+    let (a, b) = two(["look.theme": d("x"), "command.1": command("1", "ls")], ["look.theme": d("y"), "command.2": command("2", "df")])
+    check(a.book.tally(a.now).isEmpty && !a.book.same(a.now) && a.book.news(a.now, late: true) == nil, "nothing is called the same before the first word")
+    join(a, b)
+    for m in [a, b] {
+        let t = m.book.tally(m.now)
+        check(m.book.same(m.now) && t[.commands] == SyncTally(same: 2) && t[.look]?.same == 1 && t[.keys] == SyncTally(), "the same on both, counted by group")
+        check(t[.servers] == nil, "a group that is off is not compared")
+        let n = m.book.news(m.now); check(n?.same == 3 && n?.other == 0, "the end of the first exchange is told with the number")
+        check(m.book.news(m.now) == nil && m.book.news(m.now, late: true) == nil, "once")
+    }
+    a.edit("look.theme", d("z")); check(!a.book.same(a.now) && a.book.tally(a.now)[.look]?.other == ["look.theme"], "an edit here is not the same until it is confirmed")
+    check(b.book.same(b.now), "the other Mac has not heard of it")
+    meet(a, b); check(a.book.same(a.now) && b.book.same(b.now), "and the same again after the exchange")
+    check(a.book.news(a.now) == nil && b.book.news(b.now) == nil, "a later change makes no notice")
+    check(a.book.lines.first?.parts == nil && a.book.lines.first?.key == "look.theme", "it is a line of its own")
+}
+// The first lines can be taken back: only what is still as it came.
+do {
+    let (a, b) = two(["look.theme": d("x"), "look.bar": d("1")], ["look.theme": d("y"), "look.bar": d("2")]); join(a, b)
+    let id = b.book.lines.first { $0.key == "look" }!.id
+    b.edit("look.bar", d("3"))
+    let back = b.book.undo(id, b.now)!; check(back == ["look.theme": d("y")], "what was changed since stays")
+    for (k, v) in back { b.edit(k, v) }; meet(b, a)
+    check(a.has == ["look.theme": d("y"), "look.bar": d("3")] && a.has == b.has, "taken back on both")
+}
+// Another version that stores less, or a Mac that cannot take an item: never called the same.
+do {
+    let (a, b) = two(["look.theme": d("full"), "look.bar": d("1")], [:]); b.drops = true; join(a, b)
+    check(!a.book.same(a.now) && !b.book.same(b.now) && a.book.tally(a.now)[.look]?.other == ["look.bar", "look.theme"], "sent and taken is not the same: a mismatch is seen on both")
+    check(a.book.news(a.now) == nil, "and not told as finished")
+    let n = a.book.news(a.now, late: true); check(n?.same == 0 && n?.other == 2, "a little later it is told as it is")
+}
+do {
+    let (a, b) = two(["keys.clip": d("v"), "keys.open": d("o")], [:]); join(a, b)
+    b.has["keys.clip"] = d("taken by another app"); b.book.applied(["keys.clip"], now: b.now); meet(a, b)
+    check(a.book.tally(a.now)[.keys] == SyncTally(same: 1, other: ["keys.clip"]), "named: the one that differs")
+}
+// A group that is off on one side.
+do {
+    let (a, b) = two(["look.theme": d("x"), "keys.clip": d("v")], ["keys.clip": d("w")]); b.book.groups.remove(.keys); join(a, b)
+    check(a.book.tally(a.now)[.keys] == nil && b.book.tally(b.now)[.keys] == nil, "off there: no result for it")
+    check(a.book.same(a.now) && b.book.same(b.now) && b.has["keys.clip"] == d("w"), "the rest is the same")
+    check(a.book.marks(a.now).items["keys.clip"] == nil && a.book.marks(a.now).groups.contains("keys") == false, "and no fingerprint of it is sent")
+    b.book.groups.insert(.keys); check(!b.book.same(b.now), "just switched on: not confirmed yet")
+    meet(b, a); meet(b, a); check(a.book.same(a.now) && b.book.same(b.now) && a.has == b.has, "then it is")
+}
+// Held back: counted here, and no trace of it in anything that is sent.
+do {
+    wire = []
+    let secret = command("77", "mysql -pmadeup"), (a, b) = two(["command.1": command("1", "ls"), "command.77": secret], ["command.2": command("2", "df")])
+    a.held = ["command.77"]; a.pair(b, leads: true); join(a, b); a.edit("command.1", command("1", "ls -l")); meet(b, a)
+    check(a.book.same(a.now) && b.book.same(b.now) && a.book.tally(a.now)[.commands]?.same == 2, "what is held back is not compared")
+    check(told("command.1") && told("ls -l") && told(SyncMarks.of(command("1", "ls -l"))), "the look at the wire sees what is sent")
+    for s in ["command.77", "madeup", secret.base64EncodedString(), SyncMarks.of(secret), "kept", "held"] { check(!told(s), "on the wire: \(s.prefix(12))") }
+    // A command both have, in which a password is written later.
+    a.has["command.2"] = command("2", "df madeup"); a.held.insert("command.2"); meet(a, b)
+    check(a.book.same(a.now) && !told("madeup") && !told(SyncMarks.of(a.has["command.2"]!)), "held back from now on, and still no trace")
+    check(b.book.tally(b.now)[.commands]?.other == ["command.2"] && !b.book.same(b.now), "the other Mac does not call its old one the same")
+}
+// The other Mac is closed half-way: it has no last word, and does not claim one.
+do {
+    let (a, b) = two(["look.theme": d("x")], ["look.theme": d("y")]); meet(a, b, cut: true)
+    check(b.book.checked == nil && b.book.tally(b.now).isEmpty && !b.book.same(b.now) && b.book.news(b.now, late: true) == nil, "cut off: nothing is confirmed there")
+    join(a, b); check(a.book.same(a.now) && b.book.same(b.now) && b.book.news(b.now) != nil, "told once it is back")
+    b.edit("look.theme", d("z")); meet(a, b, cut: true); check(!b.book.same(b.now), "a later change, cut off: not the same as far as this Mac knows")
+    meet(a, b); check(b.book.same(b.now), "until the next time")
+}
+// A file that cannot be read has no result.
+do {
+    let (a, b) = two(["command.1": command("1", "ls")], [:]); join(a, b); a.broken = [.commands]; meet(a, b)
+    check(a.book.tally(a.now)[.commands] == nil && b.book.tally(b.now)[.commands] == nil && !b.book.same(b.now), "unreadable: not confirmed on either Mac")
+}
+check(SyncMarks.read(d("{}")) == nil && SyncMarks.read(SyncMarks(items: ["a": String(repeating: "x", count: 65)]).data()) == nil, "marks that are none")
 
 // MARK: Passwords inside a command
 for c in ["mysql -u root -pS3cretPass99 shop", "mysqldump --password=abc db", "mysql --password abc", "sshpass -p abc ssh me@web.example", "curl -u me:abc https://x.example", "curl --user me:abc https://x.example",
