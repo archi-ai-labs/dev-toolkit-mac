@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Presses the buttons of the trial (main.swift) by itself, off screen: check, download, cancel, wait, install, reopen. Four
+# Presses the buttons of the trial (main.swift) by itself, off screen: check, download, cancel, wait, install, reopen. Five
 # made-up worlds at the same time, about 40 seconds. Deletes nothing: they stay in macOS's temporary folder.
 set -uo pipefail
 here=${0:A:h}
@@ -75,6 +75,13 @@ world source "says Bản phát hành mới nhất là 1.39.0 | App này build t�
 check
 ?Bản phát hành mới nhất là 1.39.0
 P
+world busy "checking" "says Có bản 1.39.0" "downloading" "restarting" "open 1.39.0 news" "says Đã lên 1.39.0" <<'P' > "$tmp/5.out" 2>&1 &
+=net busy
+check
+?Có bản 1.39.0
+get
+?Đã lên 1.39.0
+P
 wait
 cat "$tmp"/*.out | grep -v '^ok'
-if (( $(cat "$tmp"/*.out | grep -c '^ok') == 4 )); then echo "OK — updating from the button to the new version, 4 worlds"; else echo "updating failed ($tmp)"; exit 1; fi
+if (( $(cat "$tmp"/*.out | grep -c '^ok') == 5 )); then echo "OK — updating from the button to the new version, 5 worlds"; else echo "updating failed ($tmp)"; exit 1; fi

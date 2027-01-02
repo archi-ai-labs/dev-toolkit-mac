@@ -34,4 +34,11 @@ check(ReleaseFeed.latest(in: feed([sized]))?.size == 3, "the size is the one of 
 check(ReleaseFeed.landed(on: "1.39.0", last: "1.38.0", checkedBefore: false) && ReleaseFeed.landed(on: "1.39.0", last: nil, checkedBefore: true), "updated, also from a copy that did not note its version")
 check(!ReleaseFeed.landed(on: "1.39.0", last: "1.39.0", checkedBefore: true) && !ReleaseFeed.landed(on: "1.39.0", last: nil, checkedBefore: false) && !ReleaseFeed.landed(on: "1.38.0", last: "1.39.0", checkedBefore: true), "the same one, a first install and an older one say nothing")
 check(ReleaseFeed.takenBack("1.39.0 open\n")?.why == "open" && ReleaseFeed.takenBack("") == nil, "the note of a version that was taken back")
+
+// The website's feed, for when the list is refused.
+let atom = Data(["v9.0.0", "devtools--v1.9.0", "devtools--v1.10.0", "devtools--v2.0.0-beta"].map { "<link rel=\"alternate\" href=\"https://github.com/a/b/releases/tag/\($0)\"/>" }.joined(separator: "\n").utf8)
+check(ReleaseFeed.newest(ReleaseFeed.website(atom)) == .init(version: "1.10.0"), "the newest of the website's feed, without NOW's releases")
+check(ReleaseFeed.website(Data("<html>sign in</html>".utf8)).isEmpty, "another page is not a feed")
+check(ReleaseFeed.filled(.init(version: "1.4.0"), summary: ["en": "a"], size: 3) == .init(version: "1.4.0", summary: ["en": "a"], size: 3)
+    && ReleaseFeed.filled(.init(version: "1.4.0", summary: ["en": "b"], size: 4), summary: ["en": "a"], size: 3).size == 4, "what was known stays, what is new wins")
 print(failed == 0 ? "OK — \(passed) release checks passed" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

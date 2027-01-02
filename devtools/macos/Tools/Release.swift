@@ -13,6 +13,7 @@ enum Release {
     private static let sizeKey = "updateSize", openedKey = "versionOpened", landedKey = "updateLanded", backKey = "updateTakenBack"
     /// The harness of Tests/UpdateTrial asks its own list.
     static var list = "https://api.github.com/repos/\(repo)/releases?per_page=30"
+    static var feed = "https://github.com/\(repo)/releases.atom"
 
     static var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 
@@ -163,12 +164,21 @@ enum Release {
         URLSession.shared.dataTask(with: request) { data, response, _ in
             let r = response as? HTTPURLResponse
             let a = ReleaseFeed.answer(data, status: r?.statusCode ?? 0, remaining: r?.value(forHTTPHeaderField: "x-ratelimit-remaining"), reset: r?.value(forHTTPHeaderField: "x-ratelimit-reset"))
-            DispatchQueue.main.async { done(a) }
+            // The list answers only 60 questions an hour from one network, shared by everybody on it; the website does not count.
+            guard case .failed(let why, _) = a, why == "limit" || why == "refused", let url = URL(string: feed) else { return DispatchQueue.main.async { done(a) } }
+            let second = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 20)
+            URLSession.shared.dataTask(with: second) { data, response, _ in
+                let found = (response as? HTTPURLResponse)?.statusCode == 200 ? data.map(ReleaseFeed.website) ?? [] : []
+                DispatchQueue.main.async { done(found.isEmpty ? a : .list(found)) }
+            }.resume()
         }.resume()
     }
 
     private static func found(_ items: [ReleaseFeed.Item]) {
-        guard let new = ReleaseFeed.newest(items) else { return }
+        guard var new = ReleaseFeed.newest(items) else { return }
+        if new.version == defaults.string(forKey: latestKey) {
+            new = ReleaseFeed.filled(new, summary: defaults.dictionary(forKey: summaryKey) as? [String: String] ?? [:], size: defaults.integer(forKey: sizeKey))
+        }
         fail = nil; until = nil
         defaults.set(Date().timeIntervalSince1970, forKey: checkedKey)
         if !installing {   // what is being downloaded keeps its name
