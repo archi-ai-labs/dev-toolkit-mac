@@ -1660,13 +1660,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         popover.performClose(nil)
     }
 
+    // MARK: The panel that opened by itself (Tools/PanelAlone.swift)
+
+    private var alone = PanelAlone(), aloneTimer: Timer?, aloneMonitor: Any?
+
+    private func watchAlone(via: String) {
+        stopWatchingAlone()
+        alone.opened(via: via, reader: NSWorkspace.shared.isVoiceOverEnabled, at: ProcessInfo.processInfo.systemUptime)
+        guard alone.isWatching else { return }
+        // Only for this minute, and only events that come to this app anyway.
+        aloneMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseDragged, .keyDown, .flagsChanged, .scrollWheel,
+                                                                   .mouseMoved, .mouseEntered, .magnify, .swipe, .smartMagnify, .pressure]) { [weak self] e in
+            MainActor.assumeIsolated {
+                guard let self, let w = self.panelWindow, e.window === w else { return }
+                // The window with the keyboard hears of the pointer moving elsewhere too.
+                if e.type != .mouseMoved || NSMouseInRect(NSEvent.mouseLocation, w.frame, false) { self.alone.used() }
+            }
+            return e
+        }
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.lookAlone() } }
+        t.tolerance = 0.2
+        RunLoop.main.add(t, forMode: .common)
+        aloneTimer = t
+    }
+    private func stopWatchingAlone() {
+        aloneTimer?.invalidate(); aloneTimer = nil
+        if let m = aloneMonitor { NSEvent.removeMonitor(m); aloneMonitor = nil }
+        alone.used()
+    }
+    /// Whose window is on top, this app's aside.
+    private static func appBehind() -> NSRunningApplication? {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        for w in list where w[kCGWindowLayer as String] as? Int == 0 {
+            guard let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(), let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular else { continue }
+            return app
+        }
+        return nil
+    }
+    private var panelWindow: NSWindow? { popover.contentViewController?.view.window }
+
+    private func lookAlone() {
+        let look = PanelAlone.Look(pointer: panelWindow.map { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? false,
+                                   busy: PopupRoom.shared.busy || Release.step != .idle || Permissions.isWaiting, tab: popoverTabs.last)
+        let close = alone.look(look, at: ProcessInfo.processInfo.systemUptime)
+        guard close else { if !alone.isWatching { stopWatchingAlone() }; return }
+        closePopover(reason: PanelAlone.reason)
+        // The launch brought Dev Buddy to the front: the app behind has the keyboard again. Not by hiding this one, which would
+        // take Archi beside the pointer away too.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard NSApp.isActive, NSApp.keyWindow == nil, let app = Self.appBehind() else { return }
+            NSApp.yieldActivation(to: app)
+            app.activate(from: .current)
+        }
+    }
+
     /// The page switched tab while the popover is open (UsageBridge).
     func usageTab(_ tab: String) {
-        guard popoverOpenedAt != nil, popoverTabs.last != tab, popoverTabs.count < 40 else { return }
+        guard popoverOpenedAt != nil, popoverTabs.last != tab else { return }
+        alone.tabChanged(at: ProcessInfo.processInfo.systemUptime)
+        guard popoverTabs.count < 40 else { return }
         popoverTabs.append(tab)
     }
 
     private func logPopoverClose() {
+        stopWatchingAlone()
         guard let openedAt = popoverOpenedAt else { return }
         var seen: [String] = []
         for tab in popoverTabs where !seen.contains(tab) { seen.append(tab) }
@@ -1696,12 +1753,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             popoverTabs = []
             popoverCloseReason = nil
             UsageLog.shared.log("popover.open", ["via": via])
+            watchAlone(via: via)
             if home { web.evaluateJavaScript("window.homeOpen && homeOpen()") }   // a page just loaded starts there anyway
             web.evaluateJavaScript("document.body.dataset.tab") { [weak self] tab, _ in
                 guard let self, let tab = tab as? String, self.popoverTabs.isEmpty else { return }
                 self.popoverTabs = [tab]
             }
-        }
+        } else if via != PanelAlone.via { alone.used() }   // asked for while it is open already
         guard let b = item.button else { return }
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)

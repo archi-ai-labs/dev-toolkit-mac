@@ -219,6 +219,8 @@ enum Permissions {
     }
 
     nonisolated(unsafe) private static var watchers: [PermKind: Timer] = [:]
+    /// Somebody is at a switch in System Settings for one of them.
+    static var isWaiting: Bool { !watchers.isEmpty }
     /// The panel closes when System Settings comes forward: watch for the switch and bring the panel back.
     private static func watch(_ kind: PermKind) {
         watchers[kind]?.invalidate()
