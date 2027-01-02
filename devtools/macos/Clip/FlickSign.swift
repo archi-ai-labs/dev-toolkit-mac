@@ -24,7 +24,7 @@ import Carbon.HIToolbox
         }
     }
 
-    private var code = FlickCode(), timer: Timer?, fast = false
+    private var code = FlickCode(), running = false, fast = false
     private var mods: CGEventFlags = [], presses: UInt32 = 0, pressedAt: Double?, keys: [HotKey] = []
     private let rose = FlickRose()
     private static let watched: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
@@ -32,20 +32,17 @@ import Carbon.HIToolbox
 
     /// Starts or stops listening, as the switch says now.
     func apply(on: Bool = FlickSign.isOn) {
-        if on { if timer == nil { look(fast: false) } } else { stop() }
+        if on { if !running { running = true; look(fast: false) } } else { stop() }
     }
     func stop() {
-        timer?.invalidate(); timer = nil
+        KeyLoop.shared.leave(self); running = false
         code = FlickCode(); keys = []; pressedAt = nil; rose.hide()
     }
 
     /// 30 looks a second for the keys alone (a touch lasts longer than that), 60 while a code is under way.
     private func look(fast: Bool) {
-        timer?.invalidate(); self.fast = fast
-        let t = Timer(timeInterval: fast ? 1.0 / 60 : 1.0 / 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
-        t.tolerance = fast ? 0.002 : 0.006
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
+        self.fast = fast
+        KeyLoop.shared.join(self, every: fast ? 1.0 / 60 : 1.0 / 30, slack: fast ? 0.002 : 0.006) { [weak self] in self?.look() }
     }
     private static func pressed() -> UInt32 { pressKinds.reduce(0) { $0 &+ CGEventSource.counterForEventType(.combinedSessionState, eventType: $1) } }
 
@@ -68,7 +65,7 @@ import Carbon.HIToolbox
             feed(.at(NSEvent.mouseLocation), now)
             feed(.tick, now)
         }
-        if fast == code.isIdle { look(fast: !code.isIdle) }
+        if running, fast == code.isIdle { look(fast: !code.isIdle) }
         if code.isIdle { pressedAt = nil }
     }
     nonisolated static func event(_ f: CGEventFlags) -> FlickCode.Event {
